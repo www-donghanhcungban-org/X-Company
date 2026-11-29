@@ -91,3 +91,9 @@ perf: npm run -s perf:load # kiểm tải theo ngân sách p95 (scripts/perf-loa
 # Khoá mới của khung (bản 3.34.0 (ef146b0)) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
 # merge_review: optional
 # release_signoff: "" # agent = agent ký §5 GO-NO-GO bằng `xt.py release-sign` khi release-check không FAIL và chỉ còn chữ ký (ADR-0074); trống/human = người ký. Có hiệu lực khi cả cây lẫn bản đã commit ở nhánh chính khai; PR đổi khoá luôn người merge
+
+# Khoá mới của khung (bản 3.37.0) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
+# merge_queue: fifo
+# merge_queue_stall_minutes: 120
+# field_export: ""
+# acceptance_paths: "" # file/thư mục nghiệm thu cách nhau bằng dấu cách, khoá bằng xt.py acceptance lock

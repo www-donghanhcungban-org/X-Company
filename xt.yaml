@@ -43,14 +43,14 @@ e2e_affected: ""
 audit: npm audit --omit=dev --audit-level=moderate
 # claude_min_version: phiên bản Claude Code tối thiểu (vd 2.1.200) — `xt.py doctor` cảnh báo khi thấp hơn (LOOP-HARNESS-026).
 # Tổ chức ép thật bằng managed settings `requiredMinimumVersion`. Trống = không kiểm.
-claude_min_version: ""
+claude_min_version: "2.1.332"
 # Lệnh khai báo cho người/agent (XC-DX-002): cài theo lockfile, chạy dev, áp migration (cần MIGRATE_DATABASE_URL — role owner riêng).
 install: npm ci
 dev: npm run -s dev
 migrate: npm run -s db:migrate
 # ai_attribution: forbid = guard chặn commit mà message ghi tên model hay URL phiên AI (`Claude-Session:`, `Claude Opus …`)
 # — LOOP-HARNESS-027. Trống/allow = không kiểm (trailer `Co-authored-by: Claude <…>` chung luôn được).
-ai_attribution: ""
+ai_attribution: forbid
 
 # Khoá mới của khung (bản 3.11.0 (0ac396b)) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
 # setup: ""             # cài phụ thuộc trước mỗi job CI (npm ci · pip install …); trống = bỏ qua

@@ -121,6 +121,18 @@ describe("chuẩn hoá stack / fingerprint (thuần)", () => {
     });
     assert.equal(n1, n2);
   });
+  test("ký tự điều khiển (ESC/BEL/NUL) bị bỏ; tab và xuống dòng giữ (AUD-CODE-018)", () => {
+    const p = prepareError({
+      source: "client",
+      type: "Err\u0000or",
+      message: "\u001b]0;pwn\u0007 dòng 1\n\tdòng 2\u007f",
+      stack: null,
+      context: "ctx\u001b[31m",
+    } as Parameters<typeof prepareError>[0]);
+    assert.equal(p.message, "]0;pwn dòng 1\n\tdòng 2");
+    assert.equal(p.type, "Error");
+    assert.equal(p.context, "ctx[31m");
+  });
 });
 
 describe("kho lỗi (DB thật)", () => {

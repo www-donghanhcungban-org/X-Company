@@ -21,7 +21,13 @@ export function parseThreats(text) {
   const rows = [];
   for (const [i, line] of text.split("\n").entries()) {
     if (!/^\| T\d+ \|/.test(line)) continue;
-    const c = line.split("|").map((s) => s.trim());
+    // `\|` là dấu | nằm trong ô (không phải ngăn cột); hàng phải đủ 12 trường (rỗng đầu + 10 cột + rỗng cuối) — lệch cột làm
+    // cột "Bằng chứng" bị đọc nhầm nên cổng xanh giả (AUD-TEST-012).
+    const c = line.split(/(?<!\\)\|/).map((s) => s.trim());
+    if (c.length !== 12) {
+      rows.push({ line: i + 1, id: c[1], malformed: c.length });
+      continue;
+    }
     rows.push({
       line: i + 1,
       id: c[1],
@@ -48,6 +54,10 @@ export function checkThreats(text, exists) {
   let high = 0;
   for (const r of rows) {
     const at = `${FILE}:${r.line} ${r.id}`;
+    if (r.malformed !== undefined) {
+      errors.push(`${at}: hàng có ${r.malformed - 2} cột, cần 10 (dấu | trong ô phải viết \\|)`);
+      continue;
+    }
     if (!Number.isInteger(r.kn) || !Number.isInteger(r.td) || r.kn < 1 || r.kn > 3 || r.td < 1 || r.td > 3) {
       errors.push(`${at}: KN/TĐ phải là 1–3`);
       continue;

@@ -14,7 +14,12 @@ import { s3ConfigFromEnv } from "../adapters/register-storage.ts";
 import { s3Transport } from "../adapters/s3-http.ts";
 import { closePool, getPool } from "../lib/db/index.ts";
 import { rotateFiles, rotateKeys, rotateObjects, verifyFiles } from "../lib/crypto/rotate.ts";
-import { ForeignObjectsError, verifyObjectStore } from "../lib/files/object-admin.ts";
+import {
+  dbNow,
+  ForeignObjectsError,
+  reapplyBlobDeletes,
+  verifyObjectStore,
+} from "../lib/files/object-admin.ts";
 import { keyring } from "../lib/crypto/index.ts";
 import { keyProvider, transitClient } from "../lib/crypto/kms.ts";
 import { env } from "../lib/nen/env.ts";
@@ -47,7 +52,12 @@ try {
     // T-126: bọc lại khoá tệp trên kho đối tượng (ghi đè từng đối tượng bằng một PUT — idempotent, chạy lại được), rồi đọc thử
     // MỌI đối tượng qua đường giải mã. Chỉ "xong" (exit 0) khi không có đối tượng lạ/không đọc được — trước đó KHÔNG bỏ khoá cũ.
     const store = s3Transport(s3ConfigFromEnv);
+    const since = await dbNow(getPool());
     const f = await rotateObjects(store);
+    // AUD-DATA-012: xoá chen giữa GET và PUT của xoay khoá sẽ bị PUT tạo lại — áp lại mọi `files.blob_delete` từ mốc `since`.
+    const redeleted = await reapplyBlobDeletes(getPool(), store, since);
+    if (redeleted > 0)
+      console.log(`[crypto:rotate] tệp (S3): áp lại ${redeleted} lệnh xoá blob theo yêu cầu chủ thể`);
     const v = await verifyObjectStore(store);
     console.log(
       `[crypto:rotate] tệp (S3): bọc lại ${f.rewrapped}, đã hiện hành ${f.alreadyCurrent}, đã bị xoá giữa chừng ${f.vanished}, đọc kiểm được ${v.readable}`,

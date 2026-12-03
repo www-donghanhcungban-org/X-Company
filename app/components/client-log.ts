@@ -23,6 +23,16 @@ export function setErrorRelease(r: string): void {
   release = r;
 }
 
+/** Tên thẻ <meta> root layout render sẵn: release có ngay cả khi lỗi render xảy ra TRƯỚC effect của ErrorReporter (AUD-CODE-017). */
+export const RELEASE_META = "xc-release";
+
+function pageRelease(): string | null {
+  if (release !== null) return release;
+  if (typeof document === "undefined") return null;
+  const c = document.querySelector(`meta[name="${RELEASE_META}"]`)?.getAttribute("content");
+  return c !== undefined && c !== null && c !== "" ? c : null;
+}
+
 function describe(err: unknown): { type: string; message: string; stack?: string } {
   if (err instanceof Error)
     return { type: err.name !== "" ? err.name : "Error", message: err.message, stack: err.stack };
@@ -37,7 +47,8 @@ function devtools(line: string): void {
 /** Gửi một lỗi về kho lỗi (best-effort, không ném, không gọi lại chính nó khi gửi hỏng). */
 export function sendClientError(context: string | null, err: unknown): void {
   try {
-    if (release === null || sent >= MAX_REPORTS || typeof navigator === "undefined") return;
+    const rel = pageRelease();
+    if (rel === null || sent >= MAX_REPORTS || typeof navigator === "undefined") return;
     const d = describe(err);
     const key = `${d.type}|${d.message}|${context ?? ""}`;
     if (seen.has(key)) return;
@@ -46,7 +57,7 @@ export function sendClientError(context: string | null, err: unknown): void {
     const page = location.pathname.slice(0, MAX_PAGE);
     const type = d.type.slice(0, MAX_TYPE);
     const body = JSON.stringify({
-      release,
+      release: rel,
       page: page !== "" ? page : "/",
       type: type !== "" ? type : "Error",
       message: d.message.slice(0, MAX_MESSAGE),

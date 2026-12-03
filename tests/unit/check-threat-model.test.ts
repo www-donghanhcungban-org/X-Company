@@ -36,6 +36,18 @@ describe("check-threat-model (SEC-TM-006)", () => {
     assert.deepEqual(checkThreats(t, yes), { errors: [], warnings: [], high: 3 });
   });
 
+  test("ô chứa `\\|` không làm lệch cột (AUD-TEST-012): chưa có vẫn bị bắt; hàng thừa/thiếu cột → lỗi, không xanh giả", () => {
+    const escaped =
+      "| T1 | S | x | 2 | 3 | Cao | mitigate | đo `grep a \\| b` trong `tests/a.test.ts` | chưa có | mở |\n";
+    assert.ok(checkThreats(HEAD + escaped, yes).errors.some((e) => /chưa có/.test(e)));
+    const unescaped = escaped.replace("\\|", "|");
+    const r = checkThreats(HEAD + unescaped, yes);
+    assert.equal(r.errors.length, 1);
+    assert.match(r.errors[0] ?? "", /11 cột, cần 10|cột/);
+    const short = "| T1 | S | x | 2 | 3 | Cao | mitigate | y | SEC-AUTH-012 |\n";
+    assert.match(checkThreats(HEAD + short, yes).errors[0] ?? "", /cột/);
+  });
+
   test("Cao: accept / bằng chứng 'chưa có' / tệp không tồn tại / không có bằng chứng → mỗi ca một lỗi", () => {
     const t =
       HEAD +

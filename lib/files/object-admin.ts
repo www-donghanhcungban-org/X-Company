@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { collect, decryptFileStream, FILE_HEAD_MAX_BYTES, isEncryptedFile } from "../crypto/file.ts";
+import type { Queryable } from "../db/index.ts";
 import { objectStorage, STORAGE_KEY_RE, type ObjectInventory } from "./storage.ts";
 
 export const MANIFEST_NAME = "files-manifest.json";
@@ -342,4 +343,37 @@ export async function verifyObjectStore(store: ObjectInventory): Promise<StoreRe
     }
   }
   return rep;
+}
+
+/**
+ * Xoá LẠI các blob mà yêu cầu xoá dữ liệu chủ thể (`files.blob_delete`, T-125) đã/đang xoá kể từ `since` (AUD-DATA-012).
+ * Xoay khoá ghi đè từng đối tượng bằng GET rồi PUT: nếu worker xoá blob giữa hai bước, PUT tạo lại nó và việc xoá theo quyền
+ * chủ thể bị đảo ngược mà outbox vẫn `done`. Chạy SAU `rotateObjects`: mọi sự kiện tạo/xử lý từ `since` hoặc chưa `done` được
+ * áp lại (`remove` lũy đẳng). Trả số khoá đã gọi xoá. `since` lấy từ đồng hồ DB (`dbNow`) TRƯỚC khi xoay.
+ */
+export async function reapplyBlobDeletes(
+  db: Queryable,
+  store: ObjectInventory,
+  since: Date,
+): Promise<number> {
+  const r = await db.query<{ key: string }>(
+    `SELECT DISTINCT payload->>'storageKey' AS key
+       FROM outbox_event
+      WHERE topic = 'files.blob_delete'
+        AND (created_at >= $1 OR processed_at >= $1 OR status <> 'done')`,
+    [since],
+  );
+  let n = 0;
+  for (const { key } of r.rows) {
+    if (!STORAGE_KEY_RE.test(key)) continue;
+    await objectStorage(store).remove(key);
+    n += 1;
+  }
+  return n;
+}
+
+/** Đồng hồ DB — mốc `since` cho `reapplyBlobDeletes` (cùng đồng hồ với `created_at`/`processed_at`, không lệch giờ máy). */
+export async function dbNow(db: Queryable): Promise<Date> {
+  const r = await db.query<{ now: Date }>("SELECT clock_timestamp() AS now");
+  return r.rows[0]!.now;
 }

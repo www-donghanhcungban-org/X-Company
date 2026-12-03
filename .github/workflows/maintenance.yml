@@ -1,7 +1,7 @@
 name: Maintenance
 
 # Việc định kỳ hằng tuần: EOL runtime/CSDL (OPS-MAINT-003, BASE-DEP-003), link ngoài (BASE-DOC-006, WF-DOC-002),
-# gitleaks toàn lịch sử (SEC-SECRET-001, WF-GIT-010).
+# (quét bí mật toàn lịch sử nay ở secret-scan.yml — AUD-CI-005).
 on:
   schedule:
     - cron: "23 3 * * 1"

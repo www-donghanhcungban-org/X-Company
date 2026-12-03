@@ -15,7 +15,7 @@ export function ErrorReporter({ release }: { release: string }) {
     installed = true;
     addEventListener("error", (e: ErrorEvent) => {
       // Lỗi tải tài nguyên (img/script) không có `error` và message rỗng → bỏ; lỗi script khác nguồn ("Script error.") cũng vô ích.
-      if (e.error === undefined && (e.message === "" || e.message === "Script error.")) return;
+      if (e.error == null && (e.message === "" || e.message === "Script error.")) return;
       sendClientError("window.onerror", e.error ?? e.message);
     });
     addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {

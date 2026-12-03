@@ -63,9 +63,12 @@ export function currentRelease(): string {
 // Dãy ≥ 7 chữ số (có thể xen khoảng trắng/chấm/gạch): số điện thoại, CCCD, số tài khoản — redactString chưa che loại này.
 const LONG_DIGITS = /\+?\d(?:[\s.-]?\d){6,}/g;
 
-/** Che bí mật/PII trong văn bản tự do rồi cắt trần. */
+// Ký tự điều khiển (trừ tab/xuống dòng): chuỗi ESC từ beacon công khai không được tới terminal người vận hành (AUD-CODE-018).
+const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+
+/** Che bí mật/PII trong văn bản tự do, bỏ ký tự điều khiển rồi cắt trần. */
 export function scrubText(s: string, max: number): string {
-  return redactString(s).replace(LONG_DIGITS, REDACTED).slice(0, max);
+  return redactString(s.replace(CONTROL_CHARS, "")).replace(LONG_DIGITS, REDACTED).slice(0, max);
 }
 
 export interface ErrorEntry {

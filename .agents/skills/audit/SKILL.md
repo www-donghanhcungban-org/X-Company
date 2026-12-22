@@ -27,7 +27,7 @@ Chạy `<XT> audit plan` (thêm `--json` khi cần xử lý máy). Từ output:
 `<XT> blueprint-status BLUEPRINT.md --json`: MUST mở kiểm được ngay → phát hiện; miễn trừ nghi sai → phát hiện. Không tick blueprint trong lúc audit.
 
 ## 3. Quét theo nhóm — lệnh thật, song song khi độc lập
-- Chia nhóm áp dụng thành 2–4 cụm độc lập về file (gợi ý: {SEC, CFG, DEP, CI} · {ARCH, CODE, TEST, PERF} · {DOC, HAR, XFEAT} · {A11Y, DATA}).
+- Chia phần cần quét thành 2–4 cụm độc lập về file **theo module/luồng nghiệp vụ**, không chia chỉ theo tên nhóm. Mỗi file có một owner đọc và áp mọi rubric liên quan; giữ bảng phủ theo từng nhóm áp dụng (kể cả phần giao giữa module). Chỉ tách chuyên gia thêm nếu có câu hỏi rủi ro cụ thể hoặc phần chưa đủ năng lực; không bỏ nhóm hay bỏ kiểm tích hợp để giảm lượt gọi.
 - Mỗi cụm giao một subagent **read-only** (`reviewer` cho mọi cụm, kể cả tài liệu; cần đối chiếu nguồn web có ngày → thêm `researcher` cho riêng mục đó), prompt gồm: nhóm, nhà yêu cầu ở bảng §3 của `audit.md`, lệnh/công cụ có sẵn, thư mục scratch để tái hiện, yêu cầu **mỗi phát hiện có file:dòng hoặc lệnh + output**, phân biệt đo được/suy luận/chưa biết, không sửa file.
 - Phiên chính vẫn tự chạy cổng chuẩn (`xt.yaml`/`dev-task.sh gate`), coverage, gitleaks toàn lịch sử (nếu cài được), và đo những gì subagent không làm.
 - Subagent không lồng subagent. Gộp kết quả, bỏ trùng, đánh ID `AUD-<MÃ>-NNN` (không tái sử dụng số cũ trong sổ).
@@ -50,7 +50,7 @@ Không tái hiện được → hạ thành `suy luận:` (và hạ mức nếu 
 Trình ≤ 20 dòng: số phát hiện theo mức, 🔴 từng dòng, kế hoạch đợt (mỗi đợt ≤ 1 PR, 🔴 trước, bug có test tái hiện đỏ trước khi sửa). Phiên chính tự duyệt theo tiêu chí chất lượng cuối (ADR-0008, `<XT> loop decide` → D-NNN; `<FW>/11-autonomous-loop/stop-points-and-escalation.md` — có hay không chạy autopilot), báo người tóm tắt rồi làm tiếp; người đổi ý lúc nào cũng được. Phần cần người (điểm dừng về hành động) → `<XT> loop defer`, chỉ `loop block` khi mọi việc còn lại phụ thuộc nó. Không sửa lặng lẽ trước khi có kế hoạch đã ghi.
 
 ## 7. Hội tụ (sau duyệt)
-Mỗi đợt: test/Gate đỏ → sửa → `/gate` → PR → cập nhật phát hiện `đã sửa` (#PR) → `<XT> audit plan` → quét lại nhóm bị chạm.
+Mỗi đợt: test/Gate đỏ → sửa → `/gate` → PR nháp (`LOOP-STOP-031`) → cập nhật phát hiện `đã sửa` (#PR) → `<XT> audit plan` → quét lại nhóm bị chạm.
 Lặp tới khi `<XT> audit check docs/ops/AUDIT-STATUS.md --strict` exit 0 (Definition of Complete). Nợ 🟢 giữ lại: `chấp nhận` có `chủ:` + `hạn:`.
 
 ## Không bao giờ

@@ -97,3 +97,7 @@ perf: npm run -s perf:load # kiểm tải theo ngân sách p95 (scripts/perf-loa
 # merge_queue_stall_minutes: 120
 # field_export: ""
 # acceptance_paths: "" # file/thư mục nghiệm thu cách nhau bằng dấu cách, khoá bằng xt.py acceptance lock
+
+# Khoá mới của khung (bản 3.48.0 (fe1032c9)) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
+# merge_actor: steward
+# tmp_prefix: "" # `xt.py tmp-clean` chỉ dọn <thư mục tạm>/<tiền tố>* của dự án này (vd xw-); trống ở dự án đích (có .xtemplates/) = `tmp-clean` từ chối (exit 2) — `xt-` là tiền tố của chính khung, khai riêng của dự án (D-729, AUD-HAR-725)

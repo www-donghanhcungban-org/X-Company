@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ErrorReporting } from "@/app/server/errors";
 import { RumIfEnabled } from "@/app/server/rum";
 import { t } from "@/lib/i18n";
+import { appOrigin } from "@/lib/nen/config";
 import "./site.css";
+
+/** Canonical và Open Graph tuyệt đối theo tên miền thật — đọc lúc chạy, không phải lúc build. */
+export function generateMetadata(): Metadata {
+  return { metadataBase: new URL(appOrigin()) };
+}
 
 const NAV = [
   { href: "/gioi-thieu", label: t("site.nav.about") },

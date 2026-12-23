@@ -17,6 +17,11 @@ export function focusContainer(el: HTMLElement): void {
   el.focus();
 }
 
+/** `ref` cho khối thay chỗ một form vừa gửi xong: nút vừa bấm biến mất cùng form nên focus vào khối này khi nó xuất hiện. */
+export function focusOnMount(el: HTMLElement | null): void {
+  if (el) focusContainer(el);
+}
+
 /** Mục `from` sắp bị gỡ khỏi danh sách: focus mục kế (hoặc mục trước) — chính `li`, KHÔNG phải nút Duyệt của nó; hết mục → tiêu đề trang. */
 export function focusAfterRemoval(from: HTMLElement | null): void {
   const li = from?.closest("li");

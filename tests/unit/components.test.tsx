@@ -24,6 +24,8 @@ import { invalidInput } from "../../app/components/intake-form.ts";
 import { ErrorView } from "../../app/components/error-view.tsx";
 import { ERROR_VIEW_TEXT, syncErrorMessage } from "../../app/components/messages.ts";
 import { FieldError, fieldA11y, SubmitButton, toFieldErrors } from "../../app/components/form-parts.tsx";
+import { SyncStatusView } from "../../app/components/sync-status.tsx";
+import { newItem } from "../../lib/offline/queue.ts";
 import { adjMap, leaveMap, otMap } from "../../app/components/request-forms.tsx";
 import {
   AdjustmentInput,
@@ -315,6 +317,24 @@ describe("FE-FORM-001/002: biểu mẫu lỗi theo từng ô", () => {
     assert.deepEqual(toFieldErrors(minutes.error.issues, leaveMap(withDate)).fields, {
       minutes: "Số phút phải lớn hơn 0",
     });
+  });
+
+  test("giao-dien-13: đơn nghỉ có ngày nhưng trống giờ Từ → chỉ ô Từ lỗi, không đánh dấu Ngày và Đến", () => {
+    const f = new FormData();
+    f.set("date", "2026-12-28");
+    const at = (from: string, to: string) => {
+      const r = LeaveFormInput.safeParse({
+        leave_type_id: "3f2b1c9e-8d4a-4f6e-9b1a-2c3d4e5f6a7b",
+        start_at: `2026-12-28T${from}:00+07:00`,
+        end_at: `2026-12-28T${to}:00+07:00`,
+        minutes: 480,
+      });
+      assert.ok(!r.success);
+      return Object.keys(toFieldErrors(r.error.issues, leaveMap(f)).fields);
+    };
+    assert.deepEqual(at("", "17:00"), ["from"]);
+    assert.deepEqual(at("08:00", ""), ["to"]);
+    assert.deepEqual(at("", ""), ["from", "to"]);
   });
 
   test("OT: chưa tích đồng ý / lý do trống → lỗi theo ô; server (OtInput) không ép đồng ý (hành vi cũ)", () => {
@@ -759,5 +779,42 @@ describe("T-121: form xoá tài khoản — kiểm phía client trước khi h�
       "confirm",
     ]);
     assert.deepEqual(deleteAccountErrors({ password: "x", confirm: ` ${SELF_DELETE_CONFIRM} ` }), {});
+  });
+});
+
+describe("giao-dien-8 (AC-PWA-03): trạng thái đồng bộ nêu lý do từng bản", () => {
+  const U = "11111111-1111-4111-8111-111111111111";
+  const at = "2026-10-18T01:05:00.000Z"; // 08:05 giờ VN
+  const mk = (id: string, kind: string) =>
+    newItem(U, "attendance", { kind, device_time: at }, id, Date.parse(at));
+  const view = (items: Parameters<typeof SyncStatusView>[0]["items"], err: string | null = null) =>
+    html(<SyncStatusView items={items} err={err} onSync={() => undefined} onDismiss={() => undefined} />);
+
+  test("bị từ chối / chờ xác minh: loại, giờ, lý do, nút Đã hiểu, liên kết sửa công", () => {
+    const m = view([
+      { ...mk("a", "in"), state: "rejected", lastError: "Hồ sơ nhân viên không còn hiệu lực" },
+      { ...mk("b", "out"), state: "needs_review", reviewReason: "CLOCK_SKEW" },
+      mk("c", "in"),
+    ]);
+    assert.equal(m.match(/<li/g)?.length, 2, "bản đang chờ gửi không nằm trong danh sách cần xử lý");
+    assert.match(m, /Vào ca[^]*08:05[^]*Bị từ chối[^]*Hồ sơ nhân viên không còn hiệu lực/);
+    assert.match(m, /Ra ca[^]*Chờ xác minh[^]*CLOCK_SKEW/);
+    assert.equal(m.match(/>Đã hiểu</g)?.length, 2);
+    assert.match(m, /href="\/app\/attendance"/);
+  });
+
+  test("chưa đọc xong / rỗng / lỗi đọc: không danh sách, không khẳng định số liệu", () => {
+    assert.match(view(null), /Đang kiểm tra/);
+    const empty = view([]);
+    assert.match(empty, /Chờ gửi:/);
+    assert.ok(!/<li|Đã hiểu|Gửi gần nhất/.test(empty));
+    const failed = view(null, "Bộ nhớ đầy");
+    assert.match(failed, /role="alert"[^>]*>Bộ nhớ đầy/);
+    assert.ok(!/Đang kiểm tra/.test(failed));
+  });
+
+  test("có lần gửi → hiện thời điểm gửi gần nhất", () => {
+    const m = view([{ ...mk("a", "in"), state: "confirmed", sentAt: "2026-10-18T05:30:00.000Z" }]);
+    assert.match(m, /Gửi gần nhất: 12:30 18\/10\/2026/);
   });
 });

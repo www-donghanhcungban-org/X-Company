@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "@/app/components/api";
 import { t } from "@/lib/i18n/client";
@@ -14,9 +13,11 @@ import {
   type MfaText,
 } from "./mfa-step";
 
+/** Vào app bằng điều hướng CỨNG: bỏ Router Cache trong bộ nhớ của phiên trước trên cùng tab (giao-dien-1). */
+const enterApp = () => window.location.replace("/app/today");
+
 /** Đăng nhập hai bước (AUD-SEC-002): mật khẩu → (nếu vai trò cần) mã TOTP / đăng ký lần đầu → /app/today. */
 export function LoginForm({ mfaText }: { mfaText: MfaText }) {
-  const router = useRouter();
   const ids = { email: useId(), pw: useId(), mfa: useId() };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,9 +56,9 @@ export function LoginForm({ mfaText }: { mfaText: MfaText }) {
     const r = await api("POST", "/api/app/auth/login", {
       body: { email: f.get("email"), password: f.get("password") },
     });
+    if (r.ok && !isMfaChallenge(r.data)) return enterApp(); // nút vẫn khoá tới khi trang mới mở
     setBusy(false);
     if (r.ok && isMfaChallenge(r.data)) setStep(r.data);
-    else if (r.ok) router.replace("/app/today");
     else setError(withWait(r.error ?? t("login.failed"), mfaText.wait, r.retryAfter));
   }
 
@@ -72,11 +73,8 @@ export function LoginForm({ mfaText }: { mfaText: MfaText }) {
     setBusy(true);
     setCodeError(null);
     const r = await api("POST", "/api/app/auth/mfa", { body: { challenge: step.challenge, code } });
+    if (r.ok) return enterApp();
     setBusy(false);
-    if (r.ok) {
-      router.replace("/app/today");
-      return;
-    }
     const fail = mfaFailure(r, t("login.failed"), mfaText.wait);
     if (fail.kind === "restart") backToPassword(fail.message);
     else setCodeError({ message: fail.message });

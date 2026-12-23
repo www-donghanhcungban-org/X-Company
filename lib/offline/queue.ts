@@ -2,7 +2,7 @@
 // Trạng thái hiển thị: pending "Đã lưu trên thiết bị" → (gửi 2xx) confirmed "Đã xác nhận" | needs_review "Chờ xác minh";
 // lỗi tạm (mạng, 408, 429, 5xx) thử lại lùi luỹ thừa 1 s → 5 phút có jitter, tôn trọng Retry-After; lỗi 4xx khác → rejected, không thử lại.
 // id của bản ghi chính là Idempotency-Key: gửi lại sau timeout không tạo bản ghi trùng ở server.
-import { daysToMs, minutesToMs, secondsToMs } from "../nen/units.ts";
+import { daysToMs, hoursToMs, minutesToMs, secondsToMs } from "../nen/units.ts";
 import { t } from "../i18n/client-app.ts";
 
 export type QueueState = "pending" | "confirmed" | "needs_review" | "rejected";
@@ -20,6 +20,8 @@ export interface QueueItem {
   lastError: string | null;
   reviewReason: string | null;
   serverId: string | null;
+  /** Lúc máy chủ nhận bản ghi (đồng hồ thiết bị); vắng = chưa gửi được, hoặc gửi bởi phiên bản cũ. */
+  sentAt?: string;
 }
 
 export interface QueueStore {
@@ -190,6 +192,7 @@ export async function flush(
         item.state = r.status === "accepted" ? "confirmed" : "needs_review";
         item.reviewReason = r.reviewReason ?? null;
         item.serverId = r.eventId ?? null;
+        item.sentAt = new Date(now).toISOString();
         item.lastError = null;
         if (item.state === "confirmed") report.confirmed++;
         else report.needsReview++;
@@ -214,7 +217,8 @@ export interface QueueSummary {
   pending: number;
   needsReview: number;
   rejected: number;
-  lastConfirmedAt: string | null;
+  /** Lần gần nhất máy chủ nhận một bản ghi. */
+  lastSentAt: string | null;
 }
 
 export function summarize(items: QueueItem[]): QueueSummary {
@@ -222,16 +226,40 @@ export function summarize(items: QueueItem[]): QueueSummary {
     pending: items.filter((i) => i.state === "pending").length,
     needsReview: items.filter((i) => i.state === "needs_review").length,
     rejected: items.filter((i) => i.state === "rejected").length,
-    lastConfirmedAt:
+    lastSentAt:
       items
-        .filter((i) => i.state === "confirmed")
-        .map((i) => i.createdAt)
+        .flatMap((i) => i.sentAt ?? [])
         .sort()
         .at(-1) ?? null,
   };
 }
 
-/** Bỏ bản ghi đã xong (xác nhận/từ chối) cũ hơn `keepMs` — bản pending không bao giờ bị xoá ở đây. */
+/** Cửa sổ sự kiện "hôm nay" — cùng số giờ với TODAY_EVENTS_SQL (lib/today). */
+const CLOCK_WINDOW_MS = hoursToMs(20);
+
+/**
+ * Lần bấm kế tiếp là Vào hay Ra ca (giao-dien-6): theo lần vào/ra mới nhất giữa máy chủ (`events`, đọc lúc `asOf`) và hàng
+ * chờ trên thiết bị. Hàng chờ chỉ tính bản máy chủ chưa kể trong `events`: đang chờ gửi, hoặc vừa gửi sau `asOf`.
+ */
+export function nextClockKind(
+  events: readonly { kind: string; at: string }[],
+  items: readonly QueueItem[],
+  asOf: string,
+): "in" | "out" {
+  const from = Date.parse(asOf) - CLOCK_WINDOW_MS;
+  const last = items
+    .filter((i) => i.state === "pending" || (i.sentAt !== undefined && i.sentAt > asOf))
+    .map((i) => ({ kind: i.payload.kind, at: i.payload.device_time as string }))
+    .filter((e) => Date.parse(e.at) >= from)
+    .concat(events)
+    .filter((e) => e.kind === "in" || e.kind === "out")
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .at(-1);
+  return last?.kind === "in" ? "out" : "in";
+}
+
+/** Bỏ bản ghi máy chủ đã nhận cũ hơn `keepMs`. Bản pending không bao giờ bị xoá ở đây; bản bị từ chối ở lại tới khi người dùng
+ *  bấm Đã hiểu (họ cần biết lần chấm nào mất để gửi đề nghị sửa công). */
 export async function prune(
   store: QueueStore,
   now: number = Date.now(),
@@ -239,7 +267,7 @@ export async function prune(
 ): Promise<number> {
   let n = 0;
   for (const i of await store.all()) {
-    if (i.state !== "pending" && now - Date.parse(i.createdAt) > keepMs) {
+    if (i.state !== "pending" && i.state !== "rejected" && now - Date.parse(i.createdAt) > keepMs) {
       await store.remove(i.id);
       n++;
     }

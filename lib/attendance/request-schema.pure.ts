@@ -24,9 +24,9 @@ export const LeaveInput = z.object({
   reason: z.nullish(z.string().check(z.maxLength(1000, t("validation.request.reasonMax")))),
 });
 
-/** Kiểm thêm phía biểu mẫu (client): giờ kết thúc sau giờ bắt đầu. Server giữ LeaveInput (hành vi cũ). */
+/** Kiểm thêm phía biểu mẫu (client): giờ kết thúc sau giờ bắt đầu (mốc trống/sai đã có lỗi riêng: so với NaN → bỏ qua). Server giữ LeaveInput (hành vi cũ). */
 export const LeaveFormInput = LeaveInput.check(
-  z.refine((v) => Date.parse(v.end_at) > Date.parse(v.start_at), {
+  z.refine((v) => !(Date.parse(v.end_at) <= Date.parse(v.start_at)), {
     message: t("validation.request.endAfterStart"),
     path: ["end_at"],
   }),

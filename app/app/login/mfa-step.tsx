@@ -2,8 +2,8 @@
 // (khoá thiết lập theo nhóm 4 ký tự + liên kết otpauth://). Không có QR: tự vẽ QR cần bộ mã hoá Reed-Solomon/mặt nạ
 // (vài KB gzip) — vượt ngân sách JS tĩnh (perf-budget.json); không gọi dịch vụ QR ngoài (lộ bí mật). Khoá + URI đủ cho P0.
 // Logic thuần tách khỏi JSX để test bằng renderToStaticMarkup (FE-TEST-001).
-// Chuỗi (messages/vi.app.json `mfa.*`) do trang server dịch rồi truyền xuống (`MfaText`): không nhúng cả vi.app.json vào
-// JS của trang đăng nhập (ngân sách JS tĩnh, FE-PERF-004).
+// Chuỗi (messages/vi.server.json `mfa.*`) do trang server dịch rồi truyền xuống (`MfaText`): không nằm trong JS của trình
+// duyệt (ngân sách JS tĩnh, FE-PERF-004).
 import type { FormEvent, Ref } from "react";
 import { errorId } from "@/app/components/form-parts";
 

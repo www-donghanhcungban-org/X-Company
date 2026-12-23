@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { resolvePath, sectionPages } from "@/app/components/site-data";
+import { cmsMetadata, pageMetadata } from "@/app/server/page-metadata";
 import { pathFor } from "@/lib/cms";
 import { t } from "@/lib/i18n";
 
@@ -8,12 +9,10 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const r = await resolvePath([]);
-  if (r.kind !== "page") return { title: t("brand.name") };
-  return {
-    title: { absolute: r.page.seoTitle ?? r.page.title },
-    description: r.page.seoDescription ?? r.page.summary ?? undefined,
-    alternates: { canonical: r.page.canonicalUrl ?? "/" },
-  };
+  // Trang chủ: tiêu đề đứng một mình, không ghép mẫu "… · X-Company".
+  if (r.kind !== "page")
+    return { ...pageMetadata({ title: t("brand.name"), path: "/" }), title: { absolute: t("brand.name") } };
+  return { ...cmsMetadata(r.page), title: { absolute: r.page.seoTitle ?? r.page.title } };
 }
 
 export default async function HomePage() {

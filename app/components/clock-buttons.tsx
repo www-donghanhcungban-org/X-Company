@@ -3,9 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n/client-app";
+import { nextClockKind } from "@/lib/offline/queue";
+import { reportClientError } from "./client-log";
 import { KIND_LABEL } from "./labels";
+import { syncErrorMessage } from "./messages";
 import { useSession } from "./session-context";
 import { submitAttendance, type SubmitOutcome } from "./offline/attendance-submit";
+import { useSync } from "./offline/sync-provider";
 
 const LABEL: Record<SubmitOutcome["state"], string> = {
   confirmed: t("clock.confirmed"),
@@ -14,8 +18,11 @@ const LABEL: Record<SubmitOutcome["state"], string> = {
   rejected: t("clock.rejected"),
 };
 
-/** Nút Vào/Ra ca (SPEC-pwa): vùng bấm lớn; trạng thái Đã lưu trên thiết bị / Đã gửi / Đã xác nhận. */
-export function ClockButtons({ nextKind }: { nextKind: "in" | "out" }) {
+/** Nút Vào/Ra ca (SPEC-pwa): vùng bấm lớn; trạng thái Đã lưu trên thiết bị / Đã gửi / Đã xác nhận. `events` là lần chấm máy
+ *  chủ biết lúc `asOf`; gộp với hàng chờ để vào ca khi mất mạng thì nút thành Ra ca ngay. */
+export function ClockButtons({ events, asOf }: { events: { kind: string; at: string }[]; asOf: string }) {
+  const { items, rev, run } = useSync();
+  const nextKind = nextClockKind(events, items ?? [], asOf);
   const { csrf, userId } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -32,19 +39,33 @@ export function ClockButtons({ nextKind }: { nextKind: "in" | "out" }) {
     }
   }, [busy, nextKind]);
 
+  // Hàng chờ vừa được gửi ở nền → danh sách lần chấm trên màn đã cũ.
+  const seen = useRef(rev);
+  useEffect(() => {
+    if (seen.current === rev) return;
+    seen.current = rev;
+    router.refresh();
+  }, [rev, router]);
+
   async function clock(kind: "in" | "out") {
     setBusy(true);
-    const r = await submitAttendance(userId, csrf, { kind, source: "gps" });
+    try {
+      const r = await submitAttendance(userId, csrf, { kind, source: "gps" });
+      const params = { kind: KIND_LABEL[kind] ?? kind, state: LABEL[r.state] };
+      setMsg({
+        text: r.reason
+          ? t("clock.resultWithReason", { ...params, reason: r.reason })
+          : t("clock.result", params),
+        cls: r.state === "confirmed" ? "ok" : r.state === "rejected" ? "err" : "warn",
+      });
+      if (r.state !== "pending") router.refresh();
+    } catch (e) {
+      reportClientError("chấm công thất bại", e);
+      setMsg({ text: syncErrorMessage(e), cls: "err" });
+    }
+    await run(); // đọc lại hàng chờ trước khi mở nút: nút bật lại đã là Ra ca/Vào ca đúng
     refocus.current = true;
     setBusy(false);
-    const params = { kind: KIND_LABEL[kind] ?? kind, state: LABEL[r.state] };
-    setMsg({
-      text: r.reason
-        ? t("clock.resultWithReason", { ...params, reason: r.reason })
-        : t("clock.result", params),
-      cls: r.state === "confirmed" ? "ok" : r.state === "rejected" ? "err" : "warn",
-    });
-    if (r.state !== "pending") router.refresh();
   }
 
   return (

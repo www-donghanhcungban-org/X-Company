@@ -50,7 +50,10 @@
       "blocked": "Lỗi lưu hàng chờ: trình duyệt chặn lưu trữ (chế độ riêng tư, quyền bị tắt).",
       "version": "Lỗi lưu hàng chờ: cơ sở dữ liệu trên thiết bị thuộc phiên bản khác (VersionError).",
       "unknown": "Lỗi lưu hàng chờ không phân loại được; gợi ý đồng bộ lại hoặc tải lại trang."
-    }
+    },
+    "lastSent": "Thời điểm gần nhất máy chủ nhận dữ liệu từ hàng chờ; {at} là ngày giờ đã định dạng.",
+    "dismiss": "Nút gỡ một lần chấm công bị từ chối/chờ xác minh khỏi danh sách trên thiết bị sau khi người dùng đã đọc lý do.",
+    "adjustLink": "Liên kết tới biểu mẫu sửa công, dưới danh sách lần chấm công bị từ chối/chờ xác minh."
   },
   "attendance": {
     "kind": {
@@ -108,7 +111,8 @@
       "acceptTitle": "Tiêu đề hộp thoại xác nhận nghiệm thu việc (dạng câu hỏi).",
       "acceptConsequence": "Hậu quả nêu trong hộp thoại nghiệm thu: việc hoàn thành và rời danh sách mở.",
       "acceptButton": "Nút xác nhận trong hộp thoại nghiệm thu."
-    }
+    },
+    "conflict": "Thông báo cạnh nút thao tác khi việc đã bị người khác đổi trước (409); màn hình tự tải dữ liệu mới."
   },
   "approvals": {
     "title": "Tiêu đề màn hình và tab danh sách đơn chờ người dùng phê duyệt.",
@@ -216,7 +220,8 @@
     "discardConsequence": "Hậu quả nêu trong hộp thoại xoá: dữ liệu mất khỏi thiết bị, không khôi phục được.",
     "discardConfirm": "Nút xác nhận xoá và đăng xuất; ghi đúng động từ.",
     "discardCancel": "Nút giữ lại dữ liệu chưa gửi, không đăng xuất.",
-    "cancelled": "Thông báo sau khi người dùng huỷ đăng xuất: dữ liệu chưa gửi vẫn còn."
+    "cancelled": "Thông báo sau khi người dùng huỷ đăng xuất: dữ liệu chưa gửi vẫn còn.",
+    "failed": "Thông báo khi máy chủ chưa huỷ được phiên (mất mạng, lỗi máy chủ); {reason} là câu lý do ngắn, không dấu chấm cuối."
   },
   "requests": {
     "required": "Nhãn ô bắt buộc của biểu mẫu đơn: {label} là tên ô, thêm '(bắt buộc)' để người dùng đọc màn hình biết trước khi nhập.",

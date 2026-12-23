@@ -7,6 +7,7 @@ import {
   MAX_RETRY_AFTER_MS,
   memoryStore,
   newItem,
+  nextClockKind,
   nextDelayMs,
   parseRetryAfter,
   prune,
@@ -36,7 +37,7 @@ describe("hàng chờ ngoại tuyến (T-021)", () => {
       pending: 1,
       needsReview: 0,
       rejected: 0,
-      lastConfirmedAt: null,
+      lastSentAt: null,
     });
     const r1 = await flush(
       s,
@@ -120,6 +121,71 @@ describe("hàng chờ ngoại tuyến (T-021)", () => {
       (await s.all()).map((i) => i.id),
       ["old-pending"],
     );
+  });
+
+  test("giao-dien-8: bản bị từ chối ở lại tới khi người dùng gỡ, dù đã quá 7 ngày; bản chờ xác minh cũ được dọn", async () => {
+    const s = memoryStore();
+    await s.put({ ...item("rej"), state: "rejected", lastError: "Hồ sơ không còn hiệu lực" });
+    await s.put({ ...item("rev"), state: "needs_review" });
+    assert.equal(await prune(s, T0 + 30 * 86_400_000), 1);
+    assert.deepEqual(
+      (await s.all()).map((i) => i.id),
+      ["rej"],
+    );
+  });
+
+  test("giao-dien-2: lần gửi gần nhất là lúc máy chủ nhận, không phải lúc bấm; bản bị từ chối không tính", async () => {
+    const s = memoryStore();
+    await s.put(item("a"));
+    await s.put(item("b", T0 + 1000));
+    const sentAt = T0 + 4 * 3_600_000;
+    await flush(
+      s,
+      async () => [
+        { id: "a", ok: true, status: "needs_review", reviewReason: "CLOCK_SKEW" },
+        { id: "b", ok: false, httpStatus: 403, code: "X", message: "không" },
+      ],
+      sentAt,
+    );
+    assert.equal(summarize(await s.all()).lastSentAt, new Date(sentAt).toISOString());
+  });
+
+  describe("giao-dien-6: nút Vào/Ra ca kế tiếp gộp hàng chờ", () => {
+    const H = 3_600_000;
+    const at = (t: number) => new Date(t).toISOString();
+    const asOf = at(T0);
+    const ev = (kind: string, t: number, over: Partial<QueueItem> = {}): QueueItem => ({
+      ...newItem(U, "attendance", { kind, device_time: at(t) }, `${kind}${t}`, t),
+      ...over,
+    });
+
+    test("rỗng → Vào ca; chỉ máy chủ → theo máy chủ; giờ nghỉ không tính", () => {
+      assert.equal(nextClockKind([], [], asOf), "in");
+      assert.equal(nextClockKind([{ kind: "in", at: at(T0 - H) }], [], asOf), "out");
+      const withBreak = [
+        { kind: "in", at: at(T0 - 2 * H) },
+        { kind: "break_start", at: at(T0 - H) },
+      ];
+      assert.equal(nextClockKind(withBreak, [], asOf), "out");
+    });
+
+    test("bản đang chờ mới hơn máy chủ → đảo nút; cũ hơn → theo máy chủ", () => {
+      const inQueue = ev("in", T0 + H);
+      assert.equal(nextClockKind([], [inQueue], asOf), "out");
+      assert.equal(nextClockKind([], [ev("out", T0 + 2 * H), inQueue], asOf), "in"); // thứ tự kho không quan trọng
+      assert.equal(nextClockKind([{ kind: "out", at: at(T0) }], [ev("in", T0 - H)], asOf), "in");
+    });
+
+    test("vừa gửi xong, trang chưa làm mới → vẫn tính; máy chủ đã biết hoặc bị từ chối → không tính", () => {
+      const sent = (t: number) => ({ state: "confirmed" as const, sentAt: at(t) });
+      assert.equal(nextClockKind([], [ev("in", T0 - H, sent(T0 + 1))], asOf), "out");
+      assert.equal(nextClockKind([], [ev("in", T0 - H, sent(T0 - 1))], asOf), "in"); // máy chủ đã huỷ sự kiện
+      assert.equal(nextClockKind([], [ev("in", T0 + H, { state: "rejected" })], asOf), "in");
+    });
+
+    test("bản chờ quá 20 giờ (cùng cửa sổ với máy chủ) không giữ nút ở Ra ca", () => {
+      assert.equal(nextClockKind([], [ev("in", T0 - 21 * H)], asOf), "in");
+    });
   });
 
   describe("jitter + Retry-After (ARC-RES-002)", () => {

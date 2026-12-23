@@ -33,7 +33,7 @@ const loadSchema = (name: SchemaName): Promise<(typeof RequestSchemas)[SchemaNam
 export function leaveMap(f: FormData): FieldMap {
   return (p) => {
     if (p === "leave_type_id") return "type";
-    if (p === "start_at") return "date";
+    if (p === "start_at") return textOrNull(f.get("date")) !== null ? "from" : "date";
     if (p === "end_at") return textOrNull(f.get("date")) !== null ? "to" : "date";
     if (p === "minutes" || p === "reason") return p;
     return null;

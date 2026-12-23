@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { t } from "@/lib/i18n/client-app";
 import { SELF_DELETE_CONFIRM } from "@/lib/privacy/self-delete.pure";
 import { api } from "./api";
@@ -15,7 +14,7 @@ import {
   useFocusFirstInvalid,
   type FieldErrors,
 } from "./form-parts";
-import { deleteUserDatabase } from "./offline/idb-store";
+import { leaveDevice } from "./offline/idb-store";
 import { useSession } from "./session-context";
 
 /** Lỗi kiểm phía client trước khi hỏi xác nhận: thiếu mật khẩu, gõ sai chuỗi xác nhận. Thuần để test không cần DOM. */
@@ -32,7 +31,6 @@ export function deleteAccountErrors(f: { password: string | null; confirm: strin
  */
 export function DeleteAccountForm() {
   const { csrf, userId } = useSession();
-  const router = useRouter();
   const base = useId();
   const focusFirstInvalid = useFocusFirstInvalid();
   const { ask, dialog } = useConfirm();
@@ -72,14 +70,9 @@ export function DeleteAccountForm() {
       csrf,
       body: { password, totp, confirm: confirm?.trim() },
     });
+    if (r.ok) return leaveDevice(userId);
     sending.current = false;
     setBusy(false);
-    if (r.ok) {
-      await deleteUserDatabase(userId);
-      navigator.serviceWorker?.controller?.postMessage({ type: "logout" });
-      router.replace("/app/login");
-      return;
-    }
     if (r.fields !== undefined && r.fields.length > 0) {
       setErrors(toFieldErrors(r.fields).fields);
       focusFirstInvalid(form);

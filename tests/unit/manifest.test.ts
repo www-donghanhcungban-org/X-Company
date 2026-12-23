@@ -78,6 +78,10 @@ describe("PWA: manifest + service worker (T-020, S-PWA-04)", () => {
     assert.ok(existsSync("public/offline.html"));
     const html = readFileSync("public/offline.html", "utf8");
     assert.match(html, /<html lang="vi">/);
+    // giao-dien-7: hàng chờ chỉ có chấm công — không hứa lưu cập nhật công việc.
+    const text = html.replace(/\s+/g, " ");
+    assert.match(text, /Lần chấm công đã bấm vẫn được lưu trên thiết bị/);
+    assert.match(text, /Cập nhật công việc, gửi đơn và phê duyệt cần kết nối/);
     assert.ok(!/(src|href)="https?:\/\//.test(html));
     // AUD-A11Y-011: kiểu ở tệp riêng (CSP cấm <style> inline) và SW precache tệp đó cùng trang.
     assert.ok(!/<style/i.test(html));

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n/client-site";
 import { API_FETCH_TIMEOUT_MS } from "@/lib/nen/timeouts";
+import { focusOnMount } from "./focus";
 import {
   FieldError,
   fieldA11y,
@@ -105,7 +106,7 @@ export function ContactFormView({
   const id = (n: string) => `${base}-${n}`;
   if (state.kind === "done") {
     return (
-      <p role="status">
+      <p role="status" ref={focusOnMount}>
         {t("contact.thanksPrefix")}
         <strong>{state.code}</strong>
         {t("contact.thanksSuffix")}

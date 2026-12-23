@@ -5,6 +5,7 @@ import { getPool } from "@/lib/db";
 import { todayView } from "@/lib/today";
 import { EVENT_STATUS, KIND_LABEL, TASK_STATUS } from "@/app/components/labels";
 import { ClockButtons } from "@/app/components/clock-buttons";
+import { SyncStatus } from "@/app/components/sync-status";
 import { formatDate, formatNumber, formatTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
 
@@ -13,7 +14,6 @@ export const metadata: Metadata = { title: t("today.title") };
 export default async function TodayPage() {
   const { actor } = await requireSession();
   const v = await todayView(getPool(), actor);
-  const last = v.events.filter((e) => e.kind === "in" || e.kind === "out").at(-1);
   return (
     <>
       <h1>{t("today.title")}</h1>
@@ -31,7 +31,7 @@ export default async function TodayPage() {
             ))}
           </ul>
         )}
-        <ClockButtons nextKind={last?.kind === "in" ? "out" : "in"} />
+        <ClockButtons events={v.events} asOf={v.asOf} />
         {v.events.length > 0 && (
           <ul className="list" aria-label={t("today.recentEvents")}>
             {v.events.map((e) => (
@@ -46,6 +46,7 @@ export default async function TodayPage() {
           </ul>
         )}
       </section>
+      <SyncStatus />
       <section className="card" aria-labelledby="viec">
         <h2 id="viec">{t("today.tasksHeading")}</h2>
         {v.tasks.length === 0 ? (

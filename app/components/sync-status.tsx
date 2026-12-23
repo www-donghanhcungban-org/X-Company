@@ -1,50 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { t } from "@/lib/i18n/client-app";
-import { flush, summarize, type QueueSummary } from "@/lib/offline/queue";
-import { reportClientError } from "./client-log";
-import { syncErrorMessage } from "./messages";
-import { openQueue, removeForeignDatabases } from "./offline/idb-store";
-import { sendBatch } from "./offline/sync-client";
-import { useSession } from "./session-context";
+import { formatDateTime } from "@/lib/i18n/format";
+import { summarize, type QueueItem } from "@/lib/offline/queue";
+import { focusAfterRemoval } from "./focus";
+import { EVENT_STATUS, KIND_LABEL } from "./labels";
+import { useSync } from "./offline/sync-provider";
 
-/** Trạng thái đồng bộ + nút Đồng bộ; tự đồng bộ khi mở app, có mạng lại, trở lại foreground (SPEC-pwa). */
+/** Trạng thái đồng bộ + nút Đồng bộ (SPEC-pwa); việc tự đồng bộ nằm ở SyncProvider. */
 export function SyncStatus() {
-  const { csrf, userId } = useSession();
-  const [s, setS] = useState<QueueSummary | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  const sync = useCallback(
-    async (force: boolean) => {
-      try {
-        const store = await openQueue(userId);
-        await flush(store, sendBatch(csrf), Date.now(), force);
-        setS(summarize(await store.all()));
-        setErr(null);
-      } catch (e) {
-        reportClientError("đồng bộ/đọc hàng chờ thất bại", e);
-        setErr(syncErrorMessage(e));
-      }
-    },
-    [csrf, userId],
+  const { items, err, run, sync } = useSync();
+  return (
+    <SyncStatusView
+      items={items}
+      err={err}
+      onSync={() => void sync(true)}
+      onDismiss={(id) => void run((store) => store.remove(id))}
+    />
   );
+}
 
-  useEffect(() => {
-    void removeForeignDatabases(userId);
-    // Đồng bộ lần đầu sau khi gắn (không setState đồng bộ trong effect).
-    const first = window.setTimeout(() => void sync(false), 0);
-    const online = () => void sync(true);
-    const visible = () => document.visibilityState === "visible" && void sync(false);
-    window.addEventListener("online", online);
-    document.addEventListener("visibilitychange", visible);
-    return () => {
-      window.clearTimeout(first);
-      window.removeEventListener("online", online);
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [sync, userId]);
-
+/** Phần hiển thị thuần: số bản, lần gửi gần nhất, và từng bản bị từ chối/chờ xác minh kèm lý do (AC-PWA-03). */
+export function SyncStatusView({
+  items,
+  err,
+  onSync,
+  onDismiss,
+}: {
+  items: QueueItem[] | null;
+  err: string | null;
+  onSync: () => void;
+  onDismiss: (id: string) => void;
+}) {
+  const s = items && summarize(items);
+  const flagged = (items ?? []).filter((i) => i.state === "rejected" || i.state === "needs_review");
   return (
     <section className="card" aria-labelledby="dong-bo">
       <h2 id="dong-bo">{t("sync.heading")}</h2>
@@ -53,17 +43,43 @@ export function SyncStatus() {
           <>
             {t("sync.pending")} <strong>{s.pending}</strong> · {t("sync.needsReview")} {s.needsReview} ·{" "}
             {t("sync.rejected")} {s.rejected}
+            {s.lastSentAt && <> · {t("sync.lastSent", { at: formatDateTime(s.lastSentAt) })}</>}
           </>
         ) : (
-          t("sync.checking")
+          !err && t("sync.checking")
         )}
       </p>
+      {flagged.length > 0 && (
+        <>
+          <ul className="list">
+            {flagged.map((i) => (
+              <li key={i.id}>
+                {KIND_LABEL[i.payload.kind as string]} · {formatDateTime(i.createdAt)} ·{" "}
+                <span className={`badge ${EVENT_STATUS[i.state]?.cls}`}>{EVENT_STATUS[i.state]?.label}</span>{" "}
+                {i.lastError ?? i.reviewReason}{" "}
+                <button
+                  className="btn"
+                  onClick={(e) => {
+                    focusAfterRemoval(e.currentTarget);
+                    onDismiss(i.id);
+                  }}
+                >
+                  {t("sync.dismiss")}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p>
+            <Link href="/app/attendance">{t("sync.adjustLink")}</Link>
+          </p>
+        </>
+      )}
       {err && (
         <p role="alert" className="err">
           {err}
         </p>
       )}
-      <button className="btn" onClick={() => void sync(true)}>
+      <button className="btn" onClick={onSync}>
         {t("sync.button")}
       </button>
     </section>

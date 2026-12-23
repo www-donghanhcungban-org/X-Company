@@ -9,6 +9,8 @@ import { myTasks } from "../work/routes.ts";
 
 export interface TodayView {
   date: string;
+  /** Lúc bắt đầu đọc: sự kiện sau mốc này có thể chưa nằm trong `events`. */
+  asOf: string;
   shifts: {
     id: string;
     name: string;
@@ -35,7 +37,15 @@ export async function todayView(
   now: Date = new Date(),
 ): Promise<TodayView> {
   const date = localDate(now);
-  const view: TodayView = { date, shifts: [], events: [], tasks: [], myPending: 0, toApprove: 0 };
+  const view: TodayView = {
+    date,
+    asOf: now.toISOString(),
+    shifts: [],
+    events: [],
+    tasks: [],
+    myPending: 0,
+    toApprove: 0,
+  };
   if (actor.employeeId) {
     const s = await db.query<{
       id: string;

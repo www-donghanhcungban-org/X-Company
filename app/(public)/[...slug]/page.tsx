@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { resolvePath, sectionPages } from "@/app/components/site-data";
+import { cmsMetadata, pageMetadata } from "@/app/server/page-metadata";
 import { pathFor, type PageType } from "@/lib/cms";
 import { sectionTypeOf } from "@/lib/site";
 import { ApplicationForm } from "@/app/components/application-form";
@@ -29,22 +30,13 @@ type Props = { params: Promise<{ slug: string[] }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const section = sectionOf(slug);
-  if (section) return { title: section.title, alternates: { canonical: `/${slug[0]}` } };
-  if (slug.length === 1 && slug[0] === "lien-he") {
-    const r = await resolvePath(slug);
-    return {
-      title: r.kind === "page" ? r.page.title : t("contact.title"),
-      alternates: { canonical: "/lien-he" },
-    };
-  }
+  if (section) return pageMetadata({ title: section.title, path: `/${slug[0]}` });
   const r = await resolvePath(slug);
-  if (r.kind !== "page") return {};
-  return {
-    title: r.page.seoTitle ?? r.page.title,
-    description: r.page.seoDescription ?? r.page.summary ?? undefined,
-    alternates: { canonical: r.page.canonicalUrl ?? pathFor(r.page.type, r.page.slug) },
-    openGraph: { title: r.page.seoTitle ?? r.page.title, description: r.page.seoDescription ?? undefined },
-  };
+  if (r.kind === "page") return cmsMetadata(r.page);
+  // Trang Liên hệ luôn có biểu mẫu, kể cả khi CMS chưa xuất bản nội dung.
+  if (slug.length === 1 && slug[0] === "lien-he")
+    return pageMetadata({ title: t("contact.title"), path: "/lien-he" });
+  return {};
 }
 
 export default async function CmsPage({ params }: Props) {

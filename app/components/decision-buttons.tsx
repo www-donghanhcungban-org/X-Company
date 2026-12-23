@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n/client-app";
 import { api } from "./api";
-import { focusAfterRemoval, useRestoreFocus } from "./focus";
+import { focusAfterRemoval, focusPageHeading, useRestoreFocus } from "./focus";
 import { useConfirm } from "./confirm-dialog";
 import { useSession } from "./session-context";
 
@@ -19,6 +19,14 @@ export function DecisionButtons({ type, id, subject }: { type: string; id: strin
   const box = useRef<HTMLDivElement>(null);
   const pressed = useRef<HTMLButtonElement | null>(null);
   useRestoreFocus(busy, pressed); // thất bại → focus về nút vừa bấm thay vì <body>
+
+  const conflict = useRef(false);
+  useEffect(
+    () => () => {
+      if (conflict.current) focusPageHeading(); // đơn đã được người khác xử lý: mục bị gỡ sau khi làm mới
+    },
+    [],
+  );
 
   async function decide(decision: "approve" | "reject") {
     let note: string | null = null;
@@ -37,6 +45,7 @@ export function DecisionButtons({ type, id, subject }: { type: string; id: strin
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    setError(null);
     const r = await api("POST", `/api/app/approvals/${type}/${id}/${decision}`, { csrf, body: { note } });
     sending.current = false;
     setBusy(false);
@@ -44,7 +53,11 @@ export function DecisionButtons({ type, id, subject }: { type: string; id: strin
       // Mục đã xử lý sắp biến mất khỏi danh sách → đưa focus sang mục kế trước khi làm mới (AUD-A11Y-002).
       focusAfterRemoval(box.current);
       router.refresh();
-    } else setError(r.error ?? t("common.actionFailed"));
+    } else {
+      setError(r.error ?? t("common.actionFailed"));
+      conflict.current = r.status === 409; // trạng thái trên màn đã cũ → tải lại danh sách
+      if (conflict.current) router.refresh();
+    }
   }
 
   return (

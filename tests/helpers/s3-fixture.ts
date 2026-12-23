@@ -63,6 +63,9 @@ export async function startS3(): Promise<S3Fixture> {
   const base = mkdtempSync(path.join(tmpdir(), "xc-s3-"));
   const dataDir = path.join(base, "data");
   mkdirSync(path.join(dataDir, S3_BUCKET), { recursive: true });
+  // rclone ánh xạ khoá thành thư mục: hai PUT đồng thời cùng tạo một thư mục MỚI thỉnh thoảng nhận 500 InternalError (đo 3/1800).
+  // S3 thật không có thư mục nên đây là lỗi của fixture; dựng sẵn 256 tiền tố `<2 hex>/` mà lib/files/storage.ts dùng.
+  for (let i = 0; i < 256; i++) mkdirSync(path.join(dataDir, S3_BUCKET, i.toString(16).padStart(2, "0")));
   const conf = path.join(base, "rclone.conf");
   writeFileSync(conf, "", { mode: 0o600 });
   const accessKeyId = `xc${randomBytes(8).toString("hex")}`;

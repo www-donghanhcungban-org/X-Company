@@ -95,3 +95,53 @@ test("checklist và tài liệu có phiên bản ở trang việc (S-WK-58, S-WK
   await check(page);
   await logout(page);
 });
+
+test("bảng và lịch công việc: chuyển bằng liên kết, đổi trạng thái bằng nút (S-WK-56, S-WK-57)", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const code = `KB-${Date.now()}`;
+  const task = `Kéo cáp ${code}`;
+  const { projectUrl } = await setUp(page, code, task);
+  const view = page.getByRole("navigation", { name: "Kiểu xem" });
+  await view.getByRole("link", { name: "Bảng" }).click();
+  await expect(
+    page.getByRole("list", { name: "Chưa làm (1)" }).getByRole("link", { name: task }),
+  ).toBeVisible();
+  await expect(view.getByRole("link", { name: "Bảng" })).toHaveAttribute("aria-current", "page");
+  await check(page);
+  await view.getByRole("link", { name: "Lịch" }).click();
+  await expect(page.getByText("Có 1 việc chưa có hạn nên không nằm trên lịch.")).toBeVisible();
+  await check(page);
+  await page.goto(projectUrl);
+  await page.getByRole("link", { name: task }).click();
+  const edit = card(page, "Sửa và giao lại");
+  await edit.getByLabel("Hạn", { exact: true }).fill("2027-12-31");
+  await edit.getByLabel("Lý do").fill("Chốt lịch");
+  await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(edit.getByRole("status")).toHaveText("Đã lưu thay đổi.");
+  await page.goto(`${projectUrl}?xem=lich&kieu=thang&ngay=2027-12-01`);
+  const day = page.getByRole("listitem").filter({ hasText: "Thứ Sáu, 31/12/2027" });
+  await expect(day.getByRole("link", { name: task })).toBeVisible();
+  await check(page);
+  await page.setViewportSize({ width: 1280, height: 800 }); // lưới bảy cột
+  await check(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByRole("link", { name: "Sau", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Tháng 1/2028" })).toBeVisible();
+  await logout(page);
+
+  await login(page, "nv4");
+  await page.goto("/app/tasks?xem=bang");
+  const mine = page.getByRole("listitem").filter({ hasText: task });
+  await mine.getByRole("button", { name: "Bắt đầu" }).press("Enter");
+  await expect(
+    page.getByRole("region", { name: /^Đang làm/ }).getByRole("link", { name: task }),
+  ).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Gửi nghiệm thu" })).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Nghiệm thu", exact: true })).toHaveCount(0);
+  await check(page);
+  await page.goto("/app/tasks?xem=lich");
+  await check(page);
+  await logout(page);
+});

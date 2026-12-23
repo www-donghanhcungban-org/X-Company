@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
+import { TaskView, TaskViewNav, viewOf } from "@/app/components/task-views";
 import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import {
   Facts,
@@ -38,9 +39,10 @@ export default async function ProjectPage({
   const query = await searchParams;
   const pool = getPool();
   const project = await orNotFound(projectDetail(pool, actor, id));
+  const view = viewOf(query);
   const [progress, tasks, packages] = await Promise.all([
     projectProgress(pool, id, localDate(new Date())),
-    listProjectTasks(pool, actor, id, { limit: 20, offset: offsetOf(query.offset) }),
+    view === null ? listProjectTasks(pool, actor, id, { limit: 20, offset: offsetOf(query.offset) }) : null,
     listWorkPackages(pool, actor, id),
   ]);
   const manage = project.access.canManage;
@@ -109,40 +111,53 @@ export default async function ProjectPage({
       </section>
       <section className="card" aria-labelledby="viec">
         <h2 id="viec">{t("projects.tasks.heading")}</h2>
-        <DataTable
-          caption={t("projects.tasks.heading")}
-          head={[
-            t("projects.tasks.title"),
-            t("projects.tasks.responsible"),
-            t("projects.due"),
-            t("projects.statusLabel"),
-            t("projects.tasks.reported"),
-          ]}
-          empty={t("projects.tasks.empty")}
-        >
-          {tasks.items.map((task) => (
-            <tr key={task.id}>
-              <td>
-                <Link href={`/app/tasks/${task.id}`}>{task.title}</Link>
-              </td>
-              <td>
-                {task.responsible_name}
-                {task.on_leave && (
-                  <>
-                    <br />
-                    <StatusBadge tone="warn">{t("projects.tasks.onLeave")}</StatusBadge>
-                  </>
-                )}
-              </td>
-              <td>{formatDate(task.due_date)}</td>
-              <td>
-                <TaskStatusBadge status={task.status} />
-              </td>
-              <td>{pct(task.reported_pct)}</td>
-            </tr>
-          ))}
-        </DataTable>
-        <Pager base={`/app/du-an/${id}`} params={query} page={tasks} />
+        <TaskViewNav base={`/app/du-an/${id}`} hash="#viec" current={view} />
+        {tasks === null ? (
+          <TaskView
+            base={`/app/du-an/${id}`}
+            hash="#viec"
+            params={query}
+            actor={actor}
+            set={{ projectId: id }}
+          />
+        ) : (
+          <>
+            <DataTable
+              caption={t("projects.tasks.heading")}
+              head={[
+                t("projects.tasks.title"),
+                t("projects.tasks.responsible"),
+                t("projects.due"),
+                t("projects.statusLabel"),
+                t("projects.tasks.reported"),
+              ]}
+              empty={t("projects.tasks.empty")}
+            >
+              {tasks.items.map((task) => (
+                <tr key={task.id}>
+                  <td>
+                    <Link href={`/app/tasks/${task.id}`}>{task.title}</Link>
+                  </td>
+                  <td>
+                    {task.responsible_name}
+                    {task.on_leave && (
+                      <>
+                        <br />
+                        <StatusBadge tone="warn">{t("projects.tasks.onLeave")}</StatusBadge>
+                      </>
+                    )}
+                  </td>
+                  <td>{formatDate(task.due_date)}</td>
+                  <td>
+                    <TaskStatusBadge status={task.status} />
+                  </td>
+                  <td>{pct(task.reported_pct)}</td>
+                </tr>
+              ))}
+            </DataTable>
+            <Pager base={`/app/du-an/${id}`} params={query} page={tasks} />
+          </>
+        )}
       </section>
       {manage && project.status !== "closed" && (
         <section className="card" aria-labelledby="tao-viec">

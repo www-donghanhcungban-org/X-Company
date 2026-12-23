@@ -326,3 +326,33 @@ fieldset.field {
   background: var(--brand);
   color: var(--brand-fg);
 }
+/* Bảng công việc theo trạng thái: xếp dọc trên điện thoại, nhiều cột khi đủ rộng. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0 1rem;
+  align-items: start;
+}
+/* Lịch: danh sách ngày có việc trên điện thoại, lưới bảy cột khi đủ rộng. */
+.calendar {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+}
+.calendar > li {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.calendar > .calendar-empty {
+  display: none;
+}
+@media (min-width: 48rem) {
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .calendar > .calendar-empty {
+    display: block;
+  }
+}

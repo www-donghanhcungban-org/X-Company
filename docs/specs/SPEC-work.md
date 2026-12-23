@@ -21,7 +21,7 @@ Trạng thái: Approved for implementation (D-006)
 
 ## Màn hình công việc
 - Danh sách việc của tôi (`/app/tasks`, việc theo dự án ở `/app/du-an/:id`) và trang chi tiết (`/app/tasks/:id`): tiêu chí nghiệm thu, bằng chứng, việc đi trước, bình luận, lịch sử, thao tác.
-- **Kiểu xem** (`?xem=`): danh sách (mặc định), bảng theo trạng thái (`bang`), lịch theo hạn (`lich`, `kieu=tuan|thang`, `ngay=YYYY-MM-DD`). Áp cho việc của tôi và việc của một dự án; ba kiểu xem dùng cùng điều kiện quyền và cùng tập việc. Chuyển kiểu, chuyển tuần/tháng bằng liên kết; tham số hỏng → về mặc định.
+- **Kiểu xem** (`?xem=`): danh sách (mặc định), bảng theo trạng thái (`bang`), lịch theo hạn (`lich`, `kieu=tuan|thang`, `ngay=YYYY-MM-DD`). Áp cho việc của tôi và việc của một dự án; ba kiểu xem dùng cùng điều kiện quyền và cùng tập việc. Chuyển kiểu, chuyển tuần/tháng bằng liên kết; tham số hỏng → về mặc định. Lịch tháng hiện đủ các tuần chứa tháng đó nên có thể gồm vài ngày của tháng liền kề.
 - Bảng: mỗi cột tối đa 30 việc, lịch tối đa 200 việc mỗi khoảng; bị cắt thì trang ghi rõ đang hiện bao nhiêu. Lịch nói số việc chưa có hạn (không nằm trên lịch). Đổi trạng thái bằng nút, đúng các thao tác hợp lệ của danh sách/trang chi tiết; không kéo thả.
 
 ## Kế hoạch tuần (F-007, kế hoạch §7)

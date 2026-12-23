@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ApiForm, type ApiFormProps } from "@/app/components/api-form";
+import { ApiForm } from "@/app/components/api-form";
+import { ACTION, TaskActionForms } from "@/app/components/task-action-forms";
 import {
   CHECKLIST_OP,
   FEEDBACK_KIND,
@@ -35,20 +36,9 @@ import {
   type HistoryRow,
   type TaskDetail,
 } from "@/lib/work/task-read";
-import type { TaskAction } from "@/lib/work/tasks";
 
 export const metadata: Metadata = { title: t("tasks.detail.title") };
 
-const ACTION: Record<TaskAction, string> = {
-  start: t("tasks.action.start"),
-  submit: t("tasks.action.submit"),
-  block: t("tasks.action.block"),
-  unblock: t("tasks.action.unblock"),
-  accept: t("tasks.action.accept"),
-  return: t("tasks.action.return"),
-  reopen: t("tasks.action.reopen"),
-  cancel: t("tasks.action.cancel"),
-};
 const HISTORY: Record<string, string> = {
   ...ACTION,
   create: t("tasks.history.create"),
@@ -73,45 +63,6 @@ const CHANGE: Record<string, string> = {
   evidenceRequired: t("tasks.field.evidenceRequired"),
   reportedPct: t("tasks.field.reported"),
 };
-const reasonLabel = t("projects.reason");
-/** Thao tác cần xác nhận: nêu việc, hậu quả; chặn/trả lại/mở lại/huỷ bắt buộc có lý do (W1–W5). */
-const CONFIRM: Partial<Record<TaskAction, NonNullable<ApiFormProps["confirm"]>>> = {
-  block: {
-    title: t("tasks.confirm.blockTitle"),
-    consequence: t("tasks.confirm.blockConsequence"),
-    confirmLabel: t("tasks.confirm.blockButton"),
-    reasonLabel,
-    reasonField: "reason",
-  },
-  accept: {
-    title: t("tasks.confirm.acceptTitle"),
-    consequence: t("tasks.confirm.acceptConsequence"),
-    confirmLabel: t("tasks.confirm.acceptButton"),
-  },
-  return: {
-    title: t("tasks.confirm.returnTitle"),
-    consequence: t("tasks.confirm.returnConsequence"),
-    confirmLabel: t("tasks.confirm.returnButton"),
-    reasonLabel,
-    reasonField: "reason",
-  },
-  reopen: {
-    title: t("tasks.confirm.reopenTitle"),
-    consequence: t("tasks.confirm.reopenConsequence"),
-    confirmLabel: t("tasks.confirm.reopenButton"),
-    reasonLabel,
-    reasonField: "reason",
-  },
-  cancel: {
-    title: t("tasks.confirm.cancelTitle"),
-    consequence: t("tasks.confirm.cancelConsequence"),
-    confirmLabel: t("tasks.confirm.cancelButton"),
-    cancelLabel: t("tasks.confirm.cancelKeep"),
-    reasonLabel,
-    reasonField: "reason",
-  },
-};
-
 /** Giá trị trước/sau trong lịch sử → chữ đọc được. */
 function show(key: string, v: unknown): string {
   if (v === null || v === undefined) return EMPTY;
@@ -258,7 +209,7 @@ async function EditTask({
           />
           <Field
             name="reason"
-            label={reasonLabel}
+            label={t("projects.reason")}
             hint={t("tasks.edit.reasonHint")}
             required
             maxLength={1000}
@@ -352,22 +303,13 @@ export default async function TaskPage({
       {task.actions.length > 0 && (
         <section className="card" aria-labelledby="thao-tac">
           <h2 id="thao-tac">{t("tasks.detail.actions")}</h2>
-          <div className="row">
-            {task.actions.map((a) => {
-              const ask = CONFIRM[a];
-              return (
-                <ApiForm
-                  key={a}
-                  action={`/api/app/tasks/${id}/${a}`}
-                  submit={ACTION[a]}
-                  success={t("tasks.detail.actionDone")}
-                  values={{ version: task.version }}
-                  plain={a !== "start" && a !== "submit" && a !== "accept"}
-                  confirm={ask && { ...ask, object: task.title }}
-                />
-              );
-            })}
-          </div>
+          <TaskActionForms
+            id={id}
+            title={task.title}
+            version={task.version}
+            actions={task.actions}
+            labelledBy="thao-tac"
+          />
         </section>
       )}
       {task.canReport && (

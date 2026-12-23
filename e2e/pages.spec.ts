@@ -29,6 +29,8 @@ const BY_ROLE: [string, string[]][] = [
     [
       "/app/today",
       "/app/tasks",
+      "/app/tasks?xem=bang",
+      "/app/tasks?xem=lich&kieu=tuan",
       "/app/attendance",
       "/app/me",
       "/app/cai-dat",

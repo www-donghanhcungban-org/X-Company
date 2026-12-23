@@ -2,7 +2,7 @@
 ## Đang làm
 - 2026-12-23: audit toàn diện + hoàn thiện hệ thống (63 phát hiện, đã phản biện; quản lý PR).
   - ĐÃ MERGE #130 (khung 3.48.0), #122, #132 (Next 16.5.3, gộp Dependabot #127/#128/#129, CI cho Release PR), #133 (test S3 đỏ ngẫu nhiên trên main).
-  - PR đợt sửa lỗi audit: chấm công nhiều ca, khoá kỳ, bảo mật/DSAR, chuỗi audit và worker, sao lưu hỏng khi máy bận, PWA, hàng rào CI, nền màn hình quản lý (`docs/design/ADMIN-UI.md`). Migration 0036–0039.
+  - PR #134, đợt sửa lỗi audit: chấm công nhiều ca, khoá kỳ, bảo mật/DSAR, chuỗi audit và worker, sao lưu hỏng khi máy bận, PWA, hàng rào CI, nền màn hình quản lý (`docs/design/ADMIN-UI.md`). Migration 0036–0039.
   - Đang xây (mỗi nhóm một PR, migration từ 0040): tổ chức/tài khoản/mật khẩu · ca/sổ phép · kỳ công/QR · dự án/việc/giờ dự án · CMS/hộp tiếp nhận/DSAR/kho lỗi · PWA ngoại tuyến. Tới khi merge, các phần này chỉ có ở `lib/`, chưa có API hay màn hình.
   - #79 (Release PR 0.4.0): chủ dự án quyết; merge = gắn tag phát hành.
 - 2026-11-05 → 11-07: pha harden lát 20–28 ĐÃ MERGE (#88–#100; `docs/autopilot/PLAN-harden-2026-11-05.md`, D-070…D-078). MUST CMP-AUDIT-007/CMP-VN-004/WF-TEAM-003/SEC-TM-006 chờ phần người; AUD-DATA-011 🟠 chờ bản phát hành.

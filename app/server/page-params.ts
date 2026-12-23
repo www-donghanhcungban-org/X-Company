@@ -1,4 +1,5 @@
 // Đọc tham số phân trang của trang server-render. Khác API (parsePage trả 400): tham số hỏng không làm sập trang.
+import { z } from "zod";
 import { PAGE_MAX_OFFSET } from "@/lib/nen/pagination";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -18,6 +19,12 @@ export function pageHref(base: string, params: SearchParams, offset: number, nam
   if (offset > 0) q.set(name, String(offset));
   const s = q.toString();
   return s === "" ? base : `${base}?${s}`;
+}
+
+/** `YYYY-MM-DD` có thật trên lịch, từ năm 2000 (tính lùi ngày không ra năm PostgreSQL không nhận); khác → null. */
+export function dateParam(raw: string | string[] | undefined): string | null {
+  const s = textParam(raw);
+  return z.iso.date().safeParse(s).success && s >= "2000-01-01" ? s : null;
 }
 
 /** Giá trị đầu của một tham số chuỗi, đã bỏ khoảng trắng và cắt độ dài; thiếu → "". */

@@ -114,7 +114,8 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
   await scan(page);
   await submit.click();
   await expect(page.getByText("Chờ nghiệm thu").first()).toBeVisible();
-  await page.goto("/app/gio-du-an");
+  // Ngày không có thật trên URL → lùi về hôm nay, trang không hỏng.
+  await page.goto("/app/gio-du-an?to=2026-02-31");
   const log = card(page, "Khai giờ");
   await log.getByLabel("Công việc").selectOption({ label: `${task} (Dự án ${code})` });
   await log.getByLabel("Số phút").fill("90");
@@ -160,7 +161,9 @@ test("người ngoài dự án: danh sách không có, mở thẳng trang dự �
   await logout(page);
   await login(page, "nv3");
   await page.goto("/app/du-an");
-  await expect(page.getByText("Bạn chưa tham gia dự án nào.")).toBeVisible();
+  // Theo vai trò: lúc React còn truyền trang, bản sao nằm trong khối ẩn làm getByText thấy hai phần tử.
+  const empty = page.getByRole("paragraph").filter({ hasText: "Bạn chưa tham gia dự án nào." });
+  await expect(empty).toBeVisible();
   for (const path of [href, `${href}/thanh-vien`, "/app/tasks/khong-phai-uuid"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();

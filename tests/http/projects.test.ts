@@ -11,7 +11,7 @@ import { diskStorage, setStorage } from "../../lib/files/storage.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { MS_PER_DAY } from "../../lib/nen/units.ts";
 import { loadActor } from "../../lib/authz/load.ts";
-import { listPeople, listProjects } from "../../lib/work/project-read.ts";
+import { listBaselines, listPeople, listProjects } from "../../lib/work/project-read.ts";
 import { taskDetail } from "../../lib/work/task-read.ts";
 import { listReconcilable } from "../../lib/work/timesheet.ts";
 import * as projects from "../../lib/work/project-routes.ts";
@@ -304,6 +304,66 @@ describe("dự án", () => {
     const again = await expect(get(ed, projects.getProgress, `projects/${id}/progress`), 200);
     assert.equal(again.baseline_version, 1);
   });
+
+  test("hạng mục đang có việc không nhận hạng mục con; việc chỉ gắn vào hạng mục lá; baseline cũ hoặc hết là lá không duyệt được", async () => {
+    const id = await newProject("DA-LA");
+    for (const m of [ed, rev]) await addMember(id, m);
+    const pack = (code: string, parent_id: string | null = null) =>
+      post(pm, projects.postWorkPackage, `projects/${id}/work-packages`, { code, name: code, parent_id });
+    const propose = async (weights: Record<string, number>) =>
+      (
+        await expect(
+          post(pm, projects.postBaseline, `projects/${id}/baselines`, { weights, reason: "Dự toán" }),
+          201,
+        )
+      ).id;
+    const decide = (bid: string, d: string, note: string | null = null) =>
+      post(exec, projects.postBaselineDecision, `baselines/${bid}/${d}`, { note });
+    const progress = () => expect(get(ed, projects.getProgress, `projects/${id}/progress`), 200);
+
+    const a = (await expect(pack("A"), 201)).id;
+    const inA = await newTask({ work_package_id: a }, id);
+    await expect(pack("A1", a), 409, "WORK_PACKAGE_HAS_TASKS");
+    const stale = await propose({ [a]: 20 });
+    await expect(act(pm, inA, "cancel", 1, "Chia nhỏ"), 200);
+    const a1 = (await expect(pack("A1", a), 201)).id;
+    // A đã thành cha: không gắn việc (tạo hoặc chuyển), không duyệt trọng số cũ.
+    await assert.rejects(newTask({ work_package_id: a }, id), /NOT_LEAF/);
+    const loose = await newTask({}, id);
+    await expect(patch(pm, loose, { version: 1, work_package_id: a, reason: "Gắn" }), 422, "NOT_LEAF");
+    await expect(decide(stale, "approve"), 409, "BASELINE_NOT_LEAF");
+
+    // Bản 2 và bản 3 cùng chờ; duyệt bản 3 trước thì bản 2 chỉ còn từ chối được.
+    const v2 = await propose({ [a1]: 10 });
+    const v3 = await propose({ [a1]: 20 });
+    const approvable = async () => {
+      const actor = (await loadActor(db.admin, exec.userId))!;
+      return (await listBaselines(db.admin, actor, id)).items.map((r) => [r.version, r.approvable]);
+    };
+    // prettier-ignore
+    assert.deepEqual(await approvable(), [[3, true], [2, true], [1, false]]);
+    await expect(decide(v3, "approve"), 200);
+    await expect(decide(v2, "approve"), 409, "BASELINE_SUPERSEDED");
+    // prettier-ignore
+    assert.deepEqual(await approvable(), [[3, false], [2, false], [1, false]]);
+    await expect(decide(v2, "reject", "Đã có bản mới"), 200);
+    // Việc ngoài hạng mục của baseline được đếm riêng, không lẫn vào phần trăm; việc đã huỷ không tính.
+    assert.equal((await progress()).tasks_outside_baseline, 1);
+    await expect(patch(pm, loose, { version: 1, work_package_id: a1, reason: "Gắn" }), 200);
+    assert.equal((await progress()).tasks_outside_baseline, 0);
+
+    // Thêm con và giao việc vào cha cùng lúc: đúng một bên thắng.
+    const b = (await expect(pack("B"), 201)).id;
+    const body = {
+      project_id: id,
+      work_package_id: b,
+      title: "Việc B",
+      responsible_employee_id: ed.employeeId,
+      requires_acceptance: false,
+    };
+    const both = await Promise.all([pack("B1", b), post(pm, work.postTask, "tasks", body)]);
+    assert.equal(both.filter((r) => r.status === 201).length, 1);
+  });
 });
 
 describe("công việc", () => {
@@ -397,6 +457,66 @@ describe("công việc", () => {
     await expect(act(ed, id, "cancel", 5, "x"), 403);
     await expect(act(pm, id, "cancel", 5), 422);
     await expect(act(pm, id, "cancel", 5, "Dừng hạng mục"), 200);
+  });
+
+  test("việc chờ nghiệm thu mà đổi người thực hiện → về đang làm: người đã làm không tự nghiệm thu được (R5/W2)", async () => {
+    const id = await newTask({ responsible_employee_id: pm.employeeId });
+    await expect(act(pm, id, "start", 1), 200);
+    await expect(act(pm, id, "submit", 2), 200);
+    await expect(act(pm, id, "accept", 3), 409, "SELF_APPROVAL");
+    const swap = {
+      version: 3,
+      responsible_employee_id: ed.employeeId,
+      reviewer_employee_id: pm.employeeId,
+      reason: "Giao lại",
+    };
+    await expect(patch(pm, id, swap), 200);
+    await expect(act(pm, id, "accept", 4), 409, "INVALID_STATE");
+    const { rows } = await db.admin.query(
+      "SELECT from_status, to_status FROM task_history WHERE task_id = $1 AND action = 'update'",
+      [id],
+    );
+    assert.deepEqual(rows, [{ from_status: "awaiting_acceptance", to_status: "in_progress" }]);
+    // Người mới gửi lại thì nghiệm thu được. Chỉ đổi người nghiệm thu thì việc vẫn chờ nghiệm thu.
+    await expect(act(ed, id, "submit", 4), 200);
+    await expect(patch(pm, id, { version: 5, reviewer_employee_id: rev.employeeId, reason: "Bận" }), 200);
+    await expect(act(rev, id, "accept", 6), 200);
+  });
+
+  test("mở lại: người của việc đã rời dự án → 422; dự án đã đóng → 409, kể cả đóng và mở lại cùng lúc", async () => {
+    const id = await newProject("DA-ML");
+    for (const m of [ed, rev]) await addMember(id, m);
+    const task = await newTask({}, id);
+    await expect(act(ed, task, "start", 1), 200);
+    await expect(act(ed, task, "submit", 2), 200);
+    await expect(act(rev, task, "accept", 3), 200);
+    const reopen = () => act(pm, task, "reopen", 4, "Sửa thêm");
+    const setStatus = (version: number, status: string) =>
+      post(pm, projects.postProjectUpdate, `projects/${id}/update`, {
+        version,
+        name: "Dự án mở lại",
+        manager_employee_id: pm.employeeId,
+        start_date: null,
+        due_date: null,
+        status,
+        reason: "Kết thúc",
+      });
+    await expect(post(pm, projects.postMemberRemove, `projects/${id}/members/${ed.employeeId}/remove`), 200);
+    await expect(reopen(), 422, "NOT_MEMBER");
+    await addMember(id, ed);
+    await expect(setStatus(1, "closed"), 200);
+    await expect(reopen(), 409, "INVALID_STATE");
+    await expect(setStatus(2, "active"), 200);
+    const both = await Promise.all([setStatus(3, "closed"), reopen()]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+    assert.equal(
+      await count(
+        `SELECT count(*) AS n FROM task t JOIN project p ON p.id = t.project_id
+         WHERE t.id = $1 AND p.status = 'closed' AND t.status <> 'done'`,
+        [task],
+      ),
+      0,
+    );
   });
 
   test("api1-bola api5-bfla: POST /api/app/tasks/[id]/dependencies: vòng lặp bị chặn, kể cả hai yêu cầu ngược chiều cùng lúc", async () => {

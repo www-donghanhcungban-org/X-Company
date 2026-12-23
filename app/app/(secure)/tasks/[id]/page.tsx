@@ -177,6 +177,7 @@ async function EditTask({
           <Field
             name="responsible_employee_id"
             label={t("tasks.field.responsible")}
+            hint={task.status === "awaiting_acceptance" ? t("tasks.edit.reassignHint") : undefined}
             required
             options={withCurrent(task.responsible)}
             defaultValue={task.responsible.id}

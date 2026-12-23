@@ -173,6 +173,13 @@ export async function createWorkPackage(
     ]);
     if ((p.rowCount ?? 0) === 0)
       throw new AppError("INVALID_REFERENCE", 422, tr("err.work.hangMucChaKhongThuocDu"));
+    // Tiến độ chỉ tính trên hạng mục lá: việc nằm lại ở hạng mục cha sẽ biến khỏi ba con số.
+    const busy = await tx.query(
+      "SELECT 1 FROM task WHERE work_package_id = $1 AND status <> 'cancelled' LIMIT 1",
+      [w.parentId],
+    );
+    if ((busy.rowCount ?? 0) > 0)
+      throw new AppError("WORK_PACKAGE_HAS_TASKS", 409, tr("err.work.hangMucChaDangCoViec"));
   }
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO work_package (company_id, project_id, parent_id, code, name) VALUES ($1, $2, $3, $4, $5)
@@ -184,13 +191,40 @@ export async function createWorkPackage(
   return rows[0].id;
 }
 
+/** Hạng mục LÁ của dự án. Khoá dự án FOR SHARE trước khi đọc: thêm hạng mục con đồng thời (`addWorkPackage` khoá FOR UPDATE) phải chờ. */
 async function requireWorkPackage(tx: Queryable, projectId: string, workPackageId: string) {
-  const w = await tx.query("SELECT 1 FROM work_package WHERE id = $1 AND project_id = $2", [
-    workPackageId,
-    projectId,
+  await tx.query("SELECT 1 FROM project WHERE id = $1 FOR SHARE", [projectId]);
+  const { rows } = await tx.query<{ leaf: boolean }>(
+    `SELECT NOT EXISTS (SELECT 1 FROM work_package c WHERE c.parent_id = w.id) AS leaf
+     FROM work_package w WHERE w.id = $1 AND w.project_id = $2`,
+    [workPackageId, projectId],
+  );
+  if (!rows[0]) throw new AppError("INVALID_REFERENCE", 422, tr("err.work.hangMucKhongThuocDuAn"));
+  if (!rows[0].leaf) throw new AppError("NOT_LEAF", 422, tr("err.work.viecChiGanHangMucLa"));
+}
+
+/**
+ * Mở lại việc = có việc mở trở lại: giữ luật "dự án đã đóng không còn việc mở" (`updateProject`) và "người của việc mở là thành viên"
+ * (`removeMember`). Chỉ kiểm tư cách thành viên, không kiểm còn làm việc: người đã nghỉ mà còn trong dự án thì mở lại rồi giao người khác.
+ */
+async function requireReopenable(tx: Queryable, t: TaskRow) {
+  const pr = await tx.query<{ status: string }>("SELECT status FROM project WHERE id = $1 FOR SHARE", [
+    t.project_id,
   ]);
-  if ((w.rowCount ?? 0) === 0)
-    throw new AppError("INVALID_REFERENCE", 422, tr("err.work.hangMucKhongThuocDuAn"));
+  if (pr.rows[0]?.status === "closed")
+    throw new AppError("INVALID_STATE", 409, tr("err.work.duAnDaDongKhongMoLai"));
+  const collaborators = await tx.query<{ employee_id: string }>(
+    "SELECT employee_id FROM task_collaborator WHERE task_id = $1",
+    [t.id],
+  );
+  const people = new Set([t.responsible_employee_id, ...collaborators.rows.map((r) => r.employee_id)]);
+  if (t.reviewer_employee_id) people.add(t.reviewer_employee_id);
+  const members = await tx.query(
+    "SELECT 1 FROM project_member WHERE project_id = $1 AND employee_id = ANY($2::uuid[]) FOR SHARE",
+    [t.project_id, [...people]],
+  );
+  if ((members.rowCount ?? 0) < people.size)
+    throw new AppError("NOT_MEMBER", 422, tr("err.work.nguoiCuaViecDaRoiDuAn"));
 }
 
 /** Người được giao: thành viên dự án, còn làm việc. FOR SHARE: gỡ thành viên đồng thời (`removeMember`) phải chờ. */
@@ -437,6 +471,7 @@ export async function transitionTask(
   const trimmed = opts.reason?.trim();
   const reason = trimmed === undefined || trimmed === "" ? null : trimmed;
   if (rule.needsReason && !reason) throw new AppError("VALIDATION", 422, tr("err.work.canLyDo"));
+  if (action === "reopen") await requireReopenable(tx, t);
   let to = rule.to;
   if (action === "submit") {
     if (t.evidence_required) {
@@ -484,7 +519,8 @@ export interface TaskChanges {
 
 /**
  * Đổi thông tin việc (W3): quản lý dự án đổi hạn/người/phạm vi — cần lý do, lịch sử trước/sau, báo người bị ảnh hưởng.
- * Người thực hiện chỉ được báo `reportedPct`.
+ * Người thực hiện chỉ được báo `reportedPct`. Đổi người thực hiện khi đang chờ nghiệm thu → về `in_progress` cho người mới gửi lại:
+ * người chờ nghiệm thu luôn là người đã gửi, nên quản lý không gán người khác thế chỗ rồi tự nghiệm thu việc mình làm (R5/W2).
  */
 export async function updateTask(
   tx: Queryable,
@@ -536,6 +572,10 @@ export async function updateTask(
     estimate: changes.estimateMinutes === undefined ? t.estimate_minutes : changes.estimateMinutes,
     evidence: changes.evidenceRequired ?? t.evidence_required,
   };
+  const status: TaskStatus =
+    t.status === "awaiting_acceptance" && next.responsible !== t.responsible_employee_id
+      ? "in_progress"
+      : t.status;
   const collaborators = (
     await tx.query<{ employee_id: string }>(
       "SELECT employee_id FROM task_collaborator WHERE task_id = $1 ORDER BY employee_id",
@@ -586,7 +626,7 @@ export async function updateTask(
     u = await tx.query<{ version: number }>(
       `UPDATE task SET title = $3, due_date = $4, responsible_employee_id = $5, reviewer_employee_id = $6, priority = $7,
          acceptance_criteria = $8, reported_pct = COALESCE($9, reported_pct), description = $10, work_package_id = $11,
-         estimate_minutes = $12, evidence_required = $13, version = version + 1, updated_at = now()
+         estimate_minutes = $12, evidence_required = $13, status = $14, version = version + 1, updated_at = now()
        WHERE id = $1 AND version = $2 RETURNING version`,
       [
         taskId,
@@ -602,6 +642,7 @@ export async function updateTask(
         next.workPackage,
         next.estimate,
         next.evidence,
+        status,
       ],
     );
   } catch (err) {
@@ -620,7 +661,7 @@ export async function updateTask(
       [taskId, nextCollaborators],
     );
   }
-  await history(tx, actor, taskId, "update", t.status, t.status, { before, after }, reason ?? null);
+  await history(tx, actor, taskId, "update", t.status, status, { before, after }, reason ?? null);
   await notify(
     tx,
     actor,

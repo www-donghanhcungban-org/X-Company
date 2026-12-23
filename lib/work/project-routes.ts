@@ -114,6 +114,7 @@ export const getProgress = withActor(async (ctx) => {
     planned_pct: p.plannedPct,
     reported_pct: p.reportedPct,
     accepted_pct: p.acceptedPct,
+    tasks_outside_baseline: p.tasksOutside,
     leaves: p.leaves.map((l) => ({
       work_package_id: l.workPackageId,
       weight: l.weight,

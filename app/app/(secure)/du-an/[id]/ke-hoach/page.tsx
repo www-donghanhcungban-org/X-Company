@@ -87,9 +87,11 @@ export default async function PlanPage({
               <Field
                 name="parent_id"
                 label={t("projects.packages.parent")}
+                hint={t("projects.packages.parentHint")}
                 options={[
                   noneOption(t("projects.packages.root")),
-                  ...packages.map((w) => ({ value: w.id, label: w.name })),
+                  // Hạng mục đang có việc không nhận hạng mục con (`createWorkPackage`).
+                  ...packages.filter((w) => w.tasks === 0).map((w) => ({ value: w.id, label: w.name })),
                 ]}
               />
             </ApiForm>
@@ -207,20 +209,25 @@ export default async function PlanPage({
                     </li>
                   ))}
                 </ul>
+                {b.status === "proposed" && !b.approvable && (
+                  <p className="muted">{t("projects.baseline.outdated")}</p>
+                )}
                 {b.status === "proposed" && canApprove && b.proposed_by_user_id !== actor.userId && (
                   <div className="row row-actions">
-                    <ApiForm
-                      action={`/api/app/baselines/${b.id}/approve`}
-                      submit={t("projects.baseline.approve")}
-                      success={t("projects.baseline.approvedDone")}
-                      values={{ note: null }}
-                      confirm={{
-                        title: t("projects.baseline.approveTitle"),
-                        object: t("projects.baseline.version", { version: b.version }),
-                        consequence: t("projects.baseline.approveConsequence"),
-                        confirmLabel: t("projects.baseline.approve"),
-                      }}
-                    />
+                    {b.approvable && (
+                      <ApiForm
+                        action={`/api/app/baselines/${b.id}/approve`}
+                        submit={t("projects.baseline.approve")}
+                        success={t("projects.baseline.approvedDone")}
+                        values={{ note: null }}
+                        confirm={{
+                          title: t("projects.baseline.approveTitle"),
+                          object: t("projects.baseline.version", { version: b.version }),
+                          consequence: t("projects.baseline.approveConsequence"),
+                          confirmLabel: t("projects.baseline.approve"),
+                        }}
+                      />
+                    )}
                     <ApiForm
                       action={`/api/app/baselines/${b.id}/reject`}
                       submit={t("projects.baseline.reject")}

@@ -78,6 +78,11 @@ export default async function ProjectPage({
             [t("projects.progress.accepted"), pct(progress.acceptedPct)],
           ]}
         />
+        {progress.tasksOutside > 0 && (
+          <p className="warn">
+            {t("projects.progress.outside", { count: formatNumber(progress.tasksOutside) })}
+          </p>
+        )}
         {progress.leaves.length > 0 && (
           <DataTable
             caption={t("projects.progress.byPackage")}

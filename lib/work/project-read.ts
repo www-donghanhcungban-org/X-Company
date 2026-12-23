@@ -219,6 +219,8 @@ export interface BaselineRow {
   proposed_by: string | null;
   approved_by: string | null;
   created_at: Date;
+  /** Còn duyệt được: đang chờ, chưa có bản mới hơn được duyệt, mọi hạng mục có trọng số còn là lá — cùng luật với `decideBaseline`. */
+  approvable: boolean;
 }
 
 export async function listBaselines(
@@ -230,7 +232,10 @@ export async function listBaselines(
   await requireProjectRead(db, actor, projectId);
   const { rows } = await db.query<BaselineRow>(
     `SELECT b.id, b.version, b.status, b.weights, b.reason, b.decision_note, b.proposed_by_user_id, u.display_name AS proposed_by,
-            a.display_name AS approved_by, b.created_at
+            a.display_name AS approved_by, b.created_at,
+            (b.status = 'proposed'
+             AND NOT EXISTS (SELECT 1 FROM plan_baseline n WHERE n.project_id = b.project_id AND n.status = 'approved' AND n.version > b.version)
+             AND NOT EXISTS (SELECT 1 FROM work_package c WHERE c.project_id = b.project_id AND b.weights ? c.parent_id::text)) AS approvable
      FROM plan_baseline b LEFT JOIN app_user u ON u.id = b.proposed_by_user_id LEFT JOIN app_user a ON a.id = b.approved_by_user_id
      WHERE b.project_id = $1 ORDER BY b.version DESC LIMIT $2 OFFSET $3`,
     [projectId, fetchLimit(page), page.offset],

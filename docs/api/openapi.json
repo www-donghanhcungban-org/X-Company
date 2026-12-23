@@ -332,7 +332,7 @@
         "operationId": "decideBaseline",
         "tags": ["Dự án"],
         "summary": "Duyệt hoặc từ chối baseline trọng số",
-        "description": "Quyền: `project.approve_baseline` (lãnh đạo), khác người đề xuất (`SELF_APPROVAL` → 409). Từ chối cần lý do.",
+        "description": "Duyệt bản cũ hơn bản đã duyệt → 409 `BASELINE_SUPERSEDED`; có hạng mục không còn là lá → 409 `BASELINE_NOT_LEAF`.\n\nQuyền: `project.approve_baseline` (lãnh đạo), khác người đề xuất (`SELF_APPROVAL` → 409). Từ chối cần lý do.",
         "x-permission": "`project.approve_baseline` (lãnh đạo), khác người đề xuất (`SELF_APPROVAL` → 409). Từ chối cần lý do.",
         "parameters": [
           {
@@ -1339,7 +1339,7 @@
         "operationId": "createWorkPackage",
         "tags": ["Dự án"],
         "summary": "Thêm hạng mục",
-        "description": "Quyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "description": "Hạng mục cha đang có việc chưa huỷ → 409 `WORK_PACKAGE_HAS_TASKS`.\n\nQuyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
         "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
         "parameters": [
           {
@@ -1729,7 +1729,7 @@
         "operationId": "updateTask",
         "tags": ["Công việc"],
         "summary": "Sửa việc, giao lại, đổi hạn, báo phần trăm",
-        "description": "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Chỉ khoá có trong thân được đổi; `null` = xoá giá trị.\n\nQuyền: Quản lý dự án (đổi hạn/người/phạm vi cần lý do); người thực hiện chỉ gửi `reported_pct`.",
+        "description": "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Chỉ khoá có trong thân được đổi; `null` = xoá giá trị. Đổi người thực hiện khi đang chờ nghiệm thu → việc về `in_progress`.\n\nQuyền: Quản lý dự án (đổi hạn/người/phạm vi cần lý do); người thực hiện chỉ gửi `reported_pct`.",
         "x-permission": "Quản lý dự án (đổi hạn/người/phạm vi cần lý do); người thực hiện chỉ gửi `reported_pct`.",
         "parameters": [
           {
@@ -1778,7 +1778,7 @@
         "operationId": "transitionTask",
         "tags": ["Công việc"],
         "summary": "Chuyển trạng thái công việc",
-        "description": "Khoá lạc quan: `version` phải bằng phiên bản hiện tại, lệch → 409 `VERSION_CONFLICT`.\n\nQuyền: Theo SPEC-work (người phụ trách / người nghiệm thu / quản lý dự án).",
+        "description": "Khoá lạc quan: `version` phải bằng phiên bản hiện tại, lệch → 409 `VERSION_CONFLICT`. Mở lại khi dự án đã đóng → 409; khi người của việc đã rời dự án → 422 `NOT_MEMBER`.\n\nQuyền: Theo SPEC-work (người phụ trách / người nghiệm thu / quản lý dự án).",
         "x-permission": "Theo SPEC-work (người phụ trách / người nghiệm thu / quản lý dự án).",
         "parameters": [
           {
@@ -2409,6 +2409,7 @@
           "planned_pct": { "type": ["number", "null"] },
           "reported_pct": { "type": ["number", "null"] },
           "accepted_pct": { "type": ["number", "null"] },
+          "tasks_outside_baseline": { "type": "integer", "minimum": 0 },
           "leaves": {
             "type": "array",
             "items": {
@@ -2424,7 +2425,14 @@
             }
           }
         },
-        "required": ["baseline_version", "planned_pct", "reported_pct", "accepted_pct", "leaves"]
+        "required": [
+          "baseline_version",
+          "planned_pct",
+          "reported_pct",
+          "accepted_pct",
+          "tasks_outside_baseline",
+          "leaves"
+        ]
       },
       "TimesheetItem": {
         "type": "object",

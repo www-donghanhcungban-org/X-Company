@@ -168,7 +168,7 @@ async function requirePlanRoom(
     throw new AppError("PLAN_FULL", 422, tr("err.work.keHoachDay", { max: PLAN_ITEMS_MAX }));
 }
 
-/** Thêm hạng mục (gốc hoặc con), trong trần số hạng mục của dự án. */
+/** Thêm hạng mục (gốc hoặc con), trong trần số hạng mục của dự án. `requirePlanRoom` đã khoá dự án nên giao việc vào hạng mục cha phải chờ. */
 export async function addWorkPackage(
   tx: Queryable,
   actor: ActorContext,

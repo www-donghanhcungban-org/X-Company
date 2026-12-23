@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
 import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
-import { offsetOf, pageHref, textParam, type SearchParams } from "@/app/server/page-params";
+import { dateParam, offsetOf, pageHref, textParam, type SearchParams } from "@/app/server/page-params";
 import { requireSession } from "@/app/server/session";
 import { canSomewhere } from "@/lib/authz";
 import { getPool } from "@/lib/db";
@@ -35,7 +35,6 @@ const RECON_DAYS = 14;
 const base = "/app/gio-du-an";
 const shift = (date: string, days: number) =>
   new Date(Date.parse(date) + days * MS_PER_DAY).toISOString().slice(0, 10);
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 export default async function TimesheetPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { actor } = await requireSession();
@@ -54,8 +53,8 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
   // Người chọn trên URL phải nằm trong danh sách đã lọc quyền; `reconcile` vẫn kiểm quyền lại.
   const person = people?.items.find((p) => p.id === asked);
   const employeeId = person?.id ?? actor.employeeId;
-  const askedTo = textParam(params.to);
-  const to = isDate(askedTo) && askedTo <= today ? askedTo : today;
+  const askedTo = dateParam(params.to);
+  const to = askedTo !== null && askedTo <= today ? askedTo : today;
   const from = shift(to, 1 - RECON_DAYS);
   const days = employeeId ? await reconcile(pool, actor, employeeId, from, to) : [];
   const rangeHref = (end: string) =>

@@ -247,6 +247,7 @@ const SCHEMAS: Record<string, Json> = {
     planned_pct: nullable({ type: "number" }),
     reported_pct: nullable({ type: "number" }),
     accepted_pct: nullable({ type: "number" }),
+    tasks_outside_baseline: { type: "integer", minimum: 0 },
     leaves: {
       type: "array",
       items: obj({
@@ -759,6 +760,8 @@ export const REGISTRY: Registry = {
       operationId: "decideBaseline",
       tag: "Dự án",
       summary: "Duyệt hoặc từ chối baseline trọng số",
+      description:
+        "Duyệt bản cũ hơn bản đã duyệt → 409 `BASELINE_SUPERSEDED`; có hạng mục không còn là lá → 409 `BASELINE_NOT_LEAF`.",
       permission:
         "`project.approve_baseline` (lãnh đạo), khác người đề xuất (`SELF_APPROVAL` → 409). Từ chối cần lý do.",
       idempotency: "guard",
@@ -1212,6 +1215,7 @@ export const REGISTRY: Registry = {
       operationId: "createWorkPackage",
       tag: "Dự án",
       summary: "Thêm hạng mục",
+      description: "Hạng mục cha đang có việc chưa huỷ → 409 `WORK_PACKAGE_HAS_TASKS`.",
       permission: "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
       idempotency: "guard",
       params: [idParam("Id dự án.")],
@@ -1366,7 +1370,7 @@ export const REGISTRY: Registry = {
       tag: "Công việc",
       summary: "Sửa việc, giao lại, đổi hạn, báo phần trăm",
       description:
-        "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Chỉ khoá có trong thân được đổi; `null` = xoá giá trị.",
+        "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Chỉ khoá có trong thân được đổi; `null` = xoá giá trị. Đổi người thực hiện khi đang chờ nghiệm thu → việc về `in_progress`.",
       permission: "Quản lý dự án (đổi hạn/người/phạm vi cần lý do); người thực hiện chỉ gửi `reported_pct`.",
       idempotency: "guard",
       params: [idParam("Id công việc.")],
@@ -1381,7 +1385,8 @@ export const REGISTRY: Registry = {
       operationId: "transitionTask",
       tag: "Công việc",
       summary: "Chuyển trạng thái công việc",
-      description: "Khoá lạc quan: `version` phải bằng phiên bản hiện tại, lệch → 409 `VERSION_CONFLICT`.",
+      description:
+        "Khoá lạc quan: `version` phải bằng phiên bản hiện tại, lệch → 409 `VERSION_CONFLICT`. Mở lại khi dự án đã đóng → 409; khi người của việc đã rời dự án → 422 `NOT_MEMBER`.",
       permission: "Theo SPEC-work (người phụ trách / người nghiệm thu / quản lý dự án).",
       idempotency: "guard",
       params: [

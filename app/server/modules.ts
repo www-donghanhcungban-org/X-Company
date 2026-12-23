@@ -5,6 +5,7 @@ import { can, canSomewhere, type Action, type ActorContext } from "@/lib/authz";
 import { canManagePeriods, canReadPeriods } from "@/lib/attendance/period-view";
 import { canShowQr } from "@/lib/attendance/qr-display";
 import { t } from "@/lib/i18n";
+import { teamPlanByRole } from "@/lib/work/week-plan";
 
 export interface AdminModule {
   href: string;
@@ -33,6 +34,12 @@ export const MODULES: readonly AdminModule[] = [
     title: t("projects.title"),
     description: t("manage.module.projects"),
     visible: (a) => canSomewhere(a, "project.read") || canSomewhere(a, "project.create"),
+  },
+  {
+    href: "/app/ke-hoach-tuan/nhom",
+    title: t("weekPlan.teamTitle"),
+    description: t("manage.module.weekPlan"),
+    visible: teamPlanByRole,
   },
   {
     href: "/app/gio-du-an",

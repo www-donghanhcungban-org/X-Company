@@ -279,9 +279,13 @@ async function planProjects(db: Queryable, actor: ActorContext): Promise<PlanPro
   return rows;
 }
 
-const opensTeamPlan = (actor: ActorContext, projects: readonly PlanProject[]): boolean =>
-  projects.some((p) => p.can_manage) ||
+/** Vai trò mở được kế hoạch tuần của nhóm, chưa xét người chỉ quản lý một dự án cụ thể (cần đọc CSDL: `canOpenTeamPlan`). */
+export const teamPlanByRole = (actor: ActorContext): boolean =>
+  canSomewhere(actor, "project.manage") ||
   (canSomewhere(actor, "attendance.read") && canSomewhere(actor, "project.read"));
+
+const opensTeamPlan = (actor: ActorContext, projects: readonly PlanProject[]): boolean =>
+  teamPlanByRole(actor) || projects.some((p) => p.can_manage);
 
 /** Có mở được kế hoạch tuần của nhóm không (để hiện liên kết; `teamWeek` tự kiểm lại). */
 export async function canOpenTeamPlan(db: Queryable, actor: ActorContext): Promise<boolean> {

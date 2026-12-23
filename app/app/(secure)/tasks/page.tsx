@@ -22,6 +22,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     <>
       <h1>{t("tasks.title")}</h1>
       <p className="row">
+        <Link className="btn" href="/app/ke-hoach-tuan">
+          {t("weekPlan.title")}
+        </Link>
         <Link className="btn" href="/app/du-an">
           {t("projects.title")}
         </Link>

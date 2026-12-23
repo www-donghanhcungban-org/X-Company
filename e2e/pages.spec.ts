@@ -30,6 +30,7 @@ const BY_ROLE: [string, string[]][] = [
       "/app/today",
       "/app/tasks",
       "/app/tasks?xem=bang",
+      "/app/ke-hoach-tuan",
       "/app/tasks?xem=lich&kieu=tuan",
       "/app/attendance",
       "/app/me",
@@ -69,7 +70,7 @@ const BY_ROLE: [string, string[]][] = [
       "/app/quan-ly/quyen-du-lieu",
     ],
   ],
-  ["exec", ["/app/dashboard", "/app/du-an", "/app/gio-du-an"]],
+  ["exec", ["/app/dashboard", "/app/du-an", "/app/gio-du-an", "/app/ke-hoach-tuan/nhom"]],
   [
     "admin",
     [

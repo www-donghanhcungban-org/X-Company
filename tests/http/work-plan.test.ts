@@ -250,6 +250,15 @@ describe("kế hoạch tuần (F-007)", () => {
       await assert.rejects(team(s, null), isStatus(404));
       assert.equal(await canOpenTeamPlan(db.app, await actor(s)), false);
     }
+    // Không có grant nào nhưng đang quản lý một dự án: mở được, chỉ thấy người của dự án đó.
+    const body = { code: "RIENG", name: "Dự án riêng", manager_employee_id: outsider.employeeId };
+    const own = (await expect(post(pm, postProject, "projects", body), 201)).id;
+    const o = await team(outsider, null);
+    assert.deepEqual(
+      [o.managed.map((x) => x.id), o.people.items.map((x) => x.id)],
+      [[own], [outsider.employeeId]],
+    );
+    assert.deepEqual([o.backlog.items, o.milestones.items], [[], []]);
     await assert.rejects(team(foreign), isStatus(404), "lọc theo dự án của công ty khác");
     const f = await team(foreign, null);
     assert.deepEqual([f.backlog.items, f.milestones.items, f.managed], [[], [], []]);

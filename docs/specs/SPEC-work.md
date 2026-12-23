@@ -27,7 +27,7 @@ Trạng thái: Approved for implementation (D-006)
 ## Kế hoạch tuần (F-007, kế hoạch §7)
 Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần là các việc có hạn trong tuần, đọc cùng mốc, ca và nghỉ. Giao việc, đổi người/hạn/đầu ra đi qua đúng luồng việc (W2–W4). Tuần từ Thứ Hai đến Chủ nhật, giờ Việt Nam.
 - **Của tôi** (`/app/ke-hoach-tuan`): việc mình thực hiện hoặc phối hợp có hạn trong tuần, việc tồn (đang mở, hạn trước tuần hoặc chưa có hạn), ca và nghỉ đã duyệt của chính mình.
-- **Của nhóm** (`/app/ke-hoach-tuan/nhom`): mở được khi quản lý ít nhất một dự án chưa đóng, hoặc có cả `attendance.read` lẫn `project.read` ngoài phạm vi `self`; người khác → 404. Có:
+- **Của nhóm** (`/app/ke-hoach-tuan/nhom`): mở được khi có quyền `project.manage`, hoặc quản lý ít nhất một dự án chưa đóng, hoặc có cả `attendance.read` lẫn `project.read` ngoài phạm vi `self`; người khác → 404. Có:
   - mốc chưa đạt có hạn tới hết tuần và việc tồn, của các dự án người xem **đọc được** (cùng luật với danh sách dự án); chỉ dự án mình quản lý mới có biểu mẫu giao;
   - từng người: thành viên các dự án mình quản lý và nhân viên trong phạm vi `attendance.read`; việc có hạn trong tuần, tổng ước lượng.
 - **Ca và nghỉ của người khác** xét theo từng ngày: có `attendance.read` trên phòng ban của người đó ở ngày đó → thấy ca và giờ nghỉ; chỉ quản lý dự án của họ → chỉ thấy "có nghỉ đã duyệt" theo ngày (cùng mức với `ASSIGNEE_ON_LEAVE`), không thấy ca (R4). Không bao giờ hiện loại nghỉ hay lý do nghỉ.

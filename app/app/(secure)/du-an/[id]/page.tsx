@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
+import { NewTaskForm } from "@/app/components/new-task-form";
 import { TaskView, TaskViewNav, viewOf } from "@/app/components/task-views";
 import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import {
   Facts,
-  noneOption,
   personOption,
-  PRIORITY_OPTIONS,
   PROJECT_STATUS,
   PROJECT_STATUS_OPTIONS,
   ProjectNav,
@@ -163,60 +162,7 @@ export default async function ProjectPage({
         <section className="card" aria-labelledby="tao-viec">
           <h2 id="tao-viec">{t("projects.newTask.heading")}</h2>
           <p className="muted">{t("projects.newTask.membersOnly")}</p>
-          <ApiForm
-            action="/api/app/tasks"
-            submit={t("projects.newTask.submit")}
-            success={t("projects.newTask.done")}
-            values={{ project_id: id }}
-            labelledBy="tao-viec"
-            reset
-          >
-            <Field name="title" label={t("tasks.field.title")} required maxLength={300} />
-            <Field name="description" label={t("tasks.field.description")} rows={3} maxLength={5000} />
-            <Field
-              name="work_package_id"
-              label={t("projects.workPackage")}
-              options={[
-                noneOption(),
-                ...packages.filter((w) => w.leaf).map((w) => ({ value: w.id, label: w.name })),
-              ]}
-            />
-            <Field
-              name="responsible_employee_id"
-              label={t("tasks.field.responsible")}
-              required
-              options={members.map(personOption)}
-            />
-            <Field
-              name="reviewer_employee_id"
-              label={t("tasks.field.reviewer")}
-              hint={t("tasks.field.reviewerHint")}
-              options={[noneOption(), ...members.map(personOption)]}
-            />
-            <Field name="due_date" label={t("projects.due")} type="date" />
-            <Field
-              name="priority"
-              label={t("tasks.field.priority")}
-              kind="int"
-              options={PRIORITY_OPTIONS}
-              defaultValue="2"
-            />
-            <Field name="estimate_minutes" label={t("tasks.field.estimate")} type="number" min={1} />
-            <Field
-              name="requires_acceptance"
-              label={t("tasks.field.requiresAcceptance")}
-              type="checkbox"
-              defaultChecked
-            />
-            <Field
-              name="acceptance_criteria"
-              label={t("tasks.field.criteria")}
-              hint={t("tasks.field.criteriaHint")}
-              rows={3}
-              maxLength={5000}
-            />
-            <Field name="evidence_required" label={t("tasks.field.evidenceRequired")} type="checkbox" />
-          </ApiForm>
+          <NewTaskForm projectId={id} packages={packages} members={members} labelledBy="tao-viec" />
         </section>
       )}
       {manage && (

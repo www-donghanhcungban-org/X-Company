@@ -65,6 +65,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/thong-bao`                        | `app/app/(secure)/thong-bao/page.tsx`                | động   | Dữ liệu theo người dùng                                    |
 | `/app/today`                           | `app/app/(secure)/today/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
 | `/app/ca-cua-toi` | `app/app/(secure)/ca-cua-toi/page.tsx` | động | Ca của chính người dùng theo tuần |
+| `/app/ke-hoach-tuan` | `app/app/(secure)/ke-hoach-tuan/page.tsx` | động | Kế hoạch tuần của chính người dùng |
+| `/app/ke-hoach-tuan/nhom` | `app/app/(secure)/ke-hoach-tuan/nhom/page.tsx` | động | Kế hoạch tuần của nhóm; 404 khi không quản lý dự án nào |
 | `/app/don-cua-toi` | `app/app/(secure)/don-cua-toi/page.tsx` | động | Đơn và số dư phép của chính người dùng |
 | `/app/quan-ly/ca` | `app/app/(secure)/quan-ly/ca/page.tsx` | động | Lịch ca trong phạm vi `shift.manage` |
 | `/app/quan-ly/ca/bo` | `app/app/(secure)/quan-ly/ca/bo/page.tsx` | động | Bỏ giao ca hàng loạt (`shift.manage`) |

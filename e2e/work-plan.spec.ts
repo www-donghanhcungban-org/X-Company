@@ -145,3 +145,63 @@ test("bảng và lịch công việc: chuyển bằng liên kết, đổi trạn
   await check(page);
   await logout(page);
 });
+
+test("kế hoạch tuần: quản lý đặt hạn việc tồn và giao việc mới, người làm phản hồi quá tải (S-WK-50, S-WK-52, S-WK-53)", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const code = `KH-${Date.now()}`;
+  const task = `Lắp máng ${code}`;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  await setUp(page, code, task);
+  await page.goto("/app/quan-ly");
+  await page.getByRole("link", { name: "Kế hoạch tuần của nhóm" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Kế hoạch tuần của nhóm" })).toBeVisible();
+  await page
+    .getByRole("link", { name: `Dự án ${code}` })
+    .last()
+    .click();
+  await expect(page.getByText(`Đang lọc theo dự án Dự án ${code}.`)).toBeVisible();
+  const backlog = card(page, "Việc tồn");
+  const row = backlog.getByRole("listitem").filter({ hasText: task });
+  await row.getByText("Giao lại hoặc đặt hạn").press("Enter");
+  await row.getByLabel("Hạn", { exact: true }).fill(today);
+  await row.getByLabel("Lý do").fill("Chốt kế hoạch tuần");
+  await check(page);
+  await row.getByRole("button", { name: "Lưu kế hoạch" }).press("Enter");
+  await expect(row).toHaveCount(0);
+  const person = page.getByRole("region", { name: `${WORKER} (NV4)` });
+  await expect(person.getByRole("link", { name: task })).toBeVisible();
+  await expect(person.getByText(/^Ca: Ca ngày/)).toBeVisible();
+  const add = page.getByRole("form", { name: "Giao việc mới" });
+  await add.getByLabel("Tên việc").fill(`Việc nặng ${code}`);
+  await add.getByLabel("Người thực hiện").selectOption({ label: `${WORKER} (NV4)` });
+  await add.getByLabel("Người nghiệm thu").selectOption({ label: "Vũ Giám Đốc (EXEC)" });
+  await add.getByLabel("Ước lượng (phút)").fill("2000");
+  await add.getByLabel("Tiêu chí hoàn thành").fill("Xong");
+  await add.getByRole("button", { name: "Giao việc" }).click();
+  await expect(person.getByText("Quá tải: ước lượng nhiều hơn giờ ca")).toBeVisible();
+  await check(page);
+  await logout(page);
+
+  await login(page, "nv4");
+  await page.goto("/app/tasks");
+  await page.getByRole("link", { name: "Kế hoạch tuần" }).click();
+  const mine = card(page, "Việc đến hạn trong tuần").getByRole("listitem").filter({ hasText: task });
+  await mine.getByText("Phản hồi kế hoạch").press("Enter");
+  await mine.getByLabel("Lý do").fill("Trùng hai công trình");
+  await mine.getByRole("button", { name: "Gửi phản hồi" }).press("Enter");
+  await expect(mine.getByRole("status")).toHaveText("Đã gửi phản hồi cho quản lý dự án.");
+  await expect(mine.getByText("Quá tải, chờ xử lý: Trùng hai công trình")).toBeVisible();
+  await check(page);
+  await page.goto("/app/ke-hoach-tuan/nhom");
+  await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();
+  await logout(page);
+
+  await login(page, "exec");
+  await page.goto("/app/ke-hoach-tuan/nhom");
+  const pending = card(page, "Phản hồi chờ xử lý").getByRole("listitem").filter({ hasText: task });
+  await expect(pending).toContainText("Trùng hai công trình");
+  await check(page);
+  await logout(page);
+});

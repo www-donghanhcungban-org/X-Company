@@ -150,6 +150,24 @@ describe("hàng chờ phía trình duyệt", () => {
     assert.deepEqual([r.state, r.reason], ["pending", "Máy chủ phản hồi quá lâu, vui lòng thử lại"]);
   });
 
+  test("cần xác minh: lý do là câu của máy chủ, lưu cùng bản ghi; máy chủ bản cũ không gửi câu thì còn mã", async () => {
+    const reply = (extra: object) =>
+      (async (_url: unknown, init?: RequestInit) => {
+        const { items } = JSON.parse(init?.body as string) as { items: { id: string }[] };
+        const r = { ok: true, status: "needs_review", reviewReason: "CLOCK_SKEW", ...extra };
+        return Response.json({ results: items.map((i) => ({ id: i.id, ...r })) });
+      }) as typeof fetch;
+    globalThis.fetch = reply({ reviewText: "giờ thiết bị lệch giờ máy chủ" });
+    assert.deepEqual(await submitAttendance(U, "c", input), {
+      state: "needs_review",
+      reason: "giờ thiết bị lệch giờ máy chủ",
+    });
+    const [kept] = await (await openQueue(U)).all();
+    assert.deepEqual([kept?.reviewReason, kept?.reviewText], ["CLOCK_SKEW", "giờ thiết bị lệch giờ máy chủ"]);
+    globalThis.fetch = reply({});
+    assert.equal((await submitAttendance(U, "c", input)).reason, "CLOCK_SKEW");
+  });
+
   test("giao-dien-10: 200 nhưng thân không phải JSON (cổng wifi) → giữ bản ghi, không lộ lỗi của trình duyệt", async () => {
     globalThis.fetch = (async () => new Response("<html>")) as typeof fetch;
     assert.deepEqual(await sendBatch("c")([]), []);

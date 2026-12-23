@@ -4,7 +4,7 @@
 // - KHÔNG cache /api/** (dữ liệu cá nhân) — dữ liệu xem ngoại tuyến nằm ở IndexedDB theo người dùng.
 // - Nâng cấp: chỉ xoá Cache Storage phiên bản cũ; KHÔNG đụng IndexedDB (hàng chờ chưa gửi phải còn).
 // Đổi offline.html/offline.css/offline.js/icon precache thì PHẢI tăng VERSION: chúng phục vụ cache-first từ bộ đệm của phiên bản này.
-const VERSION = "xc-v6"; // v6: trang ngoại tuyến tự hỏi máy chủ khi mạng về mà không có sự kiện `online`
+const VERSION = "xc-v7"; // v7: trang ngoại tuyến mở lại được cả khi URL có #qr=
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline.html";

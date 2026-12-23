@@ -51,7 +51,7 @@ export async function submitAttendance(
   } catch (e) {
     reportClientError("gửi lần chấm công vừa lưu thất bại", e); // bản ghi vẫn nằm trong hàng chờ
   }
-  const { state, reviewReason, lastError } = after ?? item;
+  const { state, reviewReason, reviewText, lastError } = after ?? item;
   if (state === "pending" && saveError !== null) throw saveError;
-  return { state, reason: state === "needs_review" ? reviewReason : lastError };
+  return { state, reason: state === "needs_review" ? (reviewText ?? reviewReason) : lastError };
 }

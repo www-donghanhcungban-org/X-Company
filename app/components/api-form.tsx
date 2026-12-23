@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import {
+  createContext,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -23,19 +25,24 @@ type Input = HTMLInputElement; // đủ cho select/textarea: chỉ dùng name, v
 export interface ApiFormProps {
   /** Đường dẫn API (POST), vd. `/api/app/approvals/leave/<id>/approve`. */
   action: string;
-  /** Nhãn nút gửi (động từ). */
-  submit: string;
+  /** Nhãn nút gửi (động từ). Bỏ trống khi hết thứ để gửi: nút biến mất, câu thành công của lần gửi cuối còn đó. */
+  submit?: string;
   /** Thông điệp khi thành công (role=status). */
   success: string;
   /** Có → hỏi trước khi gửi. `reasonLabel` + `reasonField`: ô lý do bắt buộc, gửi vào trường đó của body. */
   confirm?: Omit<ConfirmRequest, "id"> & { reasonField?: string };
   /** Hằng số gửi kèm (vd. `version`); thắng ô nhập trùng tên. Form có ô nhập gửi bản đi cùng nội dung đang hiện (`Fields`). */
   values?: JsonObject;
+  /**
+   * Phiên bản của bản ghi đang sửa: đổi (form khác trên trang vừa lưu) → dựng lại ô nhập cùng `values` mới, câu thành công còn
+   * nguyên. Đừng đặt `key` theo phiên bản: cả form bị gỡ, mất luôn câu "Đã lưu".
+   */
+  version?: string | number;
   /** Xoá trắng ngay khi thành công, không đợi tải lại xong (form tạo mới). */
   reset?: boolean;
   /**
    * Tên trường của phản hồi chỉ hiện MỘT lần (mật khẩu tạm): nối vào sau `success` và KHÔNG làm mới trang (làm mới có thể gỡ
-   * form cùng giá trị đang hiện). Không có (bản phát lại) → "—".
+   * form cùng giá trị đang hiện; nơi khác làm mới thì `KeepRevealed` giữ). Không có (bản phát lại) → "—".
    */
   reveal?: string;
   /** Nút thường thay vì nút chính (hành động phụ trên dòng). */
@@ -108,6 +115,16 @@ function Fields(p: {
   return p.children;
 }
 
+const Hold = createContext(() => {});
+/**
+ * Bọc form có `reveal` mà trang gỡ đi theo dữ liệu mới: từ lúc gửi, form ở lại cùng giá trị đang hiện tới khi rời trang. Gửi
+ * lỗi cũng không thả: trang có thể đã làm mới, thả là form biến mất cùng câu lỗi.
+ */
+export function KeepRevealed({ children }: { children: ReactNode }) {
+  const [held, setHeld] = useState<ReactNode>(null);
+  return <Hold value={() => setHeld(held ?? children)}>{held ?? children}</Hold>;
+}
+
 /** Đổi `action` (bản ghi khác ở cùng chỗ trên trang) → dựng form mới, không mang nội dung của bản ghi cũ sang. */
 export function ApiForm(p: ApiFormProps) {
   return <Form key={p.action} {...p} />;
@@ -119,6 +136,7 @@ export function ApiForm(p: ApiFormProps) {
  */
 function Form(p: ApiFormProps) {
   const { csrf } = useSession();
+  const hold = useContext(Hold);
   const { ask, dialog } = useConfirm();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -126,7 +144,7 @@ function Form(p: ApiFormProps) {
   const [refreshing, startRefresh] = useTransition();
   const [saves, setSaves] = useState(0);
   const shown = useRef(p.values);
-  const button = useRef<HTMLButtonElement>(null);
+  const target = useRef<HTMLFormElement & HTMLButtonElement>(null); // nút gửi; không còn nút thì chính form
   const sending = useRef(false);
   const locked = busy || refreshing; // đang tải lại vẫn khoá: khoá Idempotency-Key đã bỏ sau 2xx, bấm nữa là thao tác mới
   // Đặt trước khi tải lại: form bị gỡ cùng dữ liệu mới (đơn đã duyệt…) → focus sang dòng chứa/dòng kế/tiêu đề trang.
@@ -135,7 +153,7 @@ function Form(p: ApiFormProps) {
     if (!refreshing) onGone.current = null; // làm mới xong mà form còn → không giật focus ở lần gỡ sau (AUD-CODE-010)
   }, [refreshing]);
   useEffect(() => () => onGone.current?.(), []);
-  useRestoreFocus(refreshing, button); // ô đang focus bị dựng lại, hoặc nút Tải lại mất đi → về nút gửi
+  useRestoreFocus(refreshing, target); // ô đang focus bị dựng lại, hoặc nút Tải lại mất đi → về nút gửi
 
   /** Tải dữ liệu mới. `after` có hiệu lực CÙNG LÚC với dữ liệu mới (chung transition với router.refresh). */
   function refresh(form: HTMLFormElement, after: () => void) {
@@ -146,9 +164,12 @@ function Form(p: ApiFormProps) {
     });
   }
 
+  /** Thay thông báo cũ, trừ giá trị chỉ hiện một lần: giữ tới khi có giá trị mới, vì lần gửi lại có thể bị từ chối. */
+  const clear = (err?: string) => setMsg((m) => ({ ok: p.reveal && m.ok, err }));
+
   function fail(form: HTMLFormElement, issues: readonly Issue[], fallback: string) {
     const general = showIssues(form, issues);
-    setMsg({ err: general.length > 0 ? general.join(" ") : fallback });
+    clear(general.length > 0 ? general.join(" ") : fallback);
   }
 
   async function send(form: HTMLFormElement) {
@@ -162,8 +183,9 @@ function Form(p: ApiFormProps) {
       if (p.confirm.reasonField) setPath(body, p.confirm.reasonField, r.reason);
     }
     showIssues(form, []);
-    setMsg({});
+    clear();
     setBusy(true);
+    if (p.reveal) hold();
     // Có ô chọn tệp → gửi nguyên biểu mẫu (multipart); `values` và lý do chỉ đi với JSON.
     const upload = form.querySelector("[type=file]") ? new FormData(form) : body;
     const r = await api<JsonObject>("POST", p.action, { csrf, body: upload });
@@ -190,21 +212,31 @@ function Form(p: ApiFormProps) {
 
   return (
     <>
-      <form method="post" noValidate className="api-form" aria-labelledby={p.labelledBy} onSubmit={onSubmit}>
+      <form
+        ref={p.submit ? null : target}
+        tabIndex={p.submit ? undefined : -1}
+        method="post"
+        noValidate
+        className="api-form"
+        aria-labelledby={p.labelledBy}
+        onSubmit={onSubmit}
+      >
         {p.children !== undefined && (
-          <Fields key={saves} values={p.values} shownRef={shown}>
+          <Fields key={`${saves}:${p.version}`} values={p.values} shownRef={shown}>
             {p.children}
           </Fields>
         )}
-        <button
-          ref={button}
-          type="submit"
-          className={p.plain ? "btn" : "btn btn-primary"}
-          aria-disabled={locked}
-          aria-busy={locked}
-        >
-          {p.submit}
-        </button>
+        {p.submit && (
+          <button
+            ref={target}
+            type="submit"
+            className={p.plain ? "btn" : "btn btn-primary"}
+            aria-disabled={locked}
+            aria-busy={locked}
+          >
+            {p.submit}
+          </button>
+        )}
         <p role="status" className="ok">
           {msg.ok}
         </p>

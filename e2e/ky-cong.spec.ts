@@ -162,11 +162,16 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   await expect(latest).toContainText("Chờ duyệt huỷ");
   await expect(latest.getByRole("button", { name: "Huỷ hiệu lực" })).toHaveCount(0);
   await expectAccessible(page);
+  const voided = `Sửa công: huỷ ${kind} lúc `;
+  await page.goto("/app/don-cua-toi");
+  await expect(page.getByRole("listitem").filter({ hasText: voided })).toHaveCount(1);
   await logout(page);
 
   await login(page, "tl");
   await page.goto("/app/approvals");
   const request = page.getByRole("listitem").filter({ hasText: "Cao Văn Sáu" });
+  await expect(request).toContainText(voided);
+  await expect(request).toContainText("Bấm nhầm");
   await request.getByRole("button", { name: "Duyệt" }).click();
   await expect(request).toHaveCount(0);
   await logout(page);

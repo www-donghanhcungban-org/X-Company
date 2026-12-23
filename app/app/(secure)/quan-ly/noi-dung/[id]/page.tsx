@@ -145,12 +145,12 @@ export default async function ContentDetailPage({
         <section className="card row-actions">
           <h2 id="duong-dan">{t("content.slugHeading")}</h2>
           <ApiForm
-            key={page.tag}
             action={`${api}/slug`}
             submit={t("content.slugHeading")}
             success={t("content.slugDone")}
             labelledBy="duong-dan"
             values={{ tag: page.tag }}
+            version={page.tag}
             plain
           >
             <Field

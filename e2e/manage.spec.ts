@@ -80,6 +80,7 @@ test.describe("ApiForm một nút (hộp duyệt)", () => {
     await login(page, "tl");
     await page.goto("/app/approvals");
     const items = overtimeItems(page);
+    await expect(items.first()).toBeVisible(); // count() không chờ, mà danh sách được truyền dần
     const before = await items.count();
     expect(before).toBeGreaterThan(0);
     const item = items.first();
@@ -118,6 +119,7 @@ test.describe("ApiForm một nút (hộp duyệt)", () => {
     await login(page, "tl");
     await page.goto("/app/approvals");
     const items = overtimeItems(page);
+    await expect(items.first()).toBeVisible(); // count() không chờ, mà danh sách được truyền dần
     const before = await items.count();
     expect(before).toBeGreaterThan(0);
 
@@ -148,6 +150,7 @@ test.describe("ApiForm một nút (hộp duyệt)", () => {
     await login(page, "tl");
     await page.goto("/app/approvals");
     const items = overtimeItems(page);
+    await expect(items.first()).toBeVisible(); // count() không chờ, mà danh sách được truyền dần
     const before = await items.count();
     expect(before).toBeGreaterThan(0);
     let posts = 0;

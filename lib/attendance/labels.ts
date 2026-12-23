@@ -1,4 +1,13 @@
-import { t } from "@/lib/i18n";
+// Nhãn tiếng Việt cho mã của chấm công, dùng cả ở trang server lẫn câu dựng trong lib/ (hộp duyệt, dashboard, phản hồi đồng bộ).
+import { t } from "../i18n/index.ts";
+
+/** Loại lần chấm (`in`…) → chữ. */
+export const CLOCK_KIND_LABEL: Record<string, string> = {
+  in: t("attendance.kind.in"),
+  out: t("attendance.kind.out"),
+  break_start: t("attendance.kind.break_start"),
+  break_end: t("attendance.kind.break_end"),
+};
 
 const LABEL: Record<string, string> = {
   NO_LOCATION_PROOF: t("attendance.reason.NO_LOCATION_PROOF"),

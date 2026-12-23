@@ -94,6 +94,8 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   await mk("ed", "Phạm Biên Tập", [{ role: "editor", scopeType: "company" }]);
   await mk("ed2", "Hoàng Duyệt Bài", [{ role: "editor", scopeType: "company" }]);
   await mk("sales", "Đỗ Kinh Doanh", [{ role: "sales", scopeType: "company" }]);
+  // Người nhận thứ hai để đổi quy tắc phân công (e2e/noi-dung.spec.ts); không ai đăng nhập.
+  await mk("sales2", "Tô Bán Hàng", [{ role: "sales", scopeType: "company" }]);
   await mk("hr", "Ngô Nhân Sự", [{ role: "hr", scopeType: "company" }]);
   await mk("exec", "Vũ Giám Đốc", [{ role: "executive", scopeType: "company" }]);
   // Quản trị viên CHƯA đăng ký TOTP: e2e luồng đăng ký lần đầu (T-087) — mỗi project một người, chỉ đăng nhập một lần.

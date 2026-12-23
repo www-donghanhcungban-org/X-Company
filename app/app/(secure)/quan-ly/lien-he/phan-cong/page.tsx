@@ -48,7 +48,7 @@ export default async function InquiryRoutesPage({ searchParams }: { searchParams
         {page.items.map((r) => {
           const valid = handlers.some((h) => h.id === r.assignee_user_id);
           return (
-            <li key={`${r.id}-${r.assignee_user_id}`} className="card row-actions">
+            <li key={r.id} className="card row-actions">
               <h2 id={`qt-${r.id}`}>{scopeOf(r)}</h2>
               <p>
                 {t("inbox.route.current", {
@@ -62,6 +62,7 @@ export default async function InquiryRoutesPage({ searchParams }: { searchParams
                   submit={t("inbox.route.change")}
                   success={t("inbox.route.changed")}
                   labelledBy={`qt-${r.id}`}
+                  version={r.assignee_user_id}
                   values={{ service_slug: r.service_slug, current_assignee_user_id: r.assignee_user_id }}
                   plain
                 >
@@ -96,30 +97,34 @@ export default async function InquiryRoutesPage({ searchParams }: { searchParams
         <h2 id="them">{t("inbox.route.add")}</h2>
         {people.length === 0 ? (
           <EmptyState>{t("inbox.route.noHandlers")}</EmptyState>
-        ) : scopes.length === 0 ? (
-          <EmptyState>{t("inbox.route.allSet")}</EmptyState>
         ) : (
           <ApiForm
-            key={scopes.map((s) => s.value).join()}
+            version={scopes.map((s) => s.value).join()}
             action="/api/app/inquiry-routes"
-            submit={t("inbox.route.add")}
+            submit={scopes.length > 0 ? t("inbox.route.add") : undefined}
             success={t("inbox.route.changed")}
             labelledBy="them"
             values={{ current_assignee_user_id: null }}
             reset
           >
-            <Field
-              name="service_slug"
-              label={t("inbox.route.scope")}
-              hint={t("inbox.route.scopeHint")}
-              options={scopes.map(({ value, label }) => ({ value, label }))}
-            />
-            <Field
-              name="assignee_user_id"
-              label={t("inbox.route.assignee")}
-              required
-              options={[{ value: "", label: t("inbox.pickAssignee") }, ...people]}
-            />
+            {scopes.length === 0 ? (
+              <EmptyState>{t("inbox.route.allSet")}</EmptyState>
+            ) : (
+              <>
+                <Field
+                  name="service_slug"
+                  label={t("inbox.route.scope")}
+                  hint={t("inbox.route.scopeHint")}
+                  options={scopes.map(({ value, label }) => ({ value, label }))}
+                />
+                <Field
+                  name="assignee_user_id"
+                  label={t("inbox.route.assignee")}
+                  required
+                  options={[{ value: "", label: t("inbox.pickAssignee") }, ...people]}
+                />
+              </>
+            )}
           </ApiForm>
         )}
       </section>

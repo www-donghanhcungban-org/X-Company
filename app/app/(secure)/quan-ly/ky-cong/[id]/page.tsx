@@ -5,7 +5,7 @@ import { KIND_LABEL } from "@/app/components/labels";
 import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { EXCEPTION_KIND, PERIOD_STATUS } from "@/app/server/period-labels";
-import { reviewReasonText } from "@/app/server/review-reasons";
+import { reviewReasonText } from "@/lib/attendance/labels";
 import { orNotFound, requirePageAccess } from "@/app/server/session";
 import { PERIOD_FLOW } from "@/lib/attendance/period";
 import {

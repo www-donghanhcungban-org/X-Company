@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { reviewReasonText } from "@/app/server/review-reasons";
+import { reviewReasonText } from "@/lib/attendance/labels";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { todayView } from "@/lib/today";

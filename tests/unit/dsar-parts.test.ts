@@ -16,7 +16,11 @@ describe("hậu quả khi hoàn tất yêu cầu quyền dữ liệu", () => {
   test("chỉnh sửa của liên hệ và ứng viên: nói rõ chưa có chỗ sửa và cách thay thế", () => {
     for (const s of ["inquiry", "job_application"] as const)
       assert.match(completeConsequence("rectify", s), /chưa có chỗ sửa.*gửi lại biểu mẫu/);
-    assert.match(completeConsequence("rectify", "employee"), /hồ sơ nhân viên/);
+    assert.match(
+      completeConsequence("rectify", "employee"),
+      /chưa có chỗ sửa hồ sơ nhân viên.*quản trị hệ thống/,
+    );
+    assert.doesNotMatch(completeConsequence("rectify", "employee"), /Xoá dữ liệu/);
   });
 
   test("mọi loại yêu cầu và chủ thể đều có câu", () => {

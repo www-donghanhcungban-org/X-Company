@@ -158,6 +158,8 @@ describe("dashboard ngoại lệ (T-023, F-012)", () => {
     const d = await dashboard(db.app, lead, TODAY);
     const codes = d.alerts.map((a) => a.code).sort();
     assert.deepEqual(codes, ["ATTENDANCE_NEEDS_REVIEW", "MISSING_CHECKOUT"]);
+    const review = d.alerts.find((a) => a.code === "ATTENDANCE_NEEDS_REVIEW")!;
+    assert.match(review.title, /\(giờ thiết bị lệch giờ máy chủ\)$/, "lý do bằng chữ, không phải mã");
     assert.deepEqual(await dashboard(db.app, outsider, TODAY), { alerts: [], milestones: [] });
     // Nhân viên không thấy ngoại lệ chấm công của chính mình ở dashboard quản lý.
     assert.ok(

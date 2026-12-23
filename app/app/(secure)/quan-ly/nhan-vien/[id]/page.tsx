@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CreateUserForm } from "@/app/components/account-forms";
-import { ApiForm } from "@/app/components/api-form";
+import { ApiForm, KeepRevealed } from "@/app/components/api-form";
 import { DataTable, Field, StatusBadge } from "@/app/components/ui";
 import { isUuid } from "@/app/server/page-params";
 import { requirePageAccess } from "@/app/server/session";
@@ -85,9 +85,11 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
           </ApiForm>
         </section>
       )}
-      {!e.user && e.terminatedOn === null && (
-        <CreateUserForm employee={{ code: e.code, name: e.fullName, email: e.workEmail }} />
-      )}
+      <KeepRevealed key={e.id}>
+        {!e.user && e.terminatedOn === null && (
+          <CreateUserForm employee={{ code: e.code, name: e.fullName, email: e.workEmail }} />
+        )}
+      </KeepRevealed>
     </>
   );
 }

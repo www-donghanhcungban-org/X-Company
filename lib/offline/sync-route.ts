@@ -52,6 +52,7 @@ const handleItem: ItemHandler = async (ctx, item) => {
     ok: true,
     status: body.status,
     reviewReason: body.review_reason,
+    reviewText: body.review_text,
     eventId: body.event_id,
     receivedAt: new Date().toISOString(),
   };

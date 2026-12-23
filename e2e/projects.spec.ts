@@ -84,6 +84,7 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
   await edit.getByLabel("Lý do").fill("Khách chốt lịch");
   await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(page.getByText("Hạn: — → 31/12/2027")).toBeVisible();
+  await expect(edit.getByRole("status")).toHaveText("Đã lưu thay đổi."); // còn đó sau khi trang có dữ liệu mới
   await logout(page);
 
   // Người thực hiện: gửi khi chưa có bằng chứng → bị chặn; tải tệp thật rồi gửi được.

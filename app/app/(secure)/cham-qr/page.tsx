@@ -3,7 +3,7 @@ import { ApiForm } from "@/app/components/api-form";
 import { EVENT_STATUS, KIND_LABEL } from "@/app/components/labels";
 import { QrField } from "@/app/components/qr-client";
 import { EmptyState, StatusBadge } from "@/app/components/ui";
-import { reviewReasonText } from "@/app/server/review-reasons";
+import { reviewReasonText } from "@/lib/attendance/labels";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";

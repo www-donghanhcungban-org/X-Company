@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
-import { reviewReasonText } from "@/app/server/review-reasons";
+import { reviewReasonText } from "@/lib/attendance/labels";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { EVENT_STATUS, KIND_LABEL } from "@/app/components/labels";

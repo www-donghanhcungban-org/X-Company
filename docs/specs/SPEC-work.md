@@ -23,7 +23,7 @@ Trạng thái: Approved for implementation (D-006)
 `todo → in_progress → awaiting_acceptance → done`; nhánh `blocked` (lý do bắt buộc), `returned` (từ nghiệm thu, lý do bắt buộc → về `in_progress`), `cancelled` (lý do), `reopened` (từ `done`, lý do → `in_progress`).
 - W1. Vào `awaiting_acceptance` khi thiếu bằng chứng bắt buộc → 422 `EVIDENCE_REQUIRED` (AT09).
 - W2. `done` chỉ qua quyết định nghiệm thu của `reviewer` ≠ `responsible` (việc `requires_acceptance=false` cấu hình "hoàn thành giản lược" — vẫn ghi lịch sử). Đổi người thực hiện khi đang chờ nghiệm thu → việc về `in_progress` để người mới gửi lại.
-- W3. Mọi chuyển trạng thái, đổi hạn, đổi người chịu trách nhiệm, đổi phạm vi → `task_history` (trước/sau/lý do/người) + thông báo người bị ảnh hưởng (AT11).
+- W3. Mọi chuyển trạng thái, đổi hạn, đổi người chịu trách nhiệm, đổi phạm vi → `task_history` (trước/sau/lý do/người) + thông báo người bị ảnh hưởng (AT11); thông báo dẫn tới trang chi tiết của việc.
 - W4. Cập nhật kèm `version` cũ → 409 `VERSION_CONFLICT` (không "bản cuối thắng" — §10).
 - W5. `cancelled` không tính hoàn thành.
 - W6. Dự án đã đóng không có việc mở và người của việc mở luôn là thành viên: áp cho cả đóng dự án, gỡ thành viên và mở lại việc.
@@ -39,6 +39,7 @@ Trạng thái: Approved for implementation (D-006)
 
 ## Giờ dự án (F-009)
 - `timesheet_entry(employee, task, business_date, minutes, note)`; duyệt bởi PM/trưởng nhóm. Đối chiếu với `present_minutes` cùng ngày: chênh lệch > ngưỡng⚙(60') cần lý do; **không ép** hai tổng bằng nhau (§6). Không cộng trùng thời gian giữa hai dự án: tổng giờ dự án một ngày > present → cảnh báo `PROJECT_GT_PRESENT`.
+- Duyệt/từ chối giờ → người khai nhận một thông báo trong ứng dụng (cùng cơ chế với đơn từ, S-AT-36), dẫn tới `/app/gio-du-an` nơi hiện lý do.
 
 ## Tệp & bình luận (F-010)
 - `file_object` private (lưu qua adapter, khoá ngẫu nhiên, sha256, mime đã dò từ nội dung, kích thước ≤ giới hạn⚙ 20 MB); `document` + `document_version`.

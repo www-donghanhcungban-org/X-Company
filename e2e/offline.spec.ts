@@ -186,6 +186,27 @@ test.describe("máy chủ gián đoạn mà thiết bị vẫn báo có mạng",
   });
 });
 
+test.describe("mở bằng mã QR lúc máy chủ gián đoạn", () => {
+  test.use({ baseURL: "http://localhost:3101" });
+  test("S-PWA-05: URL có #qr= → kết nối về thì trang tải lại thật, còn nguyên mã", async ({ page }) => {
+    const proxy = await startCuttableProxy(3101, "http://localhost:3100");
+    try {
+      await login(page, "nv7");
+      await synced(page);
+      await workerReady(page);
+      proxy.set(false);
+      await page.goto("/app/cham-qr#qr=THU.abc");
+      await expect(page.getByRole("heading", { name: "Bạn đang ngoại tuyến" })).toBeVisible();
+      proxy.set(true);
+      await expect(page.locator(".qr-actions")).toBeVisible({ timeout: 30_000 });
+      await expect(page).toHaveURL(/\/app\/cham-qr#qr=THU\.abc$/);
+      await logout(page);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
+
 test("S-PWA-06: báo tiến độ việc khi mất mạng → tự gửi; việc đã bị đổi trong lúc đó → báo rõ, không ghi đè", async ({
   page,
   context,

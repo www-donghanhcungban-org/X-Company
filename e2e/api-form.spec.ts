@@ -139,6 +139,40 @@ test("giá trị chỉ hiện một lần: trang làm mới từ nơi khác, k�
   await expect(page.getByText("Mật khẩu tạm: abc-234")).toBeVisible();
 });
 
+test("giá trị chỉ hiện một lần: trang đã làm mới, gửi lại bị từ chối → form, giá trị và câu lỗi đều còn", async ({
+  page,
+}) => {
+  await open(page);
+  const create = page.getByRole("button", { name: "Tạo" });
+  await create.click();
+  await expect(page.getByText("Mật khẩu tạm: abc-234")).toBeVisible();
+  await refreshedWith(page, { version: 4, status: "b" });
+  await page.route("**/api/app/secret", (r) =>
+    r.fulfill({ status: 409, json: { code: "DUPLICATE", error: { message: "Đã có tài khoản" } } }),
+  );
+  await create.click();
+  await expect(page.getByRole("alert")).toHaveText("Đã có tài khoản");
+  await expect(page.getByText("Mật khẩu tạm: abc-234")).toBeVisible();
+  await refreshedWith(page, { version: 5 });
+  await expect(page.getByRole("alert")).toHaveText("Đã có tài khoản");
+});
+
+test("giá trị chỉ hiện một lần: trang làm mới lúc lần gửi đầu đang chờ rồi thất bại → câu lỗi vẫn hiện", async ({
+  page,
+}) => {
+  await open(page);
+  let answer = () => {};
+  const held = new Promise<void>((ok) => (answer = ok));
+  await page.route("**/api/app/secret", async (r) => {
+    await held;
+    await r.fulfill({ status: 409, json: { code: "DUPLICATE", error: { message: "Đã có tài khoản" } } });
+  });
+  await page.getByRole("button", { name: "Tạo" }).click();
+  await refreshedWith(page, { version: 4, status: "b" });
+  answer();
+  await expect(page.getByRole("alert")).toHaveText("Đã có tài khoản");
+});
+
 test("giá trị chỉ hiện một lần: chưa tạo gì thì form vẫn theo dữ liệu mới", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("button", { name: "Tạo" })).toBeVisible();

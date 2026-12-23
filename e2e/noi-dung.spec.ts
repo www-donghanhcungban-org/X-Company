@@ -163,6 +163,35 @@ test.describe("hộp tiếp nhận và quyền dữ liệu @desktop", () => {
     await logout(page);
   });
 
+  test("quy tắc phân công: thêm phạm vi cuối cùng, đổi người nhận: câu Đã lưu còn đó, focus không rơi", async ({
+    page,
+  }) => {
+    await login(page, "sales");
+    await page.goto("/app/quan-ly/lien-he/phan-cong");
+    // Seed: quy tắc mặc định đã có và chỉ một dịch vụ đang hiện → thêm xong là hết phạm vi.
+    const add = page.getByRole("form", { name: "Thêm quy tắc" });
+    await add.getByLabel("Người nhận").selectOption({ label: "Đỗ Kinh Doanh" });
+    await add.getByRole("button", { name: "Thêm quy tắc" }).click();
+    await expect(add).toContainText("Mọi phạm vi đã có quy tắc.");
+    await expect(add.getByRole("status")).toHaveText("Đã lưu quy tắc");
+    await expect(add.getByRole("button")).toHaveCount(0);
+    await expect(add).toBeFocused();
+    await checkHere(page);
+
+    const rule = page.getByRole("main").getByRole("listitem").filter({ hasText: "tu-van-thiet-ke" });
+    const change = rule.getByRole("form");
+    for (const label of ["Tô Bán Hàng", "Đỗ Kinh Doanh"]) {
+      await change.getByLabel("Người nhận").selectOption({ label });
+      await change.getByRole("button", { name: "Đổi người nhận" }).click();
+      await expect(rule.getByText(`Người nhận: ${label}`)).toBeVisible();
+      await expect(change.getByRole("status")).toHaveText("Đã lưu quy tắc");
+    }
+    await confirm(page, rule, "Xoá quy tắc");
+    await expect(rule).toHaveCount(0);
+    await expect(add.getByRole("button", { name: "Thêm quy tắc" })).toBeVisible();
+    await logout(page);
+  });
+
   test("nhân sự: chuyển hồ sơ ứng viên, rồi ghi nhận và hoàn tất yêu cầu hạn chế xử lý; hồ sơ chỉ còn xem", async ({
     page,
   }) => {

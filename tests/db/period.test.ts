@@ -330,6 +330,15 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
     assert.deepEqual(await withTx((tx) => decideAdjustment(tx, hr, addOut, "approve")), {
       newExportVersion: 3,
     });
+    // Bản xuất chỉ thêm, không sửa được: lý do của nhân viên ở lại attendance_adjustment, bản xuất chỉ dẫn mã đề nghị.
+    const { rows: why } = await db.admin.query(
+      "SELECT reason FROM period_export WHERE period_id = $1 AND version > 1 ORDER BY version",
+      [sep],
+    );
+    assert.deepEqual(
+      why.map((r) => r.reason),
+      [`điều chỉnh ${addIn}`, `điều chỉnh ${addOut}`],
+    );
     const v3 = await getExport(db.app, hr, sep);
     assert.equal(v3.version, 3);
     assert.match(v3.content, /,2026-09-03,ok,480,0,0\r\n/);

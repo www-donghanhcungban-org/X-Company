@@ -2,8 +2,15 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { verifyAuditChain } from "../../lib/audit/index.ts";
+import type { ActorContext } from "../../lib/authz/index.ts";
+import { loadActor } from "../../lib/authz/load.ts";
+import { uploadFile } from "../../lib/files/index.ts";
+import { diskStorage, setStorage } from "../../lib/files/storage.ts";
 import { loadEnv } from "../../lib/nen/env.ts";
 import {
   ANON_EMAIL,
@@ -74,8 +81,10 @@ describe("retention", () => {
     db = await freshDb();
     companyId = (await seedCompany()).companyId;
     userId = (await seedUser(companyId)).userId;
+    setStorage(diskStorage(mkdtempSync(path.join(tmpdir(), "xc-retention-"))));
   });
   after(async () => {
+    setStorage(undefined);
     await db.close();
   });
 
@@ -453,6 +462,45 @@ describe("retention", () => {
     assert.notEqual(a.email, ANON_EMAIL, "email phải duy nhất (app_user_email_key)");
   });
 
+  const upload = (actor: ActorContext, taskId: string, more: { title?: string; documentId?: string } = {}) =>
+    uploadFile(db.app, actor, {
+      objectType: "task",
+      objectId: taskId,
+      originalName: "BÍ MẬT.pdf",
+      data: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"),
+      ...more,
+    });
+
+  test("hết 10 năm: tiêu đề tài liệu do nhân viên tạo (kể cả tự đặt) bị xoá; tài liệu người khác tạo giữ dù nhân viên thêm phiên bản", async () => {
+    const [gone, other] = [
+      await seedUser(companyId, { grants: [{ role: "employee", scopeType: "self" }] }),
+      await seedUser(companyId, { grants: [{ role: "employee", scopeType: "self" }] }),
+    ];
+    const actorOf = async (u: { userId: string }) => (await loadActor(db.app, u.userId))!;
+    const project = await one(
+      "INSERT INTO project (company_id, code, name, manager_employee_id) VALUES ($1, 'TD', 'Dự án', $2) RETURNING id",
+      [companyId, other.employeeId],
+    );
+    const task = await one(
+      `INSERT INTO task (company_id, project_id, title, responsible_employee_id, reviewer_employee_id, requires_acceptance, created_by_user_id)
+       VALUES ($1, $2, 'Việc', $3, $4, false, $5) RETURNING id`,
+      [companyId, project.id, gone.employeeId, other.employeeId, other.userId],
+    );
+    for (const u of [gone, other])
+      await db.admin.query(
+        "INSERT INTO project_member (company_id, project_id, employee_id) VALUES ($1, $2, $3)",
+        [companyId, project.id, u.employeeId],
+      );
+    const own = await upload(await actorOf(gone), task.id, { title: "Đơn của Bí.Mat" });
+    const shared = await upload(await actorOf(other), task.id, { title: "Biên bản chung" });
+    await upload(await actorOf(gone), task.id, { documentId: shared.documentId });
+    await db.admin.query("UPDATE employee SET terminated_on = '2010-01-01' WHERE id = $1", [gone.employeeId]);
+    assert.equal((await runRetention({ config: CFG, now: NOW, pool: db.app })).employeeAnonymized, 1);
+    const title = async (id: string) => (await one("SELECT title FROM document WHERE id = $1", [id])).title;
+    assert.equal(await title(own.documentId), ANON_NAME);
+    assert.equal(await title(shared.documentId), "Biên bản chung");
+  });
+
   test("hết 10 năm: văn bản tự do về nhân viên (lý do, ghi chú duyệt, giải trình) và tên tệp đã tải lên bị xoá; người còn hạn giữ nguyên; số liệu công giữ", async () => {
     const [lt, period] = [
       await one(
@@ -465,9 +513,9 @@ describe("retention", () => {
       ),
     ];
     const seed = async (terminated: string) => {
-      const u = await seedUser(companyId);
+      const u = await seedUser(companyId, { grants: [{ role: "employee", scopeType: "self" }] });
       const emp = u.employeeId!;
-      await db.admin.query("UPDATE employee SET terminated_on = $2 WHERE id = $1", [emp, terminated]);
+      const actor = (await loadActor(db.app, u.userId))!;
       const leave = await one(
         `INSERT INTO leave_request (company_id, employee_id, leave_type_id, start_at, end_at, minutes, reason, reason_enc,
            created_by_user_id, decision_note)
@@ -507,23 +555,22 @@ describe("retention", () => {
           "INSERT INTO period_exception_note (period_id, ref, note, created_by_user_id) VALUES ($1, $2, 'BÍ MẬT', $3)",
           [period.id, ref, userId],
         );
-      await db.admin.query(
-        `INSERT INTO file_object (company_id, storage_key, sha256, mime, size_bytes, original_name, uploaded_by_user_id)
-         VALUES ($1, $2, repeat('a', 64), 'application/pdf', 10, 'BÍ MẬT.pdf', $3)`,
-        [companyId, randomUUID(), u.userId],
-      );
+      // Qua đường tải lên thật: không kèm tiêu đề thì tên tệp được chép sang document.title.
+      await upload(actor, task.id);
+      await db.admin.query("UPDATE employee SET terminated_on = $2 WHERE id = $1", [emp, terminated]);
       return { emp, userId: u.userId, leave: leave.id as string };
     };
     const texts = async (x: Awaited<ReturnType<typeof seed>>) =>
       Object.values(
         await one(
           `SELECT l.reason AS a, l.reason_enc AS b, l.decision_note AS c, o.reason AS d, o.exception_basis AS e, o.decision_note AS f,
-                  j.reason AS g, j.decision_note AS h, t.note AS i, t.decision_note AS k, r.note AS l, f.original_name AS m,
+                  j.reason AS g, j.decision_note AS h, t.note AS i, t.decision_note AS k, r.note AS l, f.original_name AS m, d.title AS m2,
                   (SELECT note FROM period_exception_note WHERE ref = 'line:' || $1 || ':2010-01-08') AS n,
                   (SELECT note FROM period_exception_note WHERE ref = 'leave:' || $2) AS o
              FROM leave_request l JOIN ot_request o USING (employee_id) JOIN attendance_adjustment j USING (employee_id)
              JOIN timesheet_entry t USING (employee_id) JOIN reconciliation_note r USING (employee_id)
              JOIN file_object f ON f.uploaded_by_user_id = $3::uuid
+             JOIN document_version v ON v.file_id = f.id JOIN document d ON d.id = v.document_id
             WHERE employee_id = $1::text::uuid`,
           [x.emp, x.leave, x.userId],
         ),
@@ -539,9 +586,13 @@ describe("retention", () => {
       ...[null, null],
       A,
       `${A}.pdf`,
-      ...[A, A],
+      ...[A, A, A],
     ]);
-    assert.deepEqual(await texts(exactly), [...Array(11).fill(S), `${S}.pdf`, S, S], "đúng 10 năm chưa quá");
+    assert.deepEqual(
+      await texts(exactly),
+      [...Array(11).fill(S), `${S}.pdf`, `${S}.pdf`, S, S],
+      "đúng 10 năm chưa quá",
+    );
     const kept = await one("SELECT minutes, business_date FROM timesheet_entry WHERE employee_id = $1", [
       over.emp,
     ]);

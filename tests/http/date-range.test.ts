@@ -1,11 +1,14 @@
 // Ngày ngoài khoảng dùng được (năm 0000, 9999) ở mọi route nhận ngày: PostgreSQL không có năm 0000 và cộng ngày quanh năm 9999 ra
-// chuỗi không đọc được, nên phải là lỗi nhập 400 chứ không phải 500. Giờ chấm công lệch có luật riêng (needs_review). 401/CSRF: tests/http/authz-matrix.test.ts.
+// chuỗi không đọc được, nên phải là lỗi nhập 400 chứ không phải 500. Giờ chấm công lệch nhưng trong khoảng có luật riêng (needs_review). 401/CSRF: tests/http/authz-matrix.test.ts.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
+import { postEvent } from "../../lib/attendance/routes.ts";
 import { postPeriod } from "../../lib/attendance/period-routes.ts";
 import { postAdjustment, postLeave, postOt } from "../../lib/attendance/request-routes.ts";
 import { getShifts, postShifts, postShiftsRemove } from "../../lib/attendance/shift-routes.ts";
 import { dateField } from "../../lib/nen/date-field.ts";
+import { postSync } from "../../lib/offline/sync-route.ts";
 import * as projects from "../../lib/work/project-routes.ts";
 import * as time from "../../lib/work/time-routes.ts";
 import * as work from "../../lib/work/routes.ts";
@@ -138,6 +141,45 @@ describe("ngày ngoài khoảng → 400, không 500", () => {
     for (const [name, run] of Object.entries(cases))
       test(`${name}: ${from}`, async () => assert.equal(await run(), 400));
   }
+
+  // Dòng cuối: chữ ghi năm 9999 nhưng giờ UTC đã sang năm 10000.
+  const BAD_TIMES = [
+    "0000-06-01T08:00:00Z",
+    "1899-12-31T23:59:59Z",
+    "2101-01-01T00:00:00Z",
+    "9999-12-31T20:00:00Z",
+    "9999-12-31T23:30:00-05:00",
+  ];
+  const event = (device_time: string) => ({ kind: "in", device_time, source: "gps" });
+
+  test("chấm công: giờ thiết bị ngoài khoảng → 400, không ghi sự kiện", async () => {
+    for (const at of BAD_TIMES) {
+      const r = await postEvent(req("POST", "/api/app/attendance/events", { cookie, csrf, body: event(at) }));
+      assert.equal(r.status, 400, at);
+      assert.equal((await r.json()).error.code, "VALIDATION", at);
+    }
+    assert.equal((await db.admin.query("SELECT 1 FROM attendance_event")).rowCount, 0);
+  });
+
+  test("đồng bộ: giờ ngoài khoảng → VALIDATION (không thử lại), bản ghi còn lại của lô vẫn nhận; đồng hồ sai trong khoảng vẫn needs_review", async () => {
+    const now = new Date().toISOString();
+    const items = [...BAD_TIMES, "1970-01-01T00:00:00Z", "2100-12-31T00:00:00Z"].map((at) => ({
+      id: randomUUID(),
+      kind: "attendance",
+      payload: event(at),
+      created_at: now,
+    }));
+    const r = await postSync(req("POST", "/api/app/sync", { cookie, csrf, body: { items } }));
+    assert.equal(r.status, 200);
+    const { results } = await r.json();
+    assert.deepEqual(
+      results.map((x: { httpStatus?: number; code?: string; status?: string }) => [
+        x.httpStatus ?? null,
+        x.code ?? x.status,
+      ]),
+      [...BAD_TIMES.map(() => [400, "VALIDATION"]), [null, "needs_review"], [null, "needs_review"]],
+    );
+  });
 
   test("mỗi ô ngày sai chỉ có một lỗi, nói đúng cách sửa: chữ lạ, bỏ trống, ngoài khoảng", () => {
     const messages = (v: unknown) =>

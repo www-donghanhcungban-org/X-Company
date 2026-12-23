@@ -4,6 +4,13 @@
 import { z } from "zod";
 import { t } from "../i18n/index.ts";
 
+/** Mốc giờ ISO kèm múi giờ, cùng khoảng năm. So theo năm UTC: "9999-12-31T23:30:00-05:00" là năm 10000. */
+export const dateTimeField = () =>
+  z.iso.datetime({ offset: true, abort: true }).refine((v) => {
+    const year = new Date(v).getUTCFullYear();
+    return year >= 1900 && year <= 2100;
+  }, t("validation.admin.dateRange"));
+
 /** `abort`: sai dạng thì dừng, không báo thêm lỗi khoảng năm cho cùng một ô. */
 export const dateField = (error?: string) =>
   z.iso

@@ -862,7 +862,7 @@
       "leavePeriodRef": "Lý do ghi vào nhật ký khi duyệt đơn nghỉ đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveCancelPeriodRef": "Lý do ghi vào nhật ký khi huỷ đơn nghỉ đã duyệt đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveTakenLedger": "Lý do dòng sổ phép (trừ phép) tạo khi duyệt đơn nghỉ.",
-      "adjustmentPeriodRef": "Lý do ghi vào nhật ký khi duyệt đề nghị sửa công; {id} = mã đề nghị, {reason} = lý do do nhân viên nhập."
+      "adjustmentPeriodRef": "Lý do phát hành lại bảng công đã khoá khi duyệt đề nghị sửa công; {id} = mã đề nghị. Không kèm lý do của nhân viên vì bản xuất không sửa được."
     },
     "approvals": {
       "summaryLeave": "Tóm tắt một đơn nghỉ trong hộp phê duyệt; {name} = loại nghỉ, {from}/{to} = ngày bắt đầu/kết thúc dd/mm/yyyy, {minutes} = số phút.",

@@ -27,6 +27,7 @@ const EMPLOYEE_RETAINED: readonly RetainedCategory[] = [
     category: t("msg.privacy.retained.timesheet.category"),
     tables: [
       "attendance_event",
+      "shift_assignment",
       "period_line",
       "period_export",
       "leave_request",
@@ -41,7 +42,7 @@ const EMPLOYEE_RETAINED: readonly RetainedCategory[] = [
   },
   {
     category: t("msg.privacy.retained.projectWork.category"),
-    tables: ["comment", "task_evidence", "file_object"],
+    tables: ["comment", "task_evidence", "file_object", "document"],
     reason: t("msg.privacy.retained.projectWork.reason"),
   },
 ];

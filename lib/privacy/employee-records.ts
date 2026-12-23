@@ -37,6 +37,20 @@ export async function exportEmployeeRecords(
   );
   for (const r of leave) delete r.id;
   return {
+    accounts: await many(
+      "SELECT email, display_name, created_at FROM app_user WHERE company_id = $1 AND employee_id = $2 ORDER BY created_at",
+    ),
+    shift_assignments: await many(
+      `SELECT a.business_date, s.name AS shift, s.start_time, s.end_time, w.name AS worksite
+         FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id LEFT JOIN worksite w ON w.id = a.worksite_id
+        WHERE a.company_id = $1 AND a.employee_id = $2 ORDER BY a.business_date, s.start_time`,
+    ),
+    // Bảng công đã chốt: chỉ phiên bản hiện hành của mỗi kỳ (bản cũ đã bị điều chỉnh thay thế).
+    period_lines: await many(
+      `SELECT p.code AS period, l.business_date, l.status, l.present_minutes, l.ot_approved_minutes, l.leave_minutes, l.note
+         FROM period_line l JOIN attendance_period p ON p.id = l.period_id AND p.current_version = l.version
+        WHERE p.company_id = $1 AND l.employee_id = $2 ORDER BY l.business_date, l.id`,
+    ),
     leave_requests: leave,
     leave_ledger: await many(
       `SELECT t.name AS leave_type, l.entry_type, l.minutes, l.reason, l.created_at
@@ -83,7 +97,9 @@ export async function exportEmployeeRecords(
         WHERE v.company_id = $1 AND u.employee_id = $2 ORDER BY v.added_at, v.id`,
     ),
     files_uploaded: await many(
-      `SELECT f.original_name, f.mime, f.size_bytes, f.created_at FROM file_object f JOIN app_user u ON u.id = f.uploaded_by_user_id
+      `SELECT f.original_name, d.title, f.mime, f.size_bytes, f.created_at
+         FROM file_object f JOIN app_user u ON u.id = f.uploaded_by_user_id
+         LEFT JOIN document_version v ON v.file_id = f.id AND v.version = 1 LEFT JOIN document d ON d.id = v.document_id
         WHERE f.company_id = $1 AND u.employee_id = $2 ORDER BY f.created_at, f.id`,
     ),
   };
@@ -91,7 +107,7 @@ export async function exportEmployeeRecords(
 
 /**
  * Hết thời hạn giữ hồ sơ lao động: xoá văn bản tự do về các nhân viên (có thể tự nó chứa tên, sức khoẻ) và tên tệp họ tải lên (giữ
- * phần đuôi để tải về còn mở được). Số liệu (ngày, phút, trạng thái) giữ nguyên. Cột NOT NULL nhận `mark`. `leave_ledger.reason` và
+ * phần đuôi để tải về còn mở được) cùng tiêu đề tài liệu họ tạo (mặc định là bản sao tên tệp, lib/files/index.ts). Số liệu (ngày, phút, trạng thái) giữ nguyên. Cột NOT NULL nhận `mark`. `leave_ledger.reason` và
  * nhật ký là sổ chỉ thêm nên không đụng (docs/DPIA.md §4). Gọi trong giao dịch của người gọi (người gọi ghi audit số đếm).
  */
 export async function eraseEmployeeFreeText(
@@ -116,6 +132,8 @@ export async function eraseEmployeeFreeText(
     `UPDATE period_exception_note n SET note = $2 WHERE ${EXCEPTION_NOTE_OF}`,
     `UPDATE file_object f SET original_name = $2 || COALESCE(substring(f.original_name FROM '\\.[A-Za-z0-9]{1,8}$'), '')
        FROM app_user u WHERE u.id = f.uploaded_by_user_id AND u.employee_id = ANY($1::uuid[])`,
+    `UPDATE document d SET title = $2 FROM document_version v JOIN app_user u ON u.id = v.uploaded_by_user_id
+      WHERE v.document_id = d.id AND v.version = 1 AND u.employee_id = ANY($1::uuid[])`,
   ])
     await tx.query(sql, [employeeIds, mark]);
 }

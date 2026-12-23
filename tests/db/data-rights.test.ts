@@ -583,12 +583,40 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
           "INSERT INTO task_evidence (company_id, task_id, kind, ref, added_by_user_id) VALUES ($1, $2, 'note', $3, $4)",
           [companyId, task.id, `${tag} bằng chứng`, who.userId],
         );
-        await q(
+        const [file] = await q(
           `INSERT INTO file_object (company_id, storage_key, sha256, mime, size_bytes, original_name, uploaded_by_user_id)
-           VALUES ($1, $2, repeat('a', 64), 'application/pdf', 10, $3, $4)`,
+           VALUES ($1, $2, repeat('a', 64), 'application/pdf', 10, $3, $4) RETURNING id`,
           [companyId, randomUUID(), `${tag}.pdf`, who.userId],
         );
+        const [doc] = await q(
+          "INSERT INTO document (company_id, object_type, object_id, title) VALUES ($1, 'task', $2, $3) RETURNING id",
+          [companyId, task.id, `${tag} tiêu đề`],
+        );
+        await q(
+          "INSERT INTO document_version (document_id, company_id, version, file_id, uploaded_by_user_id) VALUES ($1, $2, 1, $3, $4)",
+          [doc.id, companyId, file.id, who.userId],
+        );
+        const [shift] = await q(
+          `INSERT INTO shift_template (company_id, code, name, start_time, end_time) VALUES ($1, $2, $3, '08:00', '17:00') RETURNING id`,
+          [companyId, `CA-${tag}`, `Ca ${tag}`],
+        );
+        await q(
+          "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, '2026-09-01', $3)",
+          [companyId, emp, shift.id],
+        );
+        // Hai phiên bản bảng công: chỉ phiên bản hiện hành (current_version = 2) vào bản xuất.
+        for (const [version, minutes] of [
+          [1, 400],
+          [2, 480],
+        ])
+          await q(
+            `INSERT INTO period_line (period_id, version, employee_id, business_date, status, present_minutes)
+             VALUES ($1, $2, $3, '2026-09-01', 'ok', $4)`,
+            [period.id, version, emp, minutes],
+          );
+        await q("UPDATE app_user SET display_name = $2 WHERE id = $1", [who.userId, `${tag} hiển thị`]);
       };
+      await q("UPDATE attendance_period SET current_version = 2 WHERE id = $1", [period.id]);
       await seed(me, "MINH");
       await seed(other, "KHAC");
       const [{ code }] = await q("SELECT code FROM employee WHERE id = $1", [me.employeeId]);
@@ -618,7 +646,13 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       assert.deepEqual(pick("task_evidence", "task", "kind", "ref"), [
         ["Việc MINH", "note", "MINH bằng chứng"],
       ]);
-      assert.deepEqual(pick("files_uploaded", "original_name"), [["MINH.pdf"]]);
+      assert.deepEqual(pick("files_uploaded", "original_name", "title"), [["MINH.pdf", "MINH tiêu đề"]]);
+      const [login] = await q("SELECT email FROM app_user WHERE id = $1", [me.userId]);
+      assert.deepEqual(pick("accounts", "email", "display_name"), [[login.email, "MINH hiển thị"]]);
+      assert.deepEqual(pick("shift_assignments", "business_date", "shift"), [["2026-09-01", "Ca MINH"]]);
+      assert.deepEqual(pick("period_lines", "period", "business_date", "status", "present_minutes"), [
+        ["XUAT", "2026-09-01", "ok", 480],
+      ]);
       const text = JSON.stringify(data);
       assert.doesNotMatch(text, /KHAC/, "không lẫn dữ liệu người khác");
       assert.doesNotMatch(text, /reason_enc|"v1:/, "không lộ bản mã");
@@ -642,6 +676,8 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         "comments",
         "task_evidence",
         "files_uploaded",
+        "shift_assignments",
+        "period_lines",
       ])
         assert.deepEqual(data[k], [], k);
     });
@@ -659,8 +695,15 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         "comment",
         "task_evidence",
         "file_object",
+        "document",
+        "shift_assignment",
+        "period_line",
       ])
         assert.ok(tables.has(table), table);
+      // Xoá tài khoản chỉ thay tên hiển thị; app_user.employee_id còn trỏ hồ sơ lao động (giữ họ tên) nên không được hứa "bỏ định danh".
+      const work = RETAINED_BY_SUBJECT.employee.find((c) => c.tables.includes("comment"))!;
+      assert.doesNotMatch(work.reason, /bỏ định danh/);
+      assert.match(work.reason, /hồ sơ lao động/);
     });
 
     test("chỉ yêu cầu access mới xuất; yêu cầu bị từ chối thì không", async () => {

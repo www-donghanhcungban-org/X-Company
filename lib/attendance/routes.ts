@@ -11,6 +11,7 @@ import {
 } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { recordEvent } from "./events.ts";
+import { dateTimeField } from "../nen/date-field.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
 import { issueWorksiteQr, qrScanSvg } from "./qr-display.ts";
 import { kb } from "../nen/units.ts";
@@ -19,8 +20,8 @@ import { t } from "../i18n/index.ts";
 /** Thân POST /api/app/attendance/events — xuất ra cho hợp đồng OpenAPI (scripts/gen-openapi.ts). */
 export const EventBody = z.object({
   kind: z.enum(["in", "out", "break_start", "break_end"]),
-  /** Bỏ trống = giờ máy chủ lúc nhận (trang quét QR, chỉ gửi trực tuyến); bản ghi từ hàng chờ bắt buộc có. */
-  device_time: z.iso.datetime({ offset: true }).optional(),
+  /** Bỏ trống = giờ máy chủ lúc nhận (trang quét QR, chỉ gửi trực tuyến); bản ghi từ hàng chờ bắt buộc có. Ngoài năm 1900–2100 → 400. */
+  device_time: dateTimeField().optional(),
   source: z.enum(["qr", "gps", "kiosk"]),
   queued: z.boolean().optional(),
   device: z.string().max(100).nullish(),

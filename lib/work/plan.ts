@@ -5,7 +5,7 @@ import type { ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { t as tr } from "../i18n/index.ts";
-import { createWorkPackage, requireActiveEmployee, requireProjectManage } from "./tasks.ts";
+import { createWorkPackage, requireAssignableManager, requireProjectManage } from "./tasks.ts";
 
 /** Trần số mốc/hạng mục mỗi dự án: danh sách kế hoạch hiện trọn trên một trang (đề xuất trọng số cần thấy mọi hạng mục lá). */
 export const PLAN_ITEMS_MAX = 200;
@@ -75,7 +75,7 @@ export async function updateProject(
       throw new AppError("PROJECT_HAS_OPEN_TASKS", 409, tr("err.work.duAnConViecMo"));
   }
   if (next.managerEmployeeId !== p.manager_employee_id) {
-    await requireActiveEmployee(tx, actor.companyId, next.managerEmployeeId);
+    await requireAssignableManager(tx, actor.companyId, next.managerEmployeeId);
     await tx.query(
       "INSERT INTO project_member (company_id, project_id, employee_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
       [actor.companyId, projectId, next.managerEmployeeId],

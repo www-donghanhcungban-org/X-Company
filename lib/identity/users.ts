@@ -1,7 +1,8 @@
 // Quản trị tài khoản đăng nhập (F-001, bao-mat-2): danh sách, tạo với mật khẩu tạm, vô hiệu, đặt lại mật khẩu, cấp/thu hồi vai
 // trò. Mỗi hàm TỰ kiểm quyền với tài nguyên cụ thể (`account.manage` theo chi nhánh/phòng ban của nhân viên gắn tài khoản).
 // Chống leo quyền: chỉ `access.manage` cấp vai trò; HR không đặt lại mật khẩu tài khoản có vai trò ngoài ORDINARY_ROLES hoặc vai
-// trò ở phạm vi HR không quản lý (chiếm tài khoản = có quyền của nó) và không vô hiệu tài khoản sysadmin. Mật khẩu tạm chỉ nằm trong giá trị trả về.
+// trò ở phạm vi HR không quản lý (chiếm tài khoản = có quyền của nó) và không vô hiệu tài khoản sysadmin. Người đang là quản lý dự án
+// cũng vậy: quyền đó đến từ quan hệ, không có trong role_grant. Mật khẩu tạm chỉ nằm trong giá trị trả về.
 import { randomInt } from "node:crypto";
 import { appendAudit } from "../audit/index.ts";
 import { requireOn } from "../attendance/scope.ts";
@@ -137,6 +138,7 @@ export async function getUser(db: Queryable, actor: ActorContext, id: string): P
     [actor.companyId, id],
   );
   const held = await heldGrants(db, actor.companyId, id);
+  const manages = await managesProject(db, actor.companyId, u.employee_id);
   const other = !u.disabled && u.id !== actor.userId;
   return {
     id: u.id,
@@ -146,7 +148,7 @@ export async function getUser(db: Queryable, actor: ActorContext, id: string): P
     disabled: u.disabled,
     mustChangePassword: u.must_change_password,
     grants: grants.rows,
-    canReset: other && mayReset(actor, held),
+    canReset: other && mayReset(actor, held, manages),
     canDisable: other && mayDisable(actor, held),
   };
 }
@@ -184,15 +186,30 @@ async function heldGrants(db: Queryable, companyId: string, userId: string): Pro
 }
 
 /**
+ * Nhân viên là quản lý của dự án nào đó. Tính MỌI trạng thái: `projectAccess` không xét trạng thái và người quản lý mở lại được dự án
+ * đã đóng. Đọc SAU khi khoá dòng `app_user`/`employee`: `requireAssignableManager` (lib/work/tasks.ts) khoá cùng dòng trước khi giao.
+ */
+async function managesProject(db: Queryable, companyId: string, employeeId: string | null): Promise<boolean> {
+  if (employeeId === null) return false;
+  const { rowCount } = await db.query(
+    "SELECT 1 FROM project WHERE company_id = $1 AND manager_employee_id = $2 LIMIT 1",
+    [companyId, employeeId],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
+/**
  * Người biết mật khẩu tạm dùng được mọi quyền của tài khoản → HR chỉ đặt lại khi MỌI vai trò là vai trò thường VÀ nằm trọn
  * trong phạm vi `account.manage` của HR (trưởng nhóm ở chi nhánh khác thì không). `self` theo chính nhân viên, đã xét ở đích.
+ * Quản lý dự án (`manages`) là quyền HR không có. Người nghiệm thu việc thì không tính: chỉ quyết định được việc đã giao cho họ.
  */
-const mayReset = (actor: ActorContext, held: readonly HeldGrant[]) =>
+const mayReset = (actor: ActorContext, held: readonly HeldGrant[], manages: boolean) =>
   isAccessManager(actor) ||
-  held.every(
-    (g) =>
-      ORDINARY_ROLES.includes(g.role) && (g.scopeType === "self" || can(actor, "account.manage", g.scope)),
-  );
+  (!manages &&
+    held.every(
+      (g) =>
+        ORDINARY_ROLES.includes(g.role) && (g.scopeType === "self" || can(actor, "account.manage", g.scope)),
+    ));
 /** Vô hiệu không trao quyền cho ai: HR vô hiệu được mọi người trong phạm vi, trừ quản trị hệ thống. */
 const mayDisable = (actor: ActorContext, held: readonly HeldGrant[]) =>
   isAccessManager(actor) || held.every((g) => g.role !== "sysadmin");
@@ -230,6 +247,8 @@ export async function createUser(
     if (e.rows[0]!.terminated)
       throw new AppError("EMPLOYEE_TERMINATED", 422, t("err.identity.nhanVienDaNghi"));
     if (e.rows[0]!.has_user) throw new AppError("DUPLICATE", 409, t("err.identity.nhanVienDaCoTaiKhoan"));
+    if (!isAccessManager(actor) && (await managesProject(tx, companyId, employeeId)))
+      throw tooPrivileged(t("err.identity.chiQuanTriTaoChoQuanLyDuAn"), { type: "employee", id: employeeId });
   }
   const password = temporaryPassword(email);
   const { rows } = await tx.query<{ id: string }>(
@@ -272,7 +291,12 @@ async function lockTarget(tx: Queryable, actor: UserActor, userId: string) {
     await accountResource(tx, actor.companyId, u.employee_id),
     object,
   );
-  return { ...u, held: await heldGrants(tx, actor.companyId, userId), object };
+  return {
+    ...u,
+    held: await heldGrants(tx, actor.companyId, userId),
+    manages: await managesProject(tx, actor.companyId, u.employee_id),
+    object,
+  };
 }
 
 const tooPrivileged = (message: string, object: { type: string; id: string }) =>
@@ -295,7 +319,8 @@ export async function disableAccount(
 export async function requireReset(tx: Queryable, actor: UserActor, userId: string) {
   const u = await lockTarget(tx, actor, userId);
   if (userId === actor.userId) throw new AppError("SELF_ACCOUNT", 409, t("err.identity.tuDoiMatKhauOCaNhan"));
-  if (!mayReset(actor, u.held)) throw tooPrivileged(t("err.identity.chiQuanTriDatLaiMatKhau"), u.object);
+  if (!mayReset(actor, u.held, u.manages))
+    throw tooPrivileged(t("err.identity.chiQuanTriDatLaiMatKhau"), u.object);
   if (u.disabled) throw new AppError("INVALID_STATE", 409, t("err.identity.taiKhoanDaVoHieu"));
   return u;
 }
@@ -311,12 +336,13 @@ export async function resetPassword(tx: Queryable, actor: UserActor, userId: str
 /**
  * Chính chủ đổi mật khẩu của mình (chủ thể = actor, không nhận id). Người gọi PHẢI chạy trong `withReauth`. Mọi phiên và thử
  * thách TOTP cũ bị huỷ, rồi cấp phiên MỚI cho thiết bị này: request vừa qua mật khẩu + TOTP (nếu bật). Trả token phiên.
+ * `shared`/`sharedUntil` lấy từ phiên đang dùng: máy dùng chung vẫn là máy dùng chung và không được thêm 8 giờ.
  */
 export async function changeOwnPassword(
   tx: Queryable,
   actor: UserActor,
   password: string,
-  meta: { userAgent: string | null; ip: string },
+  meta: { userAgent: string | null; ip: string; shared: boolean; sharedUntil: Date },
   now: Date = new Date(),
 ): Promise<string> {
   await setPassword(tx, actor, actor.userId, password);

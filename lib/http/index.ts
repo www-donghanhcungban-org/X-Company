@@ -7,7 +7,7 @@ import { appendAudit } from "../audit/index.ts";
 import { can, type Action, type ActorContext, type Resource } from "../authz/index.ts";
 import { loadActor } from "../authz/load.ts";
 import { getPool, withTx } from "../db/index.ts";
-import { checkCsrf, cookieName, resolveSession } from "../identity/session.ts";
+import { checkCsrf, cookieName, resolveSession, type ResolvedSession } from "../identity/session.ts";
 import { mfaSatisfied } from "../identity/mfa.ts";
 import { AppError } from "../nen/app-error.ts";
 import { appOrigin, isSecureOrigin } from "../nen/config.ts";
@@ -189,6 +189,7 @@ export interface RequestContext {
 export interface ActorRequestContext extends RequestContext {
   actor: ActorContext;
   sessionToken: string;
+  session: ResolvedSession;
 }
 
 type Handler<C> = (ctx: C) => Promise<Response>;
@@ -260,7 +261,7 @@ export function withActor(
   return publicRoute(async ({ req, requestId }) => {
     const token = getCookie(req, cookieName());
     // Fail-closed (BASE-ERR-010): backend phiên/phân quyền lỗi → KHÔNG cho qua; 503, không bao giờ rơi về 2xx.
-    let session: Awaited<ReturnType<typeof resolveSession>>;
+    let session: ResolvedSession | null;
     let actor: Awaited<ReturnType<typeof loadActor>>;
     try {
       const pool = getPool();
@@ -293,7 +294,7 @@ export function withActor(
       throw new AppError("PASSWORD_CHANGE_REQUIRED", 403, t("err.http.canDoiMatKhauTam"));
     try {
       return await runWithLogContext({ actor_id: actor.userId }, () => {
-        const ctx = { req, requestId, actor, sessionToken: token };
+        const ctx = { req, requestId, actor, sessionToken: token, session };
         // POST ghi nghiệp vụ: Idempotency-Key + giới hạn tần suất (lib/http/idempotency.ts); route khác không đổi.
         return guard.idempotent || guard.rateLimit ? guarded(ctx, guard, () => handler(ctx)) : handler(ctx);
       });

@@ -134,6 +134,11 @@ export async function postLedgerBatch(
     });
   const ids = [...new Set(employeeIds)].sort(); // thứ tự cố định: hai lần ghi cùng lúc không khoá chéo
   if (entry.minutes < 0) await lockLeave(tx, ids);
+  // Khoá cả lô trước dòng audit đầu tiên: khoá ngoại của bút toán sau đó mới xin employee là khoá chéo với đổi phân công/tạo tài khoản.
+  await tx.query(
+    "SELECT 1 FROM employee WHERE company_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE",
+    [actor.companyId, ids],
+  );
   for (const employeeId of ids) await postLedger(tx, actor, { ...entry, employeeId });
   return ids.length;
 }

@@ -20,10 +20,21 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function createSession(
   db: Queryable,
   userId: string,
-  meta: { userAgent?: string | null; ip?: string | null; mfaAt?: Date | null; shared?: boolean } = {},
+  meta: {
+    userAgent?: string | null;
+    ip?: string | null;
+    mfaAt?: Date | null;
+    shared?: boolean;
+    /** Cấp lại phiên dùng chung (đổi mật khẩu): giữ trần tuyệt đối của phiên cũ. Chỉ có nghĩa khi `shared`. */
+    sharedUntil?: Date;
+  } = {},
   now: Date = new Date(),
 ): Promise<{ token: string; id: string }> {
   const token = randomBytes(32).toString("base64url");
+  const ends = (ms: number) => {
+    const at = now.getTime() + ms;
+    return new Date(meta.shared && meta.sharedUntil ? Math.min(at, meta.sharedUntil.getTime()) : at);
+  };
   // mfa_at: phiên tạo sau bước TOTP (lib/identity/mfa.ts); NULL = chỉ qua mật khẩu.
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO session (token_hash, user_id, created_at, last_seen_at, idle_expires_at, absolute_expires_at, user_agent, ip, mfa_at)
@@ -32,8 +43,8 @@ export async function createSession(
       sha256(token),
       userId,
       now,
-      new Date(now.getTime() + (meta.shared ? SHARED_IDLE_MS : IDLE_MS)),
-      new Date(now.getTime() + (meta.shared ? SHARED_ABSOLUTE_MS : ABSOLUTE_MS)),
+      ends(meta.shared ? SHARED_IDLE_MS : IDLE_MS),
+      ends(meta.shared ? SHARED_ABSOLUTE_MS : ABSOLUTE_MS),
       meta.userAgent?.slice(0, 300) ?? null,
       meta.ip ?? null,
       meta.mfaAt ?? null,

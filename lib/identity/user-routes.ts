@@ -200,7 +200,7 @@ export const postGrantRevoke = withActor(
  */
 export const postOwnPassword = withActor(
   async (ctx) => {
-    const { actor } = ctx;
+    const { actor, session } = ctx;
     const b = ChangePasswordBody.parse(await readJson(ctx.req, kb(4)));
     if (b.new_password === b.current_password)
       throw new AppError("SAME_PASSWORD", 422, t("err.identity.matKhauMoiTrungCu"));
@@ -212,6 +212,9 @@ export const postOwnPassword = withActor(
         changeOwnPassword(tx, actorOf(ctx), b.new_password, {
           userAgent: ctx.req.headers.get("user-agent"),
           ip: clientIp(ctx.req),
+          // Từ phiên đang dùng ở server, không nhận từ thân request.
+          shared: session.shared,
+          sharedUntil: session.expiresAt,
         }),
     );
     logSecurityEvent({
@@ -220,8 +223,9 @@ export const postOwnPassword = withActor(
       target: { type: "app_user", id: actor.userId },
       detail: { temporary: false },
     });
+    const lifeMs = session.shared ? Math.max(0, session.expiresAt.getTime() - Date.now()) : ABSOLUTE_MS;
     return json({ csrf_token: csrfTokenFor(token) }, 200, {
-      "set-cookie": sessionCookie(token, msToSeconds(ABSOLUTE_MS)),
+      "set-cookie": sessionCookie(token, Math.floor(msToSeconds(lifeMs))),
     });
   },
   // csrf_token gắn với phiên mới: không lưu vào bảng idempotency (bản phát lại cũng không có cookie phiên).

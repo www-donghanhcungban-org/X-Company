@@ -87,6 +87,26 @@ export async function requireActiveEmployee(tx: Queryable, companyId: string, em
     throw new AppError("INVALID_REFERENCE", 422, tr("err.work.nhanVienKhongHopLe"), { employeeId });
 }
 
+/**
+ * Người nhận quản lý dự án: đang làm việc và không còn mật khẩu tạm — người cấp mật khẩu (HR) còn biết nó nên giao dự án lúc này là
+ * trao quyền quản lý cho cả người đó (cùng luật với `grantRole`). Khoá employee rồi app_user TRƯỚC khi đọc: tạo tài khoản khoá
+ * employee, đặt lại mật khẩu khoá app_user, và cả hai đọc quan hệ quản lý sau khi khoá. Tài khoản đã vô hiệu không đăng nhập được.
+ */
+export async function requireAssignableManager(tx: Queryable, companyId: string, employeeId: string) {
+  await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR KEY SHARE", [
+    companyId,
+    employeeId,
+  ]);
+  await requireActiveEmployee(tx, companyId, employeeId);
+  const { rows } = await tx.query<{ must_change_password: boolean }>(
+    `SELECT must_change_password FROM app_user
+      WHERE company_id = $1 AND employee_id = $2 AND disabled_at IS NULL FOR SHARE`,
+    [companyId, employeeId],
+  );
+  if (rows.some((u) => u.must_change_password))
+    throw new AppError("PASSWORD_CHANGE_PENDING", 409, tr("err.work.quanLyConMatKhauTam"), { employeeId });
+}
+
 function audit(
   tx: Queryable,
   actor: ActorContext,
@@ -119,7 +139,7 @@ export async function createProject(
 ): Promise<string> {
   if (!can(actor, "project.create", { companyId: actor.companyId }))
     throw forbidden("project.create", "project", p.code);
-  await requireActiveEmployee(tx, actor.companyId, p.managerEmployeeId);
+  await requireAssignableManager(tx, actor.companyId, p.managerEmployeeId);
   let id: string;
   try {
     const { rows } = await tx.query<{ id: string }>(

@@ -230,6 +230,13 @@ export const postEmployee = withActor(
       const to = await departmentResource(tx, companyId, b.department_id);
       await requireOn(tx, ctx.actor, "employee.manage", to, { type: "department", id: b.department_id });
       const managerEmployeeId = await managerOf(tx, companyId, b.manager_code);
+      // Khoá người quản lý trước audit của createEmployee: khoá ngoại của phân công sau đó mới xin dòng này là khoá chéo với đổi
+      // phân công/tạo tài khoản của chính người quản lý.
+      if (managerEmployeeId !== null)
+        await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR KEY SHARE", [
+          companyId,
+          managerEmployeeId,
+        ]);
       const employeeId = await createEmployee(tx, actorOf(ctx), companyId, {
         code: b.code,
         fullName: b.full_name,

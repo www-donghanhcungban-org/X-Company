@@ -637,6 +637,7 @@ describe("kho S3: chụp → kiểm → khôi phục (lib/files/object-admin, T-
     assert.deepEqual(r, {
       restored: 3,
       skippedExisting: 0,
+      skippedErased: 0,
       checked: 3,
       problems: [],
     });
@@ -647,6 +648,12 @@ describe("kho S3: chụp → kiểm → khôi phục (lib/files/object-admin, T-
     assert.equal(again.skippedExisting, 3);
     assert.deepEqual(again.problems, []);
     await assert.rejects(exportObjects(ts(), dir), /đã có files-manifest\.json/);
+    // blob đã xoá theo quyền chủ thể: không ghi lại dù S3 lỗi ngay sau đó (không có lúc nào nó sống lại ở đích)
+    await emptyBucket(td());
+    const erased = [...want.keys()][0]!;
+    const e = await restoreSnapshot(dir, td(), { erased: new Set([erased]) });
+    assert.deepEqual([e.restored, e.skippedErased, e.checked, e.problems], [2, 1, 2, []]);
+    assert.equal(await td().getObject(erased), null);
   });
 
   test("ca biên: kho rỗng → bản chụp 0 đối tượng, kiểm + khôi phục đạt", async () => {

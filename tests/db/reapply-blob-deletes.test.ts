@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { rotateObjects } from "../../lib/crypto/rotate.ts";
-import { dbNow, reapplyBlobDeletes } from "../../lib/files/object-admin.ts";
+import { reapplyBlobDeletes } from "../../lib/files/object-admin.ts";
 import { objectStorage, type ObjectInventory } from "../../lib/files/storage.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { setTestEnv } from "../helpers/fixtures.ts";
@@ -53,7 +53,6 @@ describe("reapplyBlobDeletes (AUD-DATA-012)", () => {
     const base = memStore(mem);
     const key = await objectStorage(base).put(Buffer.from("CV của chủ thể đã yêu cầu xoá"));
     process.env.DATA_ENCRYPTION_KEYS = `k2:${K2},k1:${K1}`;
-    const since = await dbNow(db.admin);
     let fired = false;
     const racing = memStore(mem, async (k) => {
       if (fired) return;
@@ -64,11 +63,11 @@ describe("reapplyBlobDeletes (AUD-DATA-012)", () => {
     const rep = await rotateObjects(racing);
     assert.equal(rep.rewrapped, 1);
     assert.equal(mem.has(key), true, "tiền đề: PUT của xoay khoá đã tạo lại blob");
-    assert.equal(await reapplyBlobDeletes(db.admin, base, since), 1);
+    assert.equal(await reapplyBlobDeletes(db.admin, base), 1);
     assert.equal(mem.has(key), false, "blob bị xoá theo quyền chủ thể không được sống lại");
   });
 
-  test("sự kiện đã done trước `since` không bị áp lại; sự kiện chưa done thì có; khoá sai dạng bị bỏ qua", async () => {
+  test("áp lại cả sự kiện done từ trước (processed_at là giờ worker, không làm mốc được) lẫn chưa done; khoá sai dạng bị bỏ qua; blob khác giữ nguyên", async () => {
     const mem = new Map<string, Buffer>();
     const base = memStore(mem);
     const old = `aa/${"1".repeat(40)}`;
@@ -83,13 +82,9 @@ describe("reapplyBlobDeletes (AUD-DATA-012)", () => {
       "UPDATE outbox_event SET created_at = now() - interval '1 day' WHERE status = 'pending'",
     );
     await queue("../etc/passwd");
-    mem.set(old, Buffer.from("x"));
-    mem.set(pending, Buffer.from("y"));
-    const since = await dbNow(db.admin);
-    // `since` sau cả `../etc/passwd` (đã done trước since) → chỉ `pending` (chưa done) được áp lại.
-    const n = await reapplyBlobDeletes(db.admin, base, since);
-    assert.equal(n, 1);
-    assert.equal(mem.has(old), true);
-    assert.equal(mem.has(pending), false);
+    const other = `cc/${"3".repeat(40)}`;
+    for (const k of [old, pending, other]) mem.set(k, Buffer.from("x"));
+    assert.equal(await reapplyBlobDeletes(db.admin, base), 2);
+    assert.deepEqual([...mem.keys()], [other]);
   });
 });

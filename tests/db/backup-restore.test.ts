@@ -299,6 +299,19 @@ describe("sao lưu và diễn tập khôi phục (Postgres thật)", () => {
     );
   });
 
+  test("máy bận: psql thoát trước khi script kịp `wait` → bash gỡ PSQL_PID, sao lưu vẫn phải xong", () => {
+    const d = dir("busy");
+    const slow = path.join(d, "slow.bash");
+    // Hàm che printf: dừng 0,5 giây ngay sau lệnh ROLLBACK để coproc psql chắc chắn đã kết thúc.
+    writeFileSync(
+      slow,
+      'printf() { builtin printf "$@"; case "$1" in ROLLBACK*) command sleep 0.5; command true ;; esac; }\n',
+    );
+    const b = backup(d, { BASH_ENV: slow });
+    assert.equal(b.status, 0, b.stderr);
+    assert.equal(manifests(d).length, 1);
+  });
+
   test("tên bản và created_at_utc là UTC dù TZ của tiến trình khác UTC", () => {
     const d = dir("tz");
     // Chuỗi POSIX (UTC+7), không cần tzdata — tên vùng thiếu tzdata thì glibc lui về UTC và test thành rỗng nghĩa.

@@ -50,7 +50,8 @@ Mức workflow mặc định `contents: read`; job cần ghi tự khai quyền t
 | osv-scanner.yml | osv-scanner | contents: read | workflow |
 | pr-policy.yml | pr-policy | contents: read | workflow |
 | pr-steward.yml | steward | actions: write, checks: read, contents: write, issues: write, pull-requests: write, statuses: read | job |
-| release.yml | release-please | actions: write, contents: write, issues: write, pull-requests: write | job |
+| release.yml | release-please | contents: write, issues: write, pull-requests: write | job |
+| release.yml | release-pr-ci | actions: write | job |
 | release.yml | release-assets | contents: write | job |
 | secret-scan.yml | gitleaks | contents: read | workflow |
 <!-- workflow-perms:end -->

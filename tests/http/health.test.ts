@@ -137,7 +137,9 @@ describe("health endpoint (OPS-OBS-006)", () => {
 
   test("proxy/CSP không chặn: matcher loại /api; gọi proxy cho /api/* không chuyển hướng", () => {
     setTestEnv(); // proxy đọc APP_ORIGIN qua module env (thiếu = lỗi cấu hình, không im lặng)
-    assert.match(proxyConfig.matcher[0]!.source, /\(\?!api\|/);
+    const matcher = new RegExp(`^${proxyConfig.matcher[0]!.source}$`);
+    for (const p of ["/api", "/api/healthz", "/api/readyz"]) assert.doesNotMatch(p, matcher);
+    for (const p of ["/", "/api-gateway", "/app/today"]) assert.match(p, matcher);
     for (const p of ["/api/healthz", "/api/readyz"]) {
       const r = proxy(new NextRequest(`http://xc.test${p}`));
       assert.equal(r.status, 200);

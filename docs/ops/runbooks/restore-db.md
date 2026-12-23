@@ -12,7 +12,7 @@ status: nháp — đã có sao lưu + diễn tập khôi phục cục bộ (fait
 
 ## Thứ tự phụ thuộc
 1. Dừng ghi: `pm2 stop x-company x-company-worker` (worker cũng ghi DB và xoá blob).
-2. Khôi phục DB (tài liệu này) → 3. xác minh → 4. khôi phục tệp ([restore-files.md](restore-files.md), cùng thời điểm T để `file_object` khớp tệp) → 5. xoay bí mật nếu nguyên nhân là lộ ([../RUNBOOK.md](../RUNBOOK.md)) → 6. `pm2 start x-company`.
+2. Khôi phục DB (tài liệu này) → 3. xác minh → 4. khôi phục tệp ([restore-files.md](restore-files.md), cùng thời điểm T để `file_object` khớp tệp) → 5. xoay bí mật nếu nguyên nhân là lộ ([../RUNBOOK.md](../RUNBOOK.md)) → 6. `pm2 start x-company x-company-worker`, rồi `pm2 status`: cả hai phải `online` (thiếu worker thì outbox tồn đọng mà `/api/readyz` vẫn 200).
 
 ## A. Khôi phục từ bản `pg_dump` (logical)
 ```bash

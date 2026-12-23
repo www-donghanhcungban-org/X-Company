@@ -39,11 +39,11 @@ npx --no-install tsx scripts/files-s3.ts verify "$SNAP"      # sha256 bản mã 
 # S3_* trỏ vào bucket ĐÍCH (bucket mới, hoặc bucket cũ khi chỉ mất một phần đối tượng); khoá S3 cần Get/Put/DeleteObject + ListBucket
 # DATABASE_URL trỏ vào DB sẽ dùng cùng kho này (đã khôi phục xong nếu DB cũng mất) — restore đọc outbox để xoá lại blob đã xoá theo quyền
 npx --no-install tsx scripts/files-s3.ts restore "$SNAP"     # ghi đối tượng còn thiếu, rồi đọc lại MỌI mục qua objectStorage.get, so sha256
-rm -rf "$W"
 ```
+Giữ `$W` tới khi đối chiếu xong mục "Blob không còn chủ" (cần manifest), rồi mới `rm -rf "$W"`.
 - `restore` KHÔNG ghi đè đối tượng đã có ở đích (bản trên đích có thể đã được xoay khoá; ghi đè bằng bản cũ gắn lại khoá cũ). Chỉ dùng `--overwrite` khi chắc bản trên đích hỏng.
 - Bản chụp hỏng (sha256 bản mã lệch) → từ chối, không ghi gì. Chạy lại an toàn (đối tượng đã ghi → `skipped_existing`).
-- **Blob đã xoá theo yêu cầu chủ thể không được sống lại** (AUD-DATA-013): sau khi ghi, `restore` xoá lại mọi khoá có sự kiện `files.blob_delete` trong outbox (`redeleted` ở JSON). Không đọc được DB → exit 1, không ghi gì. Hai trường hợp lệnh KHÔNG tự biết, phải đối chiếu tay bằng truy vấn ở mục "Blob không còn chủ" bên dưới: bản chụp cũ hơn `RETENTION_OUTBOX_DONE_DAYS` (mặc định 30 ngày — sự kiện `done` đã bị dọn), và DB cũng được khôi phục về thời điểm trước lần xoá (sự kiện mất cùng DB — làm lại các yêu cầu xoá theo sổ DSAR trước, rồi chạy lại `restore`).
+- **Blob đã xoá theo yêu cầu chủ thể không được sống lại** (AUD-DATA-013): `restore` không ghi lại khoá có sự kiện `files.blob_delete` trong outbox (`skipped_erased` ở JSON) và xoá lại các khoá đó sau khi ghi, kể cả khi lỗi giữa chừng (`redeleted`). Không đọc được DB → exit 1, không ghi gì. Hai trường hợp lệnh KHÔNG tự biết, phải đối chiếu tay bằng truy vấn ở mục "Blob không còn chủ" bên dưới: bản chụp cũ hơn `RETENTION_OUTBOX_DONE_DAYS` (mặc định 30 ngày — sự kiện `done` đã bị dọn), và DB cũng được khôi phục về thời điểm trước lần xoá (sự kiện mất cùng DB — làm lại các yêu cầu xoá theo sổ DSAR trước, rồi chạy lại `restore`).
 - Exit: 0 đạt · 1 lệch/không đọc được/S3 lỗi · 2 cấu hình. Đổi bucket → cập nhật `S3_BUCKET` của web VÀ worker rồi restart.
 
 ### Kho đĩa
@@ -63,9 +63,15 @@ psql "$DATABASE_URL" -At -c "select distinct payload->>'storageKey' from outbox_
 ### Blob không còn chủ (sau khôi phục từ bản chụp cũ)
 Khoá có trong DB: `select storage_key from file_object union select storage_key from subject_file`. Đối tượng nằm trong bản chụp mà không có trong danh sách này là blob của hồ sơ đã xoá/ẩn danh sau lúc chụp (hoặc tệp mồ côi do ghi DB lỗi) — xoá khỏi kho sau khi người phụ trách dữ liệu xác nhận:
 ```bash
+set -euo pipefail                                             # thiếu manifest/thư mục phải dừng, không bị đọc nhầm thành "không có blob mồ côi"
 psql "$DATABASE_URL" -At -c "select storage_key from file_object union select storage_key from subject_file" | LC_ALL=C sort >trong-db.txt
-jq -r '.entries[].key' "$SNAP/files-manifest.json" | LC_ALL=C sort | LC_ALL=C comm -23 - trong-db.txt   # khoá cần rà
+# Kho S3: khoá lấy từ manifest của bản chụp
+jq -er '.entries[].key' "$SNAP/files-manifest.json" | LC_ALL=C sort >trong-kho.txt
+# Kho đĩa (không có manifest): khoá lấy từ thư mục
+(cd "$FILE_STORAGE_DIR" && find . -type f | sed 's|^\./||') | LC_ALL=C sort >trong-kho.txt
+LC_ALL=C comm -23 trong-kho.txt trong-db.txt                  # khoá cần rà
 ```
+Chạy đúng MỘT trong hai lệnh tạo `trong-kho.txt`, theo loại kho đang dùng.
 
 ## Xác minh (so với DB)
 Kho S3: `files-manifest.json` có `plain_sha256` theo `key`; đối chiếu với `select storage_key, sha256 from file_object` (thiếu đối tượng cho dòng DB = tệp tải lên sau thời điểm chụp hoặc mất). Kho đĩa (tệp đã mã hoá cần đọc qua ứng dụng; vòng dưới chỉ đúng cho tệp bản rõ cũ):

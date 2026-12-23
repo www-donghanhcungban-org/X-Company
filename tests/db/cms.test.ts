@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { withTx } from "../../lib/db/index.ts";
 import {
@@ -272,6 +274,35 @@ describe("CMS (F-003)", () => {
     assert.equal(await at(), null);
     assert.ok(!(await listPublished(db.app, companyId)).some((p) => p.slug === "da-go"));
     assert.equal((await at(new Date(Date.now() + 8 * day)))?.title, "BẢN MỚI");
+  });
+
+  test("migration 0039: trang lưu trữ bằng mã cũ còn bản hẹn giờ → huỷ lịch; trang đang hiện và bản đã đăng trước mốc giữ nguyên", async () => {
+    const make = async (slug: string, publishAt: string, archivedAt: string | null) => {
+      const r = await withTx((tx) => createPage(tx, author, { type: "news", slug }, content(slug)));
+      await db.admin.query(
+        `UPDATE cms_revision SET status = 'published', publish_at = now() + $2::interval WHERE id = $1`,
+        [r.id, publishAt],
+      );
+      await db.admin.query(`UPDATE cms_page SET archived_at = now() + $2::interval WHERE id = $1`, [
+        r.pageId,
+        archivedAt,
+      ]);
+      return r.id;
+    };
+    const ids = [
+      await make("cu-hen-gio", "1 day", "-1 day"),
+      await make("cu-da-dang", "-2 days", "-1 day"),
+      await make("dang-hien", "1 day", null),
+    ];
+    const sql = readFileSync(
+      path.join(import.meta.dirname, "../../migrations/0039_cms_unschedule_archived.sql"),
+      "utf8",
+    );
+    await db.admin.query(sql);
+    const status = async (id: string) =>
+      (await db.admin.query<{ status: string }>("SELECT status FROM cms_revision WHERE id = $1", [id]))
+        .rows[0]!.status;
+    assert.deepEqual(await Promise.all(ids.map(status)), ["approved", "published", "published"]);
   });
 
   test("lưu trữ huỷ lịch các bản hẹn giờ trước đó (về 'approved'); xuất bản lùi ngày trên trang lưu trữ vẫn hiện bản mới", async () => {

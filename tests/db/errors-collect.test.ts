@@ -132,6 +132,12 @@ describe("chuẩn hoá stack / fingerprint (thuần)", () => {
     assert.equal(p.message, "]0;pwn dòng 1\n\tdòng 2");
     assert.equal(p.type, "Error");
     assert.equal(p.context, "ctx[31m");
+    // type chỉ gồm ký tự điều khiển: lọc xong rỗng → "Error", không để DB từ chối (CHECK 1–100) thành 500
+    for (const type of ["\u0000", " \u0007 ", ""])
+      assert.equal(
+        prepareError({ source: "client", type, message: "m" } as Parameters<typeof prepareError>[0]).type,
+        "Error",
+      );
   });
 });
 

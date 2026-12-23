@@ -93,9 +93,11 @@ export function checkPr({ title, body, files, author, head, workflowDiff }) {
   const warnings = [];
   const b = body ?? "";
   if (!TITLE.test(title)) errors.push(`tiêu đề phải theo Conventional Commits (${TYPES}): "${title}"`);
-  if ([...title].length > MAX_SUBJECT) errors.push(`tiêu đề ${[...title].length} ký tự > ${MAX_SUBJECT}`);
+  const long = [...title].length > MAX_SUBJECT ? [`tiêu đề ${[...title].length} ký tự > ${MAX_SUBJECT}`] : [];
+  // Dependabot tự sinh tiêu đề dài ("… in the dev group across 1 directory") và không ai sửa được: chỉ cảnh báo.
+  if (isDependabotPr({ files, author, head, workflowDiff })) return { errors, warnings: long };
+  errors.push(...long);
   if (isReleasePr({ title, files, author, head })) return { errors, warnings };
-  if (isDependabotPr({ files, author, head, workflowDiff })) return { errors, warnings };
   for (const s of REQUIRED_SECTIONS) {
     const c = section(b, s);
     if (c === null || c === "") errors.push(`thiếu hoặc để trống mục "## ${s}"`);

@@ -30,7 +30,8 @@ Nâng ngưỡng = sửa `perf-budget.json`/`lighthouserc.json` trong PR kèm lý
 ### Lịch sử trần tổng JS tĩnh
 | Ngày | Trần (KB gzip) | Đo | Lý do |
 | --- | --- | --- | --- |
-| 2026-12-23 | 234 → 237 | 233,4 → 235,9 | D-082: nâng Next 16.4.6 → 16.5.3; cùng mã ứng dụng, phần tăng nằm ở chunk của Next/React (chunk client lớn nhất 44,0 → 45,1 KB), không phải mã dự án |
+| 2026-12-23 | 237 → 238; trang nội bộ 14 → 15 request | 235,9 → 237,3 | D-083: biểu mẫu chung `ApiForm` cho màn hình quản lý (+0,4 KB) và đồng bộ chấm công ngoại tuyến chạy nền ở mọi trang nội bộ (khoảng +1 KB). Khối layout vượt ngưỡng tự tách của Turbopack nên thành hai chunk (5,7 + 10,3 KB); đã thử ba cách sắp xếp module, số request không đổi |
+| 2026-12-23 | 234 → 237 | 233,4 → 235,9 | D-082: nâng Next 16.4.6 → 16.5.3; cùng mã ứng dụng, phần tăng nằm ở chunk của Next/React (hai chunk client lớn nhất 69,9 → 70,4 KB và 44,0 → 45,1 KB), không phải mã dự án |
 | 2026-11-07 | 230 → 234 | 230,0 → 233,3 | D-076/D-078: bộ bắt lỗi client tự host (T-122, PRF-WEB-008: +1,9 KB, đặt ở 3 layout thay vì root để giảm từ 3,8 KB) + form xoá tài khoản có hộp thoại xác nhận (T-121, CMP-RIGHTS-007: +1,4 KB) |
 
 ## Ngân sách CI mỗi PR (XC-GREEN-002)

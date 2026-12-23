@@ -385,7 +385,8 @@ describe("sao lưu kho tệp S3 → restic + diễn tập khôi phục (T-126)",
       await db.close();
     }
     assert.equal(restore.status, 0, restore.err);
-    assert.equal(JSON.parse(restore.out).restored, 3);
+    assert.equal(JSON.parse(restore.out).restored, 2);
+    assert.equal(JSON.parse(restore.out).skipped_erased, 1);
     assert.equal(JSON.parse(restore.out).redeleted, 1);
     assert.equal(await tdst.getObject(erasedKey), null, "blob đã xoá theo quyền chủ thể sống lại");
     for (const [k, s] of want) if (k !== erasedKey) assert.equal(sha(await objectStorage(tdst).get(k)), s);

@@ -86,6 +86,21 @@ describe("pr-policy (WF-REVIEW-002, STD-PROC-004, QA-STRATEGY)", () => {
     assert.equal(errs.length, 3, errs.join(" | "));
   });
 
+  test("tiêu đề dài do Dependabot tự sinh (#113, #104): chỉ cảnh báo; sai mẫu Conventional Commits vẫn đỏ", () => {
+    const files = ["package.json", "package-lock.json"];
+    const bot = { author: "dependabot[bot]", head: "dependabot/npm_and_yarn/dev-1a2b3c", body: "", files };
+    for (const title of [
+      "chore(deps-dev): bump eslint from 10.14.0 to 10.15.0 in the dev group across 1 directory",
+      "chore(deps): bump next from 16.4.3 to 16.4.6 in the prod group across 1 directory",
+    ]) {
+      const r = pr({ ...bot, title });
+      assert.deepEqual(r.errors, []);
+      assert.ok(r.warnings.some((w) => w.includes("> 72")));
+      assert.ok(pr({ ...bot, title, author: "nguoi-khac" }).errors.some((e) => e.includes("> 72")));
+    }
+    assert.ok(pr({ ...bot, title: "Bump eslint" }).errors.length > 0);
+  });
+
   test("Release PR của release-please được miễn mục mô tả; lệch bot/nhánh/tiêu đề/tệp là PR thường", () => {
     const rel = {
       title: "chore(main): release 1.0.0",

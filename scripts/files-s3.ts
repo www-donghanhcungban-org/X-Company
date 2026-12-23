@@ -14,7 +14,8 @@ import { closePool, getPool } from "../lib/db/index.ts";
 import {
   exportObjects,
   ForeignObjectsError,
-  reapplyBlobDeletes,
+  erasedKeys,
+  withBlobDeletesReapplied,
   restoreSnapshot,
   verifySnapshot,
 } from "../lib/files/object-admin.ts";
@@ -56,17 +57,18 @@ async function main(argv: string[]): Promise<number> {
     return v.problems.length === 0 ? 0 : 1;
   }
   const store = s3();
-  // Đọc được bảng outbox TRƯỚC khi ghi đối tượng nào: khôi phục mà không áp lại được lệnh xoá = làm sống lại dữ liệu đã xoá.
-  await getPool().query("SELECT 1 FROM outbox_event LIMIT 1");
-  const r = await restoreSnapshot(dir, store, { overwrite: rest.includes("--overwrite") });
-  // Mốc 0 = mọi lệnh xoá còn trong outbox: khoá lưu ngẫu nhiên, không dùng lại nên xoá thừa vô hại, và không phụ thuộc đồng hồ máy
-  // đã chụp so với đồng hồ DB.
-  const redeleted = await reapplyBlobDeletes(getPool(), store, new Date(0));
+  // Đọc lệnh xoá TRƯỚC khi ghi đối tượng nào: khôi phục mà không biết khoá đã xoá = làm sống lại dữ liệu đã xoá theo quyền chủ thể.
+  // Áp lại lần nữa sau khi ghi (kể cả khi lỗi giữa chừng) cho lệnh xoá đến trong lúc khôi phục.
+  const erased = await erasedKeys(getPool());
+  const { result: r, redeleted } = await withBlobDeletesReapplied(getPool(), store, () =>
+    restoreSnapshot(dir, store, { overwrite: rest.includes("--overwrite"), erased }),
+  );
   console.log(
     JSON.stringify({
       ok: r.problems.length === 0,
       restored: r.restored,
       skipped_existing: r.skippedExisting,
+      skipped_erased: r.skippedErased,
       redeleted,
       checked: r.checked,
       problems: r.problems,

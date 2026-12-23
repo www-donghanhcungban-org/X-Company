@@ -9,7 +9,7 @@ Nguyên tắc: màn hình quản lý là **server component**, đọc dữ liệ
 2. **OpenAPI:** thêm mục ở `scripts/gen-openapi.ts` (`ROUTE_PATTERNS` + registry), chạy `npm run -s gen:openapi`.
 3. **Trang:** `app/app/(secure)/quan-ly/<phan-he>/page.tsx`; dòng đầu là `await requirePageAccess("<action>")`.
 4. **Sổ phân hệ:** một mục trong `MODULES` (`app/server/modules.ts`) với cùng điều kiện quyền: `visible: (a) => canSomewhere(a, "<action>")`. Menu và `/app/quan-ly` tự cập nhật.
-5. **`docs/ROUTES.md`** (trang + API) và **`perf-budget.json`** (`200` KB, `14` request như các trang nội bộ khác).
+5. **`docs/ROUTES.md`** (trang + API) và **`perf-budget.json`** (`200` KB, `15` request như các trang nội bộ khác).
 6. **Chuỗi:** `messages/vi.server.json` (server component dùng `t` của `@/lib/i18n`) + mô tả ở `messages/vi.context.json`. Không đưa chuỗi vào `vi.json`/`vi.app.json` — chúng đi vào JS trình duyệt.
 7. **Test:** ca quyền ở `tests/http/authz-coverage.ts` + test HTTP; `tests/unit/admin-ui.test.tsx` tự bắt trang thiếu `requirePageAccess` hoặc thiếu mục `MODULES`; e2e: thêm đường dẫn vào `byRole` ở `e2e/pages.spec.ts` (axe + không cuộn ngang ở 320 px) và một luồng ghi chính.
 8. Kiểm: `npm run -s typecheck` · `npm run -s lint` · `npm run -s check:arch` · `npm run -s build` rồi `npm run -s check:perf-budget`.

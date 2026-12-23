@@ -128,8 +128,10 @@ describe("ngân sách bundle (FE-PERF-004, XC-PERF-003)", () => {
         `globalThis.__RSC_MANIFEST["/(public)/page"] = {"entryJSFiles":{"[project]/app/(public)/page":r(0,1)},"entryCSSFiles":{}};\n})();\n`,
     );
     assert.deepEqual(measureBuild(root), before);
-    writeFileSync(file, `globalThis.__RSC_MANIFEST = { "/(public)/page": {} };\n`);
-    assert.throws(() => measureBuild(root), /không đúng cấu trúc/);
+    for (const m of ["{}", '{"entryJSFiles":null}', '{"entryJSFiles":{}}', '{"entryJSFiles":{"a":[]}}']) {
+      writeFileSync(file, `globalThis.__RSC_MANIFEST = { "/(public)/page": ${m} };\n`);
+      assert.throws(() => measureBuild(root), /không đúng cấu trúc/, m);
+    }
   });
 
   test("chưa build → ném lỗi rõ; routeOfManifest bỏ nhóm (x), giữ [slug]", () => {

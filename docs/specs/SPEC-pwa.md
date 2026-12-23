@@ -28,7 +28,7 @@ Trạng thái: Approved for implementation (D-006)
 - Không có dấu hoặc quá hạn phiên → không hiện nút, không nhận chấm công; dấu đọc lại ở từng lần bấm. Phiên hết hạn trượt (12 giờ) mà chưa quá hạn tuyệt đối (7 ngày) vẫn nhận: bản ghi chỉ gửi được sau khi **chính người đó** đăng nhập lại.
 - Trang hiện tên gọi của người đang được chấm công, để người khác cầm máy không chấm nhầm; không hiện dữ liệu nào khác của họ ngoài lần chấm gần nhất và số bản chờ.
 - Nút Vào ca và Ra ca cùng hiện, nút gợi ý theo lần chấm gần nhất trên thiết bị (20 giờ). Bấm lại cùng loại trong 60 giây không lưu thêm.
-- Bản ghi giống hệt luồng thường (giờ thiết bị, `source=gps`, không toạ độ), nằm cùng IndexedDB. Trang không tự gửi: có mạng thì mở lại trang đang xem và bộ đồng bộ của ứng dụng gửi; máy chủ gắn `queued` và kiểm lệch giờ như mọi bản muộn.
+- Bản ghi giống hệt luồng thường (giờ thiết bị, `source=gps`, không toạ độ), nằm cùng IndexedDB. Trang không tự gửi: kết nối về thì mở lại trang đang xem và bộ đồng bộ của ứng dụng gửi. Biết kết nối về nhờ sự kiện `online`, và nhờ hỏi `/api/readyz` khi trang đang hiện (sau 5 giây, lùi gấp đôi tới 1 phút; hỏi ngay khi trở lại foreground) vì wifi không có Internet hay máy chủ gián đoạn không sinh sự kiện nào; máy chủ gắn `queued` và kiểm lệch giờ như mọi bản muộn.
 
 ## Hàng chờ ngoại tuyến
 - Thao tác cho phép ngoại tuyến (P0): chấm công (trang đang mở sẵn và trang ngoại tuyến); người làm báo tiến độ việc của mình — Bắt đầu, Gửi nghiệm thu, Báo bị chặn, Tiếp tục — **từ trang Công việc đang mở sẵn**. **Không** ngoại tuyến: phê duyệt (gồm nghiệm thu, trả lại), đổi quyền, khoá kỳ, việc liên quan tiền. **Chưa làm:** lưu nháp biểu mẫu (đơn nghỉ, làm thêm, sửa công) — gửi đơn cần kết nối.
@@ -49,9 +49,9 @@ Trạng thái: Approved for implementation (D-006)
 - S-PWA-02 (AT12): người A đăng xuất, người B đăng nhập cùng trình duyệt → không thấy dữ liệu/hàng chờ của A.
 - S-PWA-03: server trả 403 cho bản chờ (quyền bị thu hồi) → `rejected`, hiển thị lý do, không thử lại.
 - S-PWA-04: manifest hợp lệ (Lighthouse installable), SW đăng ký thành công trên `/app`.
-- S-PWA-05: mở app khi mất mạng → trang ngoại tuyến nhận Vào/Ra ca cho người đang đăng nhập, mở lại vẫn còn; có mạng → tự gửi. Đã đăng xuất (kể cả ở tab khác) → không nhận.
+- S-PWA-05: mở app khi mất mạng → trang ngoại tuyến nhận Vào/Ra ca cho người đang đăng nhập, mở lại vẫn còn; có mạng → tự gửi, kể cả khi thiết bị vẫn báo có mạng suốt lúc máy chủ không với tới được. Đã đăng xuất (kể cả ở tab khác) → không nhận.
 - S-PWA-06: báo tiến độ việc khi mất mạng → "đã lưu trên thiết bị", có mạng → tự gửi đúng một lần; việc đã bị đổi trong lúc đó → "Bị từ chối" kèm lý do, trạng thái mới giữ nguyên.
-- S-PWA-07: đăng nhập với "thiết bị dùng chung" → mất mạng bấm Vào ca: không có gì trên đĩa, giao diện nói chưa gửi; có mạng thì gửi; phiên hết hạn sau 30 phút không dùng, tối đa 8 giờ.
+- S-PWA-07: đăng nhập với "thiết bị dùng chung" (tích cả khi trang chưa tải xong mã) → mất mạng bấm Vào ca: không có gì trên đĩa, giao diện nói chưa gửi; có mạng thì gửi; phiên hết hạn sau 30 phút không dùng, tối đa 8 giờ.
 - S-PWA-08: IndexedDB bị trình duyệt thu hồi khi còn bản chờ → cảnh báo mất dữ liệu cục bộ chưa gửi (số bản lần cuối biết), tắt khi bấm Đã hiểu.
 - Ca biên: quota đầy → lỗi rõ ràng, không im lặng.
 

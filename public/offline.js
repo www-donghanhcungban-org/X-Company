@@ -6,6 +6,7 @@
   const KEY = "xc-device"; // DEVICE_KEY
   const CLOCK_WINDOW_MS = 20 * 3600 * 1000; // CLOCK_WINDOW_MS của nextClockKind
   const REPEAT_MS = 60 * 1000; // bấm lại cùng loại trong khoảng này coi là bấm nhầm hai lần
+  const PROBE_MS = [5000, 60000]; // thăm dò máy chủ: lần đầu sau 5 giây, lùi gấp đôi tới 1 phút
   const LABEL = { in: "Vào ca", out: "Ra ca" };
 
   /** Dấu "đang đăng nhập" còn hạn; không có (đã đăng xuất, thiết bị dùng chung, quá hạn, hỏng) → null, không nhận chấm công. */
@@ -176,11 +177,32 @@
 
   for (const k of ["in", "out"]) buttons[k].addEventListener("click", () => (working = clock(k)));
   // Có mạng lại: chờ lần ghi đang dở rồi mở lại đúng trang đang xem; ứng dụng tự đồng bộ khi mở.
-  addEventListener("online", () => {
-    void working.then(() =>
-      location.replace(location.pathname.startsWith("/app/") ? location.href : "/app/today"),
-    );
-  });
+  const isFallback = location.pathname.startsWith("/app/"); // service worker trả thay cho trang nội bộ
+  const reopen = () => void working.then(() => location.replace(isFallback ? location.href : "/app/today"));
+  addEventListener("online", reopen);
+
+  // Wifi không có Internet hay máy chủ gián đoạn: thiết bị vẫn báo có mạng nên không có sự kiện `online` → tự hỏi máy chủ.
+  // readyz (có kiểm CSDL) chứ không healthz: mở lại sớm chỉ gặp trang lỗi, mất luôn nút chấm công.
+  let wait = PROBE_MS[0];
+  let timer = 0;
+  async function probe() {
+    clearTimeout(timer);
+    if (document.visibilityState !== "visible") return; // hiện lại thì visibilitychange hỏi tiếp
+    try {
+      const r = await fetch("/api/readyz", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+      if (r.ok) return reopen();
+    } catch {
+      // chưa có kết nối
+    }
+    clearTimeout(timer);
+    timer = setTimeout(probe, wait);
+    wait = Math.min(wait * 2, PROBE_MS[1]);
+  }
+  if (isFallback) {
+    timer = setTimeout(probe, wait);
+    document.addEventListener("visibilitychange", probe);
+  }
+
   const first = show();
   if (first)
     readAll(first).then(

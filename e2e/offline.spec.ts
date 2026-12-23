@@ -1,7 +1,10 @@
 // Ngoại tuyến (SPEC-pwa S-PWA-05..08): chấm công từ trang tự đủ, báo tiến độ việc, thiết bị dùng chung, kho bị thu hồi.
 // Tài khoản riêng nv6 (chấm công), nv7 (việc) — không giành trạng thái với spec khác.
 import { expect, test, type Page } from "@playwright/test";
+import http from "node:http";
+import type { Socket } from "node:net";
 import {
+  enterTotp,
   expectAccessible,
   expectNoHorizontalScroll,
   failOnCspViolation,
@@ -116,6 +119,73 @@ test("S-PWA-08: trình duyệt thu hồi IndexedDB khi còn bản chờ → cả
   await logout(page);
 });
 
+/** Proxy trước máy chủ e2e, cắt/nối được: trình duyệt vẫn thấy "có mạng" (navigator.onLine) khi máy chủ không với tới. */
+async function startCuttableProxy(port: number, origin: string) {
+  let up = true;
+  const sockets = new Set<Socket>();
+  const drop = () => sockets.forEach((s) => s.destroy());
+  const server = http.createServer((req, res) => {
+    const headers = { ...req.headers, host: new URL(origin).host };
+    if (req.headers.origin) headers.origin = origin; // máy chủ chỉ nhận APP_ORIGIN
+    const fwd = http.request(new URL(req.url!, origin), { method: req.method, headers }, (r) => {
+      res.writeHead(r.statusCode!, r.headers);
+      r.pipe(res);
+    });
+    fwd.on("error", () => res.destroy());
+    req.pipe(fwd);
+  });
+  server.on("connection", (s) => {
+    s.on("error", () => undefined);
+    if (!up) return void s.destroy();
+    sockets.add(s);
+    s.on("close", () => sockets.delete(s));
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, resolve);
+  });
+  return {
+    set(next: boolean) {
+      up = next;
+      if (!up) drop();
+    },
+    async close() {
+      const closed = new Promise((r) => server.close(r));
+      drop();
+      await closed;
+    },
+  };
+}
+
+test.describe("máy chủ gián đoạn mà thiết bị vẫn báo có mạng", () => {
+  test.use({ baseURL: "http://localhost:3101" });
+  test("S-PWA-05: kết nối về không có sự kiện online → trang tự mở lại và gửi, không cần bấm", async ({
+    page,
+  }) => {
+    const proxy = await startCuttableProxy(3101, "http://localhost:3100");
+    try {
+      await login(page, "nv6");
+      await synced(page);
+      await workerReady(page);
+      proxy.set(false);
+      await page.goto("/app/today");
+      await page.getByRole("button", { name: "Ra ca" }).click();
+      await expect(page.locator("#ket-qua")).toContainText("đã lưu trên thiết bị");
+      expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+      // Hỏi mà chưa được thì đứng yên, nút chấm công còn đó.
+      await page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/readyz"));
+      await expect(page.getByRole("heading", { name: "Bạn đang ngoại tuyến" })).toBeVisible();
+      proxy.set(true);
+      await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible({ timeout: 30_000 });
+      await synced(page);
+      await expect(page.getByRole("list", { name: "Lần chấm gần đây" })).toContainText("Ra ca");
+      await logout(page);
+    } finally {
+      await proxy.close();
+    }
+  });
+});
+
 test("S-PWA-06: báo tiến độ việc khi mất mạng → tự gửi; việc đã bị đổi trong lúc đó → báo rõ, không ghi đè", async ({
   page,
   context,
@@ -198,6 +268,45 @@ test("S-PWA-07: thiết bị dùng chung → không ghi gì xuống máy, không
   await context.setOffline(false);
   await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
   await logout(page);
+});
+
+test.describe("đăng nhập khi mã trang về chậm", () => {
+  test.use({ serviceWorkers: "block" }); // page.route phải thấy mọi request
+  test("S-PWA-07: tích ô thiết bị dùng chung trước khi trang hydrate xong vẫn được tính, cả ở bước mã", async ({
+    page,
+  }) => {
+    const s = seed();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/app/login", { waitUntil: "commit" });
+    const box = page.getByLabel("Đây là thiết bị dùng chung");
+    await box.check();
+    await page.getByLabel("Email").fill(s.users.exec!.email);
+    await page.getByLabel("Mật khẩu").fill(s.password);
+    release();
+    await page.waitForLoadState("networkidle");
+    await expect(box).toBeChecked();
+    const sent = page.waitForRequest("**/api/app/auth/login");
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    expect((await sent).postDataJSON()).toMatchObject({ shared: true });
+    // Quay lại từ bước mã: lựa chọn còn nguyên và đi tiếp cùng mã xác thực.
+    await page.getByRole("button", { name: "Quay lại đăng nhập" }).click();
+    await expect(box).toBeChecked();
+    await page.getByLabel("Mật khẩu").fill(s.password);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await expect(page.getByRole("heading", { name: "Xác thực hai bước" })).toBeVisible();
+    const code = page.waitForRequest("**/api/app/auth/mfa");
+    await enterTotp(page, s.users.exec!.email);
+    expect((await code).postDataJSON()).toMatchObject({ shared: true });
+    await expect(page).toHaveURL(/\/app\/today$/);
+    await synced(page);
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    await logout(page);
+  });
 });
 
 test("hướng dẫn cài: mở từ trang Cá nhân, phần của thiết bị đang dùng nằm đầu", async ({ page }) => {

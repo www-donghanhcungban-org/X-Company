@@ -25,6 +25,7 @@ export function LoginForm({
   sharedText: { label: string; hint: string };
 }) {
   const ids = { email: useId(), pw: useId(), mfa: useId(), hint: useId() };
+  // Đọc từ form lúc gửi như email/mật khẩu (ô không điều khiển): tích trước khi trang hydrate xong vẫn được tính.
   const [shared, setShared] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,11 +58,13 @@ export function LoginForm({
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const sharedNow = f.has("shared");
     setEmail(String(f.get("email") ?? ""));
+    setShared(sharedNow); // dùng lại ở bước mã và khi quay lại
     setBusy(true);
     setError(null);
     const r = await api("POST", "/api/app/auth/login", {
-      body: { email: f.get("email"), password: f.get("password"), shared },
+      body: { email: f.get("email"), password: f.get("password"), shared: sharedNow },
     });
     if (r.ok && !isMfaChallenge(r.data)) return enterApp(); // nút vẫn khoá tới khi trang mới mở
     setBusy(false);
@@ -146,12 +149,7 @@ export function LoginForm({
       </label>
       <div className="field check">
         <label>
-          <input
-            type="checkbox"
-            checked={shared}
-            onChange={(e) => setShared(e.target.checked)}
-            aria-describedby={ids.hint}
-          />
+          <input type="checkbox" name="shared" defaultChecked={shared} aria-describedby={ids.hint} />
           {sharedText.label}
         </label>
         <p id={ids.hint} className="muted">

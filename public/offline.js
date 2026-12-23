@@ -178,7 +178,9 @@
   for (const k of ["in", "out"]) buttons[k].addEventListener("click", () => (working = clock(k)));
   // Có mạng lại: chờ lần ghi đang dở rồi mở lại đúng trang đang xem; ứng dụng tự đồng bộ khi mở.
   const isFallback = location.pathname.startsWith("/app/"); // service worker trả thay cho trang nội bộ
-  const reopen = () => void working.then(() => location.replace(isFallback ? location.href : "/app/today"));
+  // reload chứ không replace(location.href): URL có fragment (/app/cham-qr#qr=…) thì replace chỉ nhảy trong trang, không tải lại.
+  const reopen = () =>
+    void working.then(() => (isFallback ? location.reload() : location.replace("/app/today")));
   addEventListener("online", reopen);
 
   // Wifi không có Internet hay máy chủ gián đoạn: thiết bị vẫn báo có mạng nên không có sự kiện `online` → tự hỏi máy chủ.

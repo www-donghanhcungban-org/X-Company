@@ -58,14 +58,14 @@ Trạng thái: Approved for implementation (D-006)
 - Loại nghỉ (`leave.type_manage`): không xoá, chỉ ngừng dùng; loại ngừng dùng không xin mới được, đơn đang chờ và sổ cũ giữ nguyên.
 - Ghi sổ (`leave.adjust`): lý do bắt buộc, một lần tối đa 200 nhân viên, không tự ghi cho mình (409 `SELF_APPROVAL`), điều chỉnh không được làm số dư âm (422 `INSUFFICIENT_BALANCE`).
 - Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt huỷ (hoàn phép). Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
-- Duyệt/từ chối đơn nghỉ, OT, sửa công → sự kiện outbox `request.approved|request.rejected` cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi).
+- Duyệt/từ chối đơn nghỉ, OT, sửa công, giờ dự án → sự kiện outbox `request.approved|request.rejected` cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
 
 ## OT
 - Đơn OT: `requested_minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.
 - Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception`.
 
 ## Sửa công (AT06)
-- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1). Mỗi sự kiện chỉ có một đề nghị huỷ đang chờ.
+- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1). Mỗi sự kiện chỉ có một đề nghị huỷ đang chờ. Hộp Phê duyệt và Đơn của tôi nói rõ đề nghị là thêm hay huỷ, loại và giờ của lần chấm.
 
 ## Kỳ công (F-006)
 - Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới**.
@@ -112,7 +112,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-33: bỏ ca đã có sự kiện công (gắn ca, chấm trước khi giao ca, hoặc ca giữa của một cặp vào–ra vắt ba ca) → 409 `SHIFT_HAS_EVENTS`, không ca nào bị bỏ. Trưởng nhóm tự bỏ ca đã qua hoặc hôm nay của mình → 409 `SELF_APPROVAL`, dòng vắng còn nguyên; bỏ ca ngày mai của mình thì được.
 - S-AT-34: HR cộng 960', trừ 1.000' → 422; loại nghỉ có quản số dư sau khi cộng thì duyệt được; HR tự cộng cho mình → 409.
 - S-AT-35: nhân viên huỷ đơn chờ → `cancelled`, không còn trong hộp duyệt; đơn của người khác → 404; đơn đã duyệt → 409.
-- S-AT-36: duyệt/từ chối đơn → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.
+- S-AT-36: duyệt/từ chối đơn hoặc giờ dự án → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.
 - S-AT-40: HR mở kỳ → ngoại lệ phân trang → khoá bị chặn → giải trình → khoá → kế toán có `export.sensitive` tải CSV đúng checksum, ô bắt đầu bằng `=` bị vô hiệu công thức.
 - S-AT-41: hai đề nghị huỷ cùng một sự kiện gửi đồng thời → một đơn chờ, đơn kia 409; sự kiện của người khác → 404.
 - S-AT-42: mã QR sinh ở server khớp véc-tơ ISO/IEC 18004 và bộ sinh độc lập.

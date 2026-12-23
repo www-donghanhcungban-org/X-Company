@@ -6,6 +6,7 @@ import type { Queryable } from "../db/index.ts";
 import { formatDate, formatDateTime } from "../i18n/format.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, MAX_PAGE, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
+import { CLOCK_KIND_LABEL } from "./labels.ts";
 import { decideLeave } from "./leave.ts";
 import { decideOt } from "./ot.ts";
 import { decideAdjustment } from "./period.ts";
@@ -31,27 +32,28 @@ const BATCH = 500; // khớp `LIMIT 500` trong PENDING_APPROVALS_SQL
 
 /**
  * Truy vấn lõi hàng chờ duyệt — xuất ra để test EXPLAIN (DB-PERF-001). $2/$3 = con trỏ keyset (created_at, id) của dòng cuối
- * lô trước (NULL = lô đầu). Cột `at_from`/`at_to`/`kind` để người duyệt thấy NGÀY của đơn nghỉ và LOẠI/GIỜ của sự kiện thêm tay.
+ * lô trước (NULL = lô đầu). Cột `at_from`/`at_to`/`kind` để người duyệt thấy NGÀY của đơn nghỉ và LOẠI/GIỜ của lần chấm muốn thêm
+ * hoặc huỷ (`action`).
  * Giờ dự án do quản lý DỰ ÁN duyệt nên lọc quyền ngay trong SQL: $4 = quản lý mọi dự án, $5 = id dự án theo grant, $6 = nhân viên
  * của người duyệt (quản lý dự án theo quan hệ) — đúng luật `projectAccess().canManage`.
  */
 export const PENDING_APPROVALS_SQL = `SELECT 'leave' AS type, r.id, r.employee_id, e.full_name, t.name AS label, r.minutes AS minutes, false AS awaiting_consent,
-         r.start_at AS at_from, r.end_at AS at_to, NULL::text AS kind, r.created_at, r.created_at::text AS cursor_at, r.created_by_user_id
+         r.start_at AS at_from, r.end_at AS at_to, NULL::text AS kind, NULL::text AS action, r.created_at, r.created_at::text AS cursor_at, r.created_by_user_id
        FROM leave_request r JOIN employee e ON e.id = r.employee_id JOIN leave_type t ON t.id = r.leave_type_id
        WHERE r.company_id = $1 AND r.status = 'pending' AND ($2::timestamptz IS NULL OR (r.created_at, r.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
      SELECT 'ot', o.id, o.employee_id, e.full_name, o.business_date::text, o.minutes, o.employee_consent_at IS NULL,
-         NULL::timestamptz, NULL::timestamptz, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id
+         NULL::timestamptz, NULL::timestamptz, NULL::text, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id
        FROM ot_request o JOIN employee e ON e.id = o.employee_id
        WHERE o.company_id = $1 AND o.status = 'pending' AND ($2::timestamptz IS NULL OR (o.created_at, o.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
      SELECT 'adjustment', a.id, a.employee_id, e.full_name, a.reason, NULL::int, false,
-         a.new_at, NULL::timestamptz, a.new_kind, a.created_at, a.created_at::text, a.created_by_user_id
-       FROM attendance_adjustment a JOIN employee e ON e.id = a.employee_id
+         COALESCE(a.new_at, v.device_time), NULL::timestamptz, COALESCE(a.new_kind, v.kind), a.action, a.created_at, a.created_at::text, a.created_by_user_id
+       FROM attendance_adjustment a JOIN employee e ON e.id = a.employee_id LEFT JOIN attendance_event v ON v.id = a.target_event_id
        WHERE a.company_id = $1 AND a.status = 'pending' AND ($2::timestamptz IS NULL OR (a.created_at, a.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
      SELECT 'timesheet', s.id, s.employee_id, e.full_name, p.name || ' · ' || k.title, s.minutes, false,
-         s.business_date::timestamptz, NULL::timestamptz, s.note, s.created_at, s.created_at::text, s.created_by_user_id
+         s.business_date::timestamptz, NULL::timestamptz, s.note, NULL::text, s.created_at, s.created_at::text, s.created_by_user_id
        FROM timesheet_entry s JOIN employee e ON e.id = s.employee_id JOIN project p ON p.id = s.project_id JOIN task k ON k.id = s.task_id
        WHERE s.company_id = $1 AND s.status = 'submitted' AND ($4::boolean OR p.id = ANY($5::uuid[]) OR p.manager_employee_id = $6::uuid)
          AND ($2::timestamptz IS NULL OR (s.created_at, s.id) > ($2::timestamptz, $3::uuid))
@@ -68,6 +70,8 @@ interface PendingRow {
   at_from: Date | null;
   at_to: Date | null;
   kind: string | null;
+  /** Sửa công: thêm hay huỷ lần chấm. */
+  action: "add_event" | "void_event" | null;
   created_at: Date;
   /** created_at dạng chuỗi đủ độ chính xác micro giây — Date của JS chỉ tới mili giây, làm con trỏ keyset lặp lại dòng cuối lô. */
   cursor_at: string;
@@ -94,12 +98,16 @@ function summarize(r: PendingRow): string {
     return r.awaiting_consent
       ? t("msg.approvals.summaryOtAwaitingConsent", { date: r.label, minutes })
       : t("msg.approvals.summaryOt", { date: r.label, minutes });
-  if (r.kind !== null && r.at_from !== null)
-    return t("msg.approvals.summaryAdjustmentAdd", {
-      kind: r.kind,
+  if (r.kind !== null && r.at_from !== null) {
+    const p = {
+      kind: CLOCK_KIND_LABEL[r.kind] ?? r.kind,
       at: formatDateTime(r.at_from),
       reason: r.label,
-    });
+    };
+    return r.action === "void_event"
+      ? t("msg.approvals.summaryAdjustmentVoid", p)
+      : t("msg.approvals.summaryAdjustmentAdd", p);
+  }
   return t("msg.approvals.summaryAdjustment", { reason: r.label });
 }
 

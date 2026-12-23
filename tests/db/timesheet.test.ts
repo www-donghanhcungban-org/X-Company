@@ -10,6 +10,8 @@ import { decideOt, requestOt } from "../../lib/attendance/ot.ts";
 import { addMember, createProject, createTask, transitionTask } from "../../lib/work/tasks.ts";
 import { decideTimesheet, explainDay, logTime, reconcile } from "../../lib/work/timesheet.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
+import { defaultRegistry } from "../../lib/worker/handlers.ts";
+import { runOnce } from "../../lib/worker/index.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
 
@@ -125,6 +127,36 @@ describe("giờ dự án & đối chiếu công (T-018, AT08)", () => {
       withTx((tx) => decideTimesheet(tx, pm, b, "approve")),
       isCode("INVALID_STATE"),
     );
+  });
+
+  test("S-AT-36: duyệt/từ chối giờ dự án → chỉ người khai nhận đúng một thông báo, kể cả hai người bấm cùng lúc; không chép lý do", async () => {
+    const run = () =>
+      runOnce({ registry: defaultRegistry(), batchSize: 200, now: () => new Date(Date.now() + 3_600_000) });
+    await run();
+    await db.admin.query("DELETE FROM notification");
+    const log = () =>
+      withTx((tx) => logTime(tx, dev, { taskId: t1, businessDate: "2026-10-20", minutes: 30 }));
+    const [no, raced] = [await log(), await log()];
+    await assert.rejects(
+      withTx((tx) => decideTimesheet(tx, outsider, no, "reject", "x")),
+      isCode("NOT_FOUND"),
+    );
+    await withTx((tx) => decideTimesheet(tx, pm, no, "reject", "Sai việc"));
+    const both = await Promise.allSettled(
+      (["approve", "reject"] as const).map((d) =>
+        withTx((tx) => decideTimesheet(tx, pm, raced, d, "Bấm cùng lúc")),
+      ),
+    );
+    assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
+    assert.equal((await run()).dead, 0);
+    await run();
+    const { rows } = await db.admin.query("SELECT * FROM notification ORDER BY created_at, id");
+    assert.deepEqual(
+      rows.map((r) => [r.user_id, r.ref_type, r.ref_id, r.code]).sort(),
+      [no, raced].map((id) => [dev.userId, "timesheet_entry", id, null]).sort(),
+    );
+    assert.equal(rows.find((r) => r.ref_id === no).topic, "request.rejected");
+    assert.ok(!JSON.stringify(rows).includes("Sai việc"));
   });
 
   test("AT08: tách có mặt / OT duyệt / giờ dự án; khớp trong ngưỡng không cảnh báo", async () => {

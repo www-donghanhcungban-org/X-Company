@@ -28,7 +28,7 @@ test.describe("thông báo trong ứng dụng (AUD-DOC-002)", () => {
     await expect(items.first()).toContainText("Chưa đọc");
     await expect(items.first().getByRole("link", { name: "Xem công việc" })).toHaveAttribute(
       "href",
-      "/app/tasks",
+      /^\/app\/tasks\/[0-9a-f-]{36}$/,
     );
 
     for (const width of [320, 1280]) {
@@ -59,7 +59,9 @@ test.describe("thông báo trong ứng dụng (AUD-DOC-002)", () => {
   test("người chưa có thông báo thấy trạng thái rỗng, tiếp cận được", async ({ page }) => {
     await login(page, "nv4");
     await page.goto("/app/thong-bao");
-    await expect(page.getByText("Chưa có thông báo nào.")).toBeVisible();
+    // Theo vai trò: lúc React còn truyền trang, bản sao nằm trong khối ẩn làm getByText thấy hai phần tử.
+    const empty = page.getByRole("paragraph").filter({ hasText: "Chưa có thông báo nào." });
+    await expect(empty).toBeVisible();
     await expect(page.getByRole("button", { name: "Đánh dấu tất cả đã đọc" })).toHaveCount(0);
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 800 });

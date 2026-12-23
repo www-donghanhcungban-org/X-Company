@@ -28,10 +28,10 @@ function summary(r: MyRequest): string {
     });
   if (r.type === "ot")
     return t("myRequests.ot", { date: formatDate(r.business_date), minutes: formatNumber(r.minutes) });
-  return t("myRequests.adjustment", {
-    kind: KIND_LABEL[r.event_kind ?? ""] ?? "",
-    at: formatDateTime(r.start_at),
-  });
+  const event = { kind: KIND_LABEL[r.event_kind ?? ""] ?? "", at: formatDateTime(r.start_at) };
+  return r.action === "void_event"
+    ? t("myRequests.adjustmentVoid", event)
+    : t("myRequests.adjustmentAdd", event);
 }
 
 export default async function MyRequestsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {

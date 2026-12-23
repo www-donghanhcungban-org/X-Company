@@ -143,11 +143,13 @@ describe("đồng bộ hàng chờ /api/app/sync (T-021, AT05)", () => {
       ok: true,
       status: "accepted",
       reviewReason: null,
+      reviewText: null,
       eventId: (by.get(good) as { eventId: string }).eventId,
       receivedAt: (by.get(good) as { receivedAt: string }).receivedAt,
     });
     assert.equal((by.get(old) as { status: string }).status, "needs_review");
     assert.equal((by.get(old) as { reviewReason: string }).reviewReason, "OFFLINE_TOO_OLD");
+    assert.equal((by.get(old) as { reviewText: string }).reviewText, "gửi lên quá muộn");
     assert.deepEqual(
       [(by.get(bad) as { ok: boolean }).ok, (by.get(bad) as { httpStatus: number }).httpStatus],
       [false, 400],

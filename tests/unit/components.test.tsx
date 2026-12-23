@@ -641,10 +641,23 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
       "Đề nghị sửa công của bạn bị từ chối",
     );
     assert.equal(notificationText("request.khac", null, "ot_request"), "Có thông báo mới");
+    assert.equal(
+      notificationText("request.approved", null, "timesheet_entry"),
+      "Giờ dự án của bạn đã được duyệt",
+    );
+    assert.equal(
+      notificationText("request.rejected", null, "timesheet_entry"),
+      "Giờ dự án của bạn bị từ chối",
+    );
   });
 
   test("trang đích theo loại đối tượng; loại lạ không có liên kết", () => {
-    assert.equal(notificationTarget("task", "t1")?.href, "/app/tasks");
+    // Trang chi tiết: việc đã đóng hoặc mình chỉ phối hợp không có trong danh sách /app/tasks.
+    assert.equal(notificationTarget("task", "t1")?.href, "/app/tasks/t1");
+    assert.deepEqual(notificationTarget("timesheet_entry", "g1"), {
+      href: "/app/gio-du-an",
+      label: "Xem giờ dự án",
+    });
     assert.deepEqual(notificationTarget("inquiry", "i1"), {
       href: "/app/quan-ly/lien-he/i1",
       label: "Xem yêu cầu",
@@ -684,8 +697,7 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.match(m, /ĐỌC-a/);
     assert.doesNotMatch(m, /ĐỌC-b/);
     assert.match(m, /TẤT CẢ/);
-    assert.match(m, /href="\/app\/tasks"/);
-    assert.equal(m.match(/href="\/app\/tasks"/g)?.length, 1);
+    assert.equal(m.match(/href="\/app\/tasks\/t1"/g)?.length, 1);
     assert.match(m, /1 thông báo chưa đọc/);
     assert.match(m, /href="\/app\/thong-bao\?offset=40"/);
     assert.match(m, /Trang trước/);
@@ -833,12 +845,15 @@ describe("giao-dien-8 (AC-PWA-03): trạng thái đồng bộ nêu lý do từng
     const m = view([
       { ...mk("a", "in"), state: "rejected", lastError: "Hồ sơ nhân viên không còn hiệu lực" },
       { ...mk("b", "out"), state: "needs_review", reviewReason: "CLOCK_SKEW" },
+      { ...mk("d", "in"), state: "needs_review", reviewReason: "FUTURE_TIME", reviewText: "giờ ở tương lai" },
       mk("c", "in"),
     ]);
-    assert.equal(m.match(/<li/g)?.length, 2, "bản đang chờ gửi không nằm trong danh sách cần xử lý");
+    assert.equal(m.match(/<li/g)?.length, 3, "bản đang chờ gửi không nằm trong danh sách cần xử lý");
     assert.match(m, /Vào ca[^]*08:05[^]*Bị từ chối[^]*Hồ sơ nhân viên không còn hiệu lực/);
-    assert.match(m, /Ra ca[^]*Chờ xác minh[^]*CLOCK_SKEW/);
-    assert.equal(m.match(/>Đã hiểu</g)?.length, 2);
+    assert.match(m, /Ra ca[^]*Chờ xác minh[^]*CLOCK_SKEW/); // bản lưu trước khi có câu: còn mã, không mất lý do
+    assert.match(m, /giờ ở tương lai/);
+    assert.doesNotMatch(m, /FUTURE_TIME/);
+    assert.equal(m.match(/>Đã hiểu</g)?.length, 3);
     assert.match(m, /href="\/app\/attendance"/);
   });
 

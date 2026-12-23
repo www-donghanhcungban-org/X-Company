@@ -28,6 +28,10 @@ const REQUEST_TEXT: Record<string, { approved: string; rejected: string }> = {
     approved: t("notifications.request.adjustmentApproved"),
     rejected: t("notifications.request.adjustmentRejected"),
   },
+  timesheet_entry: {
+    approved: t("notifications.request.timesheetApproved"),
+    rejected: t("notifications.request.timesheetRejected"),
+  },
 };
 
 /** Câu mô tả theo chủ đề (không PII: chỉ mã tra cứu). */
@@ -49,8 +53,10 @@ export function notificationText(topic: string, code: string | null, refType = "
 
 /** Trang đích của đối tượng và chữ trên nút; loại lạ → không liên kết. Trang đích tự kiểm quyền. */
 export function notificationTarget(refType: string, refId: string): { href: string; label: string } | null {
+  if (refType === "timesheet_entry")
+    return { href: "/app/gio-du-an", label: t("notifications.request.openTimesheets") };
   if (refType in REQUEST_TEXT) return { href: "/app/don-cua-toi", label: t("notifications.request.open") };
-  if (refType === "task") return { href: "/app/tasks", label: t("notifications.openTask") };
+  if (refType === "task") return { href: `/app/tasks/${refId}`, label: t("notifications.openTask") };
   if (refType === "inquiry")
     return { href: `/app/quan-ly/lien-he/${refId}`, label: t("notifications.openInquiry") };
   if (refType === "job_application")

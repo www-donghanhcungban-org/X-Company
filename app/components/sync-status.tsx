@@ -77,7 +77,7 @@ export function SyncStatusView({
                 {i.kind === "task" ? String(i.payload.label) : KIND_LABEL[i.payload.kind as string]} ·{" "}
                 {formatDateTime(i.createdAt)} ·{" "}
                 <span className={`badge ${EVENT_STATUS[i.state]?.cls}`}>{EVENT_STATUS[i.state]?.label}</span>{" "}
-                {i.lastError ?? i.reviewReason}{" "}
+                {i.lastError ?? i.reviewText ?? i.reviewReason}{" "}
                 <button
                   className="btn"
                   onClick={(e) => {

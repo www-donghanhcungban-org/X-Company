@@ -153,11 +153,11 @@ async function EditTask({
       <section className="card" aria-labelledby="sua">
         <h2 id="sua">{t("tasks.edit.heading")}</h2>
         <ApiForm
-          key={task.version}
           action={`/api/app/tasks/${task.id}/update`}
           submit={t("tasks.edit.submit")}
           success={t("tasks.edit.done")}
           values={{ version: task.version }}
+          version={task.version}
           labelledBy="sua"
         >
           <Field
@@ -352,11 +352,11 @@ export default async function TaskPage({
         <section className="card" aria-labelledby="bao">
           <h2 id="bao">{t("tasks.report.heading")}</h2>
           <ApiForm
-            key={task.version}
             action={`/api/app/tasks/${id}/update`}
             submit={t("tasks.report.submit")}
             success={t("tasks.report.done")}
             values={{ version: task.version }}
+            version={task.version}
             labelledBy="bao"
           >
             <Field

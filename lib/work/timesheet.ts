@@ -7,7 +7,7 @@ import { AppError } from "../nen/app-error.ts";
 import { localDate } from "../nen/time.ts";
 import { fetchLimit, MAX_PAGE, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import { computeLines } from "../attendance/period.ts";
-import { employeeResource, requireOn } from "../attendance/scope.ts";
+import { employeeResource, notifyDecision, requireOn } from "../attendance/scope.ts";
 import { projectAccess } from "./tasks.ts";
 import { t as tr } from "../i18n/index.ts";
 
@@ -197,6 +197,7 @@ export async function decideTimesheet(
     objectId: id,
     reason: note ?? null,
   });
+  await notifyDecision(tx, actor, "timesheet", id, e.employee_id, decision);
 }
 
 export type ReconWarning = "PROJECT_GT_PRESENT" | "DIFF_NEEDS_REASON";

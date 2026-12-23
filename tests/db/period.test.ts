@@ -6,6 +6,7 @@ import { loadActor } from "../../lib/authz/load.ts";
 import type { ActorContext } from "../../lib/authz/index.ts";
 import { assignEmployment, createEmployee } from "../../lib/org/index.ts";
 import { pendingApprovals } from "../../lib/attendance/approvals.ts";
+import { listMyRequests } from "../../lib/attendance/my-requests.ts";
 import { recordEvent } from "../../lib/attendance/events.ts";
 import {
   advancePeriod,
@@ -141,7 +142,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
   test("kỳ chỉ đi tới từng bước; khoá phải qua thao tác riêng; chỉ HR; kỳ chồng ngày bị chặn", async () => {
     await assert.rejects(
       withTx((tx) => advancePeriod(tx, hr, sep, "hr_closed")),
-      isCode("INVALID_STATE"),
+      (e: unknown) => isCode("INVALID_STATE")(e) && !/[a-z]_[a-z]|open/.test((e as Error).message),
     );
     await assert.rejects(
       withTx((tx) => advancePeriod(tx, lead, sep, "employee_review")),
@@ -206,7 +207,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
     const items = await pendingApprovals(db.app, lead);
     const it = items.find((x) => x.id === soon);
     assert.ok(it);
-    assert.match(it.summary, /out/, "summary nêu loại sự kiện");
+    assert.match(it.summary, /^Sửa công: thêm Ra ca lúc .+ · lệch đồng hồ$/, "nêu loại sự kiện bằng chữ");
     await db.admin.query("UPDATE attendance_adjustment SET status = 'rejected' WHERE id = $1", [soon]);
   });
 
@@ -348,6 +349,13 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
         reason: "bấm nhầm",
       }),
     );
+    // Người duyệt và người gửi đều thấy đây là đề nghị HUỶ, huỷ lần nào.
+    const ask = (await pendingApprovals(db.app, hr)).find((x) => x.id === voidId);
+    assert.match(ask?.summary ?? "", /^Sửa công: huỷ Ra ca lúc .*0?3\/0?9\/2026.* · bấm nhầm$/);
+    const mine = (await listMyRequests(db.app, emp, { limit: 100, offset: 0 })).items;
+    const own = (id: string) => mine.find((x) => x.id === id);
+    assert.deepEqual([own(voidId)?.action, own(voidId)?.event_kind], ["void_event", "out"]);
+    assert.equal(own(addOut)?.action, "add_event");
     await withTx((tx) => decideAdjustment(tx, hr, voidId, "approve"));
     await assert.rejects(
       withTx((tx) =>

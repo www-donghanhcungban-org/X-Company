@@ -150,8 +150,21 @@ test("HR: tạo phòng ban, nhân viên, chuyển phòng ban", async ({ page }) 
   await emp.getByRole("button", { name: "Tạo nhân viên" }).click();
   await expect(emp.getByRole("status")).toContainText("Đã tạo nhân viên");
   await page.getByRole("link", { name: `An ${stamp}` }).click();
-  await expect(page.getByRole("form", { name: "Tạo tài khoản" })).toBeVisible();
+  const account = page.getByRole("form", { name: "Tạo tài khoản" });
+  await expect(account).toBeVisible();
   await expectAccessible(page);
+  // Mật khẩu tạm chỉ hiện một lần: form khác trên trang làm mới dữ liệu (nhân viên đã có tài khoản) cũng không gỡ nó.
+  await account.getByLabel("Email đăng nhập").fill(`an${stamp}@e2e.test`);
+  await account.getByRole("button", { name: "Tạo tài khoản" }).click();
+  const secret = account.getByRole("status");
+  await expect(secret).toContainText(/[2-9b-z]{5}(-[2-9b-z]{5}){3}/);
+  const shown = await secret.textContent();
+  const place = page.locator("form").filter({ has: page.getByLabel("Hiệu lực từ ngày") });
+  await place.getByLabel("Hiệu lực từ ngày").fill("2026-04-01");
+  await place.getByLabel("Phòng ban").selectOption({ label: "KT · Kỹ thuật" });
+  await place.getByRole("button").click();
+  await expect(page.getByRole("link", { name: "Xem tài khoản đăng nhập" })).toBeVisible();
+  await expect(secret).toHaveText(shown!);
 
   await page.goto("/app/quan-ly/phong-ban");
   await page.getByRole("link", { name: `Phòng ${stamp}` }).click();

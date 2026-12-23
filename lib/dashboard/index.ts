@@ -3,6 +3,7 @@
 import type { ActorContext } from "../authz/index.ts";
 import { can } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
+import { reviewReasonText } from "../attendance/labels.ts";
 import { computeLines } from "../attendance/period.ts";
 import { employeeResource } from "../attendance/scope.ts";
 import { addDays } from "../attendance/compute.ts";
@@ -198,7 +199,10 @@ export async function dashboard(
         code: "ATTENDANCE_NEEDS_REVIEW",
         objectType: "attendance_event",
         objectId: r.id,
-        title: tr("msg.dashboard.attendanceReview", { name: r.full_name, reason: r.review_reason }),
+        title: tr("msg.dashboard.attendanceReview", {
+          name: r.full_name,
+          reason: reviewReasonText(r.review_reason),
+        }),
         ownerEmployeeId: actor.employeeId,
         nextAction: tr("msg.dashboard.attendanceNext"),
         since: r.device_time.toISOString(),

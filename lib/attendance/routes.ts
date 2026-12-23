@@ -11,6 +11,7 @@ import {
 } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { recordEvent } from "./events.ts";
+import { reviewReasonText } from "./labels.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
 import { issueWorksiteQr, qrScanSvg } from "./qr-display.ts";
 import { kb } from "../nen/units.ts";
@@ -99,6 +100,7 @@ export function eventResponseBody(r: Awaited<ReturnType<typeof recordEvent>>) {
     event_id: r.eventId,
     status: r.status,
     review_reason: r.reviewReason,
+    review_text: r.reviewReason && reviewReasonText(r.reviewReason),
     server_received_at: r.serverReceivedAt.toISOString(),
     shift_assignment_id: r.shiftAssignmentId,
     geo_stored: r.geoStored,

@@ -38,7 +38,7 @@ async function open(page: Page): Promise<unknown[]> {
   );
   await page.route("**/api/app/**", async (r) => {
     bodies.push(r.request().postDataJSON());
-    await r.fulfill({ json: {} });
+    await r.fulfill({ json: r.request().url().endsWith("/secret") ? { secret: "abc-234" } : {} });
   });
   await page.goto("/trang-thu");
   await page.addScriptTag({ content: bundle });
@@ -94,6 +94,56 @@ test("lưu xong: nội dung và phiên bản cùng lấy từ bản mới; đang
     { name: "tôi sửa", status: "a", version: 3 },
     { name: "bản năm", status: "b", version: 5 },
   ]);
+});
+
+test("form khai version: lưu xong câu Đã lưu còn đó, ô và phiên bản theo bản mới; nơi khác lưu thì cũng theo", async ({
+  page,
+}) => {
+  const bodies = await open(page);
+  const report = page.getByRole("button", { name: "Báo" });
+  await page.evaluate(() => {
+    window.harness.row = { ...window.harness.row, version: 4, name: "bốn" };
+  });
+  await page.getByLabel("Phần trăm").fill("50");
+  await report.click();
+  await expect(page.getByText("Bản đang có: 4")).toBeVisible();
+  await expect(page.getByLabel("Phần trăm")).toHaveValue("bốn");
+  await expect(page.getByText("Đã báo.")).toBeVisible();
+  await expect(report).toBeFocused();
+  await refreshedWith(page, { version: 5, name: "năm" });
+  await expect(page.getByLabel("Phần trăm")).toHaveValue("năm");
+  await expect(page.getByText("Đã báo.")).toBeVisible();
+  await report.click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies).toEqual([
+    { pct: "50", version: 3 },
+    { pct: "năm", version: 5 },
+  ]);
+});
+
+test("giá trị chỉ hiện một lần: trang làm mới từ nơi khác, kể cả lúc đang gửi, không gỡ nó", async ({
+  page,
+}) => {
+  await open(page);
+  let answer = () => {};
+  const held = new Promise<void>((ok) => (answer = ok));
+  await page.route("**/api/app/secret", async (r) => {
+    await held;
+    await r.fallback();
+  });
+  await page.getByRole("button", { name: "Tạo" }).click();
+  await refreshedWith(page, { version: 4, status: "b" });
+  answer();
+  await expect(page.getByText("Mật khẩu tạm: abc-234")).toBeVisible();
+  await refreshedWith(page, { version: 5 });
+  await expect(page.getByText("Mật khẩu tạm: abc-234")).toBeVisible();
+});
+
+test("giá trị chỉ hiện một lần: chưa tạo gì thì form vẫn theo dữ liệu mới", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("button", { name: "Tạo" })).toBeVisible();
+  await refreshedWith(page, { version: 4, status: "b" });
+  await expect(page.getByRole("button", { name: "Tạo" })).toHaveCount(0);
 });
 
 test("cùng chỗ trên trang chuyển sang bản ghi khác: không mang nội dung của bản ghi cũ sang", async ({

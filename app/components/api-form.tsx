@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import {
+  createContext,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -31,11 +33,16 @@ export interface ApiFormProps {
   confirm?: Omit<ConfirmRequest, "id"> & { reasonField?: string };
   /** Hằng số gửi kèm (vd. `version`); thắng ô nhập trùng tên. Form có ô nhập gửi bản đi cùng nội dung đang hiện (`Fields`). */
   values?: JsonObject;
+  /**
+   * Phiên bản của bản ghi đang sửa: đổi (form khác trên trang vừa lưu) → dựng lại ô nhập cùng `values` mới, câu thành công còn
+   * nguyên. Đừng đặt `key` theo phiên bản: cả form bị gỡ, mất luôn câu "Đã lưu".
+   */
+  version?: string | number;
   /** Xoá trắng ngay khi thành công, không đợi tải lại xong (form tạo mới). */
   reset?: boolean;
   /**
    * Tên trường của phản hồi chỉ hiện MỘT lần (mật khẩu tạm): nối vào sau `success` và KHÔNG làm mới trang (làm mới có thể gỡ
-   * form cùng giá trị đang hiện). Không có (bản phát lại) → "—".
+   * form cùng giá trị đang hiện; nơi khác làm mới thì `KeepRevealed` giữ). Không có (bản phát lại) → "—".
    */
   reveal?: string;
   /** Nút thường thay vì nút chính (hành động phụ trên dòng). */
@@ -108,6 +115,13 @@ function Fields(p: {
   return p.children;
 }
 
+const Hold = createContext<(on: boolean) => void>(() => {});
+/** Bọc form có `reveal` mà trang gỡ đi theo dữ liệu mới: từ lúc gửi, form ở lại cùng giá trị đang hiện tới khi rời trang. */
+export function KeepRevealed({ children }: { children: ReactNode }) {
+  const [held, setHeld] = useState<ReactNode>(null);
+  return <Hold value={(on) => setHeld(on ? children : null)}>{held ?? children}</Hold>;
+}
+
 /** Đổi `action` (bản ghi khác ở cùng chỗ trên trang) → dựng form mới, không mang nội dung của bản ghi cũ sang. */
 export function ApiForm(p: ApiFormProps) {
   return <Form key={p.action} {...p} />;
@@ -119,6 +133,7 @@ export function ApiForm(p: ApiFormProps) {
  */
 function Form(p: ApiFormProps) {
   const { csrf } = useSession();
+  const hold = useContext(Hold);
   const { ask, dialog } = useConfirm();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -164,11 +179,13 @@ function Form(p: ApiFormProps) {
     showIssues(form, []);
     setMsg({});
     setBusy(true);
+    if (p.reveal) hold(true);
     // Có ô chọn tệp → gửi nguyên biểu mẫu (multipart); `values` và lý do chỉ đi với JSON.
     const upload = form.querySelector("[type=file]") ? new FormData(form) : body;
     const r = await api<JsonObject>("POST", p.action, { csrf, body: upload });
     setBusy(false);
     if (!r.ok) {
+      hold(false);
       fail(form, r.fields ?? [], r.error ?? t("common.actionFailed"));
       // Dữ liệu của nút đã cũ. KHÔNG tự tải lại: dòng biến mất cùng lỗi, người dùng tưởng mình vừa làm xong → cho nút Tải lại.
       if (r.status === 409 && p.children === undefined) setMsg({ err: r.error, stale: true });
@@ -192,7 +209,7 @@ function Form(p: ApiFormProps) {
     <>
       <form method="post" noValidate className="api-form" aria-labelledby={p.labelledBy} onSubmit={onSubmit}>
         {p.children !== undefined && (
-          <Fields key={saves} values={p.values} shownRef={shown}>
+          <Fields key={`${saves}:${p.version}`} values={p.values} shownRef={shown}>
             {p.children}
           </Fields>
         )}

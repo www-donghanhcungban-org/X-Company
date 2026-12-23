@@ -23,6 +23,10 @@ const c = (name: string, value: string, extra: Partial<Control> = {}): Control =
 });
 const one = (value: string, extra: Partial<Control> = {}) => formToJson([c("x", value, extra)]).x;
 
+test("thẻ Phê duyệt nêu cả giờ dự án (quản lý dự án chỉ duyệt được loại này)", () => {
+  assert.match(MODULES.find((m) => m.href === "/app/approvals")!.description, /giờ dự án/);
+});
+
 describe("formToJson", () => {
   test("bỏ trống: null mặc định (kể cả toàn khoảng trắng), omit bỏ khoá, keep giữ chuỗi; số 0 không phải trống", () => {
     assert.deepEqual(formToJson([c("a", ""), c("b", "  "), c("d", "", { dataset: { empty: "omit" } })]), {

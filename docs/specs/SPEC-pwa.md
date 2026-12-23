@@ -34,7 +34,7 @@ Trạng thái: Approved for implementation (D-006)
 - Thao tác cho phép ngoại tuyến (P0): chấm công (trang đang mở sẵn và trang ngoại tuyến); người làm báo tiến độ việc của mình — Bắt đầu, Gửi nghiệm thu, Báo bị chặn, Tiếp tục — **từ trang Công việc đang mở sẵn**. **Không** ngoại tuyến: phê duyệt (gồm nghiệm thu, trả lại), đổi quyền, khoá kỳ, việc liên quan tiền. **Chưa làm:** lưu nháp biểu mẫu (đơn nghỉ, làm thêm, sửa công) — gửi đơn cần kết nối.
 - Bản ghi việc mang `version` lúc bấm và dùng lại đúng `Idempotency-Key` của lần gửi trực tuyến vừa hỏng (mất phản hồi không chuyển hai lần). Mỗi việc nhiều nhất một thao tác chờ: các nút ẩn tới khi gửi xong. Việc đã bị người khác đổi → 409 → bị từ chối, nêu lý do ở mục Đồng bộ, màn tải dữ liệu mới, không ghi đè. Lịch sử việc ghi giờ máy chủ nhận.
 - Mỗi lệnh: `{id (=idempotency_key, UUID), user_id, kind: attendance|task, payload, created_at (device), attempts, last_error, state: pending|sent|confirmed|rejected}`.
-- Trạng thái hiển thị (§6): "Đã lưu trên thiết bị" (pending) → "Đã gửi" (sent, đã nhận 2xx) → "Đã xác nhận" (confirmed, server trả `accepted`); `needs_review` hiển thị "Chờ xác minh" + lý do.
+- Trạng thái hiển thị (§6): "Đã lưu trên thiết bị" (pending) → "Đã gửi" (sent, đã nhận 2xx) → "Đã xác nhận" (confirmed, server trả `accepted`); `needs_review` hiển thị "Chờ xác minh" + lý do bằng chữ do máy chủ gửi kèm mã (`reviewText`).
 - Đồng bộ khi: mở app, trở lại foreground, sự kiện `online`, bấm Đồng bộ; Background Sync chỉ bổ sung nếu có. Thử lại lùi luỹ thừa (1 s → 5 phút), lỗi 4xx (trừ 408/429) = `rejected` không thử lại, hiển thị lý do.
 - Server kiểm lại khi nhận bản muộn: tài khoản còn hiệu lực, phạm vi, phiên bản dữ liệu (`version`), trạng thái kỳ (AT05).
 
@@ -49,7 +49,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-PWA-02 (AT12): người A đăng xuất, người B đăng nhập cùng trình duyệt → không thấy dữ liệu/hàng chờ của A.
 - S-PWA-03: server trả 403 cho bản chờ (quyền bị thu hồi) → `rejected`, hiển thị lý do, không thử lại.
 - S-PWA-04: manifest hợp lệ (Lighthouse installable), SW đăng ký thành công trên `/app`.
-- S-PWA-05: mở app khi mất mạng → trang ngoại tuyến nhận Vào/Ra ca cho người đang đăng nhập, mở lại vẫn còn; có mạng → tự gửi, kể cả khi thiết bị vẫn báo có mạng suốt lúc máy chủ không với tới được. Đã đăng xuất (kể cả ở tab khác) → không nhận.
+- S-PWA-05: mở app khi mất mạng → trang ngoại tuyến nhận Vào/Ra ca cho người đang đăng nhập, mở lại vẫn còn; có mạng → tự gửi, kể cả khi thiết bị vẫn báo có mạng suốt lúc máy chủ không với tới được, và khi URL có mã QR (`/app/cham-qr#qr=…`: trang tải lại, giữ nguyên mã). Đã đăng xuất (kể cả ở tab khác) → không nhận.
 - S-PWA-06: báo tiến độ việc khi mất mạng → "đã lưu trên thiết bị", có mạng → tự gửi đúng một lần; việc đã bị đổi trong lúc đó → "Bị từ chối" kèm lý do, trạng thái mới giữ nguyên.
 - S-PWA-07: đăng nhập với "thiết bị dùng chung" (tích cả khi trang chưa tải xong mã) → mất mạng bấm Vào ca: không có gì trên đĩa, giao diện nói chưa gửi; có mạng thì gửi; phiên hết hạn sau 30 phút không dùng, tối đa 8 giờ.
 - S-PWA-08: IndexedDB bị trình duyệt thu hồi khi còn bản chờ → cảnh báo mất dữ liệu cục bộ chưa gửi (số bản lần cuối biết), tắt khi bấm Đã hiểu.

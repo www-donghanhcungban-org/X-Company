@@ -28,6 +28,20 @@ import {
 import { comparisonKey, searchKey } from "../../lib/nen/text.ts";
 // @ts-expect-error -- script .mjs thuần JS, không có khai báo kiểu
 import * as i18nScript from "../../scripts/check-i18n.mjs";
+
+test("câu báo sai trạng thái không in mã enum và bảo người dùng tải lại trang", () => {
+  const code = { status: "in_progress", expected: "in_review", next: "hr_closed", action: "submit" };
+  for (const text of [
+    t("err.attendance.periodStepMismatch", code),
+    t("err.privacy.cannotStartInState", code),
+    t("err.privacy.requestClosed", code),
+    t("err.cms.revisionStatusMismatch", code),
+    t("err.work.actionNotAllowedInState", code),
+  ]) {
+    for (const raw of Object.values(code)) assert.ok(!text.includes(raw), text);
+    assert.match(text, /tải lại trang/);
+  }
+});
 // @ts-expect-error -- script .mjs thuần JS, không có khai báo kiểu
 import * as encodingScript from "../../scripts/check-encoding.mjs";
 

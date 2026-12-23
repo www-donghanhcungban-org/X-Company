@@ -103,7 +103,7 @@ export function actionScope(
 export async function notifyDecision(
   tx: Queryable,
   actor: ActorContext,
-  requestType: "leave" | "ot" | "adjustment",
+  requestType: "leave" | "ot" | "adjustment" | "timesheet",
   requestId: string,
   employeeId: string,
   decision: "approve" | "reject",

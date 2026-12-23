@@ -78,12 +78,12 @@ export default async function InquiryPage({
         <section className="card row-actions">
           <h2 id="cap-nhat">{t("inbox.update")}</h2>
           <ApiForm
-            key={history.total}
             action={`/api/app/inquiries/${id}/update`}
             submit={t("inbox.save")}
             success={t("inbox.saved")}
             labelledBy="cap-nhat"
             values={{ version: history.total }}
+            version={history.total}
           >
             <Field
               name="status"

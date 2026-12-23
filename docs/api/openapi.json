@@ -4210,7 +4210,8 @@
               "task",
               "leave_request",
               "ot_request",
-              "attendance_adjustment"
+              "attendance_adjustment",
+              "timesheet_entry"
             ]
           },
           "ref_id": { "type": "string", "format": "uuid" },
@@ -4466,6 +4467,10 @@
             "description": "Ngày của đơn làm thêm."
           },
           "event_kind": { "type": ["string", "null"], "description": "Loại sự kiện (sửa công)." },
+          "action": {
+            "type": ["string", "null"],
+            "description": "Sửa công: add_event (thêm lần chấm) hoặc void_event (huỷ lần chấm)."
+          },
           "minutes": { "type": ["integer", "null"] },
           "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
           "decision_note": { "type": ["string", "null"], "description": "Ghi chú của người duyệt." },
@@ -4479,6 +4484,7 @@
           "end_at",
           "business_date",
           "event_kind",
+          "action",
           "minutes",
           "status",
           "decision_note",
@@ -4517,6 +4523,7 @@
           "event_id": { "type": "string", "format": "uuid" },
           "status": { "type": "string", "enum": ["accepted", "needs_review"] },
           "review_reason": { "type": ["string", "null"] },
+          "review_text": { "type": ["string", "null"], "description": "Câu tiếng Việt cho review_reason." },
           "server_received_at": { "type": "string", "format": "date-time" },
           "shift_assignment_id": { "type": ["string", "null"], "format": "uuid" },
           "geo_stored": { "type": "boolean" }
@@ -4525,6 +4532,7 @@
           "event_id",
           "status",
           "review_reason",
+          "review_text",
           "server_received_at",
           "shift_assignment_id",
           "geo_stored"
@@ -4834,6 +4842,10 @@
                 "ok": { "type": "boolean" },
                 "status": { "type": "string", "enum": ["accepted", "needs_review"] },
                 "reviewReason": { "type": ["string", "null"] },
+                "reviewText": {
+                  "type": ["string", "null"],
+                  "description": "Câu tiếng Việt cho reviewReason."
+                },
                 "eventId": { "type": "string", "format": "uuid" },
                 "httpStatus": { "type": "integer" },
                 "code": { "type": "string" },

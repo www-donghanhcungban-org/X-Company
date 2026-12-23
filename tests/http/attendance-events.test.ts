@@ -141,6 +141,7 @@ describe("sự kiện chấm công (T-012)", () => {
     const skew = await (await send(s, { kind: "out", device_time: iso(-10 * 60_000), source: "gps" })).json();
     assert.equal(skew.status, "needs_review");
     assert.equal(skew.review_reason, "CLOCK_SKEW");
+    assert.equal(skew.review_text, "giờ thiết bị lệch giờ máy chủ");
     const future = await (
       await send(s, { kind: "out", device_time: iso(10 * 60_000), source: "gps" })
     ).json();

@@ -100,7 +100,7 @@ export default async function InquiryRoutesPage({ searchParams }: { searchParams
           <EmptyState>{t("inbox.route.allSet")}</EmptyState>
         ) : (
           <ApiForm
-            key={scopes.map((s) => s.value).join()}
+            version={scopes.map((s) => s.value).join()}
             action="/api/app/inquiry-routes"
             submit={t("inbox.route.add")}
             success={t("inbox.route.changed")}

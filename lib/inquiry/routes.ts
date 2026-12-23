@@ -34,6 +34,7 @@ import {
   updateApplicationStatus,
 } from "./inbox.ts";
 import { parsePage } from "../nen/pagination.ts";
+import { SLUG_MAX } from "../nen/text.ts";
 import { kb } from "../nen/units.ts";
 
 export const postInquiry = publicRoute(async ({ req, requestId }) => {
@@ -115,7 +116,8 @@ export const InquiryRouteBody = z.object({
   /** null = quy tắc mặc định cho mọi yêu cầu không khớp dịch vụ nào. */
   service_slug: z
     .string(invalid)
-    .regex(/^[a-z0-9-]{1,80}$/, t("err.inquiry.maDichVuKhongHopLe"))
+    .regex(/^[a-z0-9-]+$/, t("err.inquiry.maDichVuKhongHopLe"))
+    .max(SLUG_MAX, t("err.shared.quaDai", { max: SLUG_MAX }))
     .nullable(),
   assignee_user_id: uuid,
   /** Người đang được giao mà màn hình thấy; null = chưa có quy tắc. */

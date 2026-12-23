@@ -12,6 +12,7 @@ import { listAdminPages, PAGE_FILTERS } from "@/lib/cms/admin";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/i18n/format";
+import { SLUG_MAX } from "@/lib/nen/text";
 import { PRIVACY_SLUG } from "@/lib/site";
 
 export const metadata: Metadata = { title: t("content.title") };
@@ -91,7 +92,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
               name="slug"
               label={t("content.field.slug")}
               hint={t("content.field.slugHint")}
-              maxLength={120}
+              maxLength={SLUG_MAX}
               autoCapitalize="none"
               spellCheck={false}
             />

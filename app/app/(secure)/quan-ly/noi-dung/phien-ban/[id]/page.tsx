@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/app/components/admin-parts";
 import { ApiForm } from "@/app/components/api-form";
-import { ContentFields, STATUS_LABEL } from "@/app/components/cms-parts";
+import { ContentFields, REVISION_LABEL, REVISION_TONE } from "@/app/components/cms-parts";
 import { EmptyState, Field, StatusBadge } from "@/app/components/ui";
 import { canCompany } from "@/app/server/modules";
 import { requirePageAccess } from "@/app/server/session";
-import { getAdminRevision, lastReturnReason } from "@/lib/cms/admin";
+import { getAdminPage, getAdminRevision, lastReturnReason, revisionState } from "@/lib/cms/admin";
 import { lintMarkdown, renderMarkdown } from "@/lib/cms/markdown";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
@@ -24,7 +24,11 @@ export default async function RevisionPage({ params }: { params: Promise<{ id: s
   if (!rev) notFound();
   const mine = rev.authorUserId === actor.userId;
   const canApprove = canCompany(actor, "cms.approve");
-  const scheduled = rev.status === "published" && rev.publishAt !== null && rev.publishAt > new Date();
+  const now = new Date();
+  const page = await getAdminPage(db, actor.companyId, rev.pageId, now);
+  if (!page) notFound();
+  const state = revisionState(rev, page, now);
+  const scheduled = state === "scheduled";
   const returned = rev.status === "draft" ? await lastReturnReason(db, actor.companyId, id) : null;
   const warnings = lintMarkdown(rev.bodyMarkdown);
   const heading = t("content.rev.heading", { title: rev.title, n: rev.version });
@@ -37,9 +41,7 @@ export default async function RevisionPage({ params }: { params: Promise<{ id: s
       </p>
       <h1>{heading}</h1>
       <p>
-        <StatusBadge tone={rev.status === "published" && !scheduled ? "ok" : undefined}>
-          {scheduled ? t("content.hist.scheduled") : STATUS_LABEL[rev.status]}
-        </StatusBadge>{" "}
+        <StatusBadge tone={REVISION_TONE[state]}>{REVISION_LABEL[state]}</StatusBadge>{" "}
         {t("content.rev.author", { name: rev.authorName })}
       </p>
       {scheduled && <p>{t("content.rev.scheduledAt", { time: formatDateTime(rev.publishAt) })}</p>}

@@ -852,7 +852,9 @@
       "scheduled": "Nhãn phiên bản hẹn giờ.",
       "publishedAt": "Thời điểm xuất bản của phiên bản.",
       "reviewer": "Người duyệt phiên bản.",
-      "restoredFrom": "Phiên bản tạo ra khi khôi phục."
+      "restoredFrom": "Phiên bản tạo ra khi khôi phục.",
+      "archived": "Nhãn phiên bản đã bị gỡ khỏi website.",
+      "replaced": "Nhãn phiên bản từng hiện, nay có bản khác thay."
     },
     "open": "Liên kết mở một phiên bản.",
     "draftFrom": "Nút tạo bản nháp mới sao chép nội dung của một phiên bản.",
@@ -1060,10 +1062,12 @@
     "exportLink": "Liên kết tải bản xuất dữ liệu.",
     "effect": {
       "access": "Hậu quả khi hoàn tất yêu cầu truy cập/cung cấp bản sao.",
-      "rectify": "Hậu quả khi hoàn tất yêu cầu chỉnh sửa.",
+      "rectify": "Hậu quả khi hoàn tất yêu cầu chỉnh sửa của nhân viên.",
+      "rectifyPublic": "Như trên, với khách liên hệ hoặc ứng viên: nêu cách xử lý thay thế.",
       "delete": "Hậu quả khi hoàn tất yêu cầu xoá.",
       "withdraw_consent": "Hậu quả khi hoàn tất yêu cầu rút đồng ý.",
-      "restrict": "Hậu quả khi hoàn tất yêu cầu hạn chế/phản đối."
+      "restrict": "Hậu quả khi hoàn tất yêu cầu hạn chế/phản đối của khách liên hệ hoặc ứng viên.",
+      "restrictEmployee": "Như trên, với nhân viên: chỉ dừng thu vị trí khi chấm công."
     },
     "create": "Tiêu đề biểu mẫu tạo yêu cầu.",
     "createSubmit": "Nút tạo yêu cầu.",

@@ -7,6 +7,7 @@ import { getPool, withTx } from "../db/index.ts";
 import { authorize, json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
+import { SLUG_MAX } from "../nen/text.ts";
 import { mb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
 import {
@@ -60,14 +61,14 @@ const ContentBody = z.object({
 export const CreatePageBody = ContentBody.extend({
   type: z.enum(PAGE_TYPES, t("err.cms.loaiTrangKhongHopLe")),
   /** Bỏ trống với trang chủ, giới thiệu, liên hệ. */
-  slug: text(120),
+  slug: text(SLUG_MAX),
 });
 
 const VersionBody = Tagged.extend({ version: z.int(invalid).positive(invalid) });
 /** Thân của từng hành động — khoá là đoạn cuối đường dẫn. */
 export const PAGE_ACTIONS = {
   draft: VersionBody,
-  slug: Tagged.extend({ slug: z.string(t("err.cms.canDuongDan")).max(120, tooLong(120)) }),
+  slug: Tagged.extend({ slug: z.string(t("err.cms.canDuongDan")).max(SLUG_MAX, tooLong(SLUG_MAX)) }),
   archive: Tagged.extend({ reason }),
   restore: VersionBody,
 };

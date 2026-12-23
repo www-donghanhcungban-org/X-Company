@@ -10,10 +10,15 @@ import {
   lastReturnReason,
   listAdminPages,
   listAdminRevisions,
+  revisionState,
 } from "../../lib/cms/admin.ts";
 import { getPublished } from "../../lib/cms/index.ts";
 import { getCmsPages, postCmsPage, postCmsPageAction, postCmsRevisionAction } from "../../lib/cms/routes.ts";
 import { MAX_PAGE } from "../../lib/nen/pagination.ts";
+import { SLUG_MAX } from "../../lib/nen/text.ts";
+import { InquiryRouteBody } from "../../lib/inquiry/routes.ts";
+import { ApplicationInput, InquiryInput } from "../../lib/inquiry/schema.pure.ts";
+import { resolvePublicPath } from "../../lib/site/index.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { cookieFrom, loginThrough, req, seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
 
@@ -39,6 +44,7 @@ describe("API quản trị CMS", () => {
     db = await freshDb();
     const org = await seedCompany();
     companyId = org.companyId;
+    process.env.SITE_COMPANY_ID = companyId;
     const org2 = await seedCompany("Công ty Hai");
     const who = async (company: string, role: "editor" | "executive" | "employee") =>
       login(
@@ -301,6 +307,76 @@ describe("API quản trị CMS", () => {
     await ok(await onPage(reviewer, p.id, "slug", { tag, slug: "duong-moi" }));
     assert.equal((await getPublished(db.app, companyId, "page", "duong-moi"))?.title, "Trang duong-cu");
     assert.equal(await getPublished(db.app, companyId, "page", "duong-cu"), null);
+  });
+
+  test("đổi đường dẫn trang chính sách: còn nháp, hẹn giờ hoặc gỡ sau khi đổi thì không chuyển hướng tới 404", async () => {
+    const from = ["chinh-sach-du-lieu"];
+    const to = ["chinh-sach-bao-mat"];
+    const p = await draft(from[0]!);
+    await ok(await onPage(reviewer, p.id, "slug", { tag: (await pageOf(p.id)).tag, slug: to[0] }));
+    assert.deepEqual(await resolvePublicPath(db.app, from), { kind: "not_found" }, "nháp");
+
+    await step(author, p.revision_id, "submit");
+    await step(reviewer, p.revision_id, "approve");
+    const at = new Date(Date.now() + 3_600_000);
+    await step(reviewer, p.revision_id, "publish", { publish_at: at.toISOString() });
+    assert.deepEqual(await resolvePublicPath(db.app, from), { kind: "not_found" }, "hẹn giờ");
+    const redirect = { kind: "redirect", to: `/${to[0]}` };
+    assert.deepEqual(await resolvePublicPath(db.app, from, new Date(at.getTime() + 1)), redirect, "tới giờ");
+
+    await step(reviewer, p.revision_id, "unschedule");
+    await step(reviewer, p.revision_id, "publish");
+    assert.deepEqual(await resolvePublicPath(db.app, from), redirect, "đang hiện");
+    await ok(await onPage(reviewer, p.id, "archive", { tag: (await pageOf(p.id)).tag, reason: "Gỡ" }));
+    assert.deepEqual(await resolvePublicPath(db.app, from), { kind: "not_found" }, "đã gỡ");
+  });
+
+  test("slug dài nhất CMS nhận thì biểu mẫu ứng tuyển, liên hệ và quy tắc phân công cũng nhận; dài hơn thì đều từ chối", async () => {
+    const slug = "a".repeat(SLUG_MAX);
+    const page = { type: "job", title: "Tin dài" };
+    assert.equal((await create(author, { ...page, slug })).status, 201);
+    assert.equal((await create(author, { ...page, slug: `${slug}a` })).status, 400);
+    for (const [s, valid] of [
+      [slug, true],
+      [`${slug}a`, false],
+      ["", false],
+    ] as const) {
+      const results = [
+        ApplicationInput.shape.job_slug.safeParse(s),
+        InquiryInput.shape.service.safeParse(s),
+        InquiryRouteBody.shape.service_slug.safeParse(s),
+      ];
+      assert.deepEqual(
+        results.map((r) => r.success),
+        [valid, valid, valid],
+        `dài ${s.length}`,
+      );
+    }
+  });
+
+  test("trạng thái phiên bản: bản cũ đã được thay, gỡ thì mọi bản đã gỡ, khôi phục thì chỉ bản mới đang hiện", async () => {
+    const p = await live("trang-thai-ban");
+    const states = async () => {
+      const now = new Date();
+      const row = (await getAdminPage(db.app, companyId, p.id, now))!;
+      const { items } = await listAdminRevisions(db.app, companyId, p.id, MAX_PAGE);
+      return items.map((r) => revisionState(r, row, now));
+    };
+    assert.deepEqual(await states(), ["live"]);
+    await ok(await onPage(author, p.id, "draft", { tag: (await pageOf(p.id)).tag, version: 1 }));
+    assert.deepEqual(await states(), ["draft", "live"]);
+    const v2 = (await listAdminRevisions(db.app, companyId, p.id, MAX_PAGE)).items[0]!.id;
+    await step(author, v2, "submit");
+    await step(reviewer, v2, "approve");
+    await step(reviewer, v2, "publish", { publish_at: new Date(Date.now() + 3_600_000).toISOString() });
+    assert.deepEqual(await states(), ["scheduled", "live"]);
+    await step(reviewer, v2, "unschedule");
+    await step(reviewer, v2, "publish");
+    assert.deepEqual(await states(), ["live", "replaced"]);
+    await ok(await onPage(reviewer, p.id, "archive", { tag: (await pageOf(p.id)).tag, reason: "Gỡ" }));
+    assert.deepEqual(await states(), ["archived", "archived"]);
+    await ok(await onPage(reviewer, p.id, "restore", { tag: (await pageOf(p.id)).tag, version: 1 }));
+    assert.deepEqual(await states(), ["live", "archived", "archived"]);
   });
 
   test("danh sách: lọc theo trạng thái, có bản chờ duyệt, tham số lạ → 400, phân trang", async () => {

@@ -605,7 +605,9 @@
       "scheduled": "Hẹn giờ",
       "publishedAt": "Xuất bản {time}",
       "reviewer": "Duyệt: {name}",
-      "restoredFrom": "Khôi phục từ bản {n}"
+      "restoredFrom": "Khôi phục từ bản {n}",
+      "archived": "Đã gỡ",
+      "replaced": "Đã được thay"
     },
     "open": "Mở bản {n}",
     "draftFrom": "Soạn bản mới từ bản {n}",
@@ -616,7 +618,7 @@
     "restoreConsequence": "Nội dung của bản này sẽ hiện ngay trên website dưới dạng phiên bản mới. Lịch sử giữ nguyên.",
     "slugHeading": "Đổi đường dẫn",
     "slugDone": "Đã đổi đường dẫn",
-    "slugHint": "Địa chỉ cũ tự chuyển hướng sang địa chỉ mới.",
+    "slugHint": "Địa chỉ cũ tự chuyển hướng sang địa chỉ mới khi trang đang hiện.",
     "archive": "Gỡ khỏi website",
     "archiveDone": "Đã gỡ trang khỏi website",
     "archiveTitle": "Gỡ trang khỏi website?",
@@ -813,10 +815,12 @@
     "exportLink": "Tải dữ liệu của chủ thể",
     "effect": {
       "access": "Chỉ hoàn tất sau khi đã gửi bản dữ liệu cho người yêu cầu.",
-      "rectify": "Chỉ hoàn tất sau khi đã sửa dữ liệu ở màn hình nghiệp vụ tương ứng.",
+      "rectify": "Chỉ hoàn tất sau khi hồ sơ nhân viên đã được sửa đúng.",
+      "rectifyPublic": "Hệ thống chưa có chỗ sửa thông tin khách liên hệ và ứng viên. Trước khi hoàn tất, hãy đề nghị họ gửi lại biểu mẫu với thông tin đúng, rồi xoá hồ sơ cũ bằng yêu cầu “Xoá dữ liệu”.",
       "delete": "Dữ liệu cá nhân bị xoá ngay và không khôi phục được; phần phải giữ theo luật vẫn giữ.",
       "withdraw_consent": "Hệ thống ghi nhận rút đồng ý và dừng xử lý phần dữ liệu liên quan.",
-      "restrict": "Hồ sơ bị khoá xử lý, chỉ còn xem được."
+      "restrict": "Hồ sơ bị khoá xử lý, chỉ còn xem được.",
+      "restrictEmployee": "Hệ thống dừng thu vị trí khi nhân viên chấm công. Chấm công, công việc và các xử lý khác theo hợp đồng lao động vẫn tiếp tục."
     },
     "create": "Ghi nhận yêu cầu mới",
     "createSubmit": "Ghi nhận yêu cầu",

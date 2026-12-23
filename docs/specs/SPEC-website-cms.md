@@ -26,7 +26,7 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - Chưa có (hoặc đã gỡ) trang `chinh-sach-du-lieu`: website hiện bản mặc định mô tả đúng cách phần mềm xử lý dữ liệu và nói rõ chưa nêu pháp nhân.
 - Xem trước bản nháp chỉ qua route nội bộ có xác thực; bản chưa duyệt **không** xuất hiện ở route công khai, sitemap, tìm kiếm (AT01).
 - Markdown render an toàn: không cho HTML thô (escape), liên kết `javascript:` bị loại; ảnh phải có `alt` (cảnh báo khi duyệt nếu thiếu).
-- SEO: `<title>`, mô tả, canonical, Open Graph, `sitemap.xml` (chỉ trang published), `robots.txt` (chặn `/app`, `/api`), redirect 301 khi đổi slug (`cms_redirect`).
+- SEO: `<title>`, mô tả, canonical, Open Graph, `sitemap.xml` (chỉ trang published), `robots.txt` (chặn `/app`, `/api`), redirect khi đổi slug (`cms_redirect`), chỉ khi trang đích đang công khai.
 
 ## Liên hệ & tuyển dụng
 - Form liên hệ: họ tên (bắt buộc, ≤ 120), phương thức liên hệ (email hoặc điện thoại hợp lệ — ít nhất một), nhu cầu (≤ 4.000), dịch vụ quan tâm (tuỳ chọn), đồng ý xử lý dữ liệu (bắt buộc, lưu phiên bản thông báo quyền riêng tư đã hiển thị), tệp tuỳ chọn (≤ 10 MB⚙, pdf/png/jpg/docx dò theo nội dung) — hoãn sang P1 cùng hàng cách ly + quét tệp (D-013); P0 chỉ nhận tệp từ người dùng nội bộ.
@@ -44,7 +44,7 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - S-WEB-04: honeypot có giá trị → 200, không có bản ghi.
 - S-WEB-05: `sales` mở hồ sơ ứng viên → 403.
 - S-WEB-06: body markdown chứa `<script>` → hiển thị dạng chữ, không thực thi.
-- Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới; thiếu cả email lẫn điện thoại → 422.
+- Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới, trừ khi trang đích còn nháp, hẹn giờ hoặc đã gỡ (404; riêng `/chinh-sach-du-lieu` hiện bản mặc định); thiếu cả email lẫn điện thoại → 422.
 
 ## Tiêu chí chấp nhận
 

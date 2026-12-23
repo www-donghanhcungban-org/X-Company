@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Filters, pick } from "@/app/components/admin-parts";
 import { ApiForm } from "@/app/components/api-form";
+import { completeConsequence } from "@/app/components/dsar-parts";
 import { EmptyState, Field, Pager, StatusBadge } from "@/app/components/ui";
 import { canCompany } from "@/app/server/modules";
 import { offsetOf, pageHref, type SearchParams } from "@/app/server/page-params";
@@ -43,15 +44,6 @@ const KIND_LABEL: Record<RequestKind, string> = {
   restrict: t("dsar.kind.restrict"),
   object: t("dsar.kind.object"),
   delete: t("dsar.kind.delete"),
-};
-const EFFECT: Record<RequestKind, string> = {
-  access: t("dsar.effect.access"),
-  export: t("dsar.effect.access"),
-  rectify: t("dsar.effect.rectify"),
-  withdraw_consent: t("dsar.effect.withdraw_consent"),
-  restrict: t("dsar.effect.restrict"),
-  object: t("dsar.effect.restrict"),
-  delete: t("dsar.effect.delete"),
 };
 const SUBJECT_LABEL = {
   inquiry: t("dsar.subject.inquiry"),
@@ -171,7 +163,7 @@ function RequestCard({ r, now }: { r: RequestRow & Overdue; now: Date }) {
           confirm={{
             title: t("dsar.completeTitle"),
             object,
-            consequence: EFFECT[r.kind],
+            consequence: completeConsequence(r.kind, r.subject_type),
             confirmLabel: t("dsar.complete"),
           }}
         />

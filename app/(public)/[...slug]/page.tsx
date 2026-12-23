@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { resolvePath, sectionPages } from "@/app/components/site-data";
 import { cmsMetadata, pageMetadata } from "@/app/server/page-metadata";
 import { pathFor, type PageType } from "@/lib/cms";
@@ -71,7 +71,11 @@ export default async function CmsPage({ params }: Props) {
     );
   }
   const r = await resolvePath(slug);
-  if (r.kind === "redirect") permanentRedirect(r.to);
+  if (r.kind === "redirect") {
+    // Địa chỉ gắn cứng ở biểu mẫu và chân trang: chuyển hướng tạm, để trình duyệt không nhớ đích khi trang đó bị gỡ.
+    if (isPrivacy(slug)) redirect(r.to);
+    permanentRedirect(r.to);
+  }
   const isContact = slug.length === 1 && slug[0] === "lien-he";
   if (r.kind === "not_found" && isPrivacy(slug)) return <DefaultPrivacy />;
   if (r.kind === "not_found" && !isContact) notFound();

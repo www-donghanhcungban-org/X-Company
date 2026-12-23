@@ -150,6 +150,17 @@ describe("API hộp tiếp nhận", () => {
     assert.equal((await getInquiry(db.app, companyId, q.id))!.status, "new");
   });
 
+  test("liên hệ mới: chọn người phụ trách mà giữ trạng thái Mới → tự thành Đã giao; không chọn ai → vẫn báo chưa đổi", async () => {
+    const q = await inquiry();
+    await code(await update(sales, q.id, body(await version(q.id), "new", null)), 409, "INVALID_STATE");
+    const r = await update(sales, q.id, body(await version(q.id), "new", sales.userId, "Giao cho tôi"));
+    assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+    const row = (await getInquiry(db.app, companyId, q.id))!;
+    assert.deepEqual([row.status, row.assignee_user_id], ["assigned", sales.userId]);
+    const h = (await inquiryHistory(db.app, companyId, q.id, MAX_PAGE)).page.items[0]!;
+    assert.deepEqual([h.to_status, h.note], ["assigned", "Giao cho tôi"]);
+  });
+
   test("liên hệ: giao việc → ghi chú → đổi người → đóng; lịch sử và người phụ trách đúng, audit không chứa ghi chú", async () => {
     const q = await inquiry();
     const go = async (status: string, who: string | null, note?: string) => {

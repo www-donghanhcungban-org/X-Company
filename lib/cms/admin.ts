@@ -134,6 +134,23 @@ export async function listAdminRevisions(
   return toPage(rows, page);
 }
 
+/** Trạng thái hiển thị của một PHIÊN BẢN; bản `published` tách thành live | scheduled | archived (đã gỡ) | replaced (bản khác thay). */
+export type RevisionState =
+  Exclude<RevisionStatus, "published"> | "live" | "scheduled" | "archived" | "replaced";
+
+export function revisionState(
+  r: Pick<Revision, "version" | "status" | "publishAt">,
+  page: Pick<AdminPageRow, "archived_at" | "live_version">,
+  now: Date,
+): RevisionState {
+  if (r.status !== "published") return r.status;
+  if (r.publishAt !== null && r.publishAt > now) return "scheduled";
+  if (r.version === page.live_version) return "live";
+  return r.publishAt !== null && page.archived_at !== null && r.publishAt <= page.archived_at
+    ? "archived"
+    : "replaced";
+}
+
 const conflict = () => new AppError("VERSION_CONFLICT", 409, t("err.cms.noiDungDaDoi"));
 
 /** Khoá trang rồi so tag. Mọi thao tác quản trị khoá TRANG trước nên trạng thái trang và phiên bản không đổi giữa chừng. */

@@ -67,16 +67,19 @@ test.describe("CMS @desktop", () => {
     await expect(page.getByLabel("Hẹn giờ (giờ Việt Nam)")).toBeVisible();
     await checkHere(page);
     await confirm(page, page, "Xuất bản");
-    await expect(page.getByText("Đã xuất bản", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đang hiện", { exact: true })).toBeVisible();
     await page.goto(`/${slug}`);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 
     await page.goto(revision);
     await page.getByRole("link", { name: "Về trang và lịch sử phiên bản" }).click();
     await confirm(page, page, "Gỡ khỏi website", "Hết hiệu lực");
-    await expect(page.getByText("Đã gỡ", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đã gỡ", { exact: true })).toHaveCount(2); // trang và phiên bản duy nhất của nó
     await checkHere(page);
     expect((await page.request.get(`/${slug}`)).status()).toBe(404);
+    await page.goto(revision);
+    await expect(page.getByText("Đã gỡ", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đang hiện", { exact: true })).toHaveCount(0);
     await logout(page);
   });
 
@@ -89,7 +92,7 @@ test.describe("CMS @desktop", () => {
     await expect(page.getByRole("heading", { name: "Lịch sử phiên bản" })).toBeVisible();
     const detail = page.url();
     await confirm(page, page, "Gỡ khỏi website", "Thử bản mặc định");
-    await expect(page.getByText("Đã gỡ", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đã gỡ", { exact: true })).toHaveCount(2); // trang và phiên bản duy nhất của nó
 
     await page.goto("/lien-he");
     await page.getByRole("link", { name: "chính sách dữ liệu cá nhân" }).first().click();
@@ -107,6 +110,21 @@ test.describe("CMS @desktop", () => {
     await page.goto("/chinh-sach-du-lieu");
     await expect(page.getByText("Mục đích, căn cứ, thời hạn lưu.")).toBeVisible();
     await expect(page.getByText("Đây là bản mặc định")).toHaveCount(0);
+
+    // Đổi đường dẫn: liên kết gắn cứng ở biểu mẫu chuyển hướng TẠM (307) để trình duyệt không nhớ đích; đổi lại thì hết chuyển hướng.
+    const rename = async (slug: string) => {
+      await page.goto(detail);
+      const form = page.getByRole("form", { name: "Đổi đường dẫn" });
+      await form.getByLabel("Đường dẫn").fill(slug);
+      await form.getByRole("button", { name: "Đổi đường dẫn" }).click();
+      await expect(page.getByText(`Địa chỉ: /${slug}`, { exact: true })).toBeVisible();
+    };
+    const visit = () => page.request.get("/chinh-sach-du-lieu", { maxRedirects: 0 });
+    await rename("chinh-sach-bao-mat");
+    const moved = await visit();
+    expect([moved.status(), moved.headers().location]).toEqual([307, "/chinh-sach-bao-mat"]);
+    await rename("chinh-sach-du-lieu");
+    expect((await visit()).status()).toBe(200);
     await logout(page);
   });
 });

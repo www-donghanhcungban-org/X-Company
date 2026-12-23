@@ -3,16 +3,23 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/app/components/admin-parts";
 import { ApiForm } from "@/app/components/api-form";
-import { STATE_LABEL, STATE_TONE, STATUS_LABEL, TYPE_LABEL } from "@/app/components/cms-parts";
+import {
+  REVISION_LABEL,
+  REVISION_TONE,
+  STATE_LABEL,
+  STATE_TONE,
+  TYPE_LABEL,
+} from "@/app/components/cms-parts";
 import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import { canCompany } from "@/app/server/modules";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { requirePageAccess } from "@/app/server/session";
 import { pathFor, SINGLETON_TYPES } from "@/lib/cms";
-import { getAdminPage, listAdminRevisions } from "@/lib/cms/admin";
+import { getAdminPage, listAdminRevisions, revisionState } from "@/lib/cms/admin";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/i18n/format";
+import { SLUG_MAX } from "@/lib/nen/text";
 
 export const metadata: Metadata = { title: t("content.title") };
 const BASE = "/app/quan-ly/noi-dung";
@@ -74,8 +81,7 @@ export default async function ContentDetailPage({
         empty={t("content.historyEmpty")}
       >
         {revisions.items.map((r) => {
-          const live = r.version === page.live_version;
-          const waiting = r.publishAt !== null && r.publishAt > now;
+          const state = revisionState(r, page, now);
           return (
             <tr key={r.id}>
               <td>
@@ -87,13 +93,7 @@ export default async function ContentDetailPage({
                 )}
               </td>
               <td>
-                <StatusBadge tone={live ? "ok" : waiting ? "warn" : undefined}>
-                  {live
-                    ? t("content.hist.live")
-                    : waiting
-                      ? t("content.hist.scheduled")
-                      : STATUS_LABEL[r.status]}
-                </StatusBadge>
+                <StatusBadge tone={REVISION_TONE[state]}>{REVISION_LABEL[state]}</StatusBadge>
                 {r.publishAt && (
                   <p className="muted">
                     {t("content.hist.publishedAt", { time: formatDateTime(r.publishAt) })}
@@ -118,9 +118,7 @@ export default async function ContentDetailPage({
                 )}
                 {/* Khôi phục = xuất bản lại nội dung đã duyệt; người viết nội dung gốc không tự làm được (R5). */}
                 {canApprove &&
-                  r.status === "published" &&
-                  !live &&
-                  !waiting &&
+                  (state === "archived" || state === "replaced") &&
                   r.authorUserId !== actor.userId && (
                     <ApiForm
                       action={`${api}/restore`}
@@ -160,7 +158,7 @@ export default async function ContentDetailPage({
               label={t("content.field.slug")}
               hint={t("content.slugHint")}
               required
-              maxLength={120}
+              maxLength={SLUG_MAX}
               defaultValue={page.slug}
               autoCapitalize="none"
               spellCheck={false}

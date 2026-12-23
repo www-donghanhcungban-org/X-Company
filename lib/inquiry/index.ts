@@ -331,7 +331,7 @@ export const INQUIRY_TRANSITIONS: Record<string, readonly string[]> = {
 
 /**
  * Đổi trạng thái / người phụ trách / thêm ghi chú — lịch sử + audit. Giữ nguyên trạng thái được khi có ghi chú, hoặc khi đổi người
- * phụ trách của yêu cầu đang mở. `expectedVersion` = số dòng lịch sử người dùng đã thấy: khác → 409 (có người vừa xử lý).
+ * phụ trách của yêu cầu đang mở. Giao người cho yêu cầu còn "Mới" mà không chọn trạng thái = "Đã giao". `expectedVersion` = số dòng lịch sử người dùng đã thấy: khác → 409 (có người vừa xử lý).
  */
 export async function updateInquiry(
   tx: Queryable,
@@ -362,31 +362,33 @@ export async function updateInquiry(
   const reassigned = assignee !== cur.assignee_user_id;
   const hasNote = (change.note ?? "") !== "";
   const open = cur.status === "assigned" || cur.status === "in_progress" || cur.status === "qualified";
-  const stay = change.status === cur.status && (reassigned ? open : hasNote);
-  if (!stay && !INQUIRY_TRANSITIONS[cur.status]!.includes(change.status))
+  const status =
+    cur.status === "new" && change.status === "new" && reassigned && assignee ? "assigned" : change.status;
+  const stay = status === cur.status && (reassigned ? open : hasNote);
+  if (!stay && !INQUIRY_TRANSITIONS[cur.status]!.includes(status))
     throw new AppError(
       "INVALID_STATE",
       409,
-      change.status === cur.status
+      status === cur.status
         ? t("err.inquiry.khongCoThayDoi")
         : t("err.inquiry.invalidTransition", {
             from: inquiryStatusLabel(cur.status),
-            to: inquiryStatusLabel(change.status),
+            to: inquiryStatusLabel(status),
           }),
     );
-  if (change.status !== "new" && change.status !== "closed" && !assignee)
+  if (status !== "new" && status !== "closed" && !assignee)
     throw new AppError("VALIDATION", 422, t("err.inquiry.canNguoiPhuTrach"));
   // Người mới phải còn quyền xử lý liên hệ (cùng công ty, chưa vô hiệu) — không giao cho người không mở được hồ sơ.
   if (reassigned && assignee && !(await inquiryHandlers(tx, actor.companyId, [assignee])).includes(assignee))
     throw new AppError("INVALID_REFERENCE", 422, t("err.inquiry.nguoiPhuTrachKhongHopLe"));
   await tx.query("UPDATE inquiry SET status = $2, assignee_user_id = $3 WHERE id = $1", [
     inquiryId,
-    change.status,
+    status,
     assignee,
   ]);
   await tx.query(
     "INSERT INTO inquiry_history (company_id, inquiry_id, from_status, to_status, actor_user_id, note) VALUES ($1,$2,$3,$4,$5,$6)",
-    [actor.companyId, inquiryId, cur.status, change.status, actor.userId, change.note ?? null],
+    [actor.companyId, inquiryId, cur.status, status, actor.userId, change.note ?? null],
   );
   await appendAudit(tx, {
     actorUserId: actor.userId,
@@ -395,7 +397,7 @@ export async function updateInquiry(
     objectType: "inquiry",
     objectId: inquiryId,
     before: cur,
-    after: { status: change.status, assignee, hasNote },
+    after: { status, assignee, hasNote },
     // Ghi chú tự do có thể chứa SĐT/họ tên: audit chỉ thêm nên KHÔNG chép nội dung (chỉ cờ hasNote); nội dung ở inquiry_history.note, xoá được theo yêu cầu.
     reason: null,
     requestId: actor.requestId ?? null,

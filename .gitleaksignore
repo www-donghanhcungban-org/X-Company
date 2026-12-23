@@ -27,3 +27,6 @@ e4dfaad067097799530acca27ec97744f0e67b7e:tests/db/errors-collect.test.ts:jwt:215
 # chuỗi lúc chạy nên chỉ commit gốc 837f8c2 + merge 8876874 (quét --diff-merges=first-parent) cần bỏ qua.
 837f8c28a0dc85ff70449752c9730346a2d220f3:tests/http/accounts.test.ts:generic-api-key:43
 8876874806b575809a578c8b2f1ac6de77fe85cf:tests/http/accounts.test.ts:generic-api-key:43
+# Cùng mật khẩu giả ở test quan hệ tài khoản (PR #141); commit sau ghép chuỗi lúc chạy.
+fce2b16fc5d1dddaf63aa251d173fd1ca90704df:tests/http/account-relations.test.ts:generic-api-key:36
+6e9de47f08cf0c53d1a3ce1e5b7919fd4196e321:tests/http/account-relations.test.ts:generic-api-key:36

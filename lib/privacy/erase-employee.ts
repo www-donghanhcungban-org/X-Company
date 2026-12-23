@@ -25,6 +25,17 @@ export interface EmployeeErased {
   restriction: "retained_by_law";
 }
 
+/**
+ * Khoá hồ sơ nhân viên sắp xoá liên hệ TRƯỚC dòng audit đầu tiên: đổi phân công/tạo tài khoản khoá hồ sơ rồi mới xin khoá audit, ghi
+ * audit trước là khoá chéo 40P01. NO KEY UPDATE = đúng mức lệnh UPDATE liên hệ cần, không cản khoá ngoại của người khác.
+ */
+export async function lockErasedEmployee(tx: Queryable, companyId: string, employeeId: string) {
+  await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE", [
+    companyId,
+    employeeId,
+  ]);
+}
+
 export async function eraseEmployee(
   tx: Queryable,
   actor: { userId: string; companyId: string; requestId?: string | null },

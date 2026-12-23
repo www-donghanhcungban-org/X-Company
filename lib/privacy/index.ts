@@ -4,6 +4,7 @@
 // chỉ mã nghiệp vụ/đếm/danh mục). Quyền `privacy.manage` kiểm ở route (lib/privacy/routes.ts); hàm ở đây tin người gọi.
 import { z } from "zod";
 import { appendAudit } from "../audit/index.ts";
+import { lockSysadminChanges } from "../authz/grants.ts";
 import { revealTextAsync } from "../crypto/columns.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -35,7 +36,7 @@ import {
   type RequestKind,
 } from "./deadlines.ts";
 import { t } from "../i18n/index.ts";
-import { eraseEmployee } from "./erase-employee.ts";
+import { eraseEmployee, lockErasedEmployee } from "./erase-employee.ts";
 
 export { type SubjectType } from "./consent.ts";
 export { KINDS, type RequestKind } from "./deadlines.ts";
@@ -371,6 +372,22 @@ export async function rejectRequest(
   return rows[0]!;
 }
 
+/**
+ * Yêu cầu xoá ghi audit giữa chừng rồi mới ghi `handler`, nên khoá mọi dòng cần tới trước đó: khoá ngoại của `handler` xin KEY SHARE
+ * trên tài khoản người xử lý, trong khi đặt lại mật khẩu khoá chính dòng ấy rồi mới xin khoá audit. Xoá nhân viên còn cần khoá
+ * sysadmin của công ty, và khoá đó phải đứng TRƯỚC mọi dòng app_user (`lockSysadminChanges`).
+ */
+async function lockForDelete(tx: Queryable, actor: PrivacyActor, r: RequestRow): Promise<void> {
+  if (r.subject_type === "employee") {
+    await lockSysadminChanges(tx, actor.companyId);
+    await lockErasedEmployee(tx, actor.companyId, r.subject_id);
+  }
+  await tx.query("SELECT 1 FROM app_user WHERE company_id = $1 AND id = $2 FOR KEY SHARE", [
+    actor.companyId,
+    actor.userId,
+  ]);
+}
+
 /** Thực hiện yêu cầu theo `kind` rồi đóng `done` (cùng giao dịch). */
 export async function completeRequest(
   tx: Queryable,
@@ -401,6 +418,7 @@ export async function completeRequest(
       result = await executeRestrict(tx, actor, cur);
       break;
     case "delete":
+      await lockForDelete(tx, actor, cur);
       result = await executeDelete(tx, actor, cur, now, opts);
       break;
   }

@@ -16,6 +16,10 @@ import { postUserReset } from "../../lib/identity/user-routes.ts";
 import { createUser } from "../../lib/identity/users.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { assignEmployment, createEmployee } from "../../lib/org/index.ts";
+import { postEmployee } from "../../lib/org/routes.ts";
+import { completeRequest, insertRequest } from "../../lib/privacy/index.ts";
+import { postDeleteOwnAccount } from "../../lib/privacy/routes.ts";
+import { SELF_DELETE_CONFIRM } from "../../lib/privacy/self-delete.pure.ts";
 import { postEvidenceFile } from "../../lib/work/routes.ts";
 import { addMember, createProject, createTask, updateTask } from "../../lib/work/tasks.ts";
 import { logTime } from "../../lib/work/timesheet.ts";
@@ -33,6 +37,7 @@ import {
   totpStateOf,
 } from "../helpers/fixtures.ts";
 import { outcome, queuedOnAudit } from "../helpers/locks.ts";
+import { waitFor } from "../helpers/wait.ts";
 
 setTestEnv();
 const PDF = Buffer.from("%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
@@ -41,13 +46,49 @@ describe("thứ tự khoá: dòng nghiệp vụ trước, audit sau", () => {
   let db: TestDb;
   let org: Awaited<ReturnType<typeof seedCompany>>;
   const actorOf = async (userId: string): Promise<ActorContext> => (await loadActor(db.app, userId))!;
-  const user = (role: "hr" | "executive" | "employee") =>
+  const user = (role: "hr" | "executive" | "employee" | "sysadmin") =>
     seedUser(org.companyId, { grants: [{ role, scopeType: role === "employee" ? "self" : "company" }] });
   const session = async (email: string) => {
     const r = await loginThrough(email);
     assert.equal(r.status, 200);
     return { cookie: cookieFrom(r), csrf: ((await r.json()) as { csrf_token: string }).csrf_token };
   };
+  /** Đặt lại mật khẩu qua route với mã TOTP còn dùng được; trả hàm để bắt đầu đúng lúc cần. */
+  const resetBy = async (by: { userId: string; email: string }, targetId: string) => {
+    const s = await session(by.email);
+    await db.admin.query("UPDATE app_user SET totp_last_step_seq = NULL WHERE id = $1", [by.userId]);
+    const totp = await nextTotpCode((await totpStateOf(by.email)).secret!, null);
+    return () =>
+      postUserReset(
+        req("POST", `/api/app/users/${targetId}/reset-password`, {
+          ...s,
+          body: { current_password: PASSWORD, totp },
+        }),
+      ).then((r) => r.status);
+  };
+  const reassign = (employeeId: string) =>
+    withTx((tx) =>
+      assignEmployment(tx, SYSTEM_ACTOR, org.companyId, employeeId, {
+        departmentId: org.otherDeptId,
+        validFrom: "2026-06-01",
+      }),
+    ).then(() => "ok");
+  /** Yêu cầu xoá còn ở `received` (chưa có người xử lý) cho một nhân viên. */
+  const deleteRequest = (hrId: string, employeeId: string) =>
+    withTx((tx) =>
+      insertRequest(
+        tx,
+        { userId: hrId, companyId: org.companyId },
+        { subject_type: "employee", subject_ref: employeeId, kind: "delete" },
+        employeeId,
+      ),
+    );
+  const complete = (hrId: string, requestId: string) =>
+    withTx((tx) => completeRequest(tx, { userId: hrId, companyId: org.companyId }, requestId)).then(
+      (r) => r.status,
+    );
+  const giveContact = (employeeId: string) =>
+    db.admin.query("UPDATE employee SET work_email = id::text || '@x.test' WHERE id = $1", [employeeId]);
 
   before(async () => {
     db = await freshDb();
@@ -62,23 +103,10 @@ describe("thứ tự khoá: dòng nghiệp vụ trước, audit sau", () => {
   test("đặt lại mật khẩu × chính người đó đăng nhập: không bên nào 500, vẫn đủ audit xác thực lại", async () => {
     const hr = await user("hr");
     const target = await user("employee");
-    const s = await session(hr.email);
-    await db.admin.query("UPDATE app_user SET totp_last_step_seq = NULL WHERE id = $1", [hr.userId]);
-    const totp = await nextTotpCode((await totpStateOf(hr.email)).secret!, null);
-    const [reset, login] = await queuedOnAudit(
-      db,
-      org.companyId,
-      () =>
-        postUserReset(
-          req("POST", `/api/app/users/${target.userId}/reset-password`, {
-            ...s,
-            body: { current_password: PASSWORD, totp },
-          }),
-        ).then((r) => r.status),
-      () =>
-        loginHandler(
-          req("POST", "/api/app/auth/login", { body: { email: target.email, password: PASSWORD } }),
-        ).then((r) => r.status),
+    const [reset, login] = await queuedOnAudit(db, org.companyId, await resetBy(hr, target.userId), () =>
+      loginHandler(
+        req("POST", "/api/app/auth/login", { body: { email: target.email, password: PASSWORD } }),
+      ).then((r) => r.status),
     );
     // Đăng nhập xếp sau: mật khẩu cũ vừa bị thay nên 401, không phải 500 và không cấp phiên.
     assert.deepEqual([outcome(reset), outcome(login)], [200, 401]);
@@ -198,5 +226,136 @@ describe("thứ tự khoá: dòng nghiệp vụ trước, audit sau", () => {
         () => withTx(change).then(() => "ok"),
       );
       assert.deepEqual([outcome(ledger), outcome(changed)], [3, "ok"]);
+    });
+
+  test("HR hoàn tất yêu cầu xoá × quản trị đặt lại mật khẩu của chính HR đó: cả hai xong", async () => {
+    const hr = await user("hr");
+    const admin = await user("sysadmin");
+    const subject = await seedUser(org.companyId);
+    // Chủ thể không có tài khoản: chỉ còn cặp khoá trên dòng app_user của người xử lý.
+    await db.admin.query("UPDATE app_user SET employee_id = NULL WHERE id = $1", [subject.userId]);
+    const r = await deleteRequest(hr.userId, subject.employeeId!);
+    const [done, reset] = await queuedOnAudit(
+      db,
+      org.companyId,
+      () => complete(hr.userId, r.id),
+      await resetBy(admin, hr.userId),
+    );
+    assert.deepEqual([outcome(done), outcome(reset)], ["done", 200]);
+  });
+
+  test("HR hoàn tất yêu cầu xoá: chờ khoá sysadmin của công ty khi CHƯA giữ dòng tài khoản người xử lý", async () => {
+    const hr = await user("hr");
+    const subject = await user("employee");
+    const r = await deleteRequest(hr.userId, subject.employeeId!);
+    // Vô hiệu/đặt lại tài khoản HR: giữ khoá sysadmin trước, rồi mới khoá dòng app_user của HR.
+    const holder = await db.admin.connect();
+    let running: Promise<string> | undefined;
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT pg_advisory_xact_lock(hashtextextended('grant-revoke:' || $1, 0))", [
+        org.companyId,
+      ]);
+      running = complete(hr.userId, r.id);
+      running.catch(() => undefined);
+      await waitFor(
+        async () =>
+          (
+            await db.admin.query(
+              "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            )
+          ).rowCount === 1,
+        "hoàn tất yêu cầu chờ khoá sysadmin",
+      );
+      await holder.query("SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE NOWAIT", [hr.userId]);
+      await holder.query("COMMIT");
+      assert.equal(await running, "done");
+    } finally {
+      await holder.query("ROLLBACK");
+      holder.release();
+      await running?.catch(() => undefined);
+    }
+  });
+
+  test("HR hoàn tất yêu cầu xoá × đổi phân công của chủ thể: cả hai xong, liên hệ đã xoá", async () => {
+    const hr = await user("hr");
+    const subject = await user("employee");
+    await giveContact(subject.employeeId!);
+    const r = await deleteRequest(hr.userId, subject.employeeId!);
+    const [done, moved] = await queuedOnAudit(
+      db,
+      org.companyId,
+      () => complete(hr.userId, r.id),
+      () => reassign(subject.employeeId!),
+    );
+    assert.deepEqual([outcome(done), outcome(moved)], ["done", "ok"]);
+    const { rows } = await db.admin.query("SELECT work_email FROM employee WHERE id = $1", [
+      subject.employeeId,
+    ]);
+    assert.equal(rows[0].work_email, null);
+  });
+
+  test("tự xoá tài khoản × đổi phân công của chính người đó: cả hai xong", async () => {
+    const me = await user("employee");
+    await giveContact(me.employeeId!);
+    const s = await session(me.email);
+    const [erased, moved] = await queuedOnAudit(
+      db,
+      org.companyId,
+      () =>
+        postDeleteOwnAccount(
+          req("POST", "/api/app/me/delete", {
+            ...s,
+            headers: { "idempotency-key": randomUUID() },
+            body: { password: PASSWORD, confirm: SELF_DELETE_CONFIRM },
+          }),
+        ).then((r) => r.status),
+      () => reassign(me.employeeId!),
+    );
+    assert.deepEqual([outcome(erased), outcome(moved)], [200, "ok"]);
+  });
+
+  for (const other of ["đổi phân công", "tạo tài khoản"] as const)
+    test(`tạo nhân viên × ${other} của người quản lý trực tiếp: cả hai xong`, async () => {
+      const hr = await user("hr");
+      const h = await actorOf(hr.userId);
+      const s = await session(hr.email);
+      const code = `K-${randomUUID().slice(0, 8)}`;
+      const managerId = await withTx((tx) =>
+        createEmployee(tx, SYSTEM_ACTOR, org.companyId, { code, fullName: code }),
+      );
+      const [created, changed] = await queuedOnAudit(
+        db,
+        org.companyId,
+        () =>
+          postEmployee(
+            req("POST", "/api/app/org/employees", {
+              ...s,
+              headers: { "idempotency-key": randomUUID() },
+              body: {
+                code: `N-${randomUUID().slice(0, 8)}`,
+                full_name: "Người mới",
+                work_email: null,
+                phone: null,
+                hired_on: "2026-01-01",
+                department_id: org.deptId,
+                title: null,
+                manager_code: code,
+              },
+            }),
+          ).then((r) => r.status),
+        () =>
+          other === "đổi phân công"
+            ? reassign(managerId)
+            : withTx((tx) =>
+                createUser(tx, h, { email: `${code}@x.test`, displayName: code, employeeCode: code }),
+              ).then(() => "ok"),
+      );
+      assert.deepEqual([outcome(created), outcome(changed)], [201, "ok"]);
+      const { rowCount } = await db.admin.query(
+        "SELECT 1 FROM employment_history WHERE manager_employee_id = $1",
+        [managerId],
+      );
+      assert.equal(rowCount, 1);
     });
 });

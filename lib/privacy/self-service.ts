@@ -4,6 +4,7 @@
 import type { Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
+import { lockErasedEmployee } from "./erase-employee.ts";
 import { completeRequest, insertRequest, type PrivacyActor, type RequestRow } from "./index.ts";
 
 export async function deleteOwnAccount(
@@ -28,6 +29,7 @@ export async function deleteOwnAccount(
       throw new AppError("PRIVACY_REQUEST_BUSY", 409, t("err.privacy.requestBusy"));
     throw err;
   }
+  await lockErasedEmployee(tx, actor.companyId, employeeId); // trước audit của insertRequest
   const id =
     open.rows[0]?.id ??
     (

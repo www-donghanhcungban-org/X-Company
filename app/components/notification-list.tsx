@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatDateTime } from "@/lib/i18n/format";
-import { t as ts } from "@/lib/i18n/index";
-import { t } from "@/lib/i18n/client-app";
+import { t } from "@/lib/i18n";
 
 /** Thông báo như API trả (chỉ chủ đề + tham chiếu + mã; ngày giờ là Date hoặc chuỗi ISO). */
 export interface NotificationRow {
@@ -18,16 +17,16 @@ export interface NotificationRow {
 // Trang thông báo là server component: chuỗi của đơn từ lấy ở vi.server.json để không vào JS trình duyệt.
 const REQUEST_TEXT: Record<string, { approved: string; rejected: string }> = {
   leave_request: {
-    approved: ts("notifications.request.leaveApproved"),
-    rejected: ts("notifications.request.leaveRejected"),
+    approved: t("notifications.request.leaveApproved"),
+    rejected: t("notifications.request.leaveRejected"),
   },
   ot_request: {
-    approved: ts("notifications.request.otApproved"),
-    rejected: ts("notifications.request.otRejected"),
+    approved: t("notifications.request.otApproved"),
+    rejected: t("notifications.request.otRejected"),
   },
   attendance_adjustment: {
-    approved: ts("notifications.request.adjustmentApproved"),
-    rejected: ts("notifications.request.adjustmentRejected"),
+    approved: t("notifications.request.adjustmentApproved"),
+    rejected: t("notifications.request.adjustmentRejected"),
   },
 };
 
@@ -103,7 +102,7 @@ export function NotificationsView({
                       <Link className="btn" href={href}>
                         {n.ref_type === "task"
                           ? t("notifications.openTask")
-                          : ts("notifications.request.open")}
+                          : t("notifications.request.open")}
                       </Link>
                     )}
                     {isUnread ? markOne?.(n, text) : null}

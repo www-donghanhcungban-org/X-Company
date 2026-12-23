@@ -146,28 +146,9 @@
     }
   },
   "notifications": {
-    "title": "Thông báo",
-    "empty": "Chưa có thông báo nào.",
-    "unreadSummary": "{count} thông báo chưa đọc",
-    "allRead": "Bạn đã đọc hết thông báo.",
-    "unreadLabel": "Chưa đọc",
-    "readLabel": "Đã đọc",
     "markAll": "Đánh dấu tất cả đã đọc",
     "markOne": "Đánh dấu đã đọc",
-    "markOneFor": "Đánh dấu đã đọc: {text}",
-    "openTask": "Xem công việc",
-    "prev": "Trang trước",
-    "next": "Trang sau",
-    "listLabel": "Danh sách thông báo",
-    "pagerLabel": "Phân trang thông báo",
-    "text": {
-      "inquiryAssigned": "Bạn được giao liên hệ {code}",
-      "inquiryAssignedNoCode": "Bạn được giao một liên hệ mới",
-      "applicationReceived": "Hồ sơ ứng tuyển mới {code}",
-      "taskAssigned": "Bạn được giao một việc mới",
-      "taskUpdated": "Việc của bạn có cập nhật",
-      "other": "Có thông báo mới"
-    }
+    "markOneFor": "Đánh dấu đã đọc: {text}"
   },
   "accountDelete": {
     "heading": "Xoá tài khoản",

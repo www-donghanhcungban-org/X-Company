@@ -18,6 +18,15 @@
     "/app/dashboard": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/me": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/quan-ly": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/doi-mat-khau": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/chi-nhanh": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/dia-diem": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/nhan-vien": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/nhan-vien/[id]": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/phong-ban": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/phong-ban/[id]": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/tai-khoan": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/tai-khoan/[id]": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/thong-bao": { "max_js_gzip_kb": 200, "max_requests": 15 }
   }
 }

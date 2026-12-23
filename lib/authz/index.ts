@@ -69,6 +69,9 @@ export const PERMISSIONS = {
   "org.read": { roles: ROLES, self: false },
   "org.manage": { roles: ["hr", "sysadmin"], self: false },
   "access.manage": { roles: ["sysadmin"], self: false },
+  // Tài khoản đăng nhập: tạo, vô hiệu, đặt lại mật khẩu trong phạm vi. KHÔNG gồm cấp vai trò (access.manage); giới hạn chống leo
+  // quyền của người không có access.manage nằm ở lib/identity/users.ts.
+  "account.manage": { roles: ["hr", "sysadmin"], self: false },
   "employee.read_profile": { roles: ["hr", "executive"], self: true },
   "employee.manage": { roles: ["hr"], self: false },
   "attendance.read": { roles: ["team_lead", "hr", "executive"], self: true },
@@ -137,6 +140,30 @@ export function canSomewhere(actor: ActorContext, action: Action): boolean {
   return actor.grants.some(
     (g) => g.companyId === actor.companyId && g.scopeType !== "self" && roles.includes(g.role),
   );
+}
+
+/** Phạm vi của actor cho một hành động, dạng dùng để lọc danh sách ngay trong SQL (phân trang đúng, không lọc sau). */
+export interface ScopeFilter {
+  /** Có grant phạm vi công ty. */
+  all: boolean;
+  branchIds: string[];
+  departmentIds: string[];
+}
+
+/**
+ * Cùng quyết định với `can()` cho tài nguyên có chi nhánh/phòng ban: `all OR branch_id = ANY(branchIds) OR department_id =
+ * ANY(departmentIds)`. Không gồm phạm vi `self`/`project` (danh sách quản lý không có trục đó).
+ */
+export function scopeFilterOf(actor: ActorContext, action: Action): ScopeFilter {
+  const roles: readonly Role[] = PERMISSIONS[action].roles;
+  const mine = actor.grants.filter((g) => g.companyId === actor.companyId && roles.includes(g.role));
+  return {
+    all: mine.some((g) => g.scopeType === "company"),
+    branchIds: mine.flatMap((g) => (g.scopeType === "branch" && g.scopeId ? [g.scopeId] : [])),
+    departmentIds: mine.flatMap((g) =>
+      g.scopeType === "department" ? [...(g.departmentIds ?? (g.scopeId ? [g.scopeId] : []))] : [],
+    ),
+  };
 }
 
 /** R5: người tạo/đề nghị không tự duyệt. So cả userId lẫn employeeId. */

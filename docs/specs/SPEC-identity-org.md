@@ -53,6 +53,14 @@ Trạng thái: Approved for implementation (D-006)
 - Rủi ro còn lại: TOFU — ai có mật khẩu của người chưa đăng ký có thể đăng ký trước (giảm: đăng ký ngay khi được cấp vai trò; pilot chưa có dữ liệu thật). Ghi THREAT-MODEL T1.
 - Ghi chú triển khai (T-086): `app_user.totp_secret` có trong schema nhưng CHECK buộc luôn NULL — chỉ `totp_secret_enc` mang giá trị (sổ đăng ký `lib/crypto/columns.ts`, data-map `implemented`); đếm lần sai theo người dùng ở bảng `mfa_failure` (tự dọn dòng quá 15 phút); cấp thử thách ghi audit `auth.mfa_challenge`; sự kiện bảo mật `auth.mfa`/`auth.mfa_reset`. Cấp grant ngay lập tức vẫn huỷ mọi phiên (BE-AUTH-004 → 401 `UNAUTHENTICATED`); `MFA_REQUIRED` xảy ra khi grant hẹn giờ (`valid_from` tương lai) tới hiệu lực trong lúc phiên không MFA còn sống. Trang server (`app/server/session.ts`) dùng cùng điều kiện, coi phiên thiếu bước hai là chưa đăng nhập.
 
+## Quản trị tài khoản và tổ chức
+
+- Quyền: `org.manage` (hr, sysadmin) cho chi nhánh, phòng ban, địa điểm; `employee.manage` (hr) cho hồ sơ và phân công; `account.manage` (hr, sysadmin) để tạo, vô hiệu, đặt lại mật khẩu; `access.manage` (sysadmin phạm vi công ty) là quyền DUY NHẤT cấp/thu hồi vai trò. Tài khoản mới không có vai trò nào.
+- Phạm vi của nhân viên/tài khoản = phòng ban của phân công đang hiệu lực, chưa có thì phân công sắp tới gần nhất. Tài khoản không gắn nhân viên chỉ thuộc phạm vi toàn công ty. Chuyển người hoặc phòng ban cần quyền ở cả nơi đi và nơi đến; phòng ban cha con luôn cùng chi nhánh.
+- Mật khẩu tạm: máy chủ sinh (20 ký tự ngẫu nhiên), chỉ có trong phản hồi lần đầu; bản lưu idempotency, log và audit không có. `app_user.must_change_password` bật khi người khác đặt mật khẩu; khi còn cờ mọi route trả 403 `PASSWORD_CHANGE_REQUIRED` (trừ đổi mật khẩu, đăng xuất) và mọi trang chuyển về `/app/doi-mat-khau`.
+- Đặt lại mật khẩu người khác đòi xác thực lại (`withReauth`: mật khẩu + TOTP của người thao tác). Đổi mật khẩu/vô hiệu xoá cả phiên lẫn `mfa_challenge` trong cùng giao dịch.
+- Chống leo quyền: người không có `access.manage` không đặt lại mật khẩu tài khoản có vai trò (đang hoặc sắp hiệu lực) ngoài `employee`/`team_lead`, và không vô hiệu tài khoản có vai trò `sysadmin`; tài khoản còn mật khẩu tạm không nhận được vai trò ngoài `employee`/`team_lead` (409 `PASSWORD_CHANGE_PENDING`) vì người cấp mật khẩu còn biết nó. Không ai tự vô hiệu mình hoặc dùng đường đặt lại cho chính mình.
+
 ## Nhật ký kiểm toán (F-002)
 - `audit_event`: `id`, `occurred_at` (UTC), `actor_user_id` (null = hệ thống), `company_id`, `action`, `object_type`, `object_id`, `reason`, `result` (`ok|denied|error`), `before`/`after` (JSONB, đã che trường nhạy cảm), `request_id`, `prev_hash`, `hash`.
 - Ghi trong **cùng giao dịch** với thay đổi nghiệp vụ. Chỉ INSERT: role ứng dụng không có UPDATE/DELETE trên bảng (GRANT), có trigger chặn UPDATE/DELETE.
@@ -73,6 +81,9 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-11: Given thử thách hợp lệ — When gửi mã sai 5 lần — Then thử thách bị huỷ (lần 6 trả `MFA_CHALLENGE_INVALID`); mã đúng đã dùng một lần — When gửi lại trong cùng bước — Then 401.
 - S-ID-12: Given sysadmin chưa đăng ký — When đăng nhập — Then nhận `totp_enroll` + bí mật; When xác nhận mã đúng — Then TOTP bật và có phiên.
 - S-ID-13: Given nhân viên đang có phiên không MFA — When được cấp vai trò `hr` — Then request kế tiếp 401 `MFA_REQUIRED`.
+- S-ID-14: Given HR tạo tài khoản cho nhân viên trong phạm vi — When người đó đăng nhập bằng mật khẩu tạm — Then mọi API trả 403 `PASSWORD_CHANGE_REQUIRED` tới khi đổi mật khẩu; When đổi xong — Then dùng bình thường, mật khẩu tạm hết hiệu lực.
+- S-ID-15: Given HR — When đặt lại mật khẩu hoặc vô hiệu tài khoản sysadmin, hoặc cấp vai trò — Then 403, không đổi gì.
+- S-ID-16: Given thử thách TOTP cấp bằng mật khẩu cũ — When mật khẩu được đổi hoặc tài khoản bị vô hiệu — Then mã đúng cho thử thách đó trả 401.
 - Ca biên: grant hết hạn (`valid_to` quá khứ) = không có; cây phòng ban có chu trình bị chặn bằng ràng buộc khi ghi; email so sánh không phân biệt hoa thường.
 
 ## Tiêu chí chấp nhận
@@ -94,6 +105,9 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-ID-11 | lỗi | Given thử thách, When 5 mã sai Then thử thách huỷ; When phát lại mã đã dùng Then 401 | S-ID-11 |
 | AC-ID-12 | chuẩn | Given sysadmin chưa đăng ký, When đăng nhập rồi xác nhận mã Then TOTP bật và có phiên | S-ID-12 |
 | AC-ID-13 | lỗi | Given phiên không MFA, When được cấp vai trò bắt buộc Then request kế tiếp 401 `MFA_REQUIRED` | S-ID-13 |
+| AC-ID-14 | chuẩn | Given tài khoản có mật khẩu tạm, When gọi API bất kỳ Then 403 `PASSWORD_CHANGE_REQUIRED`; When tự đổi mật khẩu Then dùng bình thường | S-ID-14 |
+| AC-ID-15 | lỗi | Given HR, When đặt lại mật khẩu/vô hiệu tài khoản sysadmin hoặc cấp vai trò Then 403 | S-ID-15 |
+| AC-ID-16 | lỗi | Given thử thách TOTP cũ, When đổi mật khẩu hoặc vô hiệu Then thử thách hết giá trị | S-ID-16 |
 
 ## Ca biên
 

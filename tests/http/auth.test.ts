@@ -369,14 +369,14 @@ describe("xác thực (T-007)", () => {
     const u = await seedUser(org.companyId);
     const { cookie } = await doLogin(u.email);
     await assert.rejects(
-      withTx((tx) => setPassword(tx, u.userId, "1qaz2wsx3edc")),
+      withTx((tx) => setPassword(tx, SYSTEM_ACTOR, u.userId, "1qaz2wsx3edc")),
       isCode("WEAK_PASSWORD"),
     );
-    await withTx((tx) => setPassword(tx, u.userId, "Mot-cau-moi-hoan-toan-2026"));
+    await withTx((tx) => setPassword(tx, SYSTEM_ACTOR, u.userId, "Mot-cau-moi-hoan-toan-2026"));
     assert.equal((await meHandler(req("GET", "/api/app/me", { cookie }))).status, 401);
     assert.equal((await doLogin(u.email, "Mot-cau-moi-hoan-toan-2026")).res.status, 200);
     await assert.rejects(
-      withTx((tx) => setPassword(tx, "00000000-0000-4000-8000-000000000000", "x")),
+      withTx((tx) => setPassword(tx, SYSTEM_ACTOR, "00000000-0000-4000-8000-000000000000", "x")),
       isCode("NOT_FOUND"),
     );
   });

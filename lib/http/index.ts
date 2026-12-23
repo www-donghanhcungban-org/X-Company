@@ -288,6 +288,9 @@ export function withActor(
       if (!checkCsrf(token, req.headers.get("x-csrf-token")))
         throw new AppError("CSRF", 403, t("err.http.thieuHoacSaiMaCsrf"));
     }
+    // Mật khẩu tạm (người khác biết) chưa đổi: chỉ route khai `allowPendingPassword` mới chạy (đổi mật khẩu, đăng xuất).
+    if (session.mustChangePassword && guard.allowPendingPassword !== true)
+      throw new AppError("PASSWORD_CHANGE_REQUIRED", 403, t("err.http.canDoiMatKhauTam"));
     try {
       return await runWithLogContext({ actor_id: actor.userId }, () => {
         const ctx = { req, requestId, actor, sessionToken: token };

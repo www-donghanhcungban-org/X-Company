@@ -29,6 +29,13 @@ export interface GuardOptions {
   /** true = bắt buộc header Idempotency-Key. */
   idempotent?: boolean;
   rateLimit?: RateLimit;
+  /**
+   * Trường bí mật chỉ hiện MỘT lần (mật khẩu tạm): bản lưu để phát lại có giá trị `null`, nên bí mật không vào bảng
+   * idempotency_record (và sao lưu); gửi lại cùng khoá nhận phản hồi không có bí mật.
+   */
+  oneTimeFields?: readonly string[];
+  /** true = dùng được khi tài khoản còn cờ buộc đổi mật khẩu tạm (chỉ đổi mật khẩu và đăng xuất). */
+  allowPendingPassword?: boolean;
 }
 
 /** `processing` quá lâu coi như tiến trình đã chết, cho chạy lại (> statement_timeout 30 s × 2 + dư). */
@@ -181,6 +188,12 @@ async function release(ctx: GuardCtx, key: string): Promise<void> {
   }
 }
 
+function redact(body: string, fields: readonly string[]): string {
+  const o = JSON.parse(body) as Record<string, unknown>;
+  for (const f of fields) o[f] = null;
+  return JSON.stringify(o);
+}
+
 /** Bọc `run` bằng giới hạn tần suất và/hoặc idempotency theo `opts`. */
 export async function guarded(
   ctx: GuardCtx,
@@ -219,11 +232,12 @@ export async function guarded(
     return res;
   }
   const body = await res.text();
+  const stored = opts.oneTimeFields ? redact(body, opts.oneTimeFields) : body;
   try {
     await getPool().query(
       `UPDATE idempotency_record SET state = 'done', response_status = $4, response_body = $5
        WHERE company_id = $1 AND user_id = $2 AND key = $3`,
-      [ctx.actor.companyId, ctx.actor.userId, key, res.status, body],
+      [ctx.actor.companyId, ctx.actor.userId, key, res.status, stored],
     );
   } catch (err) {
     log.error("không lưu được phản hồi idempotency", { err });

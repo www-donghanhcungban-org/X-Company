@@ -1,5 +1,5 @@
-// AUD-SEC-005 (D-067): `lib/org`, `lib/cms` không tự kiểm `can()` — quyền kiểm ở lớp gọi. Script này giữ lời hứa đó bằng
-// máy: mọi tệp trong lib/ (ngoài miền đó), app/, proxy.ts, instrumentation.ts import hàm GHI của các miền trên phải gọi
+// AUD-SEC-005 (D-067): `lib/org`, `lib/cms`, `lib/identity/auth` không tự kiểm `can()` — quyền kiểm ở lớp gọi. Script này giữ lời
+// hứa đó bằng máy: mọi tệp trong lib/ (kể cả tệp khác cùng miền, vd lib/org/routes.ts), app/, proxy.ts, instrumentation.ts import hàm GHI của các miền trên phải gọi
 // `authorize(` / `can(` / `requireOn(` trong cùng tệp, hoặc nằm trong EXEMPT kèm lý do. Hàm ghi = mọi export giá trị
 // KHÔNG có trong READ_EXPORTS → export mới mặc định là ghi (fail-closed). scripts/ (seed, CLI) không qua HTTP nên không quét.
 // (`lib/authz/grants` tự kiểm `access.manage` từ T-067 nên không cần ở đây.)
@@ -15,6 +15,20 @@ export const GUARDED: Record<string, { file: string; read: readonly string[] }> 
   cms: {
     file: "index",
     read: ["PAGE_TYPES", "pathFor", "getPublished", "listPublished", "findRedirect"],
+  },
+  // setPassword/disableUser (bao-mat-2). `login`/`recordAttempt` chạy khi chưa có actor: tự kiểm mật khẩu + giới hạn lần sai.
+  identity: {
+    file: "auth",
+    read: [
+      "MAX_FAILURES",
+      "MAX_IP_FAILURES",
+      "MAX_EMAIL_FAILURES",
+      "WINDOW_MS",
+      "KNOWN_IP_MS",
+      "normalizeEmail",
+      "recordAttempt",
+      "login",
+    ],
   },
 };
 
@@ -161,7 +175,7 @@ export function check(rootDir: string, exempt: Record<string, string> = EXEMPT):
   const seenExempt = new Set<string>();
   for (const file of files) {
     const rel = path.relative(rootDir, file).split(path.sep).join("/");
-    if (Object.keys(GUARDED).some((d) => rel.startsWith(`lib/${d}/`))) continue;
+    if (Object.entries(GUARDED).some(([d, g]) => rel === `lib/${d}/${g.file}.ts`)) continue; // chính tệp khai hàm ghi
     const src = readFileSync(file, "utf8");
     const used = writesImported(rootDir, file, src, writes);
     if (used.length === 0) continue;

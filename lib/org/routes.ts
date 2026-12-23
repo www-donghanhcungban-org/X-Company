@@ -1,0 +1,295 @@
+// Route quản lý tổ chức (F-001): chi nhánh, phòng ban (tạo, chuyển), địa điểm, nhân viên (tạo kèm phân công đầu tiên, phân công
+// tiếp). Quyền kiểm ở đây bằng authorize()/requireOn() với chi nhánh/phòng ban cụ thể — `./index.ts` không tự kiểm (`check:lib-writes`).
+import { z } from "zod";
+import { requireOn } from "../attendance/scope.ts";
+import { withTx, type Queryable } from "../db/index.ts";
+import { authorize, json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
+import { AppError } from "../nen/app-error.ts";
+import { kb } from "../nen/units.ts";
+import { t } from "../i18n/index.ts";
+import { departmentResource, employeeIdByCode, employeeScope } from "./directory.ts";
+import {
+  assignEmployment,
+  createBranch,
+  createDepartment,
+  createEmployee,
+  createWorksite,
+  lockDepartmentTree,
+  moveDepartment,
+  type Actor,
+} from "./index.ts";
+
+const requiredText = (max: number, missing: string) =>
+  z.string({ error: missing }).trim().min(1, missing).max(max, t("validation.admin.tooLong", { max }));
+const optionalText = (max: number) =>
+  z
+    .string({ error: t("validation.admin.text") })
+    .trim()
+    .max(max, t("validation.admin.tooLong", { max }))
+    .nullish()
+    .transform((v) => (v === undefined || v === "" ? null : v));
+const code = requiredText(50, t("validation.admin.code"));
+const name = requiredText(200, t("validation.admin.name"));
+const date = z.iso.date({ error: t("validation.admin.date") });
+const id = (error: string) => z.uuid({ error });
+
+/** Độ thập phân: biểu mẫu gửi chuỗi ("21.0285" hoặc "21,0285"), client khác gửi số. Bỏ trống = không có toạ độ (không phải 0). */
+const degrees = (max: number) => {
+  const error = t("validation.admin.degrees", { max });
+  return z
+    .union([z.number({ error }), z.string({ error }).regex(/^\s*-?\d{1,3}([.,]\d{1,15})?\s*$/, error)], {
+      error,
+    })
+    .transform((v) => (typeof v === "number" ? v : Number(v.trim().replace(",", "."))))
+    .refine((v) => Math.abs(v) <= max, error)
+    .nullish();
+};
+
+export const BranchBody = z.object({ code, name });
+export const DepartmentBody = z
+  .object({
+    code,
+    name,
+    /** Phòng ban cha; có → chi nhánh lấy theo cha. */
+    parent_id: id(t("validation.admin.department")).nullish(),
+    branch_id: id(t("validation.admin.branch")).nullish(),
+  })
+  .refine((v) => Boolean(v.parent_id) || Boolean(v.branch_id), {
+    path: ["branch_id"],
+    message: t("validation.admin.branchOrParent"),
+  });
+export const DepartmentMoveBody = z.object({
+  /** null = đưa lên cấp cao nhất của chi nhánh. */
+  parent_id: id(t("validation.admin.department")).nullable(),
+  /** Phòng ban cha mà người dùng đang thấy; đã đổi → 409, không ghi đè lần chuyển của người khác. */
+  expected_parent_id: id(t("validation.admin.department")).nullable(),
+});
+export const WorksiteBody = z
+  .object({
+    code,
+    name,
+    branch_id: id(t("validation.admin.branch")).nullish(),
+    address: optionalText(500),
+    lat: degrees(90),
+    lng: degrees(180),
+    radius_m: z
+      .number({ error: t("validation.admin.radius") })
+      .int(t("validation.admin.radius"))
+      .min(1, t("validation.admin.radius"))
+      .max(100_000, t("validation.admin.radius"))
+      .nullish(),
+  })
+  .refine((v) => (v.lat ?? null) !== null || (v.lng ?? null) === null, {
+    path: ["lat"],
+    message: t("validation.admin.latLng"),
+  })
+  .refine((v) => (v.lng ?? null) !== null || (v.lat ?? null) === null, {
+    path: ["lng"],
+    message: t("validation.admin.latLng"),
+  });
+const placement = {
+  department_id: id(t("validation.admin.department")),
+  title: optionalText(200),
+  manager_code: optionalText(50),
+};
+export const EmployeeBody = z.object({
+  code,
+  full_name: requiredText(200, t("validation.admin.fullName")),
+  work_email: z
+    .email({ error: t("validation.admin.email") })
+    .max(254, t("validation.admin.tooLong", { max: 254 }))
+    .nullish(),
+  phone: optionalText(30),
+  /** Ngày vào làm, cũng là ngày hiệu lực của phân công đầu tiên. */
+  hired_on: date,
+  ...placement,
+});
+export const AssignmentBody = z.object({
+  ...placement,
+  valid_from: date,
+  /** Phân công đang mở mà người dùng đang thấy (null = chưa có); đã đổi → 409. */
+  current_id: id(t("validation.admin.assignment")).nullable(),
+});
+
+const actorOf = (ctx: ActorRequestContext): Actor => ({
+  userId: ctx.actor.userId,
+  requestId: ctx.requestId,
+});
+const conflict = () => new AppError("VERSION_CONFLICT", 409, t("err.org.duLieuDaDoi"));
+
+/** `/…/:id/<hành động>` → id; không phải uuid → 404. */
+function idFromPath(req: Request): string {
+  const v = new URL(req.url).pathname.split("/").at(-2);
+  if (!z.uuid().safeParse(v).success) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  return v!;
+}
+
+export const postBranch = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    await authorize(ctx, "org.manage", { companyId }, { type: "branch" });
+    const body = BranchBody.parse(await readJson(ctx.req, kb(4)));
+    return json({ id: await withTx((tx) => createBranch(tx, actorOf(ctx), companyId, body)) }, 201);
+  },
+  { idempotent: true },
+);
+
+export const postDepartment = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const body = DepartmentBody.parse(await readJson(ctx.req, kb(4)));
+    const newId = await withTx(async (tx) => {
+      await lockDepartmentTree(tx, companyId);
+      const parent = body.parent_id ? await departmentResource(tx, companyId, body.parent_id) : null;
+      const branchId = parent?.branchId ?? body.branch_id!;
+      await requireOn(tx, ctx.actor, "org.manage", parent ?? { companyId, branchId }, {
+        type: "department",
+        id: body.parent_id ?? branchId,
+      });
+      if (body.branch_id && body.branch_id !== branchId)
+        throw new AppError("BRANCH_MISMATCH", 422, t("err.org.khacChiNhanh"));
+      return createDepartment(tx, actorOf(ctx), companyId, {
+        code: body.code,
+        name: body.name,
+        branchId,
+        parentId: body.parent_id ?? null,
+      });
+    });
+    return json({ id: newId }, 201);
+  },
+  { idempotent: true },
+);
+
+/** Chuyển phòng ban: cần quyền trên phòng ban đó VÀ trên nơi đến; chỉ trong cùng chi nhánh (phạm vi chi nhánh giữ nghĩa). */
+export const postDepartmentMove = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const departmentId = idFromPath(ctx.req);
+    const body = DepartmentMoveBody.parse(await readJson(ctx.req, kb(4)));
+    await withTx(async (tx) => {
+      await lockDepartmentTree(tx, companyId);
+      const { rows } = await tx.query<{ parent_id: string | null; branch_id: string }>(
+        "SELECT parent_id, branch_id FROM department WHERE company_id = $1 AND id = $2",
+        [companyId, departmentId],
+      );
+      const cur = rows[0];
+      if (!cur) throw new AppError("NOT_FOUND", 404, t("err.org.khongTimThayPhongBan"));
+      const object = { type: "department", id: departmentId };
+      await requireOn(
+        tx,
+        ctx.actor,
+        "org.manage",
+        { companyId, branchId: cur.branch_id, departmentId },
+        object,
+      );
+      const to = body.parent_id ? await departmentResource(tx, companyId, body.parent_id) : null;
+      await requireOn(tx, ctx.actor, "org.manage", to ?? { companyId, branchId: cur.branch_id }, object);
+      if (cur.parent_id !== body.expected_parent_id) throw conflict();
+      if (to && to.branchId !== cur.branch_id)
+        throw new AppError("BRANCH_MISMATCH", 422, t("err.org.khacChiNhanh"));
+      await moveDepartment(tx, actorOf(ctx), companyId, departmentId, body.parent_id);
+    });
+    return json({ ok: true });
+  },
+  { idempotent: true },
+);
+
+export const postWorksite = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const b = WorksiteBody.parse(await readJson(ctx.req, kb(4)));
+    await authorize(ctx, "org.manage", { companyId, branchId: b.branch_id ?? null }, { type: "worksite" });
+    const newId = await withTx((tx) =>
+      createWorksite(tx, actorOf(ctx), companyId, {
+        code: b.code,
+        name: b.name,
+        branchId: b.branch_id ?? null,
+        address: b.address,
+        lat: b.lat ?? null,
+        lng: b.lng ?? null,
+        radiusM: b.radius_m ?? null,
+      }),
+    );
+    return json({ id: newId }, 201);
+  },
+  { idempotent: true },
+);
+
+const managerOf = (tx: Queryable, companyId: string, managerCode: string | null) =>
+  managerCode === null ? Promise.resolve(null) : employeeIdByCode(tx, companyId, managerCode);
+
+/** Tạo nhân viên luôn kèm phân công đầu tiên: hồ sơ không phòng ban sẽ nằm ngoài phạm vi của HR chi nhánh. */
+export const postEmployee = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const b = EmployeeBody.parse(await readJson(ctx.req, kb(8)));
+    const newId = await withTx(async (tx) => {
+      const to = await departmentResource(tx, companyId, b.department_id);
+      await requireOn(tx, ctx.actor, "employee.manage", to, { type: "department", id: b.department_id });
+      const managerEmployeeId = await managerOf(tx, companyId, b.manager_code);
+      const employeeId = await createEmployee(tx, actorOf(ctx), companyId, {
+        code: b.code,
+        fullName: b.full_name,
+        workEmail: b.work_email ?? null,
+        phone: b.phone,
+        hiredOn: b.hired_on,
+      });
+      await assignEmployment(tx, actorOf(ctx), companyId, employeeId, {
+        departmentId: b.department_id,
+        title: b.title,
+        managerEmployeeId,
+        validFrom: b.hired_on,
+      });
+      return employeeId;
+    });
+    return json({ id: newId }, 201);
+  },
+  { idempotent: true },
+);
+
+/** Phân công mới từ ngày hiệu lực: cần quyền trên nhân viên (nơi hiện tại) VÀ phòng ban đến. */
+export const postAssignment = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const employeeId = idFromPath(ctx.req);
+    const b = AssignmentBody.parse(await readJson(ctx.req, kb(4)));
+    const newId = await withTx(async (tx) => {
+      // Khoá dòng nhân viên trước khi đọc phân công đang mở: hai HR cùng lưu thì người sau nhận 409, không đóng nhầm bản mới.
+      await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR UPDATE", [
+        companyId,
+        employeeId,
+      ]);
+      const object = { type: "employee", id: employeeId };
+      await requireOn(
+        tx,
+        ctx.actor,
+        "employee.manage",
+        await employeeScope(tx, companyId, employeeId),
+        object,
+      );
+      await requireOn(
+        tx,
+        ctx.actor,
+        "employee.manage",
+        await departmentResource(tx, companyId, b.department_id),
+        object,
+      );
+      const open = await tx.query<{ id: string }>(
+        "SELECT id FROM employment_history WHERE company_id = $1 AND employee_id = $2 AND valid_to IS NULL",
+        [companyId, employeeId],
+      );
+      if ((open.rows[0]?.id ?? null) !== b.current_id) throw conflict();
+      const managerEmployeeId = await managerOf(tx, companyId, b.manager_code);
+      if (managerEmployeeId === employeeId)
+        throw new AppError("INVALID_REFERENCE", 422, t("err.org.tuQuanLyMinh"));
+      return assignEmployment(tx, actorOf(ctx), companyId, employeeId, {
+        departmentId: b.department_id,
+        title: b.title,
+        managerEmployeeId,
+        validFrom: b.valid_from,
+      });
+    });
+    return json({ id: newId }, 201);
+  },
+  { idempotent: true },
+);

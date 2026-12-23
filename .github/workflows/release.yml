@@ -20,15 +20,30 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+      actions: write # chỉ để gọi workflow_dispatch cho nhánh Release PR (bước dưới)
     outputs:
       release_created: ${{ steps.rp.outputs.release_created }}
       tag_name: ${{ steps.rp.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: rp
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      # Run `pull_request` của PR do GITHUB_TOKEN tạo kẹt ở `action_required` (chờ người bấm duyệt chạy) nên required check
+      # `quality`, `gitleaks` không có (#79). `workflow_dispatch` không bị chặn vậy: gọi hai workflow trên nhánh Release PR,
+      # check gắn đúng head. `pr` chỉ có khi lượt này tạo hoặc đổi Release PR.
+      - name: Chạy CI cho Release PR
+        if: ${{ steps.rp.outputs.pr != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_JSON: ${{ steps.rp.outputs.pr }}
+        run: |
+          set -euo pipefail
+          branch="$(jq -er .headBranchName <<<"$PR_JSON")"
+          case "$branch" in release-please--*) ;; *) echo "::error::nhánh lạ: $branch"; exit 1 ;; esac
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+          gh workflow run secret-scan.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
 
   release-assets:
     name: release-assets

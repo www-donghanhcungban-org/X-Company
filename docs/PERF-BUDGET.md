@@ -12,7 +12,7 @@ Nguồn ngưỡng: PROJECT.md mục 5 (R-006: LCP ≤ 2,5 s · INP ≤ 200 ms ·
 |---|---|---|---|---|
 | JS gzip "first load" mỗi trang | `perf-budget.json` → `routes.*.max_js_gzip_kb` | `npm run -s check:perf-budget` (job CI `lighthouse`) | trang công khai ≤ 195 KB, trang nội bộ ≤ 205 KB | baseline 172–178 KB (Next + React là phần lớn); chừa ~10% cho tính năng, vượt = phải giải thích |
 | Số request mỗi trang (tài liệu + JS + CSS) | `perf-budget.json` → `max_requests` | như trên | ≤ 14 | baseline 11–12; giữ HTTP/2 nhẹ trên mạng di động |
-| Tổng JS `.next/static` gzip | `perf-budget.json` → `max_static_js_gzip_kb_total` | như trên | ≤ 230 KB | baseline 193,4 KB; chặn chunk mới phình ngoài các trang đã liệt kê |
+| Tổng JS `.next/static` gzip | `perf-budget.json` → `max_static_js_gzip_kb_total` | như trên | xem lịch sử trần bên dưới | baseline 193,4 KB; chặn chunk mới phình ngoài các trang đã liệt kê |
 | LCP / CLS / TBT, điểm Performance (mobile, median 3 lần) | `lighthouserc.json` → `assert.assertions` | `npm run lighthouse` (job CI `lighthouse`) | LCP ≤ 2 500 ms · CLS ≤ 0,1 · TBT ≤ 300 ms · Performance ≥ 0,9 | R-006; TBT là proxy lab của INP (INP chỉ đo được trên người dùng thật) |
 | Byte JS và tổng byte tải (Lighthouse) | `lighthouserc.json` | như trên | script ≤ 200 000 B · tổng ≤ 400 000 B | đo thật trên `next start` (đã nén), kiểm chéo với số gzip tĩnh |
 
@@ -30,6 +30,7 @@ Nâng ngưỡng = sửa `perf-budget.json`/`lighthouserc.json` trong PR kèm lý
 ### Lịch sử trần tổng JS tĩnh
 | Ngày | Trần (KB gzip) | Đo | Lý do |
 | --- | --- | --- | --- |
+| 2026-12-23 | 234 → 237 | 233,4 → 235,9 | D-082: nâng Next 16.4.6 → 16.5.3; cùng mã ứng dụng, phần tăng nằm ở chunk của Next/React (chunk client lớn nhất 44,0 → 45,1 KB), không phải mã dự án |
 | 2026-11-07 | 230 → 234 | 230,0 → 233,3 | D-076/D-078: bộ bắt lỗi client tự host (T-122, PRF-WEB-008: +1,9 KB, đặt ở 3 layout thay vì root để giảm từ 3,8 KB) + form xoá tài khoản có hộp thoại xác nhận (T-121, CMP-RIGHTS-007: +1,4 KB) |
 
 ## Ngân sách CI mỗi PR (XC-GREEN-002)

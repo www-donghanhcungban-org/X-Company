@@ -8,6 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 
 const KB = 1024;
@@ -33,6 +34,18 @@ export function routeOfManifest(rel) {
   return "/" + segs.join("/");
 }
 
+/** Đọc `globalThis.__RSC_MANIFEST["<trang>"]` từ tệp manifest. Next 16.5 ghi tệp là mã JS (bảng chuỗi + hàm rút gọn),
+ *  không còn là phép gán JSON; Next tự nạp nó bằng `node:vm` (load-manifest.external.js) nên ở đây cũng vậy. */
+export function readClientManifest(src, file) {
+  const ctx = {};
+  vm.runInNewContext(src, ctx, { filename: file, timeout: 5000 });
+  const pages = Object.values(ctx.__RSC_MANIFEST ?? {});
+  // Không đọc được entryJSFiles thì đỏ: coi như rỗng sẽ đo thiếu JS của trang và cổng xanh giả.
+  if (pages.length !== 1 || typeof pages[0]?.entryJSFiles !== "object")
+    throw new Error(`${file}: manifest không đúng cấu trúc đã biết (Next đổi định dạng?)`);
+  return pages[0];
+}
+
 /** Đo build tại `root` (thư mục chứa `.next`). Ném lỗi nếu chưa build. */
 export function measureBuild(root) {
   const nextDir = path.join(root, ".next");
@@ -49,9 +62,7 @@ export function measureBuild(root) {
   for (const f of walk(appDir, (n) => n === "page_client-reference-manifest.js")) {
     const rel = path.relative(appDir, f);
     if (rel.startsWith("_global-error") || rel.startsWith("_not-found")) continue;
-    const src = readFileSync(f, "utf8");
-    const body = src.slice(src.indexOf("= {") + 2).replace(/;\s*$/, "");
-    const m = JSON.parse(body);
+    const m = readClientManifest(readFileSync(f, "utf8"), rel);
     const js = new Set(shared);
     for (const files of Object.values(m.entryJSFiles ?? {})) for (const x of files) js.add(x);
     const css = new Set();

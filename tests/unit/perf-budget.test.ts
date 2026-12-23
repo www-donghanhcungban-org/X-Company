@@ -117,6 +117,21 @@ describe("ngân sách bundle (FE-PERF-004, XC-PERF-003)", () => {
     );
   });
 
+  test("manifest dạng mã JS của Next 16.5 → cùng số đo; thiếu entryJSFiles → ném lỗi, không đo thiếu", () => {
+    const root = fakeBuild(20 * 1024);
+    const before = measureBuild(root);
+    const file = path.join(root, ".next/server/app/(public)/page_client-reference-manifest.js");
+    writeFileSync(
+      file,
+      `(() => {\nconst p0 = "static/chunks/";\nconst s = [p0+"page.js"];\nconst r = (a, b) => s.slice(a, b);\n` +
+        `globalThis.__RSC_MANIFEST = globalThis.__RSC_MANIFEST || {};\n` +
+        `globalThis.__RSC_MANIFEST["/(public)/page"] = {"entryJSFiles":{"[project]/app/(public)/page":r(0,1)},"entryCSSFiles":{}};\n})();\n`,
+    );
+    assert.deepEqual(measureBuild(root), before);
+    writeFileSync(file, `globalThis.__RSC_MANIFEST = { "/(public)/page": {} };\n`);
+    assert.throws(() => measureBuild(root), /không đúng cấu trúc/);
+  });
+
   test("chưa build → ném lỗi rõ; routeOfManifest bỏ nhóm (x), giữ [slug]", () => {
     const empty = mkdtempSync(path.join(tmpdir(), "perf-"));
     tmp.push(empty);

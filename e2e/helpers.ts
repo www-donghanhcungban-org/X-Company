@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { randomInt } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { base32Decode, hotp, totpStep } from "../lib/identity/totp.pure.ts";
 
 type Users = Record<string, { email: string; userId: string; employeeId: string }>;
@@ -47,14 +48,26 @@ export function wrongTotpCode(secretB32 = totpSecret()): string {
   }
 }
 
-/** Bước TOTP đã dùng gần nhất theo email trong tiến trình test này (server từ chối bước ≤ bước đã dùng). */
-const usedTotpStep = new Map<string, number>();
+/**
+ * Bước TOTP đã dùng gần nhất theo email (server từ chối bước ≤ bước đã dùng). Giữ ở tệp vì Playwright thay worker sau mỗi ca
+ * trượt: quên bước đã dùng thì ca kế nộp lại mã cũ, bị tính là nhập sai và kéo cả loạt ca sau vào 429.
+ */
+const TOTP_STEPS = "e2e/.totp-steps.json";
+const totpSteps = (): Record<string, number> =>
+  existsSync(TOTP_STEPS) ? (JSON.parse(readFileSync(TOTP_STEPS, "utf8")) as Record<string, number>) : {};
+const usedTotpStep = {
+  get: (email: string) => totpSteps()[email],
+  set: (email: string, step: number) =>
+    writeFileSync(TOTP_STEPS, JSON.stringify({ ...totpSteps(), [email]: step })),
+};
+
+/** IP khách riêng cho một ca test: giới hạn gửi biểu mẫu công khai tính theo IP, các ca không ăn chung hạn mức của nhau. */
+export const ownClientIp = () => ({ "x-forwarded-for": `198.18.${randomInt(256)}.${randomInt(1, 255)}` });
 
 /**
  * Bước mã của đăng nhập: chọn bước chưa dùng nhỏ nhất ≥ bước hiện tại. Cửa sổ server là ±1 bước nên bước được chọn
  * phải ≤ hiện tại + 1; nếu cùng người đã đăng nhập hai lần trong 30 s thì chờ đồng hồ sang bước kế bằng `expect.poll`
- * (điều kiện trên đồng hồ, không ngủ cứng). Tất định: bị từ chối (vd bước đã dùng ở tiến trình khác/lần chạy trước khi
- * worker khởi động lại) → đánh dấu bước đó đã dùng và thử bước kế, tối đa 3 lần (dưới hạn 5 lần sai/thử thách).
+ * (điều kiện trên đồng hồ, không ngủ cứng). Tất định: bị từ chối (vd bước đã dùng ở tiến trình khác) → đánh dấu bước đó đã dùng và thử bước kế, tối đa 3 lần (dưới hạn 5 lần sai/thử thách).
  */
 export async function enterTotp(page: Page, email: string, secretB32 = totpSecret()) {
   const input = page.getByLabel("Mã xác thực (6 số)");

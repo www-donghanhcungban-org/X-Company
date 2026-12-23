@@ -18,6 +18,7 @@ __pycache__/
 
 # E2E
 e2e/.seed.json
+e2e/.totp-steps.json
 playwright/.cache/
 
 # Khoá/chứng chỉ cục bộ (BASE-CFG-003) — không bao giờ commit

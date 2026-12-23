@@ -222,7 +222,8 @@ test.describe("2 bản sao sau proxy không sticky, chung Postgres + S3 @desktop
     request,
   }) => {
     const s = seed();
-    const email = s.users.nv4!.email;
+    // Khoá theo cặp email+IP và mọi ca đều đi từ cùng một IP: dùng người không ca nào đăng nhập sau tệp này.
+    const email = s.users.nv6!.email;
     const post = (password: string) => (h: Headers) =>
       request.post("/api/app/auth/login", { data: { email, password }, headers: { origin: PROXY, ...h } });
     for (let i = 0; i < 5; i++) {

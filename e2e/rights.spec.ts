@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { failOnCspViolation, login } from "./helpers";
+import { failOnCspViolation, login, ownClientIp } from "./helpers";
 
 failOnCspViolation();
 
@@ -23,6 +23,7 @@ interface InquiryExport {
 async function submitContact(request: APIRequestContext, name: string) {
   const email = `${randomUUID().slice(0, 8)}@example.test`;
   const res = await request.post("/api/public/inquiries", {
+    headers: ownClientIp(),
     data: {
       submission_id: randomUUID(),
       name,

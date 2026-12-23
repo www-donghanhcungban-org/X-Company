@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { failOnCspViolation, expectAccessible, login, logout, seed } from "./helpers";
+import { expectAccessible, failOnCspViolation, login, logout, ownClientIp, seed } from "./helpers";
 
 failOnCspViolation();
 
@@ -35,6 +35,7 @@ test.describe("website công khai (AT01)", () => {
   test("gửi liên hệ → nhận mã hồ sơ; header bảo mật có CSP nonce @smoke", async ({ page }) => {
     // Đồng hồ giả (FE-TEST-003): tua qua ngưỡng chống điền tự động 3 s thay vì chờ thật.
     await page.clock.install();
+    await page.setExtraHTTPHeaders(ownClientIp());
     const res = await page.goto("/lien-he");
     expect(res?.headers()["content-security-policy"]).toMatch(/script-src 'self' 'nonce-/);
     expect(res?.headers()["x-frame-options"]).toBe("DENY");

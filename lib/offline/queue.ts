@@ -20,7 +20,7 @@ export interface QueueItem {
   lastError: string | null;
   reviewReason: string | null;
   serverId: string | null;
-  /** Lúc máy chủ nhận bản ghi (đồng hồ thiết bị); vắng = chưa gửi được, hoặc gửi bởi phiên bản cũ. */
+  /** Lúc máy chủ nhận bản ghi (đồng hồ máy chủ khi nó báo, để so được với `asOf`); vắng = chưa gửi được, hoặc gửi bởi bản cũ. */
   sentAt?: string;
 }
 
@@ -37,6 +37,8 @@ export type ItemResult =
       status: "accepted" | "needs_review";
       reviewReason?: string | null;
       eventId?: string;
+      /** Giờ máy chủ lúc xử lý xong bản ghi. */
+      receivedAt?: string;
     }
   | {
       id: string;
@@ -192,7 +194,7 @@ export async function flush(
         item.state = r.status === "accepted" ? "confirmed" : "needs_review";
         item.reviewReason = r.reviewReason ?? null;
         item.serverId = r.eventId ?? null;
-        item.sentAt = new Date(now).toISOString();
+        item.sentAt = r.receivedAt ?? new Date(now).toISOString();
         item.lastError = null;
         if (item.state === "confirmed") report.confirmed++;
         else report.needsReview++;

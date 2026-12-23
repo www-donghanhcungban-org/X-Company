@@ -65,13 +65,23 @@ Khoá có trong DB: `select storage_key from file_object union select storage_ke
 ```bash
 set -euo pipefail                                             # thiếu manifest/thư mục phải dừng, không bị đọc nhầm thành "không có blob mồ côi"
 psql "$DATABASE_URL" -At -c "select storage_key from file_object union select storage_key from subject_file" | LC_ALL=C sort >trong-db.txt
-# Kho S3: khoá lấy từ manifest của bản chụp
-jq -er '.entries[].key' "$SNAP/files-manifest.json" | LC_ALL=C sort >trong-kho.txt
-# Kho đĩa (không có manifest): khoá lấy từ thư mục
-(cd "$FILE_STORAGE_DIR" && find . -type f | sed 's|^\./||') | LC_ALL=C sort >trong-kho.txt
-LC_ALL=C comm -23 trong-kho.txt trong-db.txt                  # khoá cần rà
 ```
-Chạy đúng MỘT trong hai lệnh tạo `trong-kho.txt`, theo loại kho đang dùng.
+Rồi chạy đúng MỘT khối theo loại kho đang dùng; số khoá in ra ở dòng `wc` phải khớp số tệp của kho (0 là đang trỏ sai chỗ).
+
+Kho S3 (khoá lấy từ manifest của bản chụp):
+```bash
+set -euo pipefail
+jq -er '.entries[].key' "$SNAP/files-manifest.json" | LC_ALL=C sort >trong-kho-s3.txt
+wc -l trong-kho-s3.txt
+LC_ALL=C comm -23 trong-kho-s3.txt trong-db.txt               # khoá cần rà
+```
+Kho đĩa (không có manifest, khoá lấy từ thư mục):
+```bash
+set -euo pipefail
+(cd "$FILE_STORAGE_DIR" && find . -type f | sed 's|^\./||') | LC_ALL=C sort >trong-kho-dia.txt
+wc -l trong-kho-dia.txt
+LC_ALL=C comm -23 trong-kho-dia.txt trong-db.txt              # khoá cần rà
+```
 
 ## Xác minh (so với DB)
 Kho S3: `files-manifest.json` có `plain_sha256` theo `key`; đối chiếu với `select storage_key, sha256 from file_object` (thiếu đối tượng cho dòng DB = tệp tải lên sau thời điểm chụp hoặc mất). Kho đĩa (tệp đã mã hoá cần đọc qua ứng dụng; vòng dưới chỉ đúng cho tệp bản rõ cũ):

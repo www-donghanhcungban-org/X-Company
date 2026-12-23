@@ -183,6 +183,21 @@ describe("hàng chờ ngoại tuyến (T-021)", () => {
       assert.equal(nextClockKind([], [ev("in", T0 + H, { state: "rejected" })], asOf), "in");
     });
 
+    test("đồng hồ thiết bị chậm: sentAt lấy giờ máy chủ → vừa Vào ca xong nút không quay lại Vào ca", async () => {
+      const s = memoryStore();
+      const slow = T0 - 120_000; // thiết bị chậm 2 phút so với máy chủ (asOf = T0)
+      await s.put(newItem(U, "attendance", { kind: "in", device_time: at(slow) }, "a", slow));
+      const receivedAt = at(T0 + 5_000);
+      await flush(
+        s,
+        async (items) => items.map((i) => ({ id: i.id, ok: true, status: "accepted", receivedAt })),
+        slow,
+      );
+      const items = await s.all();
+      assert.equal(items[0]!.sentAt, receivedAt);
+      assert.equal(nextClockKind([], items, asOf), "out");
+    });
+
     test("bản chờ quá 20 giờ (cùng cửa sổ với máy chủ) không giữ nút ở Ra ca", () => {
       assert.equal(nextClockKind([], [ev("in", T0 - 21 * H)], asOf), "in");
     });

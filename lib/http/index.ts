@@ -355,7 +355,8 @@ export async function authorize(
 
 /**
  * Đọc thân JSON (có trần byte, chuẩn hoá NFC). Chuỗi/khoá chứa U+0000 → 400 VALIDATION: PostgreSQL không lưu được, để lọt
- * xuống DB là lỗi 500 do người lạ gây ra. `allowNul` chỉ cho nơi tự lọc ký tự điều khiển trước khi lưu (kho lỗi client).
+ * xuống DB là lỗi 500 do người lạ gây ra. `allowNul` chỉ cho nơi tự xử lý: kho lỗi
+ * client (lọc ký tự điều khiển) và lô đồng bộ (kiểm từng bản ghi).
  */
 export async function readJson(
   req: Request,

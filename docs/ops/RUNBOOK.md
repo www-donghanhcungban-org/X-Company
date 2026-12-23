@@ -83,6 +83,17 @@ nhầm bản mới nhất. Kiểm trước khi lùi: `date --version | head -1` 
 hiện hành (chỉ là script vận hành, không phụ thuộc schema; có `EPOCHREALTIME`) cho cron sao lưu, hoặc đặt `BACKUP_KEEP` đủ lớn tới khi
 lên lại bản mới.
 
+**Lùi về bản trước migration 0036–0039 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
+1. Yêu cầu rút đồng ý theo mục đích: bản cũ bỏ qua `purposes` và sẽ rút MỌI đồng ý, dừng cả hồ sơ. HR hoàn tất hoặc từ chối hết các yêu cầu
+   này trước: `select id from data_subject_request where purposes is not null and closed_at is null`.
+2. Trang website xuất bản lại sau khi gỡ: bản cũ coi `archived_at` là cờ ẩn nên trang đang hiện thành 404. Bỏ mốc gỡ của các trang đó:
+   `update cms_page p set archived_at = null where archived_at is not null and exists (select 1 from cms_revision r where r.page_id = p.id and r.status = 'published' and r.publish_at > p.archived_at and r.publish_at <= now())`.
+   Trang chỉ có bản hẹn giờ ở tương lai thì giữ nguyên mốc (bỏ mốc sẽ làm nội dung đã gỡ hiện lại); bản hẹn đó không tự lên khi đang chạy bản cũ.
+3. Chấm công: thiết bị gửi lại một lần chấm mà bản mới đã ghi sẽ nhận 409 và hiện "Bị từ chối"; sự kiện gốc vẫn còn trên máy chủ, không cần nhập lại.
+
+Khi **lên lại** bản mới, chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
+trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
+
 ### Chẩn đoán
 ```bash
 pm2 logs x-company --lines 200 --nostream     # log JSON của web; bí mật và email che theo tên trường và theo mẫu; SĐT, toạ độ chỉ che theo tên trường (nằm trong chuỗi tự do thì còn nguyên); họ tên không che → coi log là dữ liệu hạn chế

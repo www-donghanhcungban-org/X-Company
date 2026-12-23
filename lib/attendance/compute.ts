@@ -249,23 +249,56 @@ export function shiftWindows(defs: readonly ShiftDefinition[]): ShiftWindow[] {
   return all;
 }
 
+/** Ra trong khoảng này sau giờ bắt đầu ca kế (hoặc nửa ca kế, nếu ca ngắn) vẫn là ra muộn của ca trước — chưa làm ca kế. */
+const LATE_OUT_MS = 30 * MIN;
+
 /**
- * Ca của một sự kiện trong số các ca có cửa sổ chứa nó: lần vào → ca có giờ BẮT ĐẦU gần nhất, lần ra → ca có giờ KẾT THÚC
- * gần nhất, loại khác → theo ranh giới giữa hai ca. Trả null khi không cửa sổ nào chứa. `windows` theo thứ tự giờ bắt đầu.
+ * Ca mà một lần ra khép lại, trong `shifts` (theo giờ bắt đầu, cửa sổ đều chứa `at`): đi dần từ ca đầu, sang ca kế khi người
+ * đó đã ở lại qua giờ bắt đầu của nó quá `LATE_OUT_MS`; hai ca chồng giờ nhau → ca có giờ kết thúc gần hơn.
  */
-export function shiftAt<W extends ShiftWindow>(windows: readonly W[], at: Date, kind?: EventKind): W | null {
-  const inside = windows.filter((w) => at >= w.lo && at <= w.hi);
-  if (kind !== "in" && kind !== "out")
-    return inside.find((w) => !w.cutAfter || at <= w.cutAfter) ?? inside.at(-1) ?? null;
-  const dist = (w: W) => Math.abs(at.getTime() - (kind === "in" ? w.start : w.end).getTime());
-  return inside.reduce<W | null>((best, w) => (best === null || dist(w) < dist(best) ? w : best), null);
+function closedShift<W extends ShiftWindow>(shifts: readonly W[], at: Date): W | null {
+  const late = (w: W) => Math.min(LATE_OUT_MS, (w.end.getTime() - w.start.getTime()) / 2);
+  const dist = (w: W) => Math.abs(at.getTime() - w.end.getTime());
+  return shifts.reduce<W | null>((cur, w) => {
+    if (!cur) return w;
+    const reached = w.start >= cur.end ? at.getTime() - w.start.getTime() > late(w) : dist(w) < dist(cur);
+    return reached ? w : cur;
+  }, null);
 }
 
 /**
- * Thiết bị để gắn cho sự kiện thêm tay lúc duyệt sửa công (C1 ghép cặp theo thiết bị): giờ ra → thiết bị có lần vào còn mở
- * gần nhất phía trước; giờ vào → thiết bị có lần ra chưa có vào gần nhất phía sau (nghỉ: tương tự). Không có → null.
+ * Ca của một sự kiện; null khi không cửa sổ nào chứa nó. `windows` theo thứ tự giờ bắt đầu.
+ * Lần vào → ca có giờ BẮT ĐẦU gần nhất. Lần ra → `closedShift`, tính từ ca của lần vào nó khép (`openedAt`) nên về sớm ở ca
+ * sau không bị kéo về ca trước. Bắt đầu nghỉ → theo ranh giới giữa hai ca; hết nghỉ → ca của lần bắt đầu nghỉ nó khép.
  */
-export function counterpartDevice(events: readonly ShiftEvent[], kind: EventKind, at: Date): string | null {
+export function shiftAt<W extends ShiftWindow>(
+  windows: readonly W[],
+  at: Date,
+  kind?: EventKind,
+  openedAt: Date | null = null,
+): W | null {
+  const inside = windows.filter((w) => at >= w.lo && at <= w.hi);
+  const nearest = (edge: "start" | "end") =>
+    inside.reduce<W | null>((best, w) => {
+      const dist = (x: W) => Math.abs(at.getTime() - x[edge].getTime());
+      return best === null || dist(w) < dist(best) ? w : best;
+    }, null);
+  if (kind === "in") return nearest("start");
+  if (kind === "out") {
+    const group = nearest("end")?.group;
+    if (group === undefined) return null;
+    const opened = openedAt && shiftAt(windows, openedAt, "in");
+    const from = opened?.group === group ? windows.indexOf(opened) : 0;
+    const candidates = inside.filter((w) => w.group === group && windows.indexOf(w) >= from);
+    return closedShift(candidates, at) ?? opened;
+  }
+  const byBoundary = inside.find((w) => !w.cutAfter || at <= w.cutAfter) ?? inside.at(-1) ?? null;
+  const opened = kind === "break_end" && openedAt ? shiftAt(windows, openedAt, "break_start") : null;
+  return opened && opened.group === byBoundary?.group ? opened : byBoundary;
+}
+
+/** Sự kiện còn hở mà một sự kiện `kind` lúc `at` ghép vào: ra → lần vào phía trước, vào → lần ra phía sau (nghỉ: tương tự). */
+export function counterpart(events: readonly ShiftEvent[], kind: EventKind, at: Date): ShiftEvent | null {
   const isBreak = kind === "break_start" || kind === "break_end";
   const [open, close]: [EventKind, EventKind] = isBreak ? ["break_start", "break_end"] : ["in", "out"];
   const closing = kind === close;
@@ -277,10 +310,16 @@ export function counterpartDevice(events: readonly ShiftEvent[], kind: EventKind
     if (!cur || (closing ? e.at > cur.at : e.at < cur.at)) nearest.set(e.device ?? "", e);
   }
   const gap = (e: ShiftEvent) => Math.abs(e.at.getTime() - at.getTime());
-  const match = [...nearest.values()]
-    .filter((e) => e.kind === (closing ? open : close))
-    .sort((a, b) => gap(a) - gap(b))[0];
-  return match?.device ?? null;
+  return (
+    [...nearest.values()]
+      .filter((e) => e.kind === (closing ? open : close))
+      .sort((a, b) => gap(a) - gap(b))[0] ?? null
+  );
+}
+
+/** Thiết bị để gắn cho sự kiện thêm tay lúc duyệt sửa công (C1 ghép cặp theo thiết bị); không có gì để ghép → null. */
+export function counterpartDevice(events: readonly ShiftEvent[], kind: EventKind, at: Date): string | null {
+  return counterpart(events, kind, at)?.device ?? null;
 }
 
 export function computeShift(def: ShiftDefinition, events: readonly ShiftEvent[]): ShiftResult {
@@ -304,21 +343,13 @@ export function computeShifts(
     if (g) g.shifts.push(w);
     else groups.set(w.group, { shifts: [w], events: [] });
   }
-  const slot = new Map<ShiftEvent, ShiftWindow>();
   for (const e of events) {
     const w = shiftAt(sorted, e.at, e.kind);
-    if (!w) continue;
-    slot.set(e, w);
-    groups.get(w.group)!.events.push(e);
+    if (w) groups.get(w.group)!.events.push(e);
   }
   const out = new Map<ShiftWindow, ShiftResult>();
   for (const g of groups.values()) {
-    const results = computeGroup(
-      g.shifts,
-      g.events,
-      (e) => slot.get(e)!,
-      (w) => defOf.get(w)!,
-    );
+    const results = computeGroup(g.shifts, g.events, (w) => defOf.get(w)!);
     g.shifts.forEach((w, i) => out.set(w, results[i]!));
   }
   return windows.map((w) => out.get(w)!);
@@ -328,9 +359,9 @@ export function computeShifts(
 function computeGroup(
   shifts: ShiftWindow[],
   events: ShiftEvent[],
-  slotOf: (e: ShiftEvent) => ShiftWindow,
   defOf: (w: ShiftWindow) => ShiftDefinition,
 ): ShiftResult[] {
+  const slotOf = (e: ShiftEvent, openedAt?: Date) => shiftAt(shifts, e.at, e.kind, openedAt)!;
   const exceptions = new Map(shifts.map((w) => [w, [] as ShiftResult["exceptions"]]));
   const note = (code: ShiftException) => (e: ShiftEvent) =>
     exceptions.get(slotOf(e))!.push({ code, eventId: e.id });
@@ -349,7 +380,7 @@ function computeGroup(
   const presence = shifts.map(() => [] as Interval[]);
   for (const p of pairs) {
     const first = shifts.indexOf(slotOf(p.open));
-    const last = Math.max(first, shifts.indexOf(slotOf(p.close)));
+    const last = shifts.indexOf(slotOf(p.close, p.open.at));
     // Khoảng vắt nhiều ca bị cắt ở ranh giới giữa các ca; hai đầu cắt theo cửa sổ của ca đầu/ca cuối.
     for (let i = first; i <= last; i++) {
       const lo = i === first ? shifts[i]!.lo : shifts[i - 1]!.cutAfter!;
@@ -363,12 +394,9 @@ function computeGroup(
     // Hai thiết bị có thể cho hai cặp chồng nhau ở hai ca khác nhau: phần đã tính cho ca trước không tính lại.
     const mine = subtract(union(presence[i]!), taken);
     taken = union([...taken, ...mine]);
-    // Lần ra đã khép lần vào của ca trước không làm ca này thành "có đi làm".
+    // Lần ra đã khép một lần vào chỉ kéo theo ca của lần vào đó; ca nó vắt tới tính bằng khoảng có mặt.
     const touched = events.some(
-      (e) =>
-        (e.kind === "in" || e.kind === "out") &&
-        slotOf(e) === w &&
-        !pairs.some((p) => p.close === e && slotOf(p.open) !== w),
+      (e) => (e.kind === "in" || e.kind === "out") && slotOf(e) === w && !pairs.some((p) => p.close === e),
     );
     const region = { from: i === 0 ? w.lo : shifts[i - 1]!.cutAfter!, to: w.cutAfter ?? w.hi };
     const myBreaks = breaks.filter((b) => [region, ...mine].some((x) => b.from < x.to && b.to > x.from));

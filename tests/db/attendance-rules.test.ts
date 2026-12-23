@@ -59,12 +59,24 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
       { idempotencyKey: randomUUID(), kind, deviceTime: at, source: "gps", device: o.device ?? null },
       o.now ?? at,
     );
-  const assign = async (a: ActorContext, date: string, code: string): Promise<string> =>
+  const worksite = async (code: string): Promise<string> =>
+    (
+      await db.admin.query("INSERT INTO worksite (company_id, code, name) VALUES ($1, $2, $2) RETURNING id", [
+        org.companyId,
+        code,
+      ])
+    ).rows[0].id;
+  const assign = async (
+    a: ActorContext,
+    date: string,
+    code: string,
+    worksiteId: string | null = null,
+  ): Promise<string> =>
     (
       await db.admin.query(
-        `INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id)
-         VALUES ($1, $2, $3, $4) RETURNING id`,
-        [org.companyId, a.employeeId, date, tpl[code]],
+        `INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id, worksite_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [org.companyId, a.employeeId, date, tpl[code], worksiteId],
       )
     ).rows[0].id;
   const lines = async (a: ActorContext, from: string, to = from) =>
@@ -315,6 +327,108 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     assert.equal(x.rowCount, 2);
     assert.match(x.content, /,2025-03-03,ok,540,0,0\r\n/);
     assert.match(x.content, /,2025-03-04,ok,480,0,0\r\n/);
+  });
+
+  test("S-AT-27: về sớm ở ca hai khác địa điểm — giờ ra gán theo ca của lần vào còn mở, đúng thiết bị", async () => {
+    const a = await employee();
+    const d = "2026-03-09";
+    const siteA = await worksite("A");
+    const siteB = await worksite("B");
+    await assign(a, d, "S", siteA);
+    const pm = await assign(a, d, "C", siteB);
+    const mark = (kind: EventInput["kind"], t: string, worksiteId = siteB, device = "p") =>
+      recordEvent(
+        db.app,
+        who(a),
+        { idempotencyKey: randomUUID(), kind, deviceTime: vn(d, t), source: "gps", device, worksiteId },
+        vn(d, t),
+      );
+    await mark("in", "08:00", siteA);
+    await mark("out", "12:00", siteA);
+    await mark("in", "13:00");
+    const out = await mark("out", "13:10");
+    assert.deepEqual([out.status, out.reviewReason, out.shiftAssignmentId], ["accepted", null, pm]);
+    await mark("in", "13:12");
+    // Lần vào còn mở ở máy khác không đổi ca của lần ra này.
+    await mark("in", "12:05", siteA, "q");
+    const last = await mark("out", "14:15");
+    assert.deepEqual([last.reviewReason, last.shiftAssignmentId], [null, pm]);
+  });
+
+  test("S-AT-28: đơn thêm giờ ra của ca đầu kỳ thuộc kỳ của lần vào còn mở, không phải kỳ của ca đêm trước", async () => {
+    const a = await employee();
+    await assign(a, "2024-07-31", "DEM");
+    await assign(a, "2024-08-01", "SOM");
+    await ev(a, "in", vn("2024-07-31", "22:00"));
+    await ev(a, "out", vn("2024-08-01", "06:00"));
+    await ev(a, "in", vn("2024-08-01", "06:01"));
+    const id = await ask(a, { action: "add_event", newKind: "out", newAt: vn("2024-08-01", "06:20") });
+    const jul = await hrClosed("2024-07-01", "2024-07-31");
+    const aug = await hrClosed("2024-08-01", "2024-08-31");
+    assert.deepEqual(await blockers(jul), [], "kỳ 7 khoá được");
+    assert.deepEqual(await blockers(aug), [
+      [`line:${a.employeeId}:2024-08-01`, "MISSING_CHECKOUT"],
+      [`adjustment:${id}`, "PENDING_REQUEST"],
+    ]);
+    // Kỳ 7 đã khoá nhưng số của nó không đổi → trưởng nhóm vẫn duyệt được, kỳ 7 không phát hành lại.
+    const r = await withTx((tx) => decideAdjustment(tx, lead, id, "approve"));
+    assert.equal(r.newExportVersion, null);
+    assert.equal((await getExport(db.app, hr, jul)).version, 1);
+    assert.deepEqual(await lines(a, "2024-08-01"), [["2024-08-01", "ok", 19]]);
+    // Huỷ chính giờ ra đó: xét theo ca nó đang khép, không tự coi nó là lần ra đã khép.
+    const { rows } = await db.admin.query(
+      "SELECT id FROM attendance_event WHERE employee_id = $1 AND source = 'manual_request'",
+      [a.employeeId],
+    );
+    const undo = await ask(a, { action: "void_event", targetEventId: rows[0].id });
+    assert.deepEqual(await blockers(aug), [[`adjustment:${undo}`, "PENDING_REQUEST"]]);
+  });
+
+  test("S-AT-29: điều chỉnh đúng ngày luôn thay dòng đã chốt, kể cả khi số tính trước và sau giống nhau", async () => {
+    const a = await employee();
+    const d = "2024-03-04";
+    await assign(a, d, "HC");
+    await ev(a, "in", vn(d, "08:00"));
+    const p = await hrClosed("2024-03-01", "2024-03-31");
+    await withTx((tx) => explainException(tx, hr, p, `line:${a.employeeId}:${d}`, "xử lý sau khoá"));
+    await lock(p);
+    // Dòng lọt vào sau khi chốt (race cũ): số tính hiện tại đã đúng, số chốt vẫn sai.
+    await db.admin.query(
+      `INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time, source, status)
+       VALUES ($1, $2, 'race-key-0001', repeat('0', 64), 'out', $3, 'gps', 'accepted')`,
+      [org.companyId, a.employeeId, vn(d, "17:00")],
+    );
+    const id = await ask(a, { action: "add_event", newKind: "out", newAt: vn(d, "17:00") });
+    const r = await withTx((tx) => decideAdjustment(tx, hr, id, "approve"));
+    assert.equal(r.newExportVersion, 2);
+    assert.match((await getExport(db.app, hr, p)).content, /,2024-03-04,ok,540,0,0\r\n/);
+  });
+
+  test("S-AT-30: giờ ra vắt hai ca qua ranh kỳ → phát hành lại cả hai kỳ đã khoá; cần HR", async () => {
+    const a = await employee();
+    await assign(a, "2024-09-30", "DEM");
+    await assign(a, "2024-10-01", "SOM");
+    await ev(a, "in", vn("2024-09-30", "22:00"));
+    const sep = await hrClosed("2024-09-01", "2024-09-30");
+    await withTx((tx) => explainException(tx, hr, sep, `line:${a.employeeId}:2024-09-30`, "xử lý sau khoá"));
+    await lock(sep);
+    const id = await ask(a, { action: "add_event", newKind: "out", newAt: vn("2024-10-01", "14:00") });
+    // Kỳ 10 còn mở nhưng thay đổi đụng số của kỳ 9 đã khoá → trưởng nhóm không đủ quyền, không ghi gì.
+    await assert.rejects(
+      withTx((tx) => decideAdjustment(tx, lead, id, "approve")),
+      isCode("FORBIDDEN"),
+    );
+    assert.deepEqual(await lines(a, "2024-10-01"), [["2024-10-01", "absent", null]]);
+    const oct = await hrClosed("2024-10-01", "2024-10-31");
+    await withTx((tx) => explainException(tx, hr, oct, `adjustment:${id}`, "xử lý sau khoá"));
+    await lock(oct);
+    const r = await withTx((tx) => decideAdjustment(tx, hr, id, "approve"));
+    assert.equal(r.newExportVersion, 2);
+    const s = await getExport(db.app, hr, sep);
+    const o = await getExport(db.app, hr, oct);
+    assert.deepEqual([s.version, o.version], [2, 2]);
+    assert.match(s.content, /,2024-09-30,ok,480,0,0\r\n/);
+    assert.match(o.content, /,2024-10-01,ok,480,0,0\r\n/);
   });
 
   test("AUD-SEC-016: vân tay lưu DB không phải SHA-256 trần của toạ độ; dòng cũ vẫn nhận ra bản gửi lại", async () => {

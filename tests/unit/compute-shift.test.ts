@@ -312,6 +312,70 @@ describe("computeShifts — ca liền kề (S-AT-18)", () => {
     );
   });
 
+  test("S-AT-27: làm liền rồi về giữa ca sau → chia theo ranh giới; ra muộn tới 30' vẫn là ca trước", () => {
+    const leave = (out: string) =>
+      brief(
+        run(
+          [am, pm],
+          [
+            ["in", "08:00"],
+            ["out", out],
+          ],
+        ),
+      );
+    for (const [out, m] of [
+      ["13:31", 61],
+      ["14:29", 119],
+      ["14:31", 121],
+    ] as const)
+      assert.deepEqual(leave(out), [
+        ["ok", 270],
+        ["ok", m],
+      ]);
+    assert.deepEqual(leave("13:30"), [
+      ["ok", 330],
+      ["absent", null],
+    ]);
+  });
+
+  test("S-AT-27: quên chấm vào ca hai rồi về sớm → ca hai thiếu giờ vào, không phải vắng", () => {
+    const r = run(
+      [am, pm],
+      [
+        ["in", "08:00"],
+        ["out", "12:00"],
+        ["out", "14:20"],
+      ],
+    );
+    assert.deepEqual(brief(r), [
+      ["ok", 240],
+      ["incomplete", 0],
+    ]);
+    assert.deepEqual(
+      r[1]!.exceptions.map((e) => e.code),
+      ["OUT_WITHOUT_IN"],
+    );
+  });
+
+  test("bấm ra lần hai ngay sau ca trước không làm ca sau thành có đi làm", () => {
+    assert.deepEqual(
+      brief(
+        run(
+          [am, pm],
+          [
+            ["in", "08:00"],
+            ["out", "12:00"],
+            ["out", "12:40"],
+          ],
+        ),
+      ),
+      [
+        ["ok", 240],
+        ["absent", null],
+      ],
+    );
+  });
+
   test("hai thiết bị chồng nhau ở hai ca: phút chồng chỉ tính một lần", () => {
     const r = run(
       [am, pm],

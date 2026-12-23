@@ -9,7 +9,15 @@ import { AppError } from "../nen/app-error.ts";
 import { sessionSecret } from "../nen/config.ts";
 import { env } from "../nen/env.ts";
 import { hasActiveConsent, PURPOSE_GEO_ATTENDANCE } from "../privacy/consent.ts";
-import { addDays, byStart, counterpartDevice, shiftAt, shiftWindows, type ShiftWindow } from "./compute.ts";
+import {
+  addDays,
+  byStart,
+  counterpart,
+  counterpartDevice,
+  shiftAt,
+  shiftWindows,
+  type ShiftWindow,
+} from "./compute.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { policyAt, type AttendancePolicy } from "./policy.ts";
 import { qrExpired, verifyQrSignature } from "./qr.ts";
@@ -99,11 +107,29 @@ interface Assignment {
 }
 
 /** Ca được giao kèm cửa sổ, và khoảng thời gian của cả nhóm ca liền kề (một cặp vào–ra có thể vắt nhiều ca). */
-export type AssignedShift = Assignment & ShiftWindow & { groupFrom: Date; groupTo: Date };
+export type AssignedShift = Assignment &
+  ShiftWindow & { groupFrom: Date; groupTo: Date; groupDates: string[] };
+
+/** Sự kiện đang xét: thiết bị (bỏ trống = chưa biết, vd sự kiện sắp thêm tay) và id nếu đã lưu. */
+export interface EventMark {
+  device?: string | null;
+  eventId?: string | null;
+}
+
+/** Sự kiện được tính công của nhân viên trong khoảng của nhóm ca liền kề. */
+async function groupEvents(db: Queryable, employeeId: string, from: Date, to: Date) {
+  const { rows } = await db.query<{ id: string; kind: Kind; at: Date; device: string | null }>(
+    `SELECT id, kind, device_time AS at, device FROM attendance_event
+     WHERE employee_id = $1 AND status = 'accepted' AND voided_by_adjustment_id IS NULL
+       AND device_time BETWEEN $2 AND $3`,
+    [employeeId, from, to],
+  );
+  return rows;
+}
 
 /**
  * Ca được giao có cửa sổ [start − early, end + late] chứa thời điểm `t` (xét ngày trước cho ca qua đêm). Nhiều ca cùng chứa
- * `t` → cùng luật chọn ca với tính công (`shiftAt`): vào theo giờ bắt đầu gần nhất, ra theo giờ kết thúc gần nhất.
+ * `t` → cùng luật chọn ca với tính công (`shiftAt`): lần ra (hết nghỉ) theo ca của lần vào (bắt đầu nghỉ) còn mở mà nó khép.
  */
 export async function findAssignment(
   db: Queryable,
@@ -111,6 +137,7 @@ export async function findAssignment(
   employeeId: string,
   t: Date,
   kind?: Kind,
+  mark: EventMark = {},
 ): Promise<AssignedShift | null> {
   const d = localDate(t, BUSINESS_TZ);
   const { rows } = await db.query<Assignment>(
@@ -133,14 +160,19 @@ export async function findAssignment(
     })),
   );
   const all = rows.map((a, i) => ({ ...a, ...windows[i]! })).sort(byStart);
-  const hit = shiftAt(all, t, kind);
+  let hit = shiftAt(all, t, kind);
   if (!hit) return null;
-  const group = all.filter((w) => w.group === hit.group);
-  return {
-    ...hit,
-    groupFrom: new Date(Math.min(...group.map((w) => w.lo.getTime()))),
-    groupTo: new Date(Math.max(...group.map((w) => w.hi.getTime()))),
-  };
+  const { group: groupId } = hit;
+  const group = all.filter((w) => w.group === groupId);
+  const groupFrom = new Date(Math.min(...group.map((w) => w.lo.getTime())));
+  const groupTo = new Date(Math.max(...group.map((w) => w.hi.getTime())));
+  if (group.length > 1 && (kind === "out" || kind === "break_end")) {
+    const events = (await groupEvents(db, employeeId, groupFrom, groupTo)).filter(
+      (e) => e.id !== mark.eventId && (mark.device === undefined || (e.device ?? "") === (mark.device ?? "")),
+    );
+    hit = shiftAt(all, t, kind, counterpart(events, kind, t)?.at) ?? hit;
+  }
+  return { ...hit, groupFrom, groupTo, groupDates: [...new Set(group.map((w) => w.business_date))] };
 }
 
 /** Thiết bị để gắn cho sự kiện thêm tay: thiết bị của lần vào/ra còn hở (trong nhóm ca liền kề) mà nó khép lại (C1). */
@@ -151,13 +183,7 @@ export async function manualEventDevice(
   kind: Kind,
   at: Date,
 ): Promise<string | null> {
-  const { rows } = await db.query<{ id: string; kind: Kind; at: Date; device: string | null }>(
-    `SELECT id, kind, device_time AS at, device FROM attendance_event
-     WHERE employee_id = $1 AND status = 'accepted' AND voided_by_adjustment_id IS NULL
-       AND device_time BETWEEN $2 AND $3`,
-    [employeeId, a.groupFrom, a.groupTo],
-  );
-  return counterpartDevice(rows, kind, at);
+  return counterpartDevice(await groupEvents(db, employeeId, a.groupFrom, a.groupTo), kind, at);
 }
 
 /** Lý do cần xác minh theo thời gian thiết bị (C6) — null nếu ổn. */
@@ -257,6 +283,7 @@ export async function recordEvent(
       actor.employeeId,
       input.deviceTime,
       input.kind,
+      { device: input.device ?? null },
     );
 
     // Log đến muộn thuộc kỳ đã khoá — theo NGÀY NGHIỆP VỤ của ca (ca qua đêm), không theo ngày lịch (review PR #8 #4).

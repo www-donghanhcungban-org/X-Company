@@ -23,3 +23,7 @@ e4dfaad067097799530acca27ec97744f0e67b7e:tests/db/errors-collect.test.ts:aws-acc
 e4dfaad067097799530acca27ec97744f0e67b7e:tests/db/errors-collect.test.ts:aws-access-token:216
 e4dfaad067097799530acca27ec97744f0e67b7e:tests/db/errors-collect.test.ts:jwt:205
 e4dfaad067097799530acca27ec97744f0e67b7e:tests/db/errors-collect.test.ts:jwt:215
+# Mật khẩu giả của test tài khoản (PR #135): `NEW_PASSWORD` là câu tiếng Việt không dấu, chỉ dùng trên CSDL test. Commit sau ghép
+# chuỗi lúc chạy nên chỉ commit gốc 837f8c2 + merge 8876874 (quét --diff-merges=first-parent) cần bỏ qua.
+837f8c28a0dc85ff70449752c9730346a2d220f3:tests/http/accounts.test.ts:generic-api-key:43
+8876874806b575809a578c8b2f1ac6de77fe85cf:tests/http/accounts.test.ts:generic-api-key:43

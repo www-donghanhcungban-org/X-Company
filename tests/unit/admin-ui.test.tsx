@@ -148,6 +148,30 @@ describe("khối giao diện server", () => {
     assert.equal([...g.matchAll(/checked=""/g)].length, 1);
   });
 
+  test("Field: thuộc tính HTML tới đúng thẻ; nhóm ô tích bắt buộc có dấu để ApiForm kiểm", () => {
+    const options = [{ value: "a", label: "Anh" }];
+    const area = html(<Field name="t" label="T" rows={3} minLength={10} placeholder="p" readOnly required />);
+    for (const x of ['rows="3"', 'minLength="10"', 'placeholder="p"', 'readOnly=""', 'required=""'])
+      assert.ok(area.includes(x), `${x}: ${area}`);
+    assert.match(
+      html(<Field name="s" label="S" options={options} autoComplete="off" />),
+      /autoComplete="off"/,
+    );
+    const group = (p: { required?: boolean; disabled?: boolean }) =>
+      html(<Field name="g" label="G" type="checkbox" options={options} {...p} />);
+    assert.match(
+      group({ required: true }),
+      /<fieldset[^>]* data-required="g" data-missing="Vui lòng nhập hoặc chọn: G\."/,
+    );
+    assert.doesNotMatch(group({}), /data-required/);
+    assert.doesNotMatch(group({ required: true, disabled: true }), /data-required/);
+    // Thứ không hỗ trợ phải là lỗi lúc biên dịch (npm run -s typecheck), không bị bỏ qua âm thầm.
+    // @ts-expect-error <select> không có placeholder
+    void (<Field name="s" label="S" options={options} placeholder="p" />);
+    // @ts-expect-error nhóm ô tích không có readOnly
+    void (<Field name="g" label="G" type="checkbox" options={options} readOnly />);
+  });
+
   test("DataTable: caption, tiêu đề cột scope, khung cuộn focus được; không dòng → trạng thái rỗng", () => {
     const rows = ["x"].map((k) => (
       <tr key={k}>

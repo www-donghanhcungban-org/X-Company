@@ -15,6 +15,7 @@
     "reasonRequired": "Lỗi dưới ô nhập lý do trong hộp thoại xác nhận khi người dùng bỏ trống.",
     "checkMarkedFields": "Thông báo chung phía trên biểu mẫu khi có ô nhập sai; các ô lỗi được đánh dấu bên dưới.",
     "actionFailed": "Thông báo khi một thao tác (duyệt, từ chối, chuyển trạng thái việc) thất bại mà máy chủ không nêu lý do.",
+    "reloadData": "Nút cạnh thông báo lỗi khi bản ghi đã bị người khác thay đổi (409); bấm để lấy dữ liệu mới nhất.",
     "sendFailed": "Thông báo khi gửi biểu mẫu thất bại mà máy chủ không nêu lý do."
   },
   "errorView": {

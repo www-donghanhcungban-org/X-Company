@@ -11,34 +11,51 @@ export interface Option {
   label: string;
 }
 
-export interface FieldProps extends Omit<ComponentPropsWithoutRef<"input">, "id" | "className" | "children"> {
+interface FieldBase {
   /** Tên trường API; có dấu chấm → đối tượng lồng. */
   name: string;
   label: string;
   hint?: string;
-  /** Có → <select>; cùng `type="checkbox"` → nhóm ô tích (gửi danh sách). Mục rỗng tự khai `{ value: "", … }`. */
-  options?: readonly Option[];
-  /** Giá trị chọn sẵn của danh sách nhiều lựa chọn. */
-  selected?: readonly string[];
-  /** Có → <textarea> với số dòng này. */
-  rows?: number;
+  required?: boolean;
+  disabled?: boolean;
   /** Kiểu JSON; không khai thì suy từ `type` (number → int, checkbox → bool, datetime-local → datetime, multiple → list). */
   kind?: FieldKind;
   /** Bỏ trống: "null" (mặc định) · "omit" · "keep". */
   empty?: EmptyRule;
 }
+/** Thuộc tính HTML riêng của từng thẻ; thứ không hỗ trợ là lỗi lúc biên dịch, không bị bỏ qua âm thầm. */
+type Native<T extends "input" | "select" | "textarea"> = Omit<
+  ComponentPropsWithoutRef<T>,
+  keyof FieldBase | "id" | "className" | "children" | "rows" | "value"
+>;
+type Never<K extends string> = { [P in K]?: undefined };
+
+/** `rows` → <textarea> · `options` → <select> · `type="checkbox"` + `options` → nhóm ô tích (gửi danh sách) · còn lại → <input>. */
+export type FieldProps = FieldBase &
+  (
+    | (Native<"input"> & { value?: string } & Never<"options" | "selected" | "rows">)
+    | (Native<"textarea"> & { rows: number } & Never<"options" | "selected" | "type">)
+    | (Native<"select"> & {
+        /** Mục rỗng tự khai `{ value: "", … }`. */
+        options: readonly Option[];
+        /** Giá trị chọn sẵn khi `multiple`. */
+        selected?: readonly string[];
+      } & Never<"rows" | "type">)
+    | ({ type: "checkbox"; options: readonly Option[]; selected?: readonly string[] } & Never<"rows">)
+  );
 
 /** Một ô nhập có nhãn, gợi ý và chỗ chứa lỗi (`data-err`) mà ApiForm điền vào. */
-export function Field({ label, hint, options, selected, rows, kind, empty, ...input }: FieldProps) {
+export function Field({ label, hint, kind, empty, ...f }: FieldProps) {
   const id = useId();
-  const { name, type, required, disabled } = input;
+  const { name, required, disabled } = f;
   const text = required ? t("manage.field.required", { label }) : label;
   const describe = hint ? `${id}-h ${id}-e` : `${id}-e`;
+  const missing = t("manage.field.missing", { label });
   const common = {
     "aria-describedby": describe,
     "data-kind": kind,
     "data-empty": empty,
-    "data-missing": t("manage.field.missing", { label }),
+    "data-missing": missing,
     "data-bad": t("manage.field.bad", { label }),
   };
   const tail = (
@@ -51,70 +68,59 @@ export function Field({ label, hint, options, selected, rows, kind, empty, ...in
       <span id={`${id}-e`} className="field-error" data-err={name} />
     </>
   );
-  if (type === "checkbox" && options)
-    return (
-      <fieldset className="field check">
-        <legend>{text}</legend>
+  let control: ReactNode;
+  if (f.options) {
+    if (f.type === "checkbox")
+      return (
+        <fieldset
+          className="field check"
+          data-required={required && !disabled ? name : undefined}
+          data-missing={missing}
+        >
+          <legend>{text}</legend>
+          {f.options.map((o) => (
+            <label key={o.value}>
+              <input
+                type="checkbox"
+                name={name}
+                value={o.value}
+                defaultChecked={f.selected?.includes(o.value)}
+                disabled={disabled}
+                aria-describedby={describe}
+                data-kind="list"
+              />
+              {o.label}
+            </label>
+          ))}
+          {tail}
+        </fieldset>
+      );
+    const { options, selected, ...select } = f;
+    control = (
+      <select {...select} {...common} id={id} defaultValue={select.multiple ? selected : select.defaultValue}>
         {options.map((o) => (
-          <label key={o.value}>
-            <input
-              type="checkbox"
-              name={name}
-              value={o.value}
-              defaultChecked={selected?.includes(o.value)}
-              disabled={disabled}
-              aria-describedby={describe}
-              data-kind="list"
-            />
+          <option key={o.value} value={o.value}>
             {o.label}
-          </label>
+          </option>
         ))}
-        {tail}
-      </fieldset>
+      </select>
     );
-  if (type === "checkbox")
+  } else if (f.type === "checkbox")
     return (
       <div className="field check">
         <label>
-          <input {...input} {...common} />
+          <input {...f} {...common} />
           {text}
         </label>
         {tail}
       </div>
     );
+  else if (f.rows !== undefined) control = <textarea {...f} {...common} id={id} />;
+  else control = <input {...f} {...common} id={id} />;
   return (
     <div className="field">
       <label htmlFor={id}>{text}</label>
-      {options ? (
-        <select
-          {...common}
-          id={id}
-          name={name}
-          required={required}
-          disabled={disabled}
-          multiple={input.multiple}
-          defaultValue={input.multiple ? selected : input.defaultValue}
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      ) : rows !== undefined ? (
-        <textarea
-          {...common}
-          id={id}
-          name={name}
-          rows={rows}
-          required={required}
-          disabled={disabled}
-          maxLength={input.maxLength}
-          defaultValue={input.defaultValue}
-        />
-      ) : (
-        <input {...input} {...common} id={id} />
-      )}
+      {control}
       {tail}
     </div>
   );

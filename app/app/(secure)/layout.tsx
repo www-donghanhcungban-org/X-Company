@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { visibleModules } from "@/app/server/modules";
-import { requireSession } from "@/app/server/session";
+import { getSession } from "@/app/server/session";
 import { SessionProvider } from "@/app/components/session-context";
 import { AppNav } from "@/app/components/app-nav";
 import { ErrorReporting } from "@/app/server/errors";
@@ -21,7 +22,9 @@ export const metadata: Metadata = {
 };
 
 export default async function SecureLayout({ children }: { children: ReactNode }) {
-  const s = await requireSession();
+  // Layout chứa cả /app/doi-mat-khau nên không gọi requireSession; MỌI trang khác tự gọi (tests/unit/admin-ui.test.tsx kiểm).
+  const s = await getSession();
+  if (!s) redirect("/app/login");
   // Mục Duyệt và Quản lý cùng lấy từ sổ phân hệ (AUD-XFEAT-006), không danh sách vai trò viết cứng; phạm vi kiểm ở server.
   const modules = visibleModules(s.actor);
   const unread = await unreadCount(getPool(), s.actor.companyId, s.actor.userId);
@@ -35,11 +38,13 @@ export default async function SecureLayout({ children }: { children: ReactNode }
         <main className="app-main" id="noi-dung">
           {children}
         </main>
-        <AppNav
-          approver={modules.some((m) => m.href === "/app/approvals")}
-          manage={modules.length > 0}
-          unread={unread}
-        />
+        {!s.mustChangePassword && (
+          <AppNav
+            approver={modules.some((m) => m.href === "/app/approvals")}
+            manage={modules.length > 0}
+            unread={unread}
+          />
+        )}
         <ServiceWorkerRegister />
         <RumIfEnabled />
         <ErrorReporting />

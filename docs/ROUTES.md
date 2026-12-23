@@ -30,6 +30,15 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/dashboard`                       | `app/app/(secure)/dashboard/page.tsx`                | động   | Dữ liệu theo người dùng và phạm vi quyền                   |
 | `/app/me`                              | `app/app/(secure)/me/page.tsx`                       | động   | Dữ liệu theo người dùng                                    |
 | `/app/quan-ly`                         | `app/app/(secure)/quan-ly/page.tsx`                  | động   | Phân hệ quản lý theo quyền (sổ `app/server/modules.ts`)    |
+| `/app/doi-mat-khau` | `app/app/(secure)/doi-mat-khau/page.tsx` | động | Buộc đổi mật khẩu tạm; trang duy nhất mở được khi còn cờ, `force-dynamic` |
+| `/app/quan-ly/chi-nhanh` | `app/app/(secure)/quan-ly/chi-nhanh/page.tsx` | động | Chi nhánh theo phạm vi quyền `org.manage` |
+| `/app/quan-ly/dia-diem` | `app/app/(secure)/quan-ly/dia-diem/page.tsx` | động | Địa điểm theo phạm vi quyền `org.manage` |
+| `/app/quan-ly/nhan-vien` | `app/app/(secure)/quan-ly/nhan-vien/page.tsx` | động | Nhân viên theo phạm vi quyền `employee.manage` |
+| `/app/quan-ly/nhan-vien/[id]` | `app/app/(secure)/quan-ly/nhan-vien/[id]/page.tsx` | động | Hồ sơ và phân công một nhân viên (`employee.manage`) |
+| `/app/quan-ly/phong-ban` | `app/app/(secure)/quan-ly/phong-ban/page.tsx` | động | Phòng ban theo phạm vi quyền `org.manage` |
+| `/app/quan-ly/phong-ban/[id]` | `app/app/(secure)/quan-ly/phong-ban/[id]/page.tsx` | động | Chuyển một phòng ban (`org.manage`) |
+| `/app/quan-ly/tai-khoan` | `app/app/(secure)/quan-ly/tai-khoan/page.tsx` | động | Tài khoản theo phạm vi quyền `account.manage` |
+| `/app/quan-ly/tai-khoan/[id]` | `app/app/(secure)/quan-ly/tai-khoan/[id]/page.tsx` | động | Vai trò, đặt lại mật khẩu, vô hiệu một tài khoản |
 | `/app/tasks`                           | `app/app/(secure)/tasks/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
 | `/app/thong-bao`                        | `app/app/(secure)/thong-bao/page.tsx`                | động   | Dữ liệu theo người dùng                                    |
 | `/app/today`                           | `app/app/(secure)/today/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
@@ -58,3 +67,15 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/sync`                        | `app/api/app/sync/route.ts`                          | động   | Đồng bộ hàng chờ offline, `no-store`                       |
 | `/api/app/tasks/[id]/[action]`         | `app/api/app/tasks/[id]/[action]/route.ts`           | động   | API có xác thực, `no-store`                                |
 | `/api/app/tasks`                       | `app/api/app/tasks/route.ts`                         | động   | API có xác thực, `no-store`                                |
+| `/api/app/org/branches` | `app/api/app/org/branches/route.ts` | động | Tạo chi nhánh (quyền `org.manage` toàn công ty), `no-store` |
+| `/api/app/org/departments` | `app/api/app/org/departments/route.ts` | động | Tạo phòng ban (quyền `org.manage` tại phòng ban cha/chi nhánh), `no-store` |
+| `/api/app/org/departments/[id]/move` | `app/api/app/org/departments/[id]/move/route.ts` | động | Chuyển phòng ban trong cây (quyền `org.manage` ở cả hai đầu), `no-store` |
+| `/api/app/org/worksites` | `app/api/app/org/worksites/route.ts` | động | Tạo địa điểm (quyền `org.manage`), `no-store` |
+| `/api/app/org/employees` | `app/api/app/org/employees/route.ts` | động | Tạo nhân viên kèm phân công đầu tiên (quyền `employee.manage`), `no-store` |
+| `/api/app/org/employees/[id]/assignments` | `app/api/app/org/employees/[id]/assignments/route.ts` | động | Phân công mới theo ngày hiệu lực (quyền `employee.manage`), `no-store` |
+| `/api/app/users` | `app/api/app/users/route.ts` | động | Tạo tài khoản với mật khẩu tạm hiện một lần (quyền `account.manage`), `no-store` |
+| `/api/app/users/[id]/disable` | `app/api/app/users/[id]/disable/route.ts` | động | Vô hiệu tài khoản (quyền `account.manage`), `no-store` |
+| `/api/app/users/[id]/reset-password` | `app/api/app/users/[id]/reset-password/route.ts` | động | Đặt lại mật khẩu người khác, xác thực lại (quyền `account.manage`), `no-store` |
+| `/api/app/grants` | `app/api/app/grants/route.ts` | động | Cấp vai trò theo phạm vi (quyền `access.manage`), `no-store` |
+| `/api/app/grants/[id]/revoke` | `app/api/app/grants/[id]/revoke/route.ts` | động | Thu hồi vai trò (quyền `access.manage`), `no-store` |
+| `/api/app/me/password` | `app/api/app/me/password/route.ts` | động | Tự đổi mật khẩu, xác thực lại, cấp phiên mới; `no-store` |

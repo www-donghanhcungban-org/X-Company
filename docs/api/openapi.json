@@ -16,7 +16,9 @@
     { "name": "Quyền riêng tư" },
     { "name": "Thông báo" },
     { "name": "Tuyển dụng" },
+    { "name": "Tài khoản" },
     { "name": "Tệp và bình luận" },
+    { "name": "Tổ chức" },
     { "name": "Vận hành" },
     { "name": "Xác thực" }
   ],
@@ -523,6 +525,87 @@
         "security": [{ "cookieAuth": [] }]
       }
     },
+    "/api/app/grants": {
+      "post": {
+        "operationId": "createGrant",
+        "tags": ["Tài khoản"],
+        "summary": "Cấp vai trò theo phạm vi",
+        "description": "Huỷ mọi phiên của người nhận. Tài khoản còn mật khẩu tạm chỉ nhận được `employee`/`team_lead` (409 `PASSWORD_CHANGE_PENDING`).\n\nQuyền: `access.manage` (quản trị hệ thống phạm vi công ty).",
+        "x-permission": "`access.manage` (quản trị hệ thống phạm vi công ty).",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GrantRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã cấp vai trò (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/grants/{id}/revoke": {
+      "post": {
+        "operationId": "revokeGrant",
+        "tags": ["Tài khoản"],
+        "summary": "Thu hồi vai trò",
+        "description": "Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`.\n\nQuyền: `access.manage`.",
+        "x-permission": "`access.manage`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id lượt cấp vai trò.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã thu hồi vai trò (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/inquiries": {
       "get": {
         "operationId": "listInquiries",
@@ -647,6 +730,50 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/me/password": {
+      "post": {
+        "operationId": "changeOwnPassword",
+        "tags": ["Tài khoản"],
+        "summary": "Tự đổi mật khẩu (kể cả mật khẩu tạm lần đầu)",
+        "description": "Xác thực lại bằng mật khẩu hiện tại (+ TOTP khi đã bật). Huỷ mọi phiên cũ và cấp phiên mới cho thiết bị này. Route duy nhất (cùng đăng xuất) dùng được khi còn mật khẩu tạm; route khác trả 403 `PASSWORD_CHANGE_REQUIRED`.\n\nQuyền: Phiên hợp lệ; chủ thể luôn là người gọi.",
+        "x-permission": "Phiên hợp lệ; chủ thể luôn là người gọi.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ChangePasswordRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã đổi mật khẩu (cookie phiên mới). Bản phát lại có `csrf_token: null` và không có cookie.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              },
+              "Set-Cookie": {
+                "description": "Cookie phiên mới (HttpOnly, SameSite=Lax).",
+                "schema": { "type": "string" }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ChangePasswordResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/notifications": {
       "get": {
         "operationId": "listMyNotifications",
@@ -697,6 +824,242 @@
           "401": { "$ref": "#/components/responses/Problem401" },
           "403": { "$ref": "#/components/responses/Problem403" },
           "413": { "$ref": "#/components/responses/Problem413" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/org/branches": {
+      "post": {
+        "operationId": "createBranch",
+        "tags": ["Tổ chức"],
+        "summary": "Tạo chi nhánh",
+        "description": "Quyền: `org.manage` phạm vi toàn công ty.",
+        "x-permission": "`org.manage` phạm vi toàn công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BranchRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo chi nhánh (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/org/departments": {
+      "post": {
+        "operationId": "createDepartment",
+        "tags": ["Tổ chức"],
+        "summary": "Tạo phòng ban",
+        "description": "Quyền: `org.manage` tại phòng ban cha, hoặc tại chi nhánh khi không có cha.",
+        "x-permission": "`org.manage` tại phòng ban cha, hoặc tại chi nhánh khi không có cha.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DepartmentRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo phòng ban (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/org/departments/{id}/move": {
+      "post": {
+        "operationId": "moveDepartment",
+        "tags": ["Tổ chức"],
+        "summary": "Chuyển phòng ban trong cây",
+        "description": "Chỉ trong cùng chi nhánh (`BRANCH_MISMATCH`). `expected_parent_id` khác cha hiện tại → 409 `VERSION_CONFLICT`.\n\nQuyền: `org.manage` tại phòng ban đó và tại nơi đến.",
+        "x-permission": "`org.manage` tại phòng ban đó và tại nơi đến.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id phòng ban.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DepartmentMoveRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã chuyển phòng ban (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/org/employees": {
+      "post": {
+        "operationId": "createEmployee",
+        "tags": ["Tổ chức"],
+        "summary": "Tạo nhân viên kèm phân công đầu tiên",
+        "description": "Quyền: `employee.manage` tại phòng ban nhận.",
+        "x-permission": "`employee.manage` tại phòng ban nhận.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmployeeRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo nhân viên (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/org/employees/{id}/assignments": {
+      "post": {
+        "operationId": "assignEmployee",
+        "tags": ["Tổ chức"],
+        "summary": "Phân công nhân viên từ một ngày hiệu lực",
+        "description": "`current_id` khác phân công đang mở → 409 `VERSION_CONFLICT`.\n\nQuyền: `employee.manage` tại nơi hiện tại của nhân viên và tại phòng ban đến.",
+        "x-permission": "`employee.manage` tại nơi hiện tại của nhân viên và tại phòng ban đến.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id nhân viên.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AssignmentRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã lưu phân công (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/org/worksites": {
+      "post": {
+        "operationId": "createWorksite",
+        "tags": ["Tổ chức"],
+        "summary": "Tạo địa điểm làm việc",
+        "description": "Quyền: `org.manage` tại chi nhánh; không chi nhánh → phạm vi toàn công ty.",
+        "x-permission": "`org.manage` tại chi nhánh; không chi nhánh → phạm vi toàn công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorksiteRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo địa điểm (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -1014,6 +1377,140 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/users": {
+      "post": {
+        "operationId": "createUser",
+        "tags": ["Tài khoản"],
+        "summary": "Tạo tài khoản với mật khẩu tạm",
+        "description": "Mật khẩu tạm do máy chủ sinh, chỉ có trong phản hồi lần đầu; bản phát lại cùng Idempotency-Key trả `temporary_password: null` (không lưu bí mật). Tài khoản mới chưa có vai trò và phải đổi mật khẩu ở lần đăng nhập đầu.\n\nQuyền: `account.manage` trong phạm vi của nhân viên; không gắn nhân viên → phạm vi toàn công ty.",
+        "x-permission": "`account.manage` trong phạm vi của nhân viên; không gắn nhân viên → phạm vi toàn công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/UserCreateRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo tài khoản (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/UserCreateResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/users/{id}/disable": {
+      "post": {
+        "operationId": "disableUser",
+        "tags": ["Tài khoản"],
+        "summary": "Vô hiệu tài khoản",
+        "description": "Hiệu lực ngay ở request kế tiếp. Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`.\n\nQuyền: `account.manage` trong phạm vi; tài khoản có vai trò `sysadmin` cần `access.manage`.",
+        "x-permission": "`account.manage` trong phạm vi; tài khoản có vai trò `sysadmin` cần `access.manage`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id tài khoản.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReasonRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã vô hiệu tài khoản (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/users/{id}/reset-password": {
+      "post": {
+        "operationId": "resetUserPassword",
+        "tags": ["Tài khoản"],
+        "summary": "Đặt lại mật khẩu của người khác",
+        "description": "Người thao tác xác thực lại bằng mật khẩu của CHÍNH MÌNH (+ TOTP khi đã bật): sai → 403 `REAUTH_FAILED`/`MFA_CODE_REQUIRED`/`INVALID_MFA_CODE`. Mật khẩu tạm do máy chủ sinh, chỉ có trong phản hồi lần đầu; bản phát lại cùng Idempotency-Key trả `temporary_password: null` (không lưu bí mật).\n\nQuyền: `account.manage` trong phạm vi; tài khoản có vai trò ngoài `employee`/`team_lead` cần `access.manage`.",
+        "x-permission": "`account.manage` trong phạm vi; tài khoản có vai trò ngoài `employee`/`team_lead` cần `access.manage`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id tài khoản.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ResetPasswordRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã đặt lại mật khẩu (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TemporaryPasswordResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -1338,6 +1835,37 @@
         "type": "object",
         "properties": { "id": { "type": "string", "format": "uuid" } },
         "required": ["id"]
+      },
+      "UserCreateResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "temporary_password": {
+            "type": ["string", "null"],
+            "description": "Chỉ có ở phản hồi lần đầu; null khi phát lại."
+          }
+        },
+        "required": ["id", "temporary_password"]
+      },
+      "TemporaryPasswordResult": {
+        "type": "object",
+        "properties": {
+          "temporary_password": {
+            "type": ["string", "null"],
+            "description": "Chỉ có ở phản hồi lần đầu; null khi phát lại."
+          }
+        },
+        "required": ["temporary_password"]
+      },
+      "ChangePasswordResult": {
+        "type": "object",
+        "properties": {
+          "csrf_token": {
+            "type": ["string", "null"],
+            "description": "Token CSRF của phiên mới; null khi phát lại."
+          }
+        },
+        "required": ["csrf_token"]
       },
       "CodeResult": {
         "type": "object",
@@ -1822,6 +2350,153 @@
           "code": { "type": "string", "maxLength": 16 }
         },
         "required": ["challenge", "code"]
+      },
+      "BranchRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "required": ["code", "name"]
+      },
+      "DepartmentRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "parent_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "branch_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
+        },
+        "required": ["code", "name"]
+      },
+      "DepartmentMoveRequest": {
+        "type": "object",
+        "properties": {
+          "parent_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "expected_parent_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
+        },
+        "required": ["parent_id", "expected_parent_id"]
+      },
+      "WorksiteRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "branch_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "address": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+          "lat": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  { "type": "number" },
+                  { "type": "string", "pattern": "^\\s*-?\\d{1,3}([.,]\\d{1,15})?\\s*$" }
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  { "type": "number" },
+                  { "type": "string", "pattern": "^\\s*-?\\d{1,3}([.,]\\d{1,15})?\\s*$" }
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "radius_m": {
+            "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 100000 }, { "type": "null" }]
+          }
+        },
+        "required": ["code", "name"]
+      },
+      "EmployeeRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "full_name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "work_email": {
+            "anyOf": [{ "type": "string", "maxLength": 254, "format": "email" }, { "type": "null" }]
+          },
+          "phone": { "anyOf": [{ "type": "string", "maxLength": 30 }, { "type": "null" }] },
+          "hired_on": { "type": "string", "format": "date" },
+          "department_id": { "type": "string", "format": "uuid" },
+          "title": { "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
+          "manager_code": { "anyOf": [{ "type": "string", "maxLength": 50 }, { "type": "null" }] }
+        },
+        "required": ["code", "full_name", "hired_on", "department_id"]
+      },
+      "AssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "department_id": { "type": "string", "format": "uuid" },
+          "title": { "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
+          "manager_code": { "anyOf": [{ "type": "string", "maxLength": 50 }, { "type": "null" }] },
+          "valid_from": { "type": "string", "format": "date" },
+          "current_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
+        },
+        "required": ["department_id", "valid_from", "current_id"]
+      },
+      "UserCreateRequest": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "maxLength": 254 },
+          "display_name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "employee_code": { "anyOf": [{ "type": "string", "maxLength": 50 }, { "type": "null" }] }
+        },
+        "required": ["email", "display_name"]
+      },
+      "ReasonRequest": {
+        "type": "object",
+        "properties": { "reason": { "type": "string", "minLength": 1, "maxLength": 500 } },
+        "required": ["reason"]
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "current_password": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "totp": { "anyOf": [{ "type": "string", "maxLength": 16 }, { "type": "null" }] }
+        },
+        "required": ["current_password"]
+      },
+      "GrantRequest": {
+        "type": "object",
+        "properties": {
+          "user_id": { "type": "string", "format": "uuid" },
+          "role": {
+            "type": "string",
+            "enum": [
+              "employee",
+              "team_lead",
+              "project_manager",
+              "hr",
+              "accountant",
+              "editor",
+              "sales",
+              "executive",
+              "sysadmin",
+              "sensitive_exporter"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "^(?:company|self|(?:branch|department|project):[0-9a-f-]{36})$"
+          },
+          "valid_to": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+        },
+        "required": ["user_id", "role", "scope"]
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "current_password": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "totp": { "anyOf": [{ "type": "string", "maxLength": 16 }, { "type": "null" }] },
+          "new_password": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "confirm_password": { "type": "string" }
+        },
+        "required": ["current_password", "new_password", "confirm_password"]
       },
       "AttendanceEventRequest": {
         "type": "object",

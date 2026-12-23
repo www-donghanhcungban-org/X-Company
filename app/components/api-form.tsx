@@ -33,6 +33,11 @@ export interface ApiFormProps {
   values?: JsonObject;
   /** Xoá trắng ngay khi thành công, không đợi tải lại xong (form tạo mới). */
   reset?: boolean;
+  /**
+   * Tên trường của phản hồi chỉ hiện MỘT lần (mật khẩu tạm): nối vào sau `success` và KHÔNG làm mới trang (làm mới có thể gỡ
+   * form cùng giá trị đang hiện). Không có (bản phát lại) → "—".
+   */
+  reveal?: string;
   /** Nút thường thay vì nút chính (hành động phụ trên dòng). */
   plain?: boolean;
   /** id của tiêu đề đặt tên cho form. */
@@ -159,7 +164,7 @@ function Form(p: ApiFormProps) {
     showIssues(form, []);
     setMsg({});
     setBusy(true);
-    const r = await api("POST", p.action, { csrf, body });
+    const r = await api<JsonObject>("POST", p.action, { csrf, body });
     setBusy(false);
     if (!r.ok) {
       fail(form, r.fields ?? [], r.error ?? t("common.actionFailed"));
@@ -167,8 +172,9 @@ function Form(p: ApiFormProps) {
       if (r.status === 409 && p.children === undefined) setMsg({ err: r.error, stale: true });
       return;
     }
-    setMsg({ ok: p.success });
+    setMsg({ ok: p.reveal ? `${p.success} ${r.data?.[p.reveal] ?? "—"}` : p.success });
     if (p.reset) form.reset();
+    if (p.reveal) return;
     refresh(form, () => setSaves((n) => n + 1)); // dựng lại ô nhập từ bản mới, cùng phiên bản mới
   }
 

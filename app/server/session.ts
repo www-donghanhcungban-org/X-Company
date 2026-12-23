@@ -12,6 +12,8 @@ export interface PageSession {
   actor: ActorContext;
   csrf: string;
   displayName: string;
+  /** Còn mật khẩu tạm: chỉ được mở /app/doi-mat-khau (cùng điều kiện với withActor). */
+  mustChangePassword: boolean;
 }
 
 export async function getSession(): Promise<PageSession | null> {
@@ -26,13 +28,19 @@ export async function getSession(): Promise<PageSession | null> {
     "SELECT display_name FROM app_user WHERE id = $1",
     [actor.userId],
   );
-  return { actor, csrf: csrfTokenFor(token), displayName: rows[0]?.display_name ?? "" };
+  return {
+    actor,
+    csrf: csrfTokenFor(token),
+    displayName: rows[0]?.display_name ?? "",
+    mustChangePassword: s.mustChangePassword,
+  };
 }
 
-/** Trang nội bộ: chưa đăng nhập → chuyển tới /app/login. */
+/** Trang nội bộ: chưa đăng nhập → /app/login; còn mật khẩu tạm → /app/doi-mat-khau (trang duy nhất không gọi hàm này). */
 export async function requireSession(): Promise<PageSession> {
   const s = await getSession();
   if (!s) redirect("/app/login");
+  if (s.mustChangePassword) redirect("/app/doi-mat-khau");
   return s;
 }
 

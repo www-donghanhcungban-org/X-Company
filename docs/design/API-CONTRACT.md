@@ -36,8 +36,11 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 |---|---|---|
 | POST | /api/app/auth/login · /logout | — |
 | GET | /api/app/me | phiên |
-| GET/POST | /api/app/org/{branches,departments,worksites,employees} | `org.read` / `org.manage` |
-| POST | /api/app/grants · DELETE /api/app/grants/:id | `access.manage` (sysadmin) |
+| POST | /api/app/org/{branches,departments,worksites} · /org/departments/:id/move (kèm `expected_parent_id`) | `org.manage` tại chi nhánh/phòng ban |
+| POST | /api/app/org/employees · /org/employees/:id/assignments (kèm `current_id`) | `employee.manage` tại phòng ban (cả nơi đi và nơi đến) |
+| POST | /api/app/users · /users/:id/{disable,reset-password} | `account.manage` trong phạm vi; HR bị chặn với vai trò cao hơn (SPEC-identity-org) |
+| POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
+| POST | /api/app/me/password | chính chủ, xác thực lại; dùng được khi còn mật khẩu tạm |
 | POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time, qr?, geo?, worksite_id?}` + `Idempotency-Key` |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | `self` hoặc phạm vi |

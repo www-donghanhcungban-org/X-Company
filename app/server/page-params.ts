@@ -10,6 +10,10 @@ export function offsetOf(raw: string | string[] | undefined): number {
   return Math.min(Number(s), PAGE_MAX_OFFSET);
 }
 
+/** Id trên đường dẫn trang; sai dạng → trang 404, không để PostgreSQL báo lỗi ép kiểu. */
+export const isUuid = (v: string): boolean =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
 /** Đường dẫn trang ở `offset`, giữ bộ lọc hiện có; offset ≤ 0 → bỏ tham số. */
 export function pageHref(base: string, params: SearchParams, offset: number): string {
   const q = new URLSearchParams();

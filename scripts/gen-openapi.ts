@@ -13,6 +13,21 @@ import { DecisionBody } from "../lib/attendance/request-routes.ts";
 import { AdjustmentInput, LeaveInput, OtInput } from "../lib/attendance/request-schema.pure.ts";
 import { ObjectRef } from "../lib/files/routes.ts";
 import { LoginBody, MfaBody } from "../lib/identity/routes.ts";
+import {
+  ChangePasswordBody,
+  CreateUserBody,
+  GrantBody,
+  ReasonBody,
+  ResetPasswordBody,
+} from "../lib/identity/user-routes.ts";
+import {
+  AssignmentBody,
+  BranchBody,
+  DepartmentBody,
+  DepartmentMoveBody,
+  EmployeeBody,
+  WorksiteBody,
+} from "../lib/org/routes.ts";
 import { ApplicationInput, InquiryInput } from "../lib/inquiry/index.ts";
 import { Batch } from "../lib/offline/sync-route.ts";
 import { CreateRequestInput, KINDS as PRIVACY_KINDS } from "../lib/privacy/index.ts";
@@ -139,6 +154,22 @@ const SCHEMAS: Record<string, Json> = {
   },
   OkResult: obj({ ok: { type: "boolean", const: true } }),
   IdResult: obj({ id: uuid }),
+  UserCreateResult: obj({
+    id: uuid,
+    temporary_password: {
+      type: ["string", "null"],
+      description: "Chỉ có ở phản hồi lần đầu; null khi phát lại.",
+    },
+  }),
+  TemporaryPasswordResult: obj({
+    temporary_password: {
+      type: ["string", "null"],
+      description: "Chỉ có ở phản hồi lần đầu; null khi phát lại.",
+    },
+  }),
+  ChangePasswordResult: obj({
+    csrf_token: { type: ["string", "null"], description: "Token CSRF của phiên mới; null khi phát lại." },
+  }),
   CodeResult: obj({ code: { type: "string", description: "Mã tra cứu (YC-… / UV-…)." } }),
   HealthResult: obj({ status: { type: "string", enum: ["ok", "shutting_down", "db_unavailable"] } }),
   LoginResult: obj({ user_id: uuid, csrf_token: { type: "string" } }),
@@ -409,6 +440,17 @@ function requestSchemas(): Record<string, Json> {
   return {
     LoginRequest: fromZod(LoginBody),
     MfaRequest: fromZod(MfaBody),
+    BranchRequest: fromZod(BranchBody),
+    DepartmentRequest: fromZod(DepartmentBody),
+    DepartmentMoveRequest: fromZod(DepartmentMoveBody),
+    WorksiteRequest: fromZod(WorksiteBody),
+    EmployeeRequest: fromZod(EmployeeBody),
+    AssignmentRequest: fromZod(AssignmentBody),
+    UserCreateRequest: fromZod(CreateUserBody),
+    ReasonRequest: fromZod(ReasonBody),
+    ResetPasswordRequest: fromZod(ResetPasswordBody),
+    GrantRequest: fromZod(GrantBody),
+    ChangePasswordRequest: fromZod(ChangePasswordBody),
     AttendanceEventRequest: fromZod(EventBody),
     LeaveRequestInput: fromZod(LeaveInput),
     OtRequestInput: fromZod(OtInput),
@@ -532,6 +574,195 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "ApprovalDecisionRequest" },
       ok: idemOk(200, "OkResult", "Đã ghi quyết định"),
       errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/branches": {
+    POST: {
+      source: "lib/org/routes.ts#postBranch",
+      operationId: "createBranch",
+      tag: "Tổ chức",
+      summary: "Tạo chi nhánh",
+      permission: "`org.manage` phạm vi toàn công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "BranchRequest" },
+      ok: created("IdResult", "Đã tạo chi nhánh"),
+      errors: [403, 409],
+    },
+  },
+  "/api/app/org/departments": {
+    POST: {
+      source: "lib/org/routes.ts#postDepartment",
+      operationId: "createDepartment",
+      tag: "Tổ chức",
+      summary: "Tạo phòng ban",
+      permission: "`org.manage` tại phòng ban cha, hoặc tại chi nhánh khi không có cha.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "DepartmentRequest" },
+      ok: created("IdResult", "Đã tạo phòng ban"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/org/departments/{id}/move": {
+    POST: {
+      source: "lib/org/routes.ts#postDepartmentMove",
+      operationId: "moveDepartment",
+      tag: "Tổ chức",
+      summary: "Chuyển phòng ban trong cây",
+      description:
+        "Chỉ trong cùng chi nhánh (`BRANCH_MISMATCH`). `expected_parent_id` khác cha hiện tại → 409 `VERSION_CONFLICT`.",
+      permission: "`org.manage` tại phòng ban đó và tại nơi đến.",
+      idempotency: "guard",
+      params: [idParam("Id phòng ban.")],
+      body: { kind: "json", schema: "DepartmentMoveRequest" },
+      ok: idemOk(200, "OkResult", "Đã chuyển phòng ban"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/worksites": {
+    POST: {
+      source: "lib/org/routes.ts#postWorksite",
+      operationId: "createWorksite",
+      tag: "Tổ chức",
+      summary: "Tạo địa điểm làm việc",
+      permission: "`org.manage` tại chi nhánh; không chi nhánh → phạm vi toàn công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "WorksiteRequest" },
+      ok: created("IdResult", "Đã tạo địa điểm"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/org/employees": {
+    POST: {
+      source: "lib/org/routes.ts#postEmployee",
+      operationId: "createEmployee",
+      tag: "Tổ chức",
+      summary: "Tạo nhân viên kèm phân công đầu tiên",
+      permission: "`employee.manage` tại phòng ban nhận.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "EmployeeRequest" },
+      ok: created("IdResult", "Đã tạo nhân viên"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/org/employees/{id}/assignments": {
+    POST: {
+      source: "lib/org/routes.ts#postAssignment",
+      operationId: "assignEmployee",
+      tag: "Tổ chức",
+      summary: "Phân công nhân viên từ một ngày hiệu lực",
+      description: "`current_id` khác phân công đang mở → 409 `VERSION_CONFLICT`.",
+      permission: "`employee.manage` tại nơi hiện tại của nhân viên và tại phòng ban đến.",
+      idempotency: "guard",
+      params: [idParam("Id nhân viên.")],
+      body: { kind: "json", schema: "AssignmentRequest" },
+      ok: created("IdResult", "Đã lưu phân công"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/users": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postUser",
+      operationId: "createUser",
+      tag: "Tài khoản",
+      summary: "Tạo tài khoản với mật khẩu tạm",
+      description:
+        "Mật khẩu tạm do máy chủ sinh, chỉ có trong phản hồi lần đầu; bản phát lại cùng Idempotency-Key trả `temporary_password: null` (không lưu bí mật). Tài khoản mới chưa có vai trò và phải đổi mật khẩu ở lần đăng nhập đầu.",
+      permission: "`account.manage` trong phạm vi của nhân viên; không gắn nhân viên → phạm vi toàn công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "UserCreateRequest" },
+      ok: created("UserCreateResult", "Đã tạo tài khoản"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/users/{id}/disable": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postUserDisable",
+      operationId: "disableUser",
+      tag: "Tài khoản",
+      summary: "Vô hiệu tài khoản",
+      description:
+        "Hiệu lực ngay ở request kế tiếp. Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`.",
+      permission: "`account.manage` trong phạm vi; tài khoản có vai trò `sysadmin` cần `access.manage`.",
+      idempotency: "guard",
+      params: [idParam("Id tài khoản.")],
+      body: { kind: "json", schema: "ReasonRequest" },
+      ok: idemOk(200, "OkResult", "Đã vô hiệu tài khoản"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/users/{id}/reset-password": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postUserReset",
+      operationId: "resetUserPassword",
+      tag: "Tài khoản",
+      summary: "Đặt lại mật khẩu của người khác",
+      description:
+        "Người thao tác xác thực lại bằng mật khẩu của CHÍNH MÌNH (+ TOTP khi đã bật): sai → 403 `REAUTH_FAILED`/`MFA_CODE_REQUIRED`/`INVALID_MFA_CODE`. Mật khẩu tạm do máy chủ sinh, chỉ có trong phản hồi lần đầu; bản phát lại cùng Idempotency-Key trả `temporary_password: null` (không lưu bí mật).",
+      permission:
+        "`account.manage` trong phạm vi; tài khoản có vai trò ngoài `employee`/`team_lead` cần `access.manage`.",
+      idempotency: "guard",
+      params: [idParam("Id tài khoản.")],
+      body: { kind: "json", schema: "ResetPasswordRequest" },
+      ok: idemOk(200, "TemporaryPasswordResult", "Đã đặt lại mật khẩu"),
+      errors: [403, 404, 409, 422, 429],
+    },
+  },
+  "/api/app/grants": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postGrant",
+      operationId: "createGrant",
+      tag: "Tài khoản",
+      summary: "Cấp vai trò theo phạm vi",
+      description:
+        "Huỷ mọi phiên của người nhận. Tài khoản còn mật khẩu tạm chỉ nhận được `employee`/`team_lead` (409 `PASSWORD_CHANGE_PENDING`).",
+      permission: "`access.manage` (quản trị hệ thống phạm vi công ty).",
+      idempotency: "guard",
+      body: { kind: "json", schema: "GrantRequest" },
+      ok: created("IdResult", "Đã cấp vai trò"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/grants/{id}/revoke": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postGrantRevoke",
+      operationId: "revokeGrant",
+      tag: "Tài khoản",
+      summary: "Thu hồi vai trò",
+      description: "Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`.",
+      permission: "`access.manage`.",
+      idempotency: "guard",
+      params: [idParam("Id lượt cấp vai trò.")],
+      body: { kind: "json", schema: "ReasonRequest" },
+      ok: idemOk(200, "OkResult", "Đã thu hồi vai trò"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/me/password": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postOwnPassword",
+      operationId: "changeOwnPassword",
+      tag: "Tài khoản",
+      summary: "Tự đổi mật khẩu (kể cả mật khẩu tạm lần đầu)",
+      description:
+        "Xác thực lại bằng mật khẩu hiện tại (+ TOTP khi đã bật). Huỷ mọi phiên cũ và cấp phiên mới cho thiết bị này. Route duy nhất (cùng đăng xuất) dùng được khi còn mật khẩu tạm; route khác trả 403 `PASSWORD_CHANGE_REQUIRED`.",
+      permission: "Phiên hợp lệ; chủ thể luôn là người gọi.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "ChangePasswordRequest" },
+      ok: {
+        200: {
+          description:
+            "Đã đổi mật khẩu (cookie phiên mới). Bản phát lại có `csrf_token: null` và không có cookie.",
+          schema: "ChangePasswordResult",
+          headers: {
+            "Idempotent-Replayed": REPLAY_HEADER,
+            "Set-Cookie": {
+              description: "Cookie phiên mới (HttpOnly, SameSite=Lax).",
+              schema: { type: "string" },
+            },
+          },
+        },
+      },
+      errors: [403, 422, 429],
     },
   },
   "/api/app/attendance/events": {

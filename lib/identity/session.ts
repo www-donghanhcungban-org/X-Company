@@ -44,18 +44,30 @@ export async function resolveSession(
   db: Queryable,
   token: string | null | undefined,
   now: Date = new Date(),
-): Promise<{ sessionId: string; userId: string; mfaAt: Date | null } | null> {
+): Promise<{ sessionId: string; userId: string; mfaAt: Date | null; mustChangePassword: boolean } | null> {
   if (!token || token.length > 100) return null;
-  const { rows } = await db.query<{ id: string; user_id: string; mfa_at: Date | null }>(
+  const { rows } = await db.query<{
+    id: string;
+    user_id: string;
+    mfa_at: Date | null;
+    must_change_password: boolean;
+  }>(
     `UPDATE session s SET last_seen_at = $2, idle_expires_at = LEAST($2 + make_interval(secs => $3), s.absolute_expires_at)
      FROM app_user u
      WHERE s.token_hash = $1 AND u.id = s.user_id AND u.disabled_at IS NULL
        AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2
-     RETURNING s.id, s.user_id, s.mfa_at`,
+     RETURNING s.id, s.user_id, s.mfa_at, u.must_change_password`,
     [sha256(token), now, msToSeconds(IDLE_MS)],
   );
   const r = rows[0];
-  return r ? { sessionId: r.id, userId: r.user_id, mfaAt: r.mfa_at } : null;
+  return r
+    ? {
+        sessionId: r.id,
+        userId: r.user_id,
+        mfaAt: r.mfa_at,
+        mustChangePassword: r.must_change_password,
+      }
+    : null;
 }
 
 export async function destroySession(db: Queryable, token: string): Promise<void> {
@@ -64,6 +76,15 @@ export async function destroySession(db: Queryable, token: string): Promise<void
 
 export async function destroyUserSessions(db: Queryable, userId: string): Promise<void> {
   await db.query("DELETE FROM session WHERE user_id = $1", [userId]);
+}
+
+/**
+ * Huỷ mọi thứ đã cấp bằng thông tin đăng nhập cũ: phiên VÀ thử thách TOTP đang chờ. Thử thách đăng ký cấp bằng mật khẩu cũ còn
+ * sống 5 phút sẽ bật TOTP và lấy được phiên sau khi đã đổi mật khẩu/vô hiệu (bao-mat-2). Gọi trong giao dịch đã khoá app_user.
+ */
+export async function destroyUserCredentials(db: Queryable, userId: string): Promise<void> {
+  await db.query("DELETE FROM mfa_challenge WHERE user_id = $1", [userId]);
+  await destroyUserSessions(db, userId);
 }
 
 export function csrfTokenFor(sessionToken: string): string {

@@ -81,4 +81,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
 - **Nút gửi khoá tới khi dữ liệu mới về:** bấm thêm trong lúc tải lại không gửi lần nữa.
 - **Không có quyền xem trang:** hiện trang 404 của khu nội bộ (`app/app/(secure)/not-found.tsx`), cùng quy ước "404 cả khi không có quyền đọc" của API. Mã HTTP của trang là **200** vì `loading.tsx` đã gửi phần khung trước khi trang chạy; test phải kiểm nội dung, không kiểm mã. API vẫn trả 403/404 thật.
 - **Hiện mục trong menu không phải là quyền:** `canSomewhere` chỉ trả lời "có vai trò ở phạm vi nào đó"; dữ liệu và thao tác vẫn lọc bằng `can()` với tài nguyên cụ thể.
+- **Giá trị chỉ hiện một lần** (mật khẩu tạm): API khai `{ idempotent: true, oneTimeFields: ["x"] }` để bản lưu phát lại mang `null`; form khai `reveal="x"` để nối giá trị vào thông báo thành công. Form có `reveal` không làm mới trang sau khi lưu (làm mới có thể gỡ form cùng giá trị đang hiện).
+- **Thao tác chiếm được tài khoản hoặc không đảo ngược** (đặt lại mật khẩu): đòi xác thực lại bằng `withReauth` (`lib/identity/account.ts`) và `<ReauthFields />` (`app/components/account-forms.tsx`).
 - Ô mật khẩu và tải tệp lên: ApiForm bỏ qua ô `type="file"`; tải tệp cần client riêng.

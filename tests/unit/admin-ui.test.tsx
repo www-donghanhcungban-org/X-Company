@@ -244,6 +244,17 @@ describe("sổ phân hệ và quyền vào trang quản lý", () => {
     assert.deepEqual(visibleModules(actor([{ role: "employee", scopeType: "self" }])), []);
   });
 
+  test("hàng rào: mọi trang (secure) tự gọi requireSession/requirePageAccess (layout cho qua phiên còn mật khẩu tạm)", () => {
+    const secure = path.resolve(import.meta.dirname, "../../app/app/(secure)");
+    const open = readdirSync(secure, { recursive: true, encoding: "utf8" })
+      .map((f) => f.split(path.sep).join("/"))
+      .filter((f) => /(^|\/)page\.tsx$/.test(f))
+      .filter(
+        (f) => !/await (requireSession|requirePageAccess)\(/.test(readFileSync(path.join(secure, f), "utf8")),
+      );
+    assert.deepEqual(open, ["doi-mat-khau/page.tsx"]);
+  });
+
   test("hàng rào: mọi trang dưới /app/quan-ly gọi requirePageAccess; mỗi phân hệ có trang thật và ngược lại", () => {
     const secure = path.resolve(import.meta.dirname, "../../app/app/(secure)");
     const pages = readdirSync(path.join(secure, "quan-ly"), { recursive: true, encoding: "utf8" })

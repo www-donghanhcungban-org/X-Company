@@ -9,7 +9,7 @@ import { withTx, type Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { comparisonKey } from "../nen/text.ts";
 import { logSecurityEvent } from "../nen/security-event.ts";
-import { createSession } from "./session.ts";
+import { createSession, destroyUserCredentials } from "./session.ts";
 import { MFA_REQUIRED_ROLES, prepareChallenge, storeChallenge, type MfaChallengeOut } from "./mfa.ts";
 import { hashPassword, validateNewPassword, verifyPassword } from "./password.ts";
 import { minutesToMs, msToSeconds } from "../nen/units.ts";
@@ -149,7 +149,16 @@ export async function login(
 
   // Bước 3: ghi kết quả.
   const r = await withTx(async (tx) => {
-    if (!ok || !user) {
+    // Mật khẩu vừa kiểm ở bước 2 có thể đã bị đổi hoặc tài khoản bị vô hiệu: khoá đọc dòng tài khoản rồi so lại, để đăng nhập song
+    // song không cấp phiên/thử thách bằng mật khẩu cũ SAU KHI setPassword/disableUser đã dọn.
+    const still =
+      ok && user
+        ? await tx.query(
+            "SELECT 1 FROM app_user WHERE id = $1 AND password_hash = $2 AND disabled_at IS NULL FOR SHARE",
+            [user.id, user.password_hash],
+          )
+        : null;
+    if (!user || !still || still.rowCount === 0) {
       await appendAudit(tx, {
         actorUserId: user?.id ?? null,
         companyId: user?.company_id ?? null,
@@ -215,8 +224,23 @@ export async function login(
   return r;
 }
 
-/** Đặt mật khẩu mới (kiểm độ mạnh) và huỷ mọi phiên cũ của tài khoản. */
-export async function setPassword(db: Queryable, userId: string, password: string): Promise<void> {
+/** Người thực hiện để ghi audit; `userId: null` = lệnh vận hành/hệ thống. */
+export interface AuthActor {
+  userId: string | null;
+  requestId?: string | null;
+}
+
+/**
+ * Đặt mật khẩu mới (kiểm độ mạnh), huỷ mọi phiên và thử thách TOTP của tài khoản. `temporary` = mật khẩu do người khác cấp: bật
+ * cờ buộc đổi ở lần đăng nhập đầu; chính chủ đổi thì xoá cờ. KHÔNG tự kiểm quyền: `check:lib-writes` buộc tệp gọi phải kiểm.
+ */
+export async function setPassword(
+  db: Queryable,
+  actor: AuthActor,
+  userId: string,
+  password: string,
+  opts: { temporary?: boolean } = {},
+): Promise<void> {
   const u = await db.query<{ email: string; company_id: string }>(
     "SELECT email, company_id FROM app_user WHERE id = $1",
     [userId],
@@ -224,21 +248,26 @@ export async function setPassword(db: Queryable, userId: string, password: strin
   const user = u.rows[0];
   if (!user) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThayTaiKhoan"));
   validateNewPassword(password, { email: user.email });
-  await db.query("UPDATE app_user SET password_hash = $2, auth_version = auth_version + 1 WHERE id = $1", [
-    userId,
-    await hashPassword(password),
-  ]);
-  await db.query("DELETE FROM session WHERE user_id = $1", [userId]);
+  await db.query(
+    `UPDATE app_user SET password_hash = $2, must_change_password = $3, auth_version = auth_version + 1 WHERE id = $1`,
+    [userId, await hashPassword(password), opts.temporary === true],
+  );
+  await destroyUserCredentials(db, userId);
   await appendAudit(db, {
-    actorUserId: userId,
+    actorUserId: actor.userId,
     companyId: user.company_id,
     action: "auth.set_password",
     objectType: "app_user",
     objectId: userId,
+    after: { temporary: opts.temporary === true },
+    requestId: actor.requestId,
   });
 }
 
-/** Vô hiệu tài khoản: có hiệu lực ngay ở request kế tiếp (R8) và xoá phiên. */
+/**
+ * Vô hiệu tài khoản: có hiệu lực ngay ở request kế tiếp (R8), xoá phiên và thử thách TOTP. KHÔNG tự kiểm quyền (xem setPassword);
+ * luôn giữ chốt LAST_SYSADMIN.
+ */
 export async function disableUser(db: Queryable, actorUserId: string | null, userId: string, reason: string) {
   const u = await db.query<{ company_id: string }>("SELECT company_id FROM app_user WHERE id = $1", [userId]);
   // AUD-SEC-010: không vô hiệu sysadmin hiệu lực cuối của công ty (cùng khoá với thu hồi grant).
@@ -248,7 +277,7 @@ export async function disableUser(db: Queryable, actorUserId: string | null, use
     [userId],
   );
   if (!rows[0]) throw new AppError("NOT_FOUND", 404, t("err.identity.khongTimThayTaiKhoanDang"));
-  await db.query("DELETE FROM session WHERE user_id = $1", [userId]);
+  await destroyUserCredentials(db, userId);
   await appendAudit(db, {
     actorUserId,
     companyId: rows[0].company_id,

@@ -16,6 +16,8 @@ thiếu comment hoặc tệp chưa có trong bảng. Thêm chỗ mới = thêm d
 | `lib/attendance/period.ts` | `lock ? "FOR UPDATE" : ""`; `empFilter`/`employeeId ? "AND … = $4" : ""` | hằng cố định; `employeeId` đi qua `$4` |
 | `lib/audit/index.ts` | `hasKey ? "WHERE chain_key = $1" : ""` | hằng cố định; `chainKey` đi qua `$1` |
 | `lib/authz/grants.ts` | `table` | lấy từ `SCOPE_TABLE` (`branch`/`department`) |
+| `lib/org/directory.ts` | `PLACEMENT` | hằng module (JOIN phân công đang hiệu lực); mọi giá trị qua `$n` |
+| `lib/identity/users.ts` | `PLACEMENT` | hằng của `lib/org/directory.ts` |
 | `lib/cms/index.ts` | `VISIBLE_SQL`, `where` (` AND p.type = $${n}`) | hằng module; chỉ chèn số thứ tự tham số |
 | `lib/inquiry/index.ts` | `table` | kiểu hợp nhất `"inquiry" \| "job_application"` |
 | `lib/worker/retention.ts` | `table`, `sets`, `where`, `old` | hằng của các lời gọi nội bộ; `before`/giá trị qua `$n` |

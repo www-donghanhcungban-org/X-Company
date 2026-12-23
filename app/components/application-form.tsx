@@ -10,10 +10,9 @@ import {
   useFocusFirstInvalid,
   SubmitButton,
   textOrNull,
-  toFieldErrors,
   type FieldErrors,
 } from "./form-parts";
-import { intakeResult, type IntakeState } from "./intake-form";
+import { intakeResult, invalidInput, type IntakeState } from "./intake-form";
 
 export type ApplicationState = IntakeState;
 
@@ -26,7 +25,6 @@ const INPUTS: ReadonlySet<string> = new Set([
   "consent",
   "talent_pool",
 ]);
-const toInput = (path: string) => (INPUTS.has(path) ? path : null);
 
 /** Phản hồi của POST /api/public/applications → trạng thái form. */
 export const applicationResult = (status: number, text: string): ApplicationState =>
@@ -69,8 +67,7 @@ export function ApplicationForm({ jobSlug }: { jobSlug: string | null }) {
       .catch(() => null);
     const parsed = schema?.safeParse(payload);
     if (parsed && !parsed.success) {
-      const { fields } = toFieldErrors(parsed.error.issues, toInput);
-      setState({ kind: "error", message: t("common.checkMarkedFields"), fields });
+      setState(invalidInput(parsed.error.issues, INPUTS));
       focusFirstInvalid(form);
       return;
     }

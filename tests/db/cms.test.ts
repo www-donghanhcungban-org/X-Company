@@ -253,6 +253,76 @@ describe("CMS (F-003)", () => {
     assert.equal((await getPublished(db.app, companyId, "service", "tu-van"))?.title, "Tư vấn mới");
   });
 
+  test("trang đã lưu trữ + hẹn giờ bản mới → nội dung cũ KHÔNG hiện lại; tới hạn mới hiện bản mới (nghiep-vu-7)", async () => {
+    const day = 86_400_000;
+    const v1 = await withTx((tx) =>
+      createPage(tx, author, { type: "news", slug: "da-go" }, content("BẢN CŨ")),
+    );
+    const release = (id: string, at?: Date) =>
+      withTx(async (tx) => {
+        await submitForReview(tx, author, id);
+        await approve(tx, reviewer, id);
+        await publish(tx, reviewer, id, at);
+      });
+    await release(v1.id);
+    await withTx((tx) => archivePage(tx, author, v1.pageId, "gỡ"));
+    const v2 = await withTx((tx) => createDraft(tx, author, v1.pageId, content("BẢN MỚI")));
+    await release(v2.id, new Date(Date.now() + 7 * day));
+    const at = (now?: Date) => getPublished(db.app, companyId, "news", "da-go", { now });
+    assert.equal(await at(), null);
+    assert.ok(!(await listPublished(db.app, companyId)).some((p) => p.slug === "da-go"));
+    assert.equal((await at(new Date(Date.now() + 8 * day)))?.title, "BẢN MỚI");
+  });
+
+  test("lưu trữ huỷ lịch các bản hẹn giờ trước đó (về 'approved'); xuất bản lùi ngày trên trang lưu trữ vẫn hiện bản mới", async () => {
+    const day = 86_400_000;
+    const v1 = await withTx((tx) =>
+      createPage(tx, author, { type: "news", slug: "hen-gio-roi-go" }, content("Một")),
+    );
+    await withTx(async (tx) => {
+      await submitForReview(tx, author, v1.id);
+      await approve(tx, reviewer, v1.id);
+      await publish(tx, reviewer, v1.id);
+    });
+    const v2 = await withTx((tx) => createDraft(tx, author, v1.pageId, content("Hai")));
+    await withTx(async (tx) => {
+      await submitForReview(tx, author, v2.id);
+      await approve(tx, reviewer, v2.id);
+      await publish(tx, reviewer, v2.id, new Date(Date.now() + day));
+      await archivePage(tx, author, v1.pageId, "gỡ hẳn");
+    });
+    const at = (now?: Date) => getPublished(db.app, companyId, "news", "hen-gio-roi-go", { now });
+    assert.equal(await at(new Date(Date.now() + 2 * day)), null, "bản hẹn giờ cũ không tự hiện lại");
+    const { rows } = await db.admin.query(
+      "SELECT version, status, publish_at IS NULL AS unscheduled FROM cms_revision WHERE page_id = $1 ORDER BY version",
+      [v1.pageId],
+    );
+    assert.deepEqual(rows, [
+      { version: 1, status: "published", unscheduled: false },
+      { version: 2, status: "approved", unscheduled: true },
+    ]);
+    // Bản đã huỷ lịch xuất bản lại được; ngày lùi trước lúc lưu trữ được đẩy lên ngay sau mốc lưu trữ.
+    await withTx((tx) => publish(tx, reviewer, v2.id, new Date(Date.now() - 30 * day)));
+    assert.equal((await at(new Date(Date.now() + 1000)))?.title, "Hai");
+  });
+
+  test("slug dành riêng cho route khác bị từ chối với loại 'page' (tạo + đổi slug); loại khác thì được (bao-mat-4)", async () => {
+    for (const slug of ["app", "api", "dich-vu", "tuyen-dung", "lien-he", "gioi-thieu"])
+      await assert.rejects(
+        withTx((tx) => createPage(tx, author, { type: "page", slug }, content("x"))),
+        isCode("VALIDATION"),
+        slug,
+      );
+    const p = await withTx((tx) =>
+      createPage(tx, author, { type: "page", slug: "app-cham-cong" }, content("App chấm công")),
+    );
+    await assert.rejects(
+      withTx((tx) => changeSlug(tx, author, p.pageId, "tin-tuc")),
+      isCode("VALIDATION"),
+    );
+    await withTx((tx) => createPage(tx, author, { type: "news", slug: "app" }, content("Tin app")));
+  });
+
   test("pathFor", () => {
     assert.equal(pathFor("home", ""), "/");
     assert.equal(pathFor("about", ""), "/gioi-thieu");

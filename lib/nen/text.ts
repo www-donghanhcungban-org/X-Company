@@ -14,6 +14,15 @@ export function normalizeNfc(v: unknown): unknown {
   return v;
 }
 
+/** Có ký tự U+0000 trong bất kỳ chuỗi hay khoá nào của giá trị JSON (PostgreSQL text/jsonb không lưu được). */
+export function containsNul(v: unknown): boolean {
+  if (typeof v === "string") return v.includes("\0");
+  if (Array.isArray(v)) return v.some(containsNul);
+  if (v !== null && typeof v === "object")
+    return Object.entries(v).some(([k, x]) => k.includes("\0") || containsNul(x));
+  return false;
+}
+
 /** Khoá so sánh duy nhất (email, mã…): NFC + bỏ khoảng trắng hai đầu + chữ thường (BASE-DATA-002, XC-UNITS-012). */
 export function comparisonKey(s: string): string {
   return s.normalize("NFC").trim().toLowerCase();

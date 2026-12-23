@@ -25,7 +25,7 @@ import { recordServerError } from "../errors/index.ts";
 import { readCapped } from "./body.ts";
 import { guarded, type GuardOptions } from "./idempotency.ts";
 import { kb, msToSeconds } from "../nen/units.ts";
-import { normalizeNfc } from "../nen/text.ts";
+import { containsNul, normalizeNfc } from "../nen/text.ts";
 import { observeRequest } from "./metrics.ts";
 import { t } from "../i18n/index.ts";
 
@@ -353,11 +353,24 @@ export async function authorize(
   throw new AppError("FORBIDDEN", 403, t("err.shared.banKhongCoQuyenThucHien"));
 }
 
-export async function readJson(req: Request, maxBytes = kb(64)): Promise<unknown> {
+/**
+ * Đọc thân JSON (có trần byte, chuẩn hoá NFC). Chuỗi/khoá chứa U+0000 → 400 VALIDATION: PostgreSQL không lưu được, để lọt
+ * xuống DB là lỗi 500 do người lạ gây ra. `allowNul` chỉ cho nơi tự lọc ký tự điều khiển trước khi lưu (kho lỗi client).
+ */
+export async function readJson(
+  req: Request,
+  maxBytes = kb(64),
+  opts: { allowNul?: boolean } = {},
+): Promise<unknown> {
   const text = new TextDecoder().decode(await readCapped(req, maxBytes));
+  let body: unknown;
+  let hasNul: boolean;
   try {
-    return text !== "" ? normalizeNfc(JSON.parse(text)) : {}; // NFC ở biên: một ký tự Việt = một dạng lưu
+    body = text !== "" ? normalizeNfc(JSON.parse(text)) : {}; // NFC ở biên: một ký tự Việt = một dạng lưu
+    hasNul = !opts.allowNul && containsNul(body);
   } catch {
     throw new AppError("BAD_JSON", 400, t("err.http.jsonKhongHopLe"));
   }
+  if (hasNul) throw new AppError("VALIDATION", 400, t("err.shared.kyTuNul"));
+  return body;
 }

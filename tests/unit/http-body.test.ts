@@ -46,6 +46,14 @@ describe("body có trần khi đọc", () => {
     });
     assert.deepEqual(await readJson(new Request("http://x.test/", { method: "POST" })), {});
   });
+  test("readJson: chuỗi/khoá chứa U+0000 (cả lồng nhau) → 400 VALIDATION; chữ \\u0000 viết thường thì hợp lệ (bao-mat-3)", async () => {
+    const mk = (body: string) => new Request("http://x.test/", { method: "POST", body });
+    const isNul = (e: unknown) => e instanceof AppError && e.code === "VALIDATION" && e.status === 400;
+    for (const v of ["\0", { a: ["x", { b: "y\0" }] }, { "k\0": 1 }])
+      await assert.rejects(readJson(mk(JSON.stringify(v))), isNul);
+    assert.deepEqual(await readJson(mk(JSON.stringify({ a: "\\u0000" }))), { a: "\\u0000" });
+    assert.deepEqual(await readJson(mk('{"a":"\\u0000"}'), kb(1), { allowNul: true }), { a: "\0" });
+  });
   test("readCapped: đúng bằng trần qua, trần+1 bị chặn", async () => {
     const mk = (n: number) =>
       new Request("http://x.test/", { method: "POST", body: new Uint8Array(n).fill(1) });

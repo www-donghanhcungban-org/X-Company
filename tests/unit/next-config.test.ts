@@ -10,7 +10,7 @@ import nextConfig, {
   SOURCE_MAP_SOURCE,
   STATIC_SOURCES,
 } from "../../next.config.ts";
-import { securityHeaders } from "../../proxy.ts";
+import { config as proxyConfig, securityHeaders } from "../../proxy.ts";
 
 const re = new RegExp(`^${MALFORMED_PATH_RE}$`, "su");
 const matches = (s: string) => re.test(s);
@@ -152,9 +152,14 @@ describe("MALFORMED_PATH_RE", () => {
       assert.equal(get("x-content-type-options"), "nosniff", source);
       assert.equal(get("strict-transport-security"), API_HSTS, source);
     }
-    const matcher = readFileSync("proxy.ts", "utf8").match(/source: "\/\(\(\?!([^)]*)\)\.\*\)"/)?.[1];
+    const matcher = proxyConfig.matcher[0]!.source.match(/^\/\(\(\?!(.*)\)\.\*\)$/)?.[1];
     assert.ok(matcher, "không đọc được matcher của proxy.ts");
-    const excluded = matcher.split("|").filter((x) => x !== "api");
+    // Bỏ neo cuối đoạn (`(?:/|$)`, `$`) và dấu thoát để còn lại đường dẫn thuần.
+    const excluded = matcher
+      .replaceAll("(?:/|$)", "")
+      .split("|")
+      .map((x) => x.replace(/\$$/, "").replaceAll("\\.", "."))
+      .filter((x) => x !== "api");
     const covered = STATIC_SOURCES.map((s: string) =>
       s
         .slice(1)

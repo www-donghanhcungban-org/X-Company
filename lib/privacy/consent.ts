@@ -16,11 +16,12 @@ export const PURPOSE_TALENT_POOL = "talent_pool";
 export const PURPOSE_GEO_ATTENDANCE = "geo_attendance";
 
 /** Mục đích dựa trên đồng ý của từng loại chủ thể (employee: hồ sơ lao động xử lý theo hợp đồng, KHÔNG dựa trên đồng ý — chỉ GPS chấm công cần đồng ý riêng). */
-export const CONSENT_PURPOSES: Record<SubjectType, readonly string[]> = {
+export const CONSENT_PURPOSES = {
   inquiry: ["inquiry_contact"],
   job_application: ["job_application", PURPOSE_TALENT_POOL],
   employee: [PURPOSE_GEO_ATTENDANCE],
-};
+} as const satisfies Record<SubjectType, readonly string[]>;
+export type ConsentPurpose = (typeof CONSENT_PURPOSES)[SubjectType][number];
 
 /** Văn bản đồng ý hiển thị (tóm tắt) — băm cùng mục đích + phiên bản làm `ui_snapshot_hash`. Đổi chữ → đổi phiên bản. */
 const CONSENT_TEXT: Record<string, string> = {

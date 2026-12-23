@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { describe, test } from "node:test";
 import { NextRequest } from "next/server";
-import { proxy, securityHeaders } from "../../proxy.ts";
+import { config, proxy, securityHeaders } from "../../proxy.ts";
 import { setTestEnv } from "../helpers/fixtures.ts";
+
+// Bộ khớp matcher của chính Next. Nạp bằng require: khai báo kiểu của mô-đun này trỏ tới kiểu Next không còn xuất (tsc đỏ).
+const { unstable_doesMiddlewareMatch } = createRequire(import.meta.url)(
+  "next/experimental/testing/server",
+) as { unstable_doesMiddlewareMatch: (o: { config: unknown; url: string; nextConfig: object }) => boolean };
 
 setTestEnv(); // proxy đọc APP_ORIGIN qua module env (thiếu = lỗi cấu hình, không im lặng)
 
@@ -55,6 +61,36 @@ describe("proxy: header bảo mật + chuyển hướng /app", () => {
       "private, no-store",
     );
     assert.equal(proxy(new NextRequest("http://xc.test/dich-vu")).headers.get("cache-control"), null);
+  });
+});
+
+describe("proxy: so khớp theo ĐOẠN đường dẫn, không theo tiền tố (bao-mat-4)", () => {
+  test("trang công khai /app-…, /application-… không bị chuyển tới đăng nhập, không bị ép no-store", () => {
+    for (const p of ["/app-cham-cong", "/application-dien", "/apple", "/.well-known/security.txt"]) {
+      const r = proxy(new NextRequest(`http://xc.test${p}`));
+      assert.equal(r.status, 200, p);
+      assert.equal(r.headers.get("cache-control"), null, p);
+      assert.equal(r.headers.get("x-frame-options"), "DENY", p);
+    }
+    for (const p of ["/app", "/app/", "/app/today"])
+      assert.equal(proxy(new NextRequest(`http://xc.test${p}`)).status, 307, p);
+  });
+
+  test("matcher: trang trùng tiền tố api/sw.js/… vẫn qua proxy; API và tài nguyên tĩnh thì không", () => {
+    const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url, nextConfig: {} });
+    for (const p of ["/", "/dich-vu", "/api-gateway", "/apiary", "/app/today", "/favicon.icon", "/sw.jsx"])
+      assert.equal(matches(p), true, p);
+    for (const p of [
+      "/api",
+      "/api/public/inquiries",
+      "/_next/static/a.js",
+      "/_next/image",
+      "/favicon.ico",
+      "/icons/icon-192.png",
+      "/sw.js",
+      "/manifest.webmanifest",
+    ])
+      assert.equal(matches(p), false, p);
   });
 });
 

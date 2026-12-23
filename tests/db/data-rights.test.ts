@@ -345,6 +345,94 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       );
     });
 
+    test("rút RIÊNG kho nhân tài → hồ sơ vẫn đang xét tuyển, đồng ý chính còn hiệu lực (bao-mat-5)", async () => {
+      const mk = async () => {
+        const input = ApplicationInput.parse({
+          submission_id: randomUUID(),
+          name: "Ứng Viên Kho Riêng",
+          email: `rieng.${randomUUID().slice(0, 8)}@example.test`,
+          consent: true,
+          talent_pool: true,
+          elapsed_ms: 15_000,
+        });
+        const { code } = await submitApplication(db.app, companyId, input, { ip: `10.4.0.${++ip}` });
+        const { id } = (await q("SELECT id FROM job_application WHERE code = $1", [code]))[0];
+        return { code, id: id as string };
+      };
+      const run = async (code: string, purposes?: ("job_application" | "talent_pool")[]) => {
+        const r = await withTx((tx) =>
+          createRequest(tx, hr, {
+            subject_type: "job_application",
+            subject_ref: code,
+            kind: "withdraw_consent",
+            purposes,
+          }),
+        );
+        assert.deepEqual(r.purposes, purposes ?? null);
+        return (await complete(r.id)).result;
+      };
+      const statusOf = async (id: string) =>
+        (await q("SELECT status FROM job_application WHERE id = $1", [id]))[0].status;
+      const events = async (id: string) =>
+        (await listConsents(db.admin, "job_application", id)).map((c) => `${c.purpose_id}:${c.event}`);
+
+      const a = await mk();
+      assert.deepEqual(await run(a.code, ["talent_pool"]), {
+        withdrawn_purposes: ["talent_pool"],
+        processing_stopped: false,
+      });
+      assert.equal(await statusOf(a.id), "new");
+      assert.deepEqual(await events(a.id), [
+        "job_application:grant",
+        "talent_pool:grant",
+        "talent_pool:withdraw",
+      ]);
+      // Rút tiếp cùng mục đích → không còn đồng ý đang hiệu lực.
+      await assert.rejects(run(a.code, ["talent_pool"]), isCode("NO_ACTIVE_CONSENT"));
+
+      const b = await mk();
+      assert.deepEqual(await run(b.code, ["job_application"]), {
+        withdrawn_purposes: ["job_application"],
+        processing_stopped: true,
+      });
+      assert.equal(await statusOf(b.id), "withdrawn");
+
+      const c = await mk(); // bỏ trống = hành vi cũ: rút mọi đồng ý
+      assert.deepEqual(await run(c.code), {
+        withdrawn_purposes: ["job_application", "talent_pool"],
+        processing_stopped: true,
+      });
+      assert.equal(await statusOf(c.id), "withdrawn");
+    });
+
+    test("mục đích rút không thuộc loại chủ thể, hoặc kèm loại yêu cầu khác → 422; DB cũng chặn (bao-mat-5)", async () => {
+      const a = await newInquiry();
+      for (const over of [
+        { kind: "withdraw_consent", purposes: ["talent_pool"] },
+        { kind: "access", purposes: ["inquiry_contact"] },
+      ])
+        await assert.rejects(
+          withTx((tx) =>
+            createRequest(
+              tx,
+              hr,
+              CreateRequestInput.parse({ subject_type: "inquiry", subject_ref: a.code, ...over }),
+            ),
+          ),
+          isCode("VALIDATION"),
+        );
+      const base = { subject_type: "inquiry", subject_ref: a.code, kind: "withdraw_consent" };
+      assert.equal(CreateRequestInput.safeParse({ ...base, purposes: [] }).success, false);
+      assert.equal(CreateRequestInput.safeParse({ ...base, purposes: ["la"] }).success, false);
+      const r = await handle(a.code, "inquiry", "access");
+      await assert.rejects(
+        db.admin.query("UPDATE data_subject_request SET purposes = '{inquiry_contact}' WHERE id = $1", [
+          r.id,
+        ]),
+        /data_subject_request_purposes_check/,
+      );
+    });
+
     test("hạn chế xử lý: cờ còn hiệu lực → worker bỏ qua và không đổi trạng thái được; dữ liệu giữ nguyên", async () => {
       const a = await newInquiry();
       const r = await complete((await handle(a.code, "inquiry", "restrict")).id);

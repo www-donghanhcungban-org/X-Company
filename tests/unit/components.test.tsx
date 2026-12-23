@@ -13,13 +13,14 @@ import {
   resolveConfirm,
 } from "../../app/components/confirm-dialog.tsx";
 import { ApplicationFormView, applicationResult } from "../../app/components/application-form.tsx";
-import { ContactFormView, contactResult } from "../../app/components/contact-form.tsx";
+import { ContactFormView, contactResult, inquirySource } from "../../app/components/contact-form.tsx";
 import {
   notificationHref,
   notificationText,
   NotificationsView,
   type NotificationRow,
 } from "../../app/components/notification-list.tsx";
+import { invalidInput } from "../../app/components/intake-form.ts";
 import { ErrorView } from "../../app/components/error-view.tsx";
 import { ERROR_VIEW_TEXT, syncErrorMessage } from "../../app/components/messages.ts";
 import { FieldError, fieldA11y, SubmitButton, toFieldErrors } from "../../app/components/form-parts.tsx";
@@ -33,6 +34,7 @@ import {
 import { ApplicationInput, InquiryInput } from "../../lib/inquiry/index.ts";
 import {
   ApplicationInput as SharedApplicationInput,
+  INQUIRY_SOURCE_MAX,
   InquiryInput as SharedInquiryInput,
 } from "../../lib/inquiry/schema.pure.ts";
 // @ts-expect-error -- script .mjs thuần JS, không có khai báo kiểu
@@ -190,6 +192,38 @@ describe("FE-FORM-001/002: biểu mẫu lỗi theo từng ô", () => {
     }
     assert.match(m, /<p id="c-form-error" role="alert"/);
     assert.ok(!/aria-invalid/.test(field(m, "phone")), "ô không lỗi không bị đánh dấu");
+  });
+
+  test("liên hệ: source chỉ giữ đường dẫn + utm_*; schema cắt 300 ký tự — URL quảng cáo dài vẫn hợp lệ (bao-mat-1, giao-dien-3)", () => {
+    assert.equal(inquirySource("/lien-he", ""), "/lien-he");
+    assert.equal(
+      inquirySource(
+        "/lien-he",
+        `?utm_source=facebook&fbclid=${"x".repeat(300)}&email=a%40example.test&utm_medium=cpc`,
+      ),
+      "/lien-he?utm_source=facebook&utm_medium=cpc",
+    );
+    const parsed = InquiryInput.safeParse({
+      submission_id: "3f2b1c9e-8d4a-4f6e-9b1a-2c3d4e5f6a7b",
+      name: "Khách",
+      email: "khach@example.test",
+      message: "Nhu cầu",
+      consent: true,
+      source: inquirySource("/lien-he", `?utm_campaign=${"y".repeat(500)}`),
+    });
+    assert.ok(parsed.success);
+    assert.equal(parsed.data.source?.length, INQUIRY_SOURCE_MAX);
+  });
+
+  test("biểu mẫu công khai: lỗi chỉ ở trường không có ô → không nói 'ô được đánh dấu' (giao-dien-3)", () => {
+    const inputs = new Set(["name"]);
+    const hidden = invalidInput([{ path: ["submission_id"], message: "x" }], inputs);
+    assert.ok(hidden.kind === "error");
+    assert.deepEqual(hidden.fields, {});
+    assert.ok(!/đánh dấu/.test(hidden.message) && hidden.message !== "", hidden.message);
+    const marked = invalidInput([{ path: ["name"], message: "Vui lòng nhập họ tên" }], inputs);
+    assert.ok(marked.kind === "error" && /đánh dấu/.test(marked.message));
+    assert.deepEqual(marked.fields, { name: "Vui lòng nhập họ tên" });
   });
 
   test("liên hệ: ô điện thoại giữ gợi ý trong aria-describedby cùng lỗi", () => {

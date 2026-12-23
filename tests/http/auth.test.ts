@@ -53,6 +53,17 @@ describe("xác thực (T-007)", () => {
     assert.equal(await verifyPassword(rows[0].password_hash, "a".repeat(300)), false);
   });
 
+  test("đăng nhập: email/mật khẩu chứa ký tự NUL → 400 VALIDATION, không 500 (bao-mat-3)", async () => {
+    for (const body of [
+      { email: "a\0@x.test", password: PASSWORD },
+      { email: "a@x.test", password: "a\0b" },
+    ]) {
+      const r = await loginHandler(req("POST", "/api/app/auth/login", { body }));
+      assert.equal(r.status, 400);
+      assert.equal((await r.json()).code, "VALIDATION");
+    }
+  });
+
   test("chính sách mật khẩu: ≥12 ký tự, không phổ biến, không chứa tên đăng nhập", () => {
     assert.throws(() => validateNewPassword("ngan"), isCode("WEAK_PASSWORD"));
     assert.throws(() => validateNewPassword("Q1W2E3R4T5Y6"), isCode("WEAK_PASSWORD"));

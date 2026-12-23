@@ -28,6 +28,7 @@
     "thanksPrefix": "Cảm ơn bạn. Mã yêu cầu: ",
     "thanksSuffix": ". Chúng tôi sẽ liên hệ trong 1 ngày làm việc.",
     "offline": "Không kết nối được. Nội dung vẫn còn trên form, vui lòng gửi lại.",
+    "hiddenInvalid": "Chưa gửi được vì trang đang mở không còn hợp lệ. Vui lòng sao chép nội dung, tải lại trang rồi gửi lại.",
     "serverError": "Máy chủ đang gặp lỗi ({status}). Nội dung vẫn còn trên form, vui lòng gửi lại sau ít phút."
   },
   "apply": {

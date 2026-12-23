@@ -175,7 +175,7 @@ if (has("public/.well-known/security.txt")) {
   // proxy.ts (nếu đã có): chuyển hướng đăng nhập chỉ được áp cho /app, không được chặn /.well-known/
   if (has("proxy.ts")) {
     const px = read("proxy.ts");
-    if (!/\.well-known/.test(px) && !/pathname\.startsWith\("\/app"\)/.test(px)) {
+    if (!/\.well-known/.test(px) && !/pathname\.startsWith\("\/app\/?"\)/.test(px)) {
       fail("proxy.ts: chuyển hướng phải giới hạn ở /app (startsWith) hoặc loại /.well-known/ khỏi matcher");
     }
   }

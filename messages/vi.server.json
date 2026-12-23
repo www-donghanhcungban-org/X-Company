@@ -188,7 +188,8 @@
       "banKhongCoQuyenThucHien": "Bạn không có quyền thực hiện thao tác này",
       "khongTimThayTaiKhoan": "Không tìm thấy tài khoản",
       "canMultipartFormData": "Cần multipart/form-data",
-      "khongTimThayYeuCau": "Không tìm thấy yêu cầu"
+      "khongTimThayYeuCau": "Không tìm thấy yêu cầu",
+      "kyTuNul": "Dữ liệu chứa ký tự không hợp lệ (U+0000), vui lòng xoá ký tự đó rồi gửi lại"
     },
     "authz": {
       "vaiTroKhongHopLe": "Vai trò không hợp lệ",
@@ -204,6 +205,7 @@
       "loaiTrangKhongHopLe": "Loại trang không hợp lệ",
       "duongDanChiGomChuThuong": "Đường dẫn chỉ gồm chữ thường không dấu, số và gạch nối",
       "duongDanDaTonTai": "Đường dẫn đã tồn tại",
+      "duongDanDanhRieng": "Đường dẫn này dành riêng cho hệ thống, hãy chọn đường dẫn khác",
       "khongTimThayTrang": "Không tìm thấy trang",
       "chiSuaDuocBanNhap": "Chỉ sửa được bản nháp",
       "chiTacGiaDuocSuaBan": "Chỉ tác giả được sửa bản nháp — tạo bản nháp mới",
@@ -303,6 +305,7 @@
     "privacy": {
       "khongTimThayChuTheTheo": "Không tìm thấy chủ thể theo mã đã nhập",
       "daCoYeuCauCungLoai": "Đã có yêu cầu cùng loại đang xử lý cho chủ thể này",
+      "mucDichRutKhongHopLe": "Mục đích cần rút chỉ dùng cho yêu cầu rút đồng ý và phải thuộc đúng loại hồ sơ",
       "canNeuCanCuTuChoi": "Cần nêu căn cứ từ chối (1–1000 ký tự)",
       "khongCoDongYDangHieu": "Không có đồng ý đang hiệu lực để rút (xử lý theo căn cứ khác) — hãy từ chối yêu cầu và nêu căn cứ",
       "chiYeuCauTruyCapMoi": "Chỉ yêu cầu truy cập, chỉnh sửa hoặc cung cấp dữ liệu mới xuất được dữ liệu",

@@ -261,6 +261,7 @@
     "thanksPrefix": "Phần đầu lời cảm ơn sau khi gửi thành công; theo sau là mã yêu cầu in đậm.",
     "thanksSuffix": "Phần cuối lời cảm ơn: cam kết thời hạn phản hồi (1 ngày làm việc).",
     "offline": "Thông báo khi mất kết nối lúc gửi; nội dung form được giữ nguyên.",
+    "hiddenInvalid": "Biểu mẫu liên hệ/ứng tuyển: dữ liệu trang tự gắn (không có ô nhập) không hợp lệ nên chưa gửi; không được nhắc tới ô đánh dấu vì không có ô nào lỗi.",
     "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên."
   },
   "site": {
@@ -378,7 +379,8 @@
       "banKhongCoQuyenThucHien": "Thông báo lỗi nghiệp vụ trả client (AppError FORBIDDEN 403); dùng ở nhiều miền: attendance, http, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTimThayTaiKhoan": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); dùng ở nhiều miền: authz, identity. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "canMultipartFormData": "Thông báo lỗi nghiệp vụ trả client (AppError BAD_FORM 400); dùng ở nhiều miền: files, http. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
-      "khongTimThayYeuCau": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); dùng ở nhiều miền: inquiry, privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có."
+      "khongTimThayYeuCau": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); dùng ở nhiều miền: inquiry, privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "kyTuNul": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 400); dùng ở nhiều miền: files, http: chuỗi gửi lên có ký tự NUL (U+0000) mà cơ sở dữ liệu không lưu được. Giữ nguyên ý, ngắn, nói rõ cách sửa."
     },
     "authz": {
       "vaiTroKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_ROLE 422); miền authz. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -393,6 +395,7 @@
       "khongTimThayPhienBan": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "loaiTrangKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "duongDanChiGomChuThuong": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "duongDanDanhRieng": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền cms: trang tự do có đường dẫn trùng khu vực khác của website (app, api, dich-vu…). Giữ nguyên ý, ngắn, nói rõ cách sửa.",
       "duongDanDaTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE 409); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTimThayTrang": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "chiSuaDuocBanNhap": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -493,6 +496,7 @@
     "privacy": {
       "khongTimThayChuTheTheo": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "daCoYeuCauCungLoai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE_REQUEST 409); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "mucDichRutKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền privacy: danh sách mục đích đồng ý cần rút sai loại yêu cầu hoặc sai loại chủ thể. Giữ nguyên ý, ngắn, nói rõ cách sửa.",
       "canNeuCanCuTuChoi": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongCoDongYDangHieu": "Thông báo lỗi nghiệp vụ trả client (AppError NO_ACTIVE_CONSENT 422); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "chiYeuCauTruyCapMoi": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",

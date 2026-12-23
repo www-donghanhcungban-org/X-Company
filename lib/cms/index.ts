@@ -1,5 +1,6 @@
 // CMS (F-003): trang + phiên bản. Luồng draft → in_review → approved → published; người duyệt ≠ tác giả (R5).
-// Công khai chỉ thấy phiên bản `published` có publish_at ≤ now (bản mới nhất theo publish_at) của trang chưa lưu trữ.
+// Công khai chỉ thấy phiên bản `published` có publish_at ≤ now (bản mới nhất theo publish_at). `archived_at` là MỐC GỠ: bản
+// có publish_at ≤ mốc không bao giờ hiện lại; chỉ bản xuất bản sau mốc mới hiện (không xoá mốc khi xuất bản lại).
 // Kiểm quyền vai trò (cms.edit / cms.approve) ở lớp route — `check:lib-writes` (AUD-SEC-005) chặn tệp gọi hàm ghi mà
 // không kiểm quyền; ở đây giữ luật luồng và R5.
 import { appendAudit } from "../audit/index.ts";
@@ -56,21 +57,34 @@ export interface PublishedPage extends Revision {
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+const BASE_PATH: Readonly<Record<PageType, string>> = {
+  home: "/",
+  about: "/gioi-thieu",
+  service: "/dich-vu",
+  project: "/du-an",
+  capability: "/nang-luc",
+  news: "/tin-tuc",
+  job: "/tuyen-dung",
+  contact: "/lien-he",
+  page: "",
+};
+
 export function pathFor(type: PageType, slug: string): string {
-  const base: Record<PageType, string> = {
-    home: "/",
-    about: "/gioi-thieu",
-    service: "/dich-vu",
-    project: "/du-an",
-    capability: "/nang-luc",
-    news: "/tin-tuc",
-    job: "/tuyen-dung",
-    contact: "/lien-he",
-    page: "",
-  };
   if (type === "home") return "/";
-  if (slug === "") return base[type] === "" ? "/" : base[type];
-  return `${base[type]}/${slug}`;
+  if (slug === "") return BASE_PATH[type] === "" ? "/" : BASE_PATH[type];
+  return `${BASE_PATH[type]}/${slug}`;
+}
+
+/** Trang loại `page` nằm ngay ở gốc: slug trùng các đường dẫn này bị route khác che, không bao giờ xem được. */
+const RESERVED_ROOT_SLUGS: ReadonlySet<string> = new Set([
+  "app",
+  "api",
+  ...Object.values(BASE_PATH).map((p) => p.slice(1)),
+]);
+
+function assertSlugFree(type: PageType, slug: string): void {
+  if (type === "page" && slug !== "" && RESERVED_ROOT_SLUGS.has(slug))
+    throw new AppError("VALIDATION", 422, t("err.cms.duongDanDanhRieng"));
 }
 
 function audit(
@@ -185,6 +199,7 @@ export async function createPage(
     throw new AppError("VALIDATION", 422, t("err.cms.loaiTrangKhongHopLe"));
   if (page.slug !== "" && !SLUG_RE.test(page.slug))
     throw new AppError("VALIDATION", 422, t("err.cms.duongDanChiGomChuThuong"));
+  assertSlugFree(page.type, page.slug);
   validateContent(c);
   let pageId: string;
   try {
@@ -287,19 +302,26 @@ export async function returnToDraft(
   await audit(tx, a, "cms.return", revisionId, { reason });
 }
 
-/** Xuất bản bản đã duyệt, ngay hoặc hẹn giờ (`publishAt`). */
+/**
+ * Xuất bản bản đã duyệt, ngay hoặc hẹn giờ (`publishAt`). Trang đã lưu trữ: giữ mốc `archived_at` nên nội dung cũ vẫn ẩn tới khi
+ * bản này tới hạn; ngày lùi về trước mốc được đẩy lên ngay sau mốc (nếu không bản mới không bao giờ hiện).
+ */
 export async function publish(
   tx: Queryable,
   a: CmsActor,
   revisionId: string,
   publishAt: Date = new Date(),
 ): Promise<void> {
-  await transition(tx, a, revisionId, "approved", "published", { publishAt });
-  await tx.query(
-    "UPDATE cms_page SET archived_at = NULL WHERE id = (SELECT page_id FROM cms_revision WHERE id = $1)",
-    [revisionId],
+  // Khoá trang trước phiên bản (cùng thứ tự với archivePage): lưu trữ và xuất bản đồng thời thấy mốc của nhau.
+  const { rows } = await tx.query<{ archived_at: Date | null }>(
+    `SELECT archived_at FROM cms_page
+      WHERE company_id = $1 AND id = (SELECT page_id FROM cms_revision WHERE company_id = $1 AND id = $2) FOR UPDATE`,
+    [a.companyId, revisionId],
   );
-  await audit(tx, a, "cms.publish", revisionId, { after: { publishAt: publishAt.toISOString() } });
+  const archivedAt = rows[0]?.archived_at ?? null;
+  const at = archivedAt !== null && publishAt <= archivedAt ? new Date(archivedAt.getTime() + 1) : publishAt;
+  await transition(tx, a, revisionId, "approved", "published", { publishAt: at });
+  await audit(tx, a, "cms.publish", revisionId, { after: { publishAt: at.toISOString() } });
 }
 
 /**
@@ -342,6 +364,7 @@ export async function changeSlug(tx: Queryable, a: CmsActor, pageId: string, new
   const p = rows[0];
   if (!p) throw new AppError("NOT_FOUND", 404, t("err.cms.khongTimThayTrang"));
   if (p.slug === newSlug) return;
+  assertSlugFree(p.type, newSlug);
   try {
     await tx.query("UPDATE cms_page SET slug = $2 WHERE id = $1", [pageId, newSlug]);
   } catch (err) {
@@ -378,12 +401,26 @@ export async function changeSlug(tx: Queryable, a: CmsActor, pageId: string, new
   });
 }
 
-export async function archivePage(tx: Queryable, a: CmsActor, pageId: string, reason: string): Promise<void> {
-  const r = await tx.query("UPDATE cms_page SET archived_at = now() WHERE company_id = $1 AND id = $2", [
+/** Gỡ trang khỏi công khai. Bản đang hẹn giờ bị huỷ lịch (về `approved`) để không tự hiện lại khi tới hạn. */
+export async function archivePage(
+  tx: Queryable,
+  a: CmsActor,
+  pageId: string,
+  reason: string,
+  // Giờ của ứng dụng như publishAt: hai mốc so với nhau phải cùng một đồng hồ.
+  now: Date = new Date(),
+): Promise<void> {
+  const r = await tx.query("UPDATE cms_page SET archived_at = $3 WHERE company_id = $1 AND id = $2", [
     a.companyId,
     pageId,
+    now,
   ]);
   if (r.rowCount === 0) throw new AppError("NOT_FOUND", 404, t("err.cms.khongTimThayTrang"));
+  const unscheduled = await tx.query<{ version: number }>(
+    `UPDATE cms_revision SET status = 'approved', publish_at = NULL
+      WHERE company_id = $1 AND page_id = $2 AND status = 'published' AND publish_at > $3 RETURNING version`,
+    [a.companyId, pageId, now],
+  );
   await appendAudit(tx, {
     actorUserId: a.userId,
     companyId: a.companyId,
@@ -391,6 +428,7 @@ export async function archivePage(tx: Queryable, a: CmsActor, pageId: string, re
     objectType: "cms_page",
     objectId: pageId,
     reason,
+    after: { unscheduledVersions: unscheduled.rows.map((x) => x.version).sort((x, y) => x - y) },
     requestId: a.requestId ?? null,
   });
 }
@@ -400,7 +438,7 @@ export async function archivePage(tx: Queryable, a: CmsActor, pageId: string, re
 const VISIBLE_SQL = `
   SELECT DISTINCT ON (p.id) r.*, p.type, p.slug, p.locale
   FROM cms_page p JOIN cms_revision r ON r.page_id = p.id
-  WHERE p.company_id = $1 AND p.locale = $2 AND p.archived_at IS NULL
+  WHERE p.company_id = $1 AND p.locale = $2 AND (p.archived_at IS NULL OR r.publish_at > p.archived_at)
     AND r.status = 'published' AND r.publish_at <= $3`;
 
 type VisibleRow = RevRow & { type: PageType; slug: string; locale: Locale };

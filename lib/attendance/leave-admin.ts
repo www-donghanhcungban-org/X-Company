@@ -1,11 +1,11 @@
 // Quản trị nghỉ phép (F-005): loại nghỉ (`leave.type_manage`), bảng số dư và sổ biến động phép (`leave.adjust`). Ghi sổ đi qua
 // `postLedger` (lib/attendance/leave.ts): số dư luôn là tổng bút toán, không có chỗ sửa tay.
-import { can, type ActorContext } from "../authz/index.ts";
+import { can, canSomewhere, type ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
-import { postLedger } from "./leave.ts";
+import { lockLeave, postLedger } from "./leave.ts";
 import { actionScope, auditDecision, employeeResource } from "./scope.ts";
 
 export interface LeaveType {
@@ -127,7 +127,13 @@ export async function postLedgerBatch(
   const { employeeIds, ...entry } = e;
   if (entry.entryType === "accrual" && entry.minutes <= 0)
     throw new AppError("VALIDATION", 422, t("err.attendance.congPhepPhaiDuong"));
+  if (!canSomewhere(actor, "leave.adjust"))
+    throw new AppError("FORBIDDEN", 403, t("err.shared.banKhongCoQuyenThucHien"), {
+      action: "leave.adjust",
+      object: { type: "leave_type", id: entry.leaveTypeId },
+    });
   const ids = [...new Set(employeeIds)].sort(); // thứ tự cố định: hai lần ghi cùng lúc không khoá chéo
+  if (entry.minutes < 0) await lockLeave(tx, ids);
   for (const employeeId of ids) await postLedger(tx, actor, { ...entry, employeeId });
   return ids.length;
 }

@@ -412,7 +412,7 @@
         "operationId": "removeShifts",
         "tags": ["Chấm công"],
         "summary": "Bỏ giao ca hàng loạt",
-        "description": "Tất cả hoặc không gì. 409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS` (có ca đã có sự kiện công).\n\nQuyền: `shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "description": "Tất cả hoặc không gì. 409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS` (có ca đã có sự kiện công), `SELF_APPROVAL` (ca của chính mình từ hôm nay về trước).\n\nQuyền: `shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
         "x-permission": "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
@@ -452,7 +452,7 @@
         "operationId": "removeShift",
         "tags": ["Chấm công"],
         "summary": "Bỏ một ca đã giao",
-        "description": "409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS`.\n\nQuyền: `shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "description": "409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS`, `SELF_APPROVAL` (ca của chính mình từ hôm nay về trước).\n\nQuyền: `shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
         "x-permission": "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
         "parameters": [
           {

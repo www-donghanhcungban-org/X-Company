@@ -400,6 +400,7 @@
       "kyDaKhoaKhongDoiCa": "Thông báo lỗi nghiệp vụ trả client (PERIOD_LOCKED 409); miền attendance; {code} = mã kỳ công. Ngắn, nói rõ cách sửa.",
       "caChongGio": "Thông báo lỗi nghiệp vụ trả client (SHIFT_OVERLAP 409); miền attendance; {code} = mã nhân viên, {name} = tên ca đã có, {date} = ngày YYYY-MM-DD. Ngắn, nói rõ cách sửa.",
       "caDaCoSuKien": "Thông báo lỗi nghiệp vụ trả client (SHIFT_HAS_EVENTS 409); miền attendance; {code} = mã nhân viên, {date} = ngày YYYY-MM-DD. Ngắn, nói rõ cách sửa.",
+      "khongTuDoiCaDaQua": "Thông báo lỗi nghiệp vụ trả client (SELF_APPROVAL 409) khi người giao ca tự giao/bỏ ca hôm nay hoặc đã qua của chính mình; miền attendance. Ngắn, nói rõ cách sửa.",
       "khongTimThayCa": "Thông báo lỗi nghiệp vụ trả client (NOT_FOUND 404); miền attendance. Ngắn, nói rõ cách sửa.",
       "khongCoCaKhop": "Thông báo lỗi nghiệp vụ trả client (NOT_FOUND 404); miền attendance. Ngắn, nói rõ cách sửa.",
       "maLoaiNghiDaTonTai": "Thông báo lỗi nghiệp vụ trả client (DUPLICATE 409); miền attendance. Ngắn, nói rõ cách sửa.",

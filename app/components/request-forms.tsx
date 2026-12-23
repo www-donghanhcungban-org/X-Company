@@ -34,7 +34,13 @@ export function leaveMap(f: FormData): FieldMap {
   return (p) => {
     if (p === "leave_type_id") return "type";
     if (p === "start_at") return textOrNull(f.get("date")) !== null ? "from" : "date";
-    if (p === "end_at") return textOrNull(f.get("date")) !== null ? "to" : "date";
+    if (p === "end_at") {
+      const date = textOrNull(f.get("date"));
+      const until = textOrNull(f.get("until"));
+      // Đã có giờ mà vẫn sai: ngày cuối riêng (nếu có) mới là ô cần sửa.
+      if (until !== null && until !== date && textOrNull(f.get("to")) !== null) return "until";
+      return date !== null ? "to" : "date";
+    }
     if (p === "minutes" || p === "reason") return p;
     return null;
   };
@@ -162,8 +168,9 @@ export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: s
         <FieldError base={lb} name="date" errors={L} />
         <label className="field">
           {t("requests.leave.endDate")}
-          <input name="until" type="date" />
+          <input name="until" type="date" {...fieldA11y(lb, "until", L)} />
         </label>
+        <FieldError base={lb} name="until" errors={L} />
         <div className="row">
           <div>
             <label className="field">

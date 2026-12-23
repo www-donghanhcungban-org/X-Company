@@ -20,6 +20,15 @@ export async function leaveBalance(db: Queryable, employeeId: string, leaveTypeI
   return Number(rows[0]?.total ?? 0);
 }
 
+/**
+ * Khoá số dư phép của các nhân viên (cùng khoá với duyệt nghỉ), theo thứ tự id. Phải lấy HẾT trước dòng audit đầu tiên của giao
+ * dịch: audit giữ khoá chung cả công ty tới khi commit, nên khoá phép lấy sau audit sẽ khoá chéo với `decideLeave`.
+ */
+export async function lockLeave(tx: Queryable, employeeIds: readonly string[]): Promise<void> {
+  for (const id of [...new Set(employeeIds)].sort())
+    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('leave:' || $1, 0))", [id]);
+}
+
 /** Bút toán sổ phép (cộng dồn kỳ, điều chỉnh có lý do) — quyền leave.adjust. */
 export async function postLedger(
   tx: Queryable,
@@ -46,7 +55,7 @@ export async function postLedger(
   if (type.rows.length === 0) throw new AppError("VALIDATION", 422, t("err.attendance.loaiPhepKhongTonTai"));
   if (e.minutes < 0) {
     // Cùng khoá với duyệt nghỉ: trừ phép và duyệt đơn đồng thời không cùng tiêu một số dư.
-    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('leave:' || $1, 0))", [e.employeeId]);
+    await lockLeave(tx, [e.employeeId]);
     const balance = await leaveBalance(tx, e.employeeId, e.leaveTypeId);
     if (balance + e.minutes < 0)
       throw new AppError("INSUFFICIENT_BALANCE", 422, t("err.attendance.dieuChinhAmSoDu", { balance }), {
@@ -157,7 +166,7 @@ export async function decideLeave(
     if (!note?.trim()) throw new AppError("VALIDATION", 422, t("err.shared.tuChoiCanLyDo"));
   } else {
     // Khoá theo nhân viên rồi kiểm trùng: hai người duyệt đồng thời hai đơn chồng nhau không lọt.
-    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('leave:' || $1, 0))", [req.employee_id]);
+    await lockLeave(tx, [req.employee_id]);
     const overlap = await tx.query(
       `SELECT 1 FROM leave_request WHERE employee_id = $1 AND status = 'approved' AND id <> $2
        AND tstzrange(start_at, end_at, '[)') && tstzrange($3, $4, '[)')`,

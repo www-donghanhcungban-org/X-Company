@@ -26,7 +26,8 @@ Trạng thái: Approved for implementation (D-006)
 - Lưu instant UTC (`timestamptz`); hiển thị/ngày nghiệp vụ theo `business_tz` của ca.
 - Mẫu ca là danh mục của công ty (`shift.manage` cấp công ty), không xoá, chỉ ngừng dùng. Mẫu đã giao thì chỉ đổi tên và trạng thái: giờ ca tham gia tính công của ngày đã qua nên cần giờ khác phải tạo mẫu mới.
 - Giao/bỏ ca (`shift.manage`: HR, trưởng nhóm) xét phạm vi theo phòng ban của nhân viên **ở từng ngày** của ca. Một lần giao tối đa 200 nhân viên × 62 ngày, tất cả hoặc không gì: ca y hệt đã có thì bỏ qua; chồng giờ với ca khác → 409 `SHIFT_OVERLAP`; ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày ngoài thời gian làm việc của nhân viên → 422.
-- Bỏ ca bị chặn (409 `SHIFT_HAS_EVENTS`) khi có sự kiện công gắn với ca, hoặc sự kiện chưa gắn ca nào nằm trong cửa sổ của ca.
+- Bỏ ca bị chặn (409 `SHIFT_HAS_EVENTS`) khi có sự kiện công gắn với ca, sự kiện chưa gắn ca nào nằm trong cửa sổ của ca, hoặc bảng công đang tính ca đó khác vắng (cặp vào–ra vắt qua nhiều ca liền kề, C3c).
+- Không ai tự giao hoặc bỏ ca **của chính mình** từ hôm nay (giờ VN) trở về trước → 409 `SELF_APPROVAL`: ca đã qua quyết định dòng vắng và giờ công. Ca từ ngày mai thì được.
 
 ## Quy tắc tính (hàm thuần `computeShift`)
 - C1. Ghép cặp vào/ra theo thứ tự `device_time` sau khi sắp xếp (sự kiện đến sai thứ tự vẫn đúng). Nhiều cặp vào/ra trong một ca → cộng các khoảng **không chồng lấn**; khoảng chồng giữa hai thiết bị chỉ tính một lần.
@@ -104,7 +105,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-30: vào 22:00 ngày 30/9, duyệt thêm giờ ra 14:00 ngày 1/10 → cả hai kỳ đã khoá có phiên bản mới; người không có `period.manage` → 403.
 - S-AT-31: trưởng nhóm giao ca cho nhân viên phòng mình cả tuần → tạo đủ ca, gửi lại thì bỏ qua; nhân viên phòng khác, hoặc chuyển sang phòng khác giữa khoảng → 403, không tạo ca nào.
 - S-AT-32: giao hoặc bỏ ca ở ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ca đêm hôm trước chồng giờ ca sáng → 409 `SHIFT_OVERLAP`.
-- S-AT-33: bỏ ca đã có sự kiện công (gắn ca, hoặc chấm trước khi giao ca) → 409 `SHIFT_HAS_EVENTS`, không ca nào bị bỏ.
+- S-AT-33: bỏ ca đã có sự kiện công (gắn ca, chấm trước khi giao ca, hoặc ca giữa của một cặp vào–ra vắt ba ca) → 409 `SHIFT_HAS_EVENTS`, không ca nào bị bỏ. Trưởng nhóm tự bỏ ca đã qua hoặc hôm nay của mình → 409 `SELF_APPROVAL`, dòng vắng còn nguyên; bỏ ca ngày mai của mình thì được.
 - S-AT-34: HR cộng 960', trừ 1.000' → 422; loại nghỉ có quản số dư sau khi cộng thì duyệt được; HR tự cộng cho mình → 409.
 - S-AT-35: nhân viên huỷ đơn chờ → `cancelled`, không còn trong hộp duyệt; đơn của người khác → 404; đơn đã duyệt → 409.
 - S-AT-36: duyệt/từ chối đơn → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.

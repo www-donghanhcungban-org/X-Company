@@ -1,13 +1,15 @@
 // Mẫu ca và giao ca (F-004, SPEC-attendance "Ca"): HR quản mẫu ca của công ty; HR/trưởng nhóm giao, bỏ giao ca theo phạm vi
 // (`shift.manage` xét theo phòng ban của nhân viên Ở NGÀY của ca). Kỳ đã khoá không đổi ca; ca đã có sự kiện công không bỏ được.
 // Thứ tự khoá: mẫu ca → nhân viên (cùng khoá `att:` với chấm công) → kỳ công → audit — khớp recordEvent và lockPeriod.
-import { can, canSomewhere, type ActorContext, type Resource } from "../authz/index.ts";
+import { can, canSomewhere, isSelfApproval, type ActorContext, type Resource } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
+import { localDate } from "../nen/time.ts";
 import { MS_PER_DAY } from "../nen/units.ts";
 import { addDays } from "./compute.ts";
+import { computeLines } from "./period.ts";
 import { actionScope, auditDecision } from "./scope.ts";
 
 /** Khoảng ngày tối đa mỗi lần giao/xem (hai tháng). */
@@ -320,6 +322,20 @@ export function shiftDates(from: string, to: string, weekdays?: readonly number[
   return out;
 }
 
+/**
+ * Ca hôm nay và đã qua (giờ VN) quyết định công và dòng vắng, nên không ai tự giao/bỏ ca đó cho mình (R5, cùng luật với tự duyệt
+ * đơn); ca từ ngày mai thì được.
+ */
+function requireNotOwnPast(
+  actor: ActorContext,
+  employeeIds: readonly string[],
+  dates: readonly string[],
+): void {
+  const today = localDate(new Date());
+  if (employeeIds.some((id) => isSelfApproval(actor, { employeeId: id })) && dates.some((d) => d <= today))
+    throw new AppError("SELF_APPROVAL", 409, t("err.attendance.khongTuDoiCaDaQua"));
+}
+
 /** Tuần tự hoá với chấm công (`att:` ở recordEvent), theo thứ tự id để hai lần giao cùng lúc không khoá chéo. */
 async function lockEmployees(tx: Queryable, ids: readonly string[]): Promise<void> {
   for (const id of [...new Set(ids)].sort())
@@ -373,6 +389,7 @@ export async function assignShifts(
     if (w.rows.length === 0) throw invalid(t("err.attendance.diaDiemKhongDungDuoc"));
   }
   await requireEmployeesOn(tx, actor, employeeIds, dates, { employed: true });
+  requireNotOwnPast(actor, employeeIds, dates);
   await lockEmployees(tx, employeeIds);
   await requireOpenPeriods(tx, actor.companyId, dates);
   const clash = await tx.query<{ code: string; business_date: string; name: string }>(
@@ -430,15 +447,16 @@ interface AssignmentKey {
 }
 
 /**
- * Xoá các ca, trừ khi có ca đã có sự kiện công: sự kiện gắn với ca (kể cả đã huỷ hiệu lực — là bằng chứng gốc), hoặc sự kiện chưa
- * gắn ca nào nằm trong cửa sổ của ca (chấm trước khi ca được giao, bảng công đang tính cho ca này).
+ * Xoá các ca, trừ khi có ca đã có sự kiện công: sự kiện gắn với ca (kể cả đã huỷ hiệu lực — là bằng chứng gốc), sự kiện chưa
+ * gắn ca nào nằm trong cửa sổ của ca (chấm trước khi ca được giao, bảng công đang tính cho ca này), hoặc bảng công đang tính ca
+ * khác vắng — cặp vào–ra vắt qua nhiều ca liền kề cho ca giữa có công dù không sự kiện nào gắn riêng với nó.
  */
 async function removeRows(tx: Queryable, actor: ActorContext, rows: readonly AssignmentKey[]) {
-  await lockEmployees(
-    tx,
-    rows.map((r) => r.employee_id),
-  );
-  await requireOpenPeriods(tx, actor.companyId, [...new Set(rows.map((r) => r.business_date))]);
+  for (const r of rows) requireNotOwnPast(actor, [r.employee_id], [r.business_date]);
+  const employeeIds = [...new Set(rows.map((r) => r.employee_id))];
+  const dates = [...new Set(rows.map((r) => r.business_date))].sort();
+  await lockEmployees(tx, employeeIds);
+  await requireOpenPeriods(tx, actor.companyId, dates);
   const ids = rows.map((r) => r.id);
   const busy = await tx.query<{ code: string; business_date: string }>(
     `SELECT e.code, a.business_date FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
@@ -454,13 +472,22 @@ async function removeRows(tx: Queryable, actor: ActorContext, rows: readonly Ass
      ORDER BY a.business_date, e.code LIMIT 1`,
     [actor.companyId, ids],
   );
+  const hasEvents = (code: string, date: string) =>
+    new AppError("SHIFT_HAS_EVENTS", 409, t("err.attendance.caDaCoSuKien", { code, date }));
   const b = busy.rows[0];
-  if (b)
-    throw new AppError(
-      "SHIFT_HAS_EVENTS",
-      409,
-      t("err.attendance.caDaCoSuKien", { code: b.code, date: b.business_date }),
+  if (b) throw hasEvents(b.code, b.business_date);
+  const removing = new Set(ids);
+  const lines = await computeLines(tx, actor.companyId, dates[0]!, dates[dates.length - 1]!, employeeIds);
+  const worked = lines.find(
+    (l) => l.shiftAssignmentId !== null && removing.has(l.shiftAssignmentId) && l.status !== "absent",
+  );
+  if (worked) {
+    const e = await tx.query<{ code: string }>(
+      "SELECT code FROM employee WHERE company_id = $1 AND id = $2",
+      [actor.companyId, worked.employeeId],
     );
+    throw hasEvents(e.rows[0]!.code, worked.businessDate);
+  }
   const del = await tx.query("DELETE FROM shift_assignment WHERE company_id = $1 AND id = ANY($2::uuid[])", [
     actor.companyId,
     ids,

@@ -85,12 +85,21 @@ test("nhân sự cộng phép → nhân viên thấy số dư, gửi đơn ngh�
   const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
   await leave.getByLabel("Loại nghỉ").selectOption({ label: "Phép năm" });
   await leave.getByLabel("Ngày (bắt buộc)").fill("2026-12-10");
-  await leave.getByLabel("Đến hết ngày").fill("2026-12-11");
+  const until = leave.getByLabel("Đến hết ngày");
   await leave.getByLabel("Tổng số phút làm việc nghỉ").fill("960");
+  // Ngày cuối sớm hơn ngày đầu: lỗi và focus ở đúng ô ngày cuối, không phải ô giờ.
+  await until.fill("2026-12-09");
+  await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
+  await expect(until).toBeFocused();
+  await expect(until).toHaveAttribute("aria-invalid", "true");
+  await expect(until).toHaveAccessibleDescription(/phải sau/);
+  await until.fill("2026-12-11");
   await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
   await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
   await page.goto("/app/don-cua-toi");
-  await expect(page.getByText(/^Phép năm: còn .+ giờ, đang chờ duyệt 16 giờ$/)).toBeVisible();
+  // Theo vai trò: lúc trang đang truyền dần, bản HTML ẩn của cùng nội dung còn trong DOM và getByText trần khớp cả hai.
+  const balances = page.getByRole("region", { name: "Phép còn lại" });
+  await expect(balances.getByText(/^Phép năm: còn .+ giờ, đang chờ duyệt 16 giờ$/)).toBeVisible();
   const item = page.getByRole("listitem").filter({ hasText: "10/12/2026" }).filter({ hasText: "11/12/2026" });
   const pending = item.filter({ hasText: "Chờ duyệt" });
   await expect(pending).toHaveCount(1);

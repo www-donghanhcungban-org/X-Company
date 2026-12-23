@@ -22,7 +22,16 @@ import {
   postShiftTemplateUpdate,
 } from "../../lib/attendance/shift-routes.ts";
 import { assignShifts, listShiftTemplates, shiftEmployees } from "../../lib/attendance/shifts.ts";
-import { listBalances, listLedger, listLeaveTypes } from "../../lib/attendance/leave-admin.ts";
+import {
+  listBalances,
+  listLedger,
+  listLeaveTypes,
+  postLedgerBatch,
+} from "../../lib/attendance/leave-admin.ts";
+import { decideLeave } from "../../lib/attendance/leave.ts";
+import { addDays } from "../../lib/attendance/compute.ts";
+import { computeLines } from "../../lib/attendance/period.ts";
+import { localDate } from "../../lib/nen/time.ts";
 import { pendingApprovals } from "../../lib/attendance/approvals.ts";
 import { loadActor } from "../../lib/authz/load.ts";
 import type { ActorContext } from "../../lib/authz/index.ts";
@@ -343,11 +352,11 @@ describe("ca, loại nghỉ, sổ phép, đơn của tôi", () => {
       );
     });
 
-    const event = (employeeId: string, at: string, assignmentId: string | null) =>
+    const event = (employeeId: string, at: string, assignmentId: string | null, kind = "in") =>
       db.admin.query(
         `INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time, source, status, shift_assignment_id)
-         VALUES ($1, $2, $3, 'h', 'in', $4, 'kiosk', 'accepted', $5)`,
-        [org.companyId, employeeId, randomUUID(), at, assignmentId],
+         VALUES ($1, $2, $3, 'h', $6, $4, 'kiosk', 'accepted', $5)`,
+        [org.companyId, employeeId, randomUUID(), at, assignmentId, kind],
       );
     const shiftId = async (employeeId: string, date: string) =>
       (
@@ -382,6 +391,69 @@ describe("ca, loại nghỉ, sổ phép, đơn của tôi", () => {
       assert.equal((await post(postShiftRemove, `${SHIFTS}/${wed}/remove`, lead)).status, 200);
       expectError(await post(postShiftRemove, `${SHIFTS}/${wed}/remove`, lead), 404, "NOT_FOUND");
       assert.equal(await audits("shift.unassign"), 2);
+    });
+
+    test("S-AT-33 ca giữa của cặp vào–ra vắt ba ca, không có sự kiện gắn riêng → 409 SHIFT_HAS_EVENTS, giờ công giữ nguyên", async () => {
+      const date = "2026-10-06";
+      const ids: string[] = [];
+      for (const [code, from, to] of [
+        ["BA1", "08:00", "12:00"],
+        ["BA2", "13:00", "17:00"],
+        ["BA3", "18:00", "22:00"],
+      ] as const) {
+        const id = await template(code, from, to, { late_grace_minutes: 240 });
+        assert.equal((await post(postShifts, SHIFTS, lead, range([emp], id, date, date))).status, 201);
+        ids.push(id);
+      }
+      const asg = await db.admin.query<{ id: string; shift_template_id: string }>(
+        "SELECT id, shift_template_id FROM shift_assignment WHERE employee_id = $1 AND business_date = $2",
+        [emp.employeeId, date],
+      );
+      const idOf = (tpl: string) => asg.rows.find((r) => r.shift_template_id === tpl)!.id;
+      await event(emp.employeeId, "2026-10-06T01:00:00Z", idOf(ids[0]!));
+      await event(emp.employeeId, "2026-10-06T15:00:00Z", idOf(ids[2]!), "out");
+      const minutes = async () =>
+        (await computeLines(db.app, org.companyId, date, date, emp.employeeId)).map((l) => l.presentMinutes);
+      const before = await minutes();
+      assert.equal(
+        before.reduce<number>((s, m) => s + (m ?? 0), 0),
+        840,
+      );
+      expectError(
+        await post(postShiftRemove, `${SHIFTS}/${idOf(ids[1]!)}/remove`, lead),
+        409,
+        "SHIFT_HAS_EVENTS",
+      );
+      expectError(
+        await post(postShiftsRemove, `${SHIFTS}/remove`, lead, range([emp, colleague], ids[1]!, date, date)),
+        409,
+        "SHIFT_HAS_EVENTS",
+      );
+      assert.deepEqual(await minutes(), before);
+    });
+
+    test("S-AT-33 trưởng nhóm tự bỏ, tự giao ca hôm nay hoặc đã qua của mình → 409 SELF_APPROVAL, dòng vắng còn; ca ngày mai thì được; người khác bỏ được", async () => {
+      const today = localDate(new Date());
+      const past = addDays(today, -1);
+      const next = addDays(today, 1);
+      assert.equal((await post(postShifts, SHIFTS, hr, range([lead], day, past, next))).status, 201);
+      const remove = (s: S, from: string, to: string) =>
+        post(postShiftsRemove, `${SHIFTS}/remove`, s, range([lead], day, from, to));
+      const id = await shiftId(lead.employeeId, past);
+      expectError(await post(postShiftRemove, `${SHIFTS}/${id}/remove`, lead), 409, "SELF_APPROVAL");
+      expectError(await remove(lead, past, next), 409, "SELF_APPROVAL");
+      expectError(await remove(lead, today, today), 409, "SELF_APPROVAL");
+      const lines = await computeLines(db.app, org.companyId, past, past, lead.employeeId);
+      assert.deepEqual(
+        lines.map((l) => l.status),
+        ["absent"],
+      );
+      assert.deepEqual((await remove(lead, next, next)).body, { removed: 1 });
+      const own = (from: string, to: string) =>
+        post(postShifts, SHIFTS, lead, range([lead, emp], day, from, to));
+      expectError(await own(past, past), 409, "SELF_APPROVAL");
+      assert.equal((await own(next, next)).status, 201);
+      assert.deepEqual((await remove(hr, past, today)).body, { removed: 2 });
     });
 
     test("api1-bola api5-bfla POST /api/app/attendance/shifts/remove POST /api/app/attendance/shifts/[id]/remove — nhân viên, trưởng nhóm phòng khác, công ty khác không bỏ được ca", async () => {
@@ -537,6 +609,55 @@ describe("ca, loại nghỉ, sổ phép, đơn của tôi", () => {
           ["accrual", 1200],
         ],
       );
+    });
+
+    test("S-AT-34 HR trừ phép hàng loạt cùng lúc với duyệt đơn nghỉ: cả hai đều xong, không khoá chéo", async () => {
+      const type = (
+        await post(postLeaveType, "/api/app/leave-types", hr, {
+          code: "KHOA",
+          name: "Phép thử khoá",
+          paid: true,
+          requires_balance: true,
+        })
+      ).body.id as string;
+      const who = [emp, colleague, outsider, lead];
+      const employeeIds = who.map((s) => s.employeeId);
+      const last = [...employeeIds].sort().at(-1)!;
+      const h = await actor(hr);
+      const batch = (minutes: number) =>
+        withTx((tx) =>
+          postLedgerBatch(tx, h, {
+            employeeIds,
+            leaveTypeId: type,
+            entryType: "adjustment",
+            minutes,
+            reason: "Thử đồng thời",
+          }),
+        );
+      await batch(10_000);
+      const rounds = 10;
+      for (let i = 0; i < rounds; i++) {
+        const { rows } = await db.admin.query<{ id: string }>(
+          `INSERT INTO leave_request (company_id, employee_id, leave_type_id, start_at, end_at, minutes, created_by_user_id)
+           VALUES ($1, $2, $3, $4::timestamptz, $4::timestamptz + interval '1 hour', 1,
+                   (SELECT id FROM app_user WHERE employee_id = $2)) RETURNING id`,
+          [org.companyId, last, type, `2027-01-${String(i + 10)}T02:00:00Z`],
+        );
+        const done = await Promise.allSettled([
+          batch(-1),
+          batch(-1),
+          withTx((tx) => decideLeave(tx, h, rows[0]!.id, "approve")),
+        ]);
+        assert.deepEqual(
+          done.map((r) => (r.status === "rejected" ? String(r.reason) : "ok")),
+          ["ok", "ok", "ok"],
+          `lượt ${i}`,
+        );
+      }
+      const balance = (await listBalances(db.app, h, type, "2026-11-10", PAGE)).items.find(
+        (x) => x.employeeId === last,
+      )?.balance;
+      assert.equal(balance, 10_000 - 3 * rounds);
     });
 
     test("S-AT-34 api1-bola api5-bfla POST /api/app/leave-ledger — nhân viên, trưởng nhóm → 403; HR tự cộng cho mình → 409; công ty khác → 404; thiếu lý do, số phút 0 → 400", async () => {

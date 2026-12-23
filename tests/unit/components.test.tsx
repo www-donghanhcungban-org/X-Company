@@ -337,6 +337,26 @@ describe("FE-FORM-001/002: biểu mẫu lỗi theo từng ô", () => {
     assert.deepEqual(at("", ""), ["from", "to"]);
   });
 
+  test("đơn nghỉ: ngày cuối sớm hơn ngày đầu → lỗi ở ô Đến hết ngày; cùng ngày hoặc trống giờ → vẫn ô Đến", () => {
+    const at = (until: string, to: string) => {
+      const f = new FormData();
+      f.set("date", "2026-12-11");
+      f.set("until", until);
+      f.set("to", to);
+      const r = LeaveFormInput.safeParse({
+        leave_type_id: "3f2b1c9e-8d4a-4f6e-9b1a-2c3d4e5f6a7b",
+        start_at: "2026-12-11T08:00:00+07:00",
+        end_at: `${until}T${to}:00+07:00`,
+        minutes: 480,
+      });
+      assert.ok(!r.success);
+      return Object.keys(toFieldErrors(r.error.issues, leaveMap(f)).fields);
+    };
+    assert.deepEqual(at("2026-12-10", "17:00"), ["until"]);
+    assert.deepEqual(at("2026-12-11", "07:00"), ["to"]);
+    assert.deepEqual(at("2026-12-12", ""), ["to"]);
+  });
+
   test("OT: chưa tích đồng ý / lý do trống → lỗi theo ô; server (OtInput) không ép đồng ý (hành vi cũ)", () => {
     const body = { business_date: "2026-11-03", minutes: 60, reason: "  ", consent: false };
     const r = OtFormInput.safeParse(body);

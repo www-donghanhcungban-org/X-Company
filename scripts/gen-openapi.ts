@@ -690,7 +690,7 @@ export const REGISTRY: Registry = {
       tag: "Chấm công",
       summary: "Bỏ giao ca hàng loạt",
       description:
-        "Tất cả hoặc không gì. 409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS` (có ca đã có sự kiện công).",
+        "Tất cả hoặc không gì. 409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS` (có ca đã có sự kiện công), `SELF_APPROVAL` (ca của chính mình từ hôm nay về trước).",
       permission:
         "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
       idempotency: "guard",
@@ -705,7 +705,8 @@ export const REGISTRY: Registry = {
       operationId: "removeShift",
       tag: "Chấm công",
       summary: "Bỏ một ca đã giao",
-      description: "409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS`.",
+      description:
+        "409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS`, `SELF_APPROVAL` (ca của chính mình từ hôm nay về trước).",
       permission:
         "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
       idempotency: "guard",

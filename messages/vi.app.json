@@ -28,7 +28,8 @@
     },
     "lastSent": "Gửi gần nhất: {at}",
     "dismiss": "Đã hiểu",
-    "adjustLink": "Gửi đề nghị sửa công"
+    "adjustLink": "Gửi đề nghị sửa công",
+    "lost": "Trình duyệt đã xoá dữ liệu trên thiết bị khi còn {count} thao tác chưa gửi. Hãy kiểm tra lịch sử chấm công và công việc rồi làm lại phần thiếu."
   },
   "syncClient": {
     "sessionExpired": "Phiên đăng nhập hết hạn — đăng nhập lại để gửi",
@@ -41,6 +42,7 @@
     "needs_review": "Đã gửi — chờ xác minh",
     "sending": "Đã lưu trên thiết bị — đang gửi…",
     "pending": "Đã lưu trên thiết bị — sẽ gửi khi có mạng",
+    "pendingShared": "Chưa gửi. Thiết bị dùng chung không lưu lại: giữ trang này mở tới khi có mạng",
     "rejected": "Bị từ chối",
     "result": "{kind}: {state}",
     "resultWithReason": "{kind}: {state} ({reason})"
@@ -129,7 +131,8 @@
       "acceptConsequence": "Việc được ghi nhận hoàn thành và rời khỏi danh sách đang mở.",
       "acceptButton": "Nghiệm thu việc"
     },
-    "conflict": "Công việc vừa được người khác cập nhật. Đã tải dữ liệu mới, hãy xem lại rồi thao tác."
+    "conflict": "Công việc vừa được người khác cập nhật. Đã tải dữ liệu mới, hãy xem lại rồi thao tác.",
+    "queued": "{action}: đã lưu trên thiết bị, sẽ gửi khi có mạng"
   },
   "validation": {
     "request": {

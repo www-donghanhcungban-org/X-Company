@@ -211,6 +211,10 @@
     "/app/quan-ly/lien-he/phan-cong": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
+    },
+    "/app/cai-dat": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
     }
   }
 }

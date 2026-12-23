@@ -42,6 +42,7 @@ for (const vp of [NARROW, WIDE]) {
             "/app/tasks",
             "/app/attendance",
             "/app/me",
+            "/app/cai-dat",
             "/app/ca-cua-toi",
             "/app/don-cua-toi",
             "/app/cham-qr",

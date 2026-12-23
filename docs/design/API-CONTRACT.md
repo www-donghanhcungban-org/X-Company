@@ -71,6 +71,6 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/inquiries/:id/update (kèm `version`) · /api/app/inquiry-routes · /api/app/inquiry-routes/:id/delete | `inquiry.manage` (`sales`) |
 | GET | /api/app/applications · /api/app/applications/:id/files/:fileId | `application.read` (`hr`) |
 | POST | /api/app/applications/:id/status (kèm `from`) | `application.manage` (`hr`) |
-| POST | /api/app/sync | đồng bộ lô hàng chờ: `[{id, kind, payload, created_at}]` → `[{id, status, result|error}]` |
+| POST | /api/app/sync | đồng bộ lô hàng chờ (`kind`: `attendance`, `task` — chỉ start/submit/block/unblock kèm `version`): `[{id, kind, payload, created_at}]` → `[{id, status, result|error}]` |
 
 Mọi route nội bộ có test: 401 khi không phiên, 403 khi ngoài phạm vi, 2xx đường đúng.

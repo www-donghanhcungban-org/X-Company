@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ROLE_LABEL } from "@/app/server/admin-labels";
+import Link from "next/link";
 import { requireSession } from "@/app/server/session";
 import { t } from "@/lib/i18n";
 import { EMPTY } from "@/lib/i18n/format";
@@ -21,6 +22,9 @@ export default async function MePage() {
           <strong>{s.displayName}</strong>
         </p>
         <p>{t("me.roles", { roles: roles === "" ? EMPTY : roles })}</p>
+        <p>
+          <Link href="/app/cai-dat">{t("me.installLink")}</Link>
+        </p>
       </section>
       <SyncStatus />
       <LogoutButton />

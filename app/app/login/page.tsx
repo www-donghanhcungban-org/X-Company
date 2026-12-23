@@ -37,7 +37,7 @@ export default async function LoginPage() {
   return (
     <main className="app-main">
       <h1>{t("login.heading")}</h1>
-      <LoginForm mfaText={mfaText()} />
+      <LoginForm mfaText={mfaText()} sharedText={{ label: t("login.shared"), hint: t("login.sharedHint") }} />
       <RumIfEnabled />
       <ErrorReporting />
     </main>

@@ -4,17 +4,19 @@ import Link from "next/link";
 import { t } from "@/lib/i18n/client-app";
 import { formatDateTime } from "@/lib/i18n/format";
 import { summarize, type QueueItem } from "@/lib/offline/queue";
-import { focusAfterRemoval } from "./focus";
+import { focusAfterRemoval, focusPageHeading } from "./focus";
 import { EVENT_STATUS, KIND_LABEL } from "./labels";
 import { useSync } from "./offline/sync-provider";
 
 /** Trạng thái đồng bộ + nút Đồng bộ (SPEC-pwa); việc tự đồng bộ nằm ở SyncProvider. */
 export function SyncStatus() {
-  const { items, err, run, sync } = useSync();
+  const { items, err, lost, dismissLost, run, sync } = useSync();
   return (
     <SyncStatusView
       items={items}
       err={err}
+      lost={lost}
+      onDismissLost={dismissLost}
       onSync={() => void sync(true)}
       onDismiss={(id) => void run((store) => store.remove(id))}
     />
@@ -25,11 +27,15 @@ export function SyncStatus() {
 export function SyncStatusView({
   items,
   err,
+  lost = 0,
+  onDismissLost,
   onSync,
   onDismiss,
 }: {
   items: QueueItem[] | null;
   err: string | null;
+  lost?: number;
+  onDismissLost?: () => void;
   onSync: () => void;
   onDismiss: (id: string) => void;
 }) {
@@ -38,6 +44,20 @@ export function SyncStatusView({
   return (
     <section className="card" aria-labelledby="dong-bo">
       <h2 id="dong-bo">{t("sync.heading")}</h2>
+      {lost > 0 && (
+        <p role="alert" className="err">
+          {t("sync.lost", { count: lost })}{" "}
+          <button
+            className="btn"
+            onClick={() => {
+              focusPageHeading();
+              onDismissLost?.();
+            }}
+          >
+            {t("sync.dismiss")}
+          </button>
+        </p>
+      )}
       <p role="status" aria-live="polite">
         {s ? (
           <>
@@ -54,7 +74,8 @@ export function SyncStatusView({
           <ul className="list">
             {flagged.map((i) => (
               <li key={i.id}>
-                {KIND_LABEL[i.payload.kind as string]} · {formatDateTime(i.createdAt)} ·{" "}
+                {i.kind === "task" ? String(i.payload.label) : KIND_LABEL[i.payload.kind as string]} ·{" "}
+                {formatDateTime(i.createdAt)} ·{" "}
                 <span className={`badge ${EVENT_STATUS[i.state]?.cls}`}>{EVENT_STATUS[i.state]?.label}</span>{" "}
                 {i.lastError ?? i.reviewReason}{" "}
                 <button
@@ -69,9 +90,11 @@ export function SyncStatusView({
               </li>
             ))}
           </ul>
-          <p>
-            <Link href="/app/attendance">{t("sync.adjustLink")}</Link>
-          </p>
+          {flagged.some((i) => i.kind === "attendance") && (
+            <p>
+              <Link href="/app/attendance">{t("sync.adjustLink")}</Link>
+            </p>
+          )}
         </>
       )}
       {err && (

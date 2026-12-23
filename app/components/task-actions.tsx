@@ -6,6 +6,8 @@ import { t } from "@/lib/i18n/client-app";
 import { api } from "./api";
 import { focusContainer, focusPageHeading, useRestoreFocus } from "./focus";
 import { useConfirm, type ConfirmRequest } from "./confirm-dialog";
+import { newItem } from "@/lib/offline/queue";
+import { useSync } from "./offline/sync-provider";
 import { useSession } from "./session-context";
 
 type Action = "start" | "submit" | "block" | "unblock" | "accept" | "return";
@@ -17,6 +19,8 @@ const LABEL: Record<Action, string> = {
   accept: t("tasks.action.accept"),
   return: t("tasks.action.return"),
 };
+/** Người làm báo tiến độ: mất mạng thì vào hàng chờ kèm `version`. Nghiệm thu, trả lại là phê duyệt nên cần mạng. */
+const OFFLINE_OK: Action[] = ["start", "submit", "block", "unblock"];
 const NEEDS_REASON: Action[] = ["block", "return"];
 /** Hành động cần xác nhận: nêu đối tượng (tên việc) + hậu quả; nút ghi đúng động từ. */
 const CONFIRM: Partial<Record<Action, Omit<ConfirmRequest, "object" | "reasonLabel">>> = {
@@ -58,13 +62,15 @@ export function TaskActions({
   version: number;
   role: "responsible" | "reviewer";
 }) {
-  const { csrf } = useSession();
+  const { csrf, userId, shared } = useSession();
+  const { items, run: queue } = useSync();
+  const waiting = items?.find((i) => i.payload.task_id === id && i.state === "pending");
   const { ask, dialog } = useConfirm();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLElement | null>(null);
   const refocus = useRef(false);
   const [refreshing, startRefresh] = useTransition();
 
@@ -83,7 +89,7 @@ export function TaskActions({
     const holder = box.current?.closest("li") ?? box.current;
     if (holder) focusContainer(holder);
     else focusPageHeading();
-  }, [status, version]);
+  }, [status, version, waiting?.id]);
   // AUD-CODE-010: làm mới xong mà status/version không đổi (lỗi tải, ngoại tuyến) → hạ cờ ngay, không để lần đổi version
   // sau (do người khác) giật focus; focus về nút vừa bấm nếu nó đang rơi về <body>. Khai báo SAU effect trên: cùng một
   // lượt commit, effect trên đã hạ cờ khi dữ liệu đổi.
@@ -118,6 +124,17 @@ export function TaskActions({
     setBusy(true);
     setError(null);
     const r = await api("POST", `/api/app/tasks/${id}/${a}`, { csrf, body: { version, reason } });
+    let saved = false;
+    if (r.key && !shared && OFFLINE_OK.includes(a)) {
+      const label = `${LABEL[a]} · ${taskTitle}`;
+      const item = newItem(userId, "task", { task_id: id, action: a, version, reason, label }, r.key);
+      refocus.current = true;
+      await queue(async (store) => {
+        await store.put(item);
+        saved = true;
+      });
+      refocus.current = saved;
+    }
     sending.current = false;
     setBusy(false);
     const conflict = r.code === "VERSION_CONFLICT"; // dữ liệu trên màn đã cũ: bấm lại cũng 409 cho tới khi làm mới
@@ -125,13 +142,30 @@ export function TaskActions({
       refocus.current = true;
       startRefresh(() => router.refresh());
     }
-    if (!r.ok) setError(conflict ? t("tasks.conflict") : (r.error ?? t("common.actionFailed")));
+    if (!r.ok && !saved) setError(conflict ? t("tasks.conflict") : (r.error ?? t("common.actionFailed")));
   }
 
+  if (waiting)
+    return (
+      <p
+        ref={(el) => {
+          box.current = el;
+        }}
+        role="status"
+        className="warn"
+      >
+        {t("tasks.queued", { action: LABEL[waiting.payload.action as Action] })}
+      </p>
+    );
   const acts = actionsFor(status, role);
   if (acts.length === 0 && !error) return null;
   return (
-    <div ref={box} className="row row-actions">
+    <div
+      ref={(el) => {
+        box.current = el;
+      }}
+      className="row row-actions"
+    >
       {acts.map((a) => (
         <button
           key={a}

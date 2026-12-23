@@ -4,27 +4,36 @@ features: [F-011]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-23
 ---
 
 # SPEC — PWA, Hôm nay, ngoại tuyến, đăng xuất (F-011)
 
 Trạng thái: Approved for implementation (D-006)
 
-> Nguồn: kế hoạch §3 (PWA), §10. Nghiệm thu: AT05, AT12, AT13. Cập nhật 2026-10-18.
+> Nguồn: kế hoạch §3 (PWA), §10. Nghiệm thu: AT05, AT12, AT13. Cập nhật 2026-12-23.
 
 ## Cài đặt & điều hướng
-- `app/manifest.ts` (tên, `start_url=/app/today`, `scope=/app/`, `display=standalone`, biểu tượng 192/512 + maskable), HTTPS, trang hướng dẫn cài theo thiết bị (iOS: Chia sẻ → Thêm vào MH chính).
+- `app/manifest.ts` (tên, `start_url=/app/today`, `scope=/app/`, `display=standalone`, biểu tượng 192/512 + maskable), HTTPS. Trang hướng dẫn cài `/app/cai-dat` (liên kết từ Cá nhân): Android, iPhone/iPad (Chia sẻ → Thêm vào MH chính), máy tính; phần của thiết bị đang dùng xếp đầu theo User-Agent.
 - Điều hướng di động 4 mục: Hôm nay, Công việc, Chấm công, Cá nhân. Vùng bấm ≥ 44×44 px; màu luôn kèm nhãn.
 - Màn hình Hôm nay: ca hôm nay (giờ, địa điểm), nút Vào/Ra ca, việc ưu tiên (≤ 5), trở ngại, yêu cầu đang chờ, trạng thái đồng bộ (số bản chờ, lần đồng bộ cuối).
 
 ## Service worker
-- Cache tĩnh (bản build có băm) cache-first; HTML `/app/**` network-first, fallback trang ngoại tuyến; **không cache** response API chứa dữ liệu cá nhân trong Cache Storage — dữ liệu xem ngoại tuyến nằm ở IndexedDB theo người dùng.
+- Cache tĩnh (bản build có băm) cache-first; HTML `/app/**` network-first, fallback trang ngoại tuyến; **không cache** response API chứa dữ liệu cá nhân trong Cache Storage. Trang `/app/**` là `private, no-store` nên không có bản lưu: ca, công, việc **không** xem được khi mở app lúc mất mạng (chỉ xem được trên trang đang mở sẵn).
+- Trang ngoại tuyến `/offline.html` + `/offline.js` (tĩnh, precache, ngoài bundle React, CSP `script-src 'self'`) tự chấm công được, không chứa HTML riêng tư nào — xem mục dưới. Đổi một trong các tệp này phải tăng `VERSION` ở `sw.js`.
 - Nâng cấp SW không xoá hàng chờ: lược đồ IndexedDB có `schema_version`, nâng cấp chuyển đổi bản ghi chờ, không drop store.
 
+## Chấm công từ trang ngoại tuyến
+- **Dấu đăng nhập** ở `localStorage` (`xc-device`): `userId`, tên gọi (một từ), hạn tuyệt đối của phiên, phiên bản lược đồ, số bản chờ lần cuối biết, số bản đã mất. Chỉ trang nội bộ vừa được máy chủ dựng cho đúng phiên mới tạo dấu. Đăng xuất, xoá tài khoản, người khác đăng nhập, hoặc đăng nhập kiểu thiết bị dùng chung đều gỡ dấu.
+- Không có dấu hoặc quá hạn phiên → không hiện nút, không nhận chấm công; dấu đọc lại ở từng lần bấm. Phiên hết hạn trượt (12 giờ) mà chưa quá hạn tuyệt đối (7 ngày) vẫn nhận: bản ghi chỉ gửi được sau khi **chính người đó** đăng nhập lại.
+- Trang hiện tên gọi của người đang được chấm công, để người khác cầm máy không chấm nhầm; không hiện dữ liệu nào khác của họ ngoài lần chấm gần nhất và số bản chờ.
+- Nút Vào ca và Ra ca cùng hiện, nút gợi ý theo lần chấm gần nhất trên thiết bị (20 giờ). Bấm lại cùng loại trong 60 giây không lưu thêm.
+- Bản ghi giống hệt luồng thường (giờ thiết bị, `source=gps`, không toạ độ), nằm cùng IndexedDB. Trang không tự gửi: kết nối về thì mở lại trang đang xem và bộ đồng bộ của ứng dụng gửi. Biết kết nối về nhờ sự kiện `online`, và nhờ hỏi `/api/readyz` khi trang đang hiện (sau 5 giây, lùi gấp đôi tới 1 phút; hỏi ngay khi trở lại foreground) vì wifi không có Internet hay máy chủ gián đoạn không sinh sự kiện nào; máy chủ gắn `queued` và kiểm lệch giờ như mọi bản muộn.
+
 ## Hàng chờ ngoại tuyến
-- Thao tác cho phép ngoại tuyến (P0): đề nghị chấm công, cập nhật trạng thái/báo cáo tiến độ task, nháp biểu mẫu. **Không** ngoại tuyến: phê duyệt, đổi quyền, khoá kỳ, việc liên quan tiền.
-- Mỗi lệnh: `{id (=idempotency_key, UUID), user_id, kind, payload, created_at (device), attempts, last_error, state: pending|sent|confirmed|rejected}`.
+- Thao tác cho phép ngoại tuyến (P0): chấm công (trang đang mở sẵn và trang ngoại tuyến); người làm báo tiến độ việc của mình — Bắt đầu, Gửi nghiệm thu, Báo bị chặn, Tiếp tục — **từ trang Công việc đang mở sẵn**. **Không** ngoại tuyến: phê duyệt (gồm nghiệm thu, trả lại), đổi quyền, khoá kỳ, việc liên quan tiền. **Chưa làm:** lưu nháp biểu mẫu (đơn nghỉ, làm thêm, sửa công) — gửi đơn cần kết nối.
+- Bản ghi việc mang `version` lúc bấm và dùng lại đúng `Idempotency-Key` của lần gửi trực tuyến vừa hỏng (mất phản hồi không chuyển hai lần). Mỗi việc nhiều nhất một thao tác chờ: các nút ẩn tới khi gửi xong. Việc đã bị người khác đổi → 409 → bị từ chối, nêu lý do ở mục Đồng bộ, màn tải dữ liệu mới, không ghi đè. Lịch sử việc ghi giờ máy chủ nhận.
+- Mỗi lệnh: `{id (=idempotency_key, UUID), user_id, kind: attendance|task, payload, created_at (device), attempts, last_error, state: pending|sent|confirmed|rejected}`.
 - Trạng thái hiển thị (§6): "Đã lưu trên thiết bị" (pending) → "Đã gửi" (sent, đã nhận 2xx) → "Đã xác nhận" (confirmed, server trả `accepted`); `needs_review` hiển thị "Chờ xác minh" + lý do.
 - Đồng bộ khi: mở app, trở lại foreground, sự kiện `online`, bấm Đồng bộ; Background Sync chỉ bổ sung nếu có. Thử lại lùi luỹ thừa (1 s → 5 phút), lỗi 4xx (trừ 408/429) = `rejected` không thử lại, hiển thị lý do.
 - Server kiểm lại khi nhận bản muộn: tài khoản còn hiệu lực, phạm vi, phiên bản dữ liệu (`version`), trạng thái kỳ (AT05).
@@ -32,14 +41,19 @@ Trạng thái: Approved for implementation (D-006)
 ## Đăng xuất & thiết bị dùng chung (AT12)
 - Đăng xuất: nếu còn bản `pending` → hộp thoại hiển thị số bản, chọn "Đồng bộ rồi đăng xuất" hoặc "Xoá và đăng xuất" (xác nhận lần 2). Trang buộc đổi mật khẩu tạm (máy chủ chưa nhận đồng bộ): luôn hỏi "Xoá và đăng xuất" hay "Ở lại", không đếm số bản. Sau đăng xuất: xoá IndexedDB của người dùng, gọi `Clear-Site-Data: "cache", "storage"` cho `/app`.
 - IndexedDB đặt tên theo `user_id`; khởi động với phiên của người khác → không đọc DB cũ, xoá DB không thuộc phiên hiện tại.
-- Chế độ "thiết bị dùng chung" (tuỳ chọn khi đăng nhập): không lưu dữ liệu xem ngoại tuyến.
+- Tuỳ chọn "Đây là thiết bị dùng chung" khi đăng nhập: phiên hết hạn trượt 30 phút, tuyệt đối 8 giờ (`lib/identity/session.ts`); hàng chờ chỉ nằm trong bộ nhớ của trang, giao diện nói rõ là chưa lưu; không có dấu đăng nhập nên trang ngoại tuyến không nhận chấm công; bản chờ còn trên đĩa từ lần đăng nhập thường trước của chính người đó được gửi nốt rồi xoá database. Báo tiến độ việc khi mất mạng thì báo lỗi, không xếp hàng.
+- Trình duyệt thu hồi IndexedDB: dấu đăng nhập ghi lần trước còn bản chờ mà kho nay trống trơn → cảnh báo nêu số bản (mục Đồng bộ và trang ngoại tuyến) tới khi bấm Đã hiểu. Giới hạn: trình duyệt xoá **cả** `localStorage` (người dùng xoá dữ liệu trang, Safari dọn sau 7 ngày không dùng với trang chưa cài) thì không còn gì để so, không cảnh báo được.
 
 ## Kịch bản
 - S-PWA-01 (AT05): mất mạng, bấm Vào ca → bản ghi `pending`, giao diện "Đã lưu trên thiết bị"; có mạng → `confirmed`, server có đúng 1 sự kiện dù client gửi 2 lần do timeout.
 - S-PWA-02 (AT12): người A đăng xuất, người B đăng nhập cùng trình duyệt → không thấy dữ liệu/hàng chờ của A.
 - S-PWA-03: server trả 403 cho bản chờ (quyền bị thu hồi) → `rejected`, hiển thị lý do, không thử lại.
 - S-PWA-04: manifest hợp lệ (Lighthouse installable), SW đăng ký thành công trên `/app`.
-- Ca biên: IndexedDB bị trình duyệt thu hồi → hiển thị cảnh báo mất dữ liệu cục bộ chưa gửi (số bản lần cuối biết); quota đầy → lỗi rõ ràng, không im lặng.
+- S-PWA-05: mở app khi mất mạng → trang ngoại tuyến nhận Vào/Ra ca cho người đang đăng nhập, mở lại vẫn còn; có mạng → tự gửi, kể cả khi thiết bị vẫn báo có mạng suốt lúc máy chủ không với tới được. Đã đăng xuất (kể cả ở tab khác) → không nhận.
+- S-PWA-06: báo tiến độ việc khi mất mạng → "đã lưu trên thiết bị", có mạng → tự gửi đúng một lần; việc đã bị đổi trong lúc đó → "Bị từ chối" kèm lý do, trạng thái mới giữ nguyên.
+- S-PWA-07: đăng nhập với "thiết bị dùng chung" (tích cả khi trang chưa tải xong mã) → mất mạng bấm Vào ca: không có gì trên đĩa, giao diện nói chưa gửi; có mạng thì gửi; phiên hết hạn sau 30 phút không dùng, tối đa 8 giờ.
+- S-PWA-08: IndexedDB bị trình duyệt thu hồi khi còn bản chờ → cảnh báo mất dữ liệu cục bộ chưa gửi (số bản lần cuối biết), tắt khi bấm Đã hiểu.
+- Ca biên: quota đầy → lỗi rõ ràng, không im lặng.
 
 ## Tiêu chí chấp nhận
 
@@ -51,6 +65,10 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-PWA-02 | lỗi | Given người A đăng xuất, người B đăng nhập cùng trình duyệt, Then B không thấy dữ liệu/hàng chờ của A | S-PWA-02 |
 | AC-PWA-03 | lỗi | Given server trả 403 cho bản chờ (quyền bị thu hồi), Then `rejected`, hiển thị lý do, không thử lại | S-PWA-03 |
 | AC-PWA-04 | chuẩn | Given manifest và service worker, Then manifest hợp lệ (installable), SW phạm vi `/app/` | S-PWA-04 |
+| AC-PWA-05 | chuẩn | Given đã đăng nhập, mất mạng rồi mở app, When bấm Vào ca ở trang ngoại tuyến, Then bản ghi vào hàng chờ của đúng người đó và tự gửi khi có mạng; đã đăng xuất Then không nhận chấm công | S-PWA-05 |
+| AC-PWA-06 | lỗi | Given thao tác việc đang chờ gửi, When người khác đổi việc trước, Then bản chờ `rejected` kèm lý do, không ghi đè; không ai đổi Then chuyển đúng một lần | S-PWA-06 |
+| AC-PWA-07 | chuẩn | Given đăng nhập chọn thiết bị dùng chung, Then không ghi hàng chờ xuống đĩa, phiên trượt 30 phút, tuyệt đối 8 giờ | S-PWA-07 |
+| AC-PWA-08 | biên | Given còn bản chờ, When trình duyệt thu hồi IndexedDB, Then cảnh báo số bản đã mất tới khi người dùng xác nhận đã đọc | S-PWA-08 |
 
 ## Ca biên
 
@@ -61,7 +79,7 @@ Nhóm theo PM-SPEC-003 (8 nhóm). "Phủ bởi" nêu test đã có; "chưa có t
 | Rỗng/null | lô đồng bộ rỗng hoặc sai kiểu; đăng xuất khi không còn bản chờ | 400; thoát ngay không hộp thoại | `tests/http/sync.test.ts`, `tests/unit/device-data.test.ts` |
 | Cực đại | lô quá 50 bản; IndexedDB đầy quota | 400, chia lô 50; quota đầy: lỗi rõ ràng, không im lặng | `tests/http/sync.test.ts`, `tests/unit/offline-queue.test.ts`; quota đầy: chưa có test |
 | Trùng lặp/idempotency | client gửi lại do timeout | `id` = `Idempotency-Key`, server đúng 1 sự kiện | S-PWA-01 |
-| Song song | hai lần đồng bộ cùng lúc cùng `id` | server vẫn một sự kiện (khoá `idempotency_key`) | `tests/http/attendance-events.test.ts` |
+| Song song | hai lần đồng bộ cùng lúc cùng `id`; thao tác việc trùng khoá đang chạy | server vẫn một sự kiện (khoá `idempotency_key`); 409 kèm `Retry-After` → thử lại, không từ chối | `tests/http/attendance-events.test.ts`, `tests/unit/offline-queue.test.ts` |
 | Mất mạng giữa chừng | mất phản hồi sau khi server đã ghi; nâng cấp SW giữa lúc còn bản chờ | gửi lại cùng id → `confirmed`; hàng chờ còn nguyên | S-PWA-01, `tests/unit/manifest.test.ts` |
 | Thời gian/múi giờ | bản chờ quá 72 giờ; phiên hết hạn khi đồng bộ | `needs_review`; 401 cả lô, client giữ `pending` | `tests/http/sync.test.ts` |
 | Quyền | quyền bị thu hồi khi bản đang chờ | 403 → `rejected` | S-PWA-03 |

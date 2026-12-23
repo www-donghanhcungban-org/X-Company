@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { loginHandler, logoutHandler, meHandler } from "../../lib/identity/routes.ts";
 import { disableUser, login, setPassword } from "../../lib/identity/auth.ts";
-import { resolveSession, IDLE_MS } from "../../lib/identity/session.ts";
+import { resolveSession, IDLE_MS, SHARED_ABSOLUTE_MS, SHARED_IDLE_MS } from "../../lib/identity/session.ts";
 import { validateNewPassword, verifyPassword } from "../../lib/identity/password.ts";
 import { grantRole, revokeGrant } from "../../lib/authz/grants.ts";
 import { withTx } from "../../lib/db/index.ts";
@@ -363,6 +363,34 @@ describe("xác thực (T-007)", () => {
     assert.ok(await resolveSession(db.app, token));
     assert.equal(await resolveSession(db.app, token, new Date(Date.now() + IDLE_MS + 60_000)), null);
     assert.equal(await resolveSession(db.app, "x".repeat(200)), null);
+  });
+
+  test("S-PWA-07: thiết bị dùng chung → cookie 8 giờ, hết hạn trượt 30 phút, hoạt động liên tục cũng không quá 8 giờ", async () => {
+    const u = await seedUser(org.companyId);
+    const start = Date.now();
+    const res = await loginHandler(
+      req("POST", "/api/app/auth/login", { body: { email: u.email, password: PASSWORD, shared: true } }),
+    );
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("set-cookie") ?? "", /Max-Age=28800(;|$)/);
+    const token = cookieFrom(res).split("=")[1]!;
+    const at = (ms: number) => resolveSession(db.app, token, new Date(start + ms));
+    assert.equal((await at(1000))!.shared, true);
+    const STEP = SHARED_IDLE_MS - 60_000;
+    for (let t = STEP; t < SHARED_ABSOLUTE_MS; t += STEP)
+      assert.ok(await at(t), `còn dùng ở phút ${t / 60_000}`);
+    assert.equal(await at(SHARED_ABSOLUTE_MS + 60_000), null);
+
+    const idle = cookieFrom(
+      await loginHandler(
+        req("POST", "/api/app/auth/login", { body: { email: u.email, password: PASSWORD, shared: true } }),
+      ),
+    ).split("=")[1]!;
+    assert.equal(await resolveSession(db.app, idle, new Date(Date.now() + SHARED_IDLE_MS + 60_000)), null);
+    // Không chọn → phiên thường.
+    const normal = (await doLogin(u.email)).cookie.split("=")[1]!;
+    const s = await resolveSession(db.app, normal, new Date(Date.now() + SHARED_IDLE_MS + 60_000));
+    assert.equal(s?.shared, false);
   });
 
   test("đổi mật khẩu: kiểm độ mạnh, huỷ mọi phiên cũ", async () => {

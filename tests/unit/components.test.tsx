@@ -852,6 +852,32 @@ describe("giao-dien-8 (AC-PWA-03): trạng thái đồng bộ nêu lý do từng
     assert.ok(!/Đang kiểm tra/.test(failed));
   });
 
+  test("S-PWA-06: thao tác việc bị từ chối → tên việc và lý do, không mời gửi đề nghị sửa công", () => {
+    const m = view([
+      {
+        ...newItem(
+          U,
+          "task",
+          { task_id: U, action: "start", label: "Bắt đầu · Kéo cáp" },
+          "t",
+          Date.parse(at),
+        ),
+        state: "rejected",
+        lastError: "Công việc đã được người khác cập nhật",
+      },
+    ]);
+    assert.match(m, /Bắt đầu · Kéo cáp[^]*Bị từ chối[^]*đã được người khác cập nhật/);
+    assert.ok(!m.includes('href="/app/attendance"'));
+  });
+
+  test("S-PWA-08: trình duyệt thu hồi dữ liệu → cảnh báo role=alert nêu số bản, có nút Đã hiểu", () => {
+    const m = html(
+      <SyncStatusView items={[]} err={null} lost={2} onSync={() => undefined} onDismiss={() => undefined} />,
+    );
+    assert.match(m, /role="alert"[^>]*>[^<]*còn 2 thao tác chưa gửi[^]*Đã hiểu/);
+    assert.ok(!view([]).includes('role="alert"'));
+  });
+
   test("có lần gửi → hiện thời điểm gửi gần nhất", () => {
     const m = view([{ ...mk("a", "in"), state: "confirmed", sentAt: "2026-10-18T05:30:00.000Z" }]);
     assert.match(m, /Gửi gần nhất: 12:30 18\/10\/2026/);

@@ -2,7 +2,15 @@
 // thái, kèm version), POST /tasks/:id/{update,evidence,evidence-file,dependencies}, GET /tasks/:id/evidence.
 import { z } from "zod";
 import { getPool, withTx, type Queryable } from "../db/index.ts";
-import { json, readFormCapped, readJson, withActor, type GuardOptions } from "../http/index.ts";
+import {
+  guarded,
+  json,
+  readFormCapped,
+  readJson,
+  withActor,
+  type ActorRequestContext,
+  type GuardOptions,
+} from "../http/index.ts";
 import { MAX_FILE_BYTES, uploadFile } from "../files/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, MAX_PAGE, parsePage, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
@@ -91,21 +99,43 @@ export const Body = z.object({
   reason: z.string().max(1000).nullish(),
 });
 
-export const postTaskAction = withActor(
-  async (ctx) => {
-    const parts = new URL(ctx.req.url).pathname.split("/");
-    const action = parts.pop() as TaskAction;
-    const id = parts.pop() ?? "";
-    if (!ACTIONS.includes(action) || !z.uuid().safeParse(id).success)
-      throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
-    const b = Body.parse(await readJson(ctx.req));
-    const version = await withTx((tx) =>
-      transitionTask(tx, ctx.actor, id, action, { expectedVersion: b.version, reason: b.reason }),
-    );
-    return json({ id, version });
-  },
-  { idempotent: true },
-); // ARC-INT-001, BE-API-008
+async function taskAction(ctx: ActorRequestContext): Promise<Response> {
+  const parts = new URL(ctx.req.url).pathname.split("/");
+  const action = parts.pop() as TaskAction;
+  const id = parts.pop() ?? "";
+  if (!ACTIONS.includes(action) || !z.uuid().safeParse(id).success)
+    throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  const b = Body.parse(await readJson(ctx.req));
+  const version = await withTx((tx) =>
+    transitionTask(tx, ctx.actor, id, action, { expectedVersion: b.version, reason: b.reason }),
+  );
+  return json({ id, version });
+}
+
+export const postTaskAction = withActor(taskAction, { idempotent: true }); // ARC-INT-001, BE-API-008
+
+/** Bản ghi `task` của hàng chờ ngoại tuyến. Chỉ thao tác của người làm: nghiệm thu, trả lại, mở lại, huỷ là phê duyệt nên cần mạng. */
+const QueuedTask = z.object({
+  task_id: z.uuid(),
+  action: z.enum(["start", "submit", "block", "unblock"]),
+  version: Body.shape.version,
+  reason: Body.shape.reason,
+});
+
+/**
+ * Bản ghi hàng chờ → đúng request trực tuyến với khoá = id bản ghi: cùng idempotency, `version` và quyền. Lần bấm trực tuyến mất
+ * phản hồi rồi vào hàng chờ dùng lại khoá đó nên không chuyển trạng thái hai lần.
+ */
+export async function applyQueuedTask(ctx: ActorRequestContext, id: string, payload: unknown): Promise<void> {
+  const { task_id, action, version, reason } = QueuedTask.parse(payload);
+  const req = new Request(new URL(`/api/app/tasks/${task_id}/${action}`, ctx.req.url), {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": id },
+    body: JSON.stringify({ version, reason }),
+  });
+  const sub = { ...ctx, req };
+  await guarded(sub, { idempotent: true }, () => taskAction(sub));
+}
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
 

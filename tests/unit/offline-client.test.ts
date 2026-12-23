@@ -2,8 +2,14 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { submitAttendance } from "../../app/components/offline/attendance-submit.ts";
-import { deleteUserDatabase, openQueue } from "../../app/components/offline/idb-store.ts";
+import {
+  deleteUserDatabase,
+  noteDevice,
+  openQueue,
+  startDevice,
+} from "../../app/components/offline/idb-store.ts";
 import { sendBatch, syncQueue } from "../../app/components/offline/sync-client.ts";
+import { DEVICE_KEY, markDevice } from "../../lib/offline/device.ts";
 import { memoryStore, newItem, type QueueItem } from "../../lib/offline/queue.ts";
 
 const U = "11111111-1111-4111-8111-111111111111";
@@ -167,6 +173,48 @@ describe("hàng chờ phía trình duyệt", () => {
       assert.deepEqual(seen, ["a"]);
     } finally {
       Reflect.deleteProperty(navigator, "locks");
+    }
+  });
+
+  test("S-PWA-07: thiết bị dùng chung → gỡ dấu, nhận nốt bản chờ cũ vào bộ nhớ, không ghi gì xuống IndexedDB", async () => {
+    const info = { who: "Nhân", until: "2099-01-01T00:00:00.000Z" };
+    const ls = new Map<string, string>();
+    const real = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => ls.get(k) ?? null,
+        setItem: (k: string, v: string) => void ls.set(k, v),
+        removeItem: (k: string) => void ls.delete(k),
+      },
+    });
+    try {
+      await startDevice(U, info);
+      const disk = await openQueue(U);
+      await disk.put(newItem(U, "attendance", {}, "cũ"));
+      assert.equal(noteDevice(U, await disk.all()), 0);
+      assert.deepEqual(JSON.parse(ls.get(DEVICE_KEY)!), { ...markDevice(null, U, info), pending: 1 });
+      // Kho bị thu hồi lúc còn bản chờ → cảnh báo tới khi người dùng đã đọc.
+      assert.equal(noteDevice(U, []), 1);
+      assert.equal(noteDevice(U, [], true), 0);
+      assert.equal(noteDevice(U, []), 0);
+
+      await startDevice(U, null);
+      assert.equal(ls.size, 0);
+      globalThis.fetch = offline;
+      const r = await submitAttendance(U, "c", input);
+      assert.equal(r.state, "pending");
+      const mem = await openQueue(U);
+      assert.equal((await mem.all()).length, 2, "bản cũ và bản mới cùng ở bộ nhớ");
+      assert.deepEqual(
+        (await disk.all()).map((i) => i.id),
+        ["cũ"],
+      );
+      assert.equal(noteDevice(U, await mem.all()), 0);
+      assert.equal(ls.size, 0, "không dựng lại dấu");
+    } finally {
+      if (real) Object.defineProperty(globalThis, "localStorage", real);
+      else Reflect.deleteProperty(globalThis, "localStorage");
     }
   });
 });

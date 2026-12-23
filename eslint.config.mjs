@@ -15,6 +15,7 @@ const config = [
       "test-results/**",
       "next-env.d.ts",
       "public/sw.js",
+      "public/offline.js",
     ],
   },
   ...nextVitals,

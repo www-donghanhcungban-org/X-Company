@@ -14,6 +14,8 @@ export interface ApiResult<T> {
   code?: string;
   /** Giây phải chờ (header Retry-After của 429). */
   retryAfter?: number;
+  /** Khoá đã gửi khi không rõ máy chủ đã nhận chưa (mất mạng, quá giờ): xếp hàng gửi lại phải dùng đúng khoá này. */
+  key?: string;
 }
 
 /** Khoá đang dùng cho một thao tác chưa có kết quả chắc chắn: gửi lại cùng route + cùng nội dung → cùng khoá. */
@@ -84,6 +86,6 @@ export async function api<T = unknown>(
     return { ok: true, status: res.status, data: json };
   } catch (err) {
     const error = isTimeoutError(err) ? t("api.timeout") : t("api.offline");
-    return { ok: false, status: 0, error };
+    return { ok: false, status: 0, error, key };
   }
 }

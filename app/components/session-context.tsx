@@ -13,19 +13,34 @@ import "./form-parts";
 import "./labels";
 import "./rum-beacon";
 import "./sw-register";
+import "./sync-status";
+import type { DeviceInfo } from "@/lib/offline/device";
 import { SyncProvider } from "./offline/sync-provider";
 
 interface SessionInfo {
   csrf: string;
   userId: string;
+  /** Thiết bị dùng chung: không lưu gì bền trên máy. */
+  shared: boolean;
 }
 
-const Ctx = createContext<SessionInfo>({ csrf: "", userId: "" });
+const Ctx = createContext<SessionInfo>({ csrf: "", userId: "", shared: true });
 
-export function SessionProvider({ csrf, userId, children }: SessionInfo & { children: ReactNode }) {
+/** `device` vắng = thiết bị dùng chung (phía an toàn: không ghi gì lên máy). */
+export function SessionProvider({
+  csrf,
+  userId,
+  device = null,
+  children,
+}: {
+  csrf: string;
+  userId: string;
+  device?: DeviceInfo | null;
+  children: ReactNode;
+}) {
   return (
-    <Ctx.Provider value={{ csrf, userId }}>
-      <SyncProvider csrf={csrf} userId={userId}>
+    <Ctx.Provider value={{ csrf, userId, shared: device === null }}>
+      <SyncProvider csrf={csrf} userId={userId} device={device}>
         {children}
       </SyncProvider>
     </Ctx.Provider>

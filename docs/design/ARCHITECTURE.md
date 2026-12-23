@@ -20,7 +20,7 @@
 | Nghiệp vụ | `lib/<miền>` TS thuần | `identity`, `org`, `authz`, `audit`, `attendance`, `work`, `cms`, `inquiry`, `files` (danh sách đủ: `docs/architecture/domains.md`) — hàm nhận `tx` + `actor`, không đọc request |
 | DB | PostgreSQL 17 | `migrations/NNNN_*.sql` append-only; role ứng dụng không phải owner/superuser |
 | Worker | `scripts/worker.ts` (Node, `npm run worker`) + `lib/worker/` | **đã có (T-029):** lấy `outbox_event` `FOR UPDATE SKIP LOCKED`, handler theo topic + schema zod, backoff mũ có jitter (tối đa 5 lần), DLQ (`status='dead'`), khử trùng `processed_message`; kênh gửi qua adapter (hiện chỉ ghi log — SMTP/Web Push chưa có; kênh tắt → giữ `pending`). Retention: `npm run retention:run` (D-016) |
-| SW | `public/sw.js` | cache tĩnh, fallback offline; hàng chờ ở IndexedDB do trang quản lý |
+| SW | `public/sw.js` | cache tĩnh, fallback offline (`public/offline.html` + `offline.js` tự chấm công vào cùng hàng chờ); hàng chờ ở IndexedDB do trang quản lý |
 
 Luật lớp (kiểm bằng ESLint `no-restricted-imports`): `app/**` → `lib/**` qua `lib/http` (handler bọc `withActor`);
 `lib/**` không import `next/*` hay `app/**`; `lib/domain-pure` (tính ca, tiến độ, quyền) không import `lib/db`.

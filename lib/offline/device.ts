@@ -1,6 +1,6 @@
 // Dữ liệu trên thiết bị theo người dùng (SPEC-pwa, AT12) — logic thuần; phần IndexedDB nằm ở app/components/offline.
 // Mỗi người dùng một database `xc-<userId>`; khởi động với phiên của người khác → xoá DB không thuộc phiên hiện tại.
-import type { QueueSummary } from "./queue.ts";
+import type { QueueItem, QueueSummary } from "./queue.ts";
 
 export const DB_PREFIX = "xc-";
 export const SCHEMA_VERSION = 2;
@@ -14,6 +14,64 @@ export function dbNameFor(userId: string): string {
 export function foreignDatabases(names: string[], currentUserId: string | null): string[] {
   const mine = currentUserId ? dbNameFor(currentUserId) : null;
   return names.filter((n) => n.startsWith(DB_PREFIX) && n !== mine);
+}
+
+/** Khoá localStorage của `DeviceMarker` — public/offline.js đọc cùng khoá (tests/unit/offline-page.test.ts khoá hai bên). */
+export const DEVICE_KEY = "xc-device";
+
+/** Thông tin phiên trang chủ động ghi xuống thiết bị; thiết bị dùng chung không có. */
+export interface DeviceInfo {
+  /** Tên gọi (một từ): đủ để trang ngoại tuyến cho biết đang chấm công cho ai, không lưu họ tên đầy đủ. */
+  who: string;
+  /** Hết hạn tuyệt đối của phiên (ISO): sau mốc này trang ngoại tuyến không nhận chấm công. */
+  until: string;
+}
+
+/**
+ * Dấu "đang đăng nhập trên thiết bị này". Chỉ trang nội bộ vừa được máy chủ dựng cho đúng phiên mới tạo ra nó; đăng xuất, xoá tài
+ * khoản, đăng nhập kiểu thiết bị dùng chung hay người khác đăng nhập đều gỡ nó. Không có dấu = trang ngoại tuyến không chấm công.
+ */
+export interface DeviceMarker extends DeviceInfo {
+  userId: string;
+  /** Phiên bản lược đồ IndexedDB để trang ngoại tuyến mở đúng database. */
+  v: number;
+  /** Số bản chờ gửi lần cuối biết. */
+  pending: number;
+  /** Số bản chờ đã mất vì trình duyệt thu hồi IndexedDB, chưa được người dùng xác nhận đã đọc. */
+  lost: number;
+}
+
+function parseMarker(raw: string | null, userId: string): DeviceMarker | null {
+  try {
+    const m = JSON.parse(raw ?? "null") as DeviceMarker | null;
+    return m?.userId === userId ? m : null;
+  } catch {
+    return null; // dấu hỏng: coi như chưa có, lần mở trang kế ghi lại
+  }
+}
+
+/** Dấu mới khi mở trang nội bộ; cùng người thì giữ số đếm cũ để còn so với hàng chờ. */
+export function markDevice(raw: string | null, userId: string, info: DeviceInfo): DeviceMarker {
+  return { pending: 0, lost: 0, ...parseMarker(raw, userId), ...info, userId, v: SCHEMA_VERSION };
+}
+
+/**
+ * Cập nhật dấu theo nội dung hàng chờ. Lần trước còn bản chờ mà nay kho trống trơn = trình duyệt đã thu hồi dữ liệu: bản gửi
+ * xong hay bị từ chối đều còn nằm trong kho (`prune` giữ 7 ngày). Không có dấu của người này → null, không tạo lại.
+ */
+export function noteQueue(
+  raw: string | null,
+  userId: string,
+  items: readonly Pick<QueueItem, "state">[],
+): DeviceMarker | null {
+  const m = parseMarker(raw, userId);
+  return (
+    m && {
+      ...m,
+      lost: m.lost + (items.length === 0 ? m.pending : 0),
+      pending: items.filter((i) => i.state === "pending").length,
+    }
+  );
 }
 
 export type LogoutChoice = "sync_then_logout" | "discard_and_logout";

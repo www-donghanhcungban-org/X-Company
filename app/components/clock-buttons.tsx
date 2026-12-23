@@ -21,9 +21,9 @@ const LABEL: Record<SubmitOutcome["state"], string> = {
 /** Nút Vào/Ra ca (SPEC-pwa): vùng bấm lớn; trạng thái Đã lưu trên thiết bị / Đã gửi / Đã xác nhận. `events` là lần chấm máy
  *  chủ biết lúc `asOf`; gộp với hàng chờ để vào ca khi mất mạng thì nút thành Ra ca ngay. */
 export function ClockButtons({ events, asOf }: { events: { kind: string; at: string }[]; asOf: string }) {
-  const { items, err, rev, run } = useSync();
+  const { items, err, run } = useSync();
   const nextKind = nextClockKind(events, items ?? [], asOf);
-  const { csrf, userId } = useSession();
+  const { csrf, userId, shared } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const reading = items === null && err === null; // chưa biết hàng chờ thì chưa biết lần kế là Vào hay Ra ca
@@ -40,22 +40,17 @@ export function ClockButtons({ events, asOf }: { events: { kind: string; at: str
     }
   }, [busy, nextKind]);
 
-  // Hàng chờ vừa được gửi ở nền → danh sách lần chấm trên màn đã cũ.
-  const seen = useRef(rev);
-  useEffect(() => {
-    if (seen.current === rev) return;
-    seen.current = rev;
-    router.refresh();
-  }, [rev, router]);
-
   async function clock(kind: "in" | "out") {
     setBusy(true);
     try {
       const label = KIND_LABEL[kind] ?? kind;
-      const r = await submitAttendance(userId, csrf, { kind, source: "gps" }, () =>
-        setMsg({ text: t("clock.result", { kind: label, state: t("clock.sending") }), cls: "muted" }),
-      );
-      const params = { kind: label, state: LABEL[r.state] };
+      const r = await submitAttendance(userId, csrf, { kind, source: "gps" }, () => {
+        // Thiết bị dùng chung chỉ giữ trong bộ nhớ của trang: không khai "đã lưu trên thiết bị".
+        if (!shared)
+          setMsg({ text: t("clock.result", { kind: label, state: t("clock.sending") }), cls: "muted" });
+      });
+      const state = r.state === "pending" && shared ? t("clock.pendingShared") : LABEL[r.state];
+      const params = { kind: label, state };
       setMsg({
         text: r.reason
           ? t("clock.resultWithReason", { ...params, reason: r.reason })

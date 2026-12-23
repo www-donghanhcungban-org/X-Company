@@ -3,19 +3,21 @@
 // - Trang /app/**: network-first, mất mạng → bản đã lưu của chính URL đó, không có → /offline.html.
 // - KHÔNG cache /api/** (dữ liệu cá nhân) — dữ liệu xem ngoại tuyến nằm ở IndexedDB theo người dùng.
 // - Nâng cấp: chỉ xoá Cache Storage phiên bản cũ; KHÔNG đụng IndexedDB (hàng chờ chưa gửi phải còn).
-// Đổi offline.html/offline.css/icon precache thì PHẢI tăng VERSION: chúng phục vụ cache-first từ bộ đệm của phiên bản này.
-const VERSION = "xc-v4"; // v4: sửa câu ở /offline.html; lệnh logout chỉ xoá trang đã lưu
+// Đổi offline.html/offline.css/offline.js/icon precache thì PHẢI tăng VERSION: chúng phục vụ cache-first từ bộ đệm của phiên bản này.
+const VERSION = "xc-v6"; // v6: trang ngoại tuyến tự hỏi máy chủ khi mạng về mà không có sự kiện `online`
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline.html";
 const OFFLINE_CSS = "/offline.css";
+const OFFLINE_JS = "/offline.js";
 
 function strategyFor(url, mode, method) {
   if (method !== "GET") return "network";
   if (url.origin !== self.location.origin) return "network";
   if (url.pathname.startsWith("/api/")) return "network";
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) return "cache-first";
-  if (url.pathname === OFFLINE_CSS) return "cache-first"; // kiểu của /offline.html phải có khi mất mạng
+  // Kiểu và mã của /offline.html phải có khi mất mạng.
+  if (url.pathname === OFFLINE_CSS || url.pathname === OFFLINE_JS) return "cache-first";
   if (mode === "navigate" && url.pathname.startsWith("/app/")) return "network-first";
   return "network";
 }
@@ -25,7 +27,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(STATIC)
-      .then((c) => c.addAll([OFFLINE_URL, OFFLINE_CSS, "/icons/icon-192.png"]))
+      .then((c) => c.addAll([OFFLINE_URL, OFFLINE_CSS, OFFLINE_JS, "/icons/icon-192.png"]))
       .then(() => self.skipWaiting()),
   );
 });

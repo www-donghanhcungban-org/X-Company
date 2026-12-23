@@ -3,7 +3,7 @@
 Website công ty, webapp điều hành nội bộ (tổ chức, chấm công, công việc, nghiệm thu, báo cáo) và PWA cho nhân viên —
 dành cho công ty 20–200 nhân viên cần chốt công bằng dữ liệu truy vết và nhìn thấy điểm vướng của công việc.
 Trạng thái: **đang xây P0** — đã có bản phát hành 0.x ([CHANGELOG.md](CHANGELOG.md)), chưa chạy production, chưa có người dùng thật
-([GO-NO-GO.md](GO-NO-GO.md)). Phần nào đã có API/màn hình, phần nào mới có ở `lib/`: mục Unreleased của CHANGELOG. Phạm vi: [PROJECT.md](PROJECT.md).
+([GO-NO-GO.md](GO-NO-GO.md)). Phần nào chưa có API/màn hình: [PROJECT.md](PROJECT.md) mục 3 (cùng phạm vi); route thật: [docs/api/openapi.json](docs/api/openapi.json), [docs/ROUTES.md](docs/ROUTES.md).
 
 ## Bắt đầu nhanh (clone sạch → test xanh, 3 lệnh)
 

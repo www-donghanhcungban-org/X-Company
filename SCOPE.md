@@ -14,5 +14,8 @@ Thay đổi sau G1 chỉ qua tệp này (PM-PRIO-004).
 | ID | Ngày | Thay đổi | Người quyết | Mục bị đẩy ra / bù | Căn cứ |
 |---|---|---|---|---|---|
 | SC-001 | 2026-10-18 | Đính kèm tệp ở form liên hệ công khai chuyển từ P0 sang P1 (P0 chỉ nhận tệp từ người dùng nội bộ đã đăng nhập) | autopilot (phiên chính tự duyệt), chờ chủ sản phẩm xác nhận | chính mục này đẩy sang P1; không bù | D-013, SPEC-website-cms |
+| SC-002 | 2026-12-23 | **Đề xuất, chưa quyết:** Kanban, lịch công việc, checklist trong công việc hoãn khỏi P0 (kế hoạch nêu List, Kanban, Calendar và checklist); danh sách việc, trang chi tiết và tiêu chí nghiệm thu thay thế | chưa ai quyết (chờ phiên chính ghi `D-NNN`, rồi chủ sản phẩm xác nhận) | chính các mục này bị hoãn; không bù | kế hoạch §4, dòng "Kế hoạch và công việc" |
 
 Thay đổi chưa quyết (để trống bảng này là bình thường): thêm dòng khi có.
+
+Chưa làm nhưng **chưa quyết hoãn** (vẫn thuộc P0): xem PROJECT.md mục 3 "P0 chưa xong".

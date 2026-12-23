@@ -4,20 +4,25 @@ features: [F-007, F-008, F-009, F-010, F-012]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-23
 ---
 
 # SPEC — Dự án, công việc, nghiệm thu, tiến độ, giờ dự án, tệp, dashboard (F-007…F-010, F-012)
 
 Trạng thái: Approved for implementation (D-006)
 
-> Nguồn: kế hoạch §7, §8, §11. Nghiệm thu: AT09, AT10, AT11, AT02 (tệp). Cập nhật 2026-10-18.
+> Nguồn: kế hoạch §7, §8, §11. Nghiệm thu: AT09, AT10, AT11, AT02 (tệp). Cập nhật 2026-12-23.
 
 ## Mô hình
-- `project` (chủ nhiệm, phạm vi, ngày bắt đầu, hạn, trạng thái) → `work_package` (hạng mục, cây) → `task` → `checklist_item`.
+- `project` (chủ nhiệm, phạm vi, ngày bắt đầu, hạn, trạng thái) → `work_package` (hạng mục, cây) → `task`.
 - `task`: `responsible_employee_id` (đúng **một**), `collaborators[]`, `reviewer_employee_id` (người nghiệm thu), `due_date`, `priority`, `estimate_minutes`, `acceptance_criteria` (bắt buộc khi `requires_acceptance`), `evidence_required` (bool), `weight` (chỉ ở hạng mục lá — xem tiến độ), `version` (khoá lạc quan).
 - `milestone(project, name, due_date, baseline_due_date)`; `dependency(predecessor, successor, type='FS')`.
 - `plan_baseline(project, version, approved_by, approved_at, snapshot JSONB)`: trọng số + hạn đã duyệt.
+
+## Màn hình công việc
+- Danh sách việc của tôi (`/app/tasks`, việc theo dự án ở `/app/du-an/:id`) và trang chi tiết (`/app/tasks/:id`): tiêu chí nghiệm thu, bằng chứng, việc đi trước, bình luận, lịch sử, thao tác.
+- **Đề xuất hoãn** (SCOPE.md SC-002, chưa quyết): Kanban, lịch công việc, checklist trong công việc. Danh sách, trang chi tiết và tiêu chí nghiệm thu thay thế.
+- **Chưa có:** kế hoạch tuần (F-007).
 
 ## Trạng thái công việc (§7)
 `todo → in_progress → awaiting_acceptance → done`; nhánh `blocked` (lý do bắt buộc), `returned` (từ nghiệm thu, lý do bắt buộc → về `in_progress`), `cancelled` (lý do), `reopened` (từ `done`, lý do → `in_progress`).

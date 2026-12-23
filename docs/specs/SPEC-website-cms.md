@@ -19,7 +19,7 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 `published` và `publish_at ≤ now` được render. Tiếng Việt (`lang="vi"`); cấu trúc sẵn `locale` cho P1 tiếng Anh.
 
 ## CMS
-- `cms_page(id, company_id, type, slug, locale)` + `cms_revision(page_id, version, title, summary, body_markdown, seo_title, seo_description, og_image_file_id, canonical_url, status, author, reviewer, publish_at, created_at)`.
+- `cms_page(id, company_id, type, slug, locale)` + `cms_revision(page_id, version, title, summary, body_markdown, seo_title, seo_description, canonical_url, status, author, reviewer, publish_at, created_at)`.
 - Luồng: `draft → in_review → approved → published`; `archived`. Người duyệt ≠ tác giả (R5). Hoàn tác = xuất bản lại phiên bản cũ thành phiên bản mới (không sửa lịch sử).
 - Màn hình quản trị ở `/app/quan-ly/noi-dung`. Chỉ tác giả sửa và gửi duyệt bản nháp của mình; mọi thao tác gửi `tag` của bản đang xem, bản đã đổi → 409 `VERSION_CONFLICT` (người duyệt chỉ duyệt đúng nội dung đã đọc).
 - `archived_at` là **mốc gỡ**, không phải cờ đang ẩn: trang `live` khi có bản `published` với `publish_at ≤ now` và sau mốc gỡ; `scheduled` khi chỉ có bản hẹn giờ; `archived` khi đã gỡ và không còn bản nào hiện. Giờ hẹn phải ở tương lai; huỷ được lịch của bản chưa tới giờ.
@@ -32,9 +32,10 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - Form liên hệ: họ tên (bắt buộc, ≤ 120), phương thức liên hệ (email hoặc điện thoại hợp lệ — ít nhất một), nhu cầu (≤ 4.000), dịch vụ quan tâm (tuỳ chọn), đồng ý xử lý dữ liệu (bắt buộc, lưu phiên bản thông báo quyền riêng tư đã hiển thị), tệp tuỳ chọn (≤ 10 MB⚙, pdf/png/jpg/docx dò theo nội dung) — hoãn sang P1 cùng hàng cách ly + quét tệp (D-013); P0 chỉ nhận tệp từ người dùng nội bộ.
 - Gửi thành công → **đúng một** `inquiry` có mã `YC-YYYYMMDD-NNNN`, `source` (trang/UTM), `assignee` theo quy tắc định tuyến (dịch vụ → người phụ trách; mặc định hàng chung kinh doanh), `due_at` = +1 ngày làm việc⚙, lịch sử trạng thái `new → assigned → in_progress → qualified|closed`.
 - Chống gửi trùng: client gửi `submission_id` (UUID sinh khi mở form); cùng id → trả cùng mã hồ sơ (không tạo thêm).
-- Chống spam nhiều lớp: trường bẫy ẩn (honeypot) có giá trị → trả 200 giả nhưng không lưu; thời gian điền < 3 s → đánh dấu `suspected_spam`; giới hạn 5 lần/10 phút/IP → 429. Thử thách bổ sung (captcha) chỉ khi bật cấu hình.
+- Chống spam nhiều lớp: trường bẫy ẩn (honeypot) có giá trị → trả 200 giả nhưng không lưu; thời gian điền < 3 s → đánh dấu `suspected_spam`; giới hạn 5 lần/10 phút/IP → 429. Chưa có thử thách bổ sung (captcha).
 - Hồ sơ ứng viên (`job_application`) tách quyền: chỉ vai trò `hr` (và grant tuyển dụng) đọc; `sales`/`editor` không thấy.
 - Hộp tiếp nhận: `/app/quan-ly/lien-he` (`sales`: trạng thái, người phụ trách, ghi chú, quy tắc phân công) và `/app/quan-ly/ung-vien` (`hr`: thư, tệp, trạng thái `new → screening → interview → offer → hired`, hoặc `rejected`/`withdrawn`; kết quả cuối không mở lại). Không khớp quy tắc phân công, hoặc người nhận đã mất quyền → yêu cầu ở `new` và mọi người có `inquiry.manage` được báo.
+- **Chưa có:** sửa dữ liệu khách liên hệ/ứng viên (kể cả để đáp ứng yêu cầu chỉnh sửa của chủ thể: màn Quyền dữ liệu chỉ xuất được dữ liệu).
 - Phản hồi cho khách không lộ thông tin nội bộ (chỉ mã hồ sơ + thông điệp).
 
 ## Kịch bản

@@ -1912,9 +1912,17 @@
         "properties": {
           "token": { "type": "string" },
           "ttl_sec": { "type": "integer" },
-          "expires_at": { "type": "string", "format": "date-time" }
+          "expires_at": { "type": "string", "format": "date-time" },
+          "svg": {
+            "type": "object",
+            "properties": {
+              "size": { "type": "integer", "description": "Cạnh viewBox." },
+              "d": { "type": "string", "description": "Path SVG của mã QR mở trang xác nhận chấm công." }
+            },
+            "required": ["size", "d"]
+          }
         },
-        "required": ["token", "ttl_sec", "expires_at"]
+        "required": ["token", "ttl_sec", "expires_at", "svg"]
       },
       "LocationProofResult": {
         "type": "object",

@@ -12,7 +12,7 @@ import {
 import { AppError } from "../nen/app-error.ts";
 import { recordEvent } from "./events.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
-import { issueWorksiteQr } from "./qr-display.ts";
+import { issueWorksiteQr, qrScanSvg } from "./qr-display.ts";
 import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
 
@@ -121,5 +121,10 @@ export const getQr = withActor(async (ctx) => {
   if (!z.uuid().safeParse(worksiteId).success)
     throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayDiaDiem"));
   const qr = await issueWorksiteQr(getPool(), ctx.actor, worksiteId);
-  return json({ token: qr.token, ttl_sec: qr.ttlSec, expires_at: qr.expiresAt.toISOString() });
+  return json({
+    token: qr.token,
+    ttl_sec: qr.ttlSec,
+    expires_at: qr.expiresAt.toISOString(),
+    svg: qrScanSvg(qr.token),
+  });
 });

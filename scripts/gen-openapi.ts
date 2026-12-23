@@ -279,6 +279,10 @@ const SCHEMAS: Record<string, Json> = {
     token: { type: "string" },
     ttl_sec: { type: "integer" },
     expires_at: dateTime,
+    svg: obj({
+      size: { type: "integer", description: "Cạnh viewBox." },
+      d: { type: "string", description: "Path SVG của mã QR mở trang xác nhận chấm công." },
+    }),
   }),
   LocationProofResult: obj({ valid_from: dateTime }),
   PeriodItem: obj({

@@ -256,6 +256,10 @@ fieldset.field {
 /* Mã QR luôn đen trên trắng (kể cả giao diện tối) và to hết cỡ màn hình đặt tại địa điểm. */
 .qr-code {
   display: block;
+  background: white;
+  fill: black;
+  shape-rendering: crispedges;
+  forced-color-adjust: none; /* chế độ tương phản cao không được đổi màu nền: mã sẽ không quét được */
   width: min(100%, 75vh);
   height: auto;
   margin: 0 auto 1rem;

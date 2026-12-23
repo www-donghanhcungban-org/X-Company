@@ -178,6 +178,68 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   await logout(page);
 });
 
+test.describe("R-002: giả phản hồi API", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("R-002: màn hình QR gặp 502 rồi mất mạng → ẩn mã hết hạn, báo lỗi, tự hiện lại mã khi có kết nối", async ({
+    page,
+    context,
+  }) => {
+    await login(page, "hr");
+    await page.goto("/app/quan-ly/diem-qr");
+    await page.getByRole("link", { name: "Hiển thị QR: Công trường E2E" }).click();
+    const code = page.getByRole("img", { name: "Mã QR chấm công tại Công trường E2E" });
+    await expect(code).toBeVisible();
+    const url = page.url();
+    await page.clock.install();
+    await page.reload();
+    await expect(code).toBeVisible();
+    const notice = page.getByRole("status").filter({ hasText: "Màn hình đang tự thử lại" });
+    const api = "**/api/app/attendance/qr/*";
+
+    await page.route(api, (r) =>
+      r.fulfill({ status: 502, contentType: "text/html", body: "502 Bad Gateway" }),
+    );
+    await page.clock.fastForward(31_000); // quá nửa thời hạn 60 s: chưa đổi được mã
+    await expect(notice).toBeVisible();
+    await page.clock.fastForward(61_000); // mã cũ chắc chắn đã hết hạn
+    await expect(code).toHaveCount(0);
+    await expectAccessible(page);
+    await page.unroute(api);
+    await page.clock.fastForward(6_000);
+    await expect(code).toBeVisible();
+    await expect(notice).toHaveCount(0);
+
+    await context.setOffline(true);
+    await page.clock.fastForward(61_000);
+    await expect(code).toHaveCount(0);
+    await expect(notice).toContainText("Không kết nối được máy chủ");
+    await context.setOffline(false);
+    await page.clock.fastForward(6_000);
+    await expect(code).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect(page).toHaveURL(url);
+    await logout(page);
+  });
+
+  test("R-002: quét lại mã mới trong cùng tab → gửi mã mới, không gửi mã cũ", async ({ page }) => {
+    await login(page, "nv6");
+    const sent: unknown[] = [];
+    await page.route("**/api/app/attendance/events", (r) => {
+      sent.push((r.request().postDataJSON() as { qr?: string }).qr);
+      return r.fulfill({ status: 422, json: { code: "QR_EXPIRED", error: { message: "Mã đã hết hạn" } } });
+    });
+    for (const code of ["CU.a", "MOI.b"]) {
+      await page.goto(`/app/cham-qr#qr=${code}`);
+      await page.locator(".qr-actions .btn-primary").click();
+      await expect.poll(() => sent.at(-1)).toBe(code);
+      await expect(page.getByRole("alert").filter({ hasText: "Mã đã hết hạn" })).toBeVisible();
+    }
+    expect(sent).toEqual(["CU.a", "MOI.b"]);
+    await logout(page);
+  });
+});
+
 test("nhân viên mở thẳng trang kỳ công/QR → 404 trong khung", async ({ page }) => {
   await login(page, "nv6");
   for (const p of ["/app/quan-ly/ky-cong", "/app/quan-ly/diem-qr"]) {

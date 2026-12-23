@@ -102,9 +102,12 @@ function RequestCard({ r, now }: { r: RequestRow & Overdue; now: Date }) {
         </details>
       )}
       {r.status !== "rejected" && (r.kind === "access" || r.kind === "export" || r.kind === "rectify") && (
-        <a className="btn" href={action("export")} download={`du-lieu-${r.subject_ref}.json`}>
-          {t("dsar.exportLink")}
-        </a>
+        <>
+          <a className="btn" href={action("export")} download={`du-lieu-${r.subject_ref}.json`}>
+            {t("dsar.exportLink")}
+          </a>
+          {r.subject_type === "employee" && <p className="muted">{t("dsar.exportEmployeeHint")}</p>}
+        </>
       )}
       {r.status === "received" && (
         <ApiForm action={action("start")} submit={t("dsar.start")} success={t("dsar.started")} />

@@ -4,7 +4,11 @@
 import * as z from "zod/mini";
 import { t } from "../i18n/client-app.ts";
 
-const iso = z.iso.datetime({ offset: true, error: t("validation.request.datetime") });
+/** Năm 1900–2100: ngoài khoảng này PostgreSQL từ chối (năm 0000) hoặc tính ngày sai. Chuỗi ISO so được theo thứ tự chữ. */
+const inRange = (message: string) => z.refine<string>((v) => v > "1900" && v < "2101", message);
+const iso = z.iso
+  .datetime({ offset: true, abort: true, error: t("validation.request.datetime") })
+  .check(inRange(t("validation.request.datetime")));
 const reasonRequired = z
   .string({ error: t("validation.request.reasonRequired") })
   .check(
@@ -33,7 +37,9 @@ export const LeaveFormInput = LeaveInput.check(
 );
 
 export const OtInput = z.object({
-  business_date: z.iso.date({ error: t("validation.request.date") }),
+  business_date: z.iso
+    .date({ abort: true, error: t("validation.request.date") })
+    .check(inRange(t("validation.request.date"))),
   minutes,
   reason: reasonRequired,
   consent: z.boolean(),

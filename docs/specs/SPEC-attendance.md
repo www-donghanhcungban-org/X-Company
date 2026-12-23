@@ -176,6 +176,7 @@ Nhóm theo PM-SPEC-003 (8 nhóm). "Phủ bởi" nêu test đã có; "chưa có t
 | Nhóm | Ca biên | Hành vi mong đợi | Phủ bởi |
 |---|---|---|---|
 | Rỗng/null | ca không có sự kiện; thiếu `out` cuối | `ABSENT` với `present_minutes` null (không phải 0); `MISSING_CHECKOUT`, không tự điền giờ ra | `tests/unit/compute-shift.test.ts` |
+| Cực đại | ngày/giờ trong đơn từ, ca, kỳ công ngoài năm 1900–2100 (kể cả năm 0000) | 400 lỗi nhập, không 500 | `tests/http/date-range.test.ts` |
 | Cực đại | hàng chờ quá 72 giờ; OT vượt hạn ngày/tháng/năm | `OFFLINE_TOO_OLD`; `OT_LIMIT_<DAY|MONTH|YEAR>`, trả mọi hạn mức vượt | `tests/http/attendance-events.test.ts`, `tests/db/leave-ot.test.ts` |
 | Trùng lặp/idempotency | cùng khoá 3 lần; cùng khoá khác nội dung; `in` từ hai thiết bị trong 2 phút | một bản ghi; 409; `DUPLICATE_OPEN` (D-011) | `tests/http/attendance-events.test.ts` |
 | Song song | gửi đồng thời cùng khoá; đơn nghỉ trùng đồng thời | vẫn một bản ghi; DB chặn `LEAVE_OVERLAP` | `tests/http/attendance-events.test.ts`, `tests/db/leave-ot.test.ts` |

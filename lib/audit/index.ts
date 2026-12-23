@@ -73,6 +73,8 @@ async function canonicalIp(tx: Queryable, ip: string | null | undefined): Promis
  */
 export function maskSensitive(value: unknown): unknown {
   if (typeof value === "string") return value.toWellFormed();
+  // Như JSON: Date không có thuộc tính liệt kê được, đệ quy sẽ ra `{}` và nhật ký mất mốc thời gian.
+  if (value instanceof Date) return value.toJSON();
   if (Array.isArray(value)) return value.map(maskSensitive);
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {};

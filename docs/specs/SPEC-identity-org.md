@@ -62,7 +62,7 @@ Trạng thái: Approved for implementation (D-006)
 - Chống leo quyền: người không có `access.manage` không đặt lại mật khẩu tài khoản có vai trò (đang hoặc sắp hiệu lực) ngoài `employee`/`team_lead`, hoặc có vai trò ở phạm vi nằm ngoài phạm vi `account.manage` của mình (trừ `self`), và không vô hiệu tài khoản có vai trò `sysadmin`; tài khoản còn mật khẩu tạm chỉ nhận được `employee`/`team_lead` phạm vi `self` (409 `PASSWORD_CHANGE_PENDING`) vì người cấp mật khẩu còn biết nó. Không ai tự vô hiệu mình hoặc dùng đường đặt lại cho chính mình.
 
 ## Nhật ký kiểm toán (F-002)
-- `audit_event`: `id`, `occurred_at` (UTC), `actor_user_id` (null = hệ thống), `company_id`, `action`, `object_type`, `object_id`, `reason`, `result` (`ok|denied|error`), `before`/`after` (JSONB, đã che trường nhạy cảm), `request_id`, `prev_hash`, `hash`.
+- `audit_event`: `id`, `occurred_at` (UTC), `actor_user_id` (null = hệ thống), `company_id`, `action`, `object_type`, `object_id`, `reason`, `result` (`ok|denied|error`), `before`/`after` (JSONB, đã che trường nhạy cảm; ngày giờ lưu dạng ISO 8601 UTC), `request_id`, `prev_hash`, `hash`.
 - Ghi trong **cùng giao dịch** với thay đổi nghiệp vụ. Chỉ INSERT: role ứng dụng không có UPDATE/DELETE trên bảng (GRANT), có trigger chặn UPDATE/DELETE.
 - `hash = sha256(prev_hash || canonical_json(bản ghi))`; khoá tư vấn theo `company_id` để chuỗi tuyến tính; lệnh `verify-audit-chain` báo bản ghi đầu tiên sai.
 - Từ chối quyền ở thao tác ghi cũng ghi `result=denied`.

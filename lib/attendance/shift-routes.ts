@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
 import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
 import { t } from "../i18n/index.ts";
+import { dateField } from "../nen/date-field.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import {
@@ -18,7 +19,7 @@ import {
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
 
-const date = z.iso.date({ error: t("err.shared.ngayKhongHopLe") });
+const date = dateField(t("err.shared.ngayKhongHopLe"));
 const time = z
   .string({ error: t("err.shared.gioKhongHopLe") })
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, t("err.shared.gioKhongHopLe"));

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
 import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
 import { t } from "../i18n/index.ts";
+import { dateField } from "../nen/date-field.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { addDays } from "./compute.ts";
@@ -16,7 +17,7 @@ const IDEMPOTENT: GuardOptions = { idempotent: true };
 /** Trần độ dài kỳ: chốt kỳ tính lại mọi ca trong khoảng, gõ nhầm năm không được thành phép tính nhiều năm. */
 const MAX_PERIOD_DAYS = 62;
 
-const date = z.iso.date({ error: t("err.attendance.ngayKhongHopLe") });
+const date = dateField(t("err.attendance.ngayKhongHopLe"));
 
 export const PeriodCreateBody = z
   .object({

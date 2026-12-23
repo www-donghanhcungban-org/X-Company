@@ -8,6 +8,7 @@ import { parsePage } from "../nen/pagination.ts";
 import { localDate } from "../nen/time.ts";
 import { MS_PER_DAY } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
+import { dateField } from "../nen/date-field.ts";
 import { ExplainBody, TimesheetBody } from "./schemas.ts";
 import { explainDay, listMyTimesheets, logTime, reconcile } from "./timesheet.ts";
 
@@ -38,7 +39,7 @@ export const postTimesheet = withActor(async (ctx) => {
   return json({ id }, 201);
 }, IDEMPOTENT);
 
-const Range = z.object({ employee_id: z.uuid(), from: z.iso.date(), to: z.iso.date() });
+const Range = z.object({ employee_id: z.uuid(), from: dateField(), to: dateField() });
 
 export const getReconcile = withActor(async (ctx) => {
   const q = new URL(ctx.req.url).searchParams;

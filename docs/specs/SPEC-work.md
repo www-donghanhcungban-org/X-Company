@@ -77,6 +77,7 @@ Nhóm theo PM-SPEC-003 (8 nhóm). "Phủ bởi" nêu test đã có; "chưa có t
 | Nhóm | Ca biên | Hành vi mong đợi | Phủ bởi |
 |---|---|---|---|
 | Rỗng/null | dự án không có lá trọng số; tổng trọng số 0 | `accepted_pct` = null (không phải 0) | `tests/unit/progress.test.ts` |
+| Cực đại | ngày dự án, mốc, việc, giờ dự án ngoài năm 1900–2100 (kể cả năm 0000) | 400 lỗi nhập, không 500 | `tests/http/date-range.test.ts` |
 | Cực đại | tệp vượt 20 MB; tổng giờ dự án một ngày vượt 24 giờ | 413; bị từ chối | `tests/http/files.test.ts`, `tests/db/timesheet.test.ts` |
 | Trùng lặp/idempotency | tách một task thành nhiều task nhỏ trong cùng lá | trọng số lá không đổi, tiến độ không tự tăng | `tests/unit/progress.test.ts` |
 | Song song | hai người sửa cùng `version` | người thứ hai 409 (không "bản cuối thắng") | S-WK-06 |

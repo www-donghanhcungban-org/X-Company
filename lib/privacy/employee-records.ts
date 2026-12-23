@@ -1,0 +1,121 @@
+// Hồ sơ công, đơn từ, giờ dự án và văn bản tự do gắn với NHÂN VIÊN: một nơi cho cả bản xuất DSAR (lib/privacy/index.ts) lẫn job hết
+// hạn giữ (lib/worker/retention.ts). Thêm bảng/cột văn bản tự do về nhân viên → thêm ở đây, retained.ts và docs/privacy/data-map.yaml.
+import { revealTextAsync } from "../crypto/columns.ts";
+import type { Queryable } from "../db/index.ts";
+
+/**
+ * Giải trình ngoại lệ kỳ công thuộc các nhân viên $1 (uuid[]): bảng không có employee_id, chủ thể nằm trong `ref` =
+ * `line:<nhân viên>:<ngày>[:in]` hoặc `<loại>:<id đơn/sự kiện>` (lib/attendance/period.ts periodExceptions).
+ */
+const EXCEPTION_NOTE_OF = `(split_part(n.ref, ':', 1) = 'line' AND split_part(n.ref, ':', 2) = ANY($1::uuid[]::text[])
+  OR n.ref IN (SELECT 'event:' || id FROM attendance_event WHERE employee_id = ANY($1::uuid[])
+    UNION ALL SELECT 'leave:' || id FROM leave_request WHERE employee_id = ANY($1::uuid[])
+    UNION ALL SELECT 'ot:' || id FROM ot_request WHERE employee_id = ANY($1::uuid[])
+    UNION ALL SELECT 'adjustment:' || id FROM attendance_adjustment WHERE employee_id = ANY($1::uuid[])))`;
+
+/**
+ * Các nhóm dữ liệu của MỘT nhân viên cho bản xuất DSAR. Không kèm id/tên người khác (người duyệt, người ghi). Ghi chú duyệt và giải
+ * trình là lời người khác viết VỀ chủ thể nên có trong bản xuất; người gửi bản xuất đọc lại trước khi gửi (nhắc ở màn hình HR).
+ */
+export async function exportEmployeeRecords(
+  tx: Queryable,
+  companyId: string,
+  employeeId: string,
+): Promise<Record<string, unknown[]>> {
+  const many = async (sql: string) =>
+    (await tx.query<Record<string, unknown>>(sql, [companyId, employeeId])).rows;
+  // Lý do nghỉ lưu dạng mã hoá (T-048): giải mã cho chính chủ thể, không đưa id dòng/bản mã ra ngoài.
+  const leave = await revealTextAsync(
+    "leave_request",
+    "reason",
+    await many(
+      `SELECT r.id, t.name AS leave_type, r.start_at, r.end_at, r.minutes, r.reason, r.reason_enc, r.status, r.decided_at,
+              r.decision_note, r.created_at
+         FROM leave_request r JOIN leave_type t ON t.id = r.leave_type_id
+        WHERE r.company_id = $1 AND r.employee_id = $2 ORDER BY r.start_at, r.id`,
+    ),
+  );
+  for (const r of leave) delete r.id;
+  return {
+    leave_requests: leave,
+    leave_ledger: await many(
+      `SELECT t.name AS leave_type, l.entry_type, l.minutes, l.reason, l.created_at
+         FROM leave_ledger l JOIN leave_type t ON t.id = l.leave_type_id
+        WHERE l.company_id = $1 AND l.employee_id = $2 ORDER BY l.id`,
+    ),
+    ot_requests: await many(
+      `SELECT business_date, minutes, reason, employee_consent_at, exception_basis, status, decided_at, decision_note, created_at
+         FROM ot_request WHERE company_id = $1 AND employee_id = $2 ORDER BY business_date, created_at`,
+    ),
+    attendance_adjustments: await many(
+      `SELECT j.action, j.new_kind, j.new_at, e.kind AS target_kind, e.device_time AS target_at, j.reason, j.status,
+              j.decided_at, j.decision_note, j.created_at
+         FROM attendance_adjustment j LEFT JOIN attendance_event e ON e.id = j.target_event_id
+        WHERE j.company_id = $1 AND j.employee_id = $2 ORDER BY j.created_at, j.id`,
+    ),
+    timesheet_entries: await many(
+      `SELECT p.name AS project, k.title AS task, s.business_date, s.minutes, s.note, s.status, s.decided_at, s.decision_note,
+              s.created_at
+         FROM timesheet_entry s JOIN project p ON p.id = s.project_id JOIN task k ON k.id = s.task_id
+        WHERE s.company_id = $1 AND s.employee_id = $2 ORDER BY s.business_date, s.created_at`,
+    ),
+    reconciliation_notes: await many(
+      `SELECT business_date, note, created_at FROM reconciliation_note
+        WHERE company_id = $1 AND employee_id = $2 ORDER BY business_date`,
+    ),
+    period_exception_notes: (
+      await tx.query(
+        // sql-interp-allow: EXCEPTION_NOTE_OF là hằng SQL ngay phía trên; giá trị qua $1, $2.
+        `SELECT p.code AS period, split_part(n.ref, ':', 1) AS about, n.note, n.created_at
+           FROM period_exception_note n JOIN attendance_period p ON p.id = n.period_id
+          WHERE p.company_id = $2 AND ${EXCEPTION_NOTE_OF} ORDER BY n.created_at, n.ref`,
+        [[employeeId], companyId],
+      )
+    ).rows,
+    // Phần do tài khoản của nhân viên viết/tải lên.
+    comments: await many(
+      `SELECT c.object_type, c.body, c.created_at FROM comment c JOIN app_user u ON u.id = c.author_user_id
+        WHERE c.company_id = $1 AND u.employee_id = $2 ORDER BY c.created_at, c.id`,
+    ),
+    task_evidence: await many(
+      `SELECT k.title AS task, v.kind, v.ref, v.added_at
+         FROM task_evidence v JOIN app_user u ON u.id = v.added_by_user_id JOIN task k ON k.id = v.task_id
+        WHERE v.company_id = $1 AND u.employee_id = $2 ORDER BY v.added_at, v.id`,
+    ),
+    files_uploaded: await many(
+      `SELECT f.original_name, f.mime, f.size_bytes, f.created_at FROM file_object f JOIN app_user u ON u.id = f.uploaded_by_user_id
+        WHERE f.company_id = $1 AND u.employee_id = $2 ORDER BY f.created_at, f.id`,
+    ),
+  };
+}
+
+/**
+ * Hết thời hạn giữ hồ sơ lao động: xoá văn bản tự do về các nhân viên (có thể tự nó chứa tên, sức khoẻ) và tên tệp họ tải lên (giữ
+ * phần đuôi để tải về còn mở được). Số liệu (ngày, phút, trạng thái) giữ nguyên. Cột NOT NULL nhận `mark`. `leave_ledger.reason` và
+ * nhật ký là sổ chỉ thêm nên không đụng (docs/DPIA.md §4). Gọi trong giao dịch của người gọi (người gọi ghi audit số đếm).
+ */
+export async function eraseEmployeeFreeText(
+  tx: Queryable,
+  employeeIds: readonly string[],
+  mark: string,
+): Promise<void> {
+  if (employeeIds.length === 0) return;
+  await tx.query(
+    `UPDATE leave_request SET reason = NULL, reason_enc = NULL, decision_note = NULL WHERE employee_id = ANY($1::uuid[])`,
+    [employeeIds],
+  );
+  await tx.query(
+    "UPDATE timesheet_entry SET note = NULL, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    [employeeIds],
+  );
+  for (const sql of [
+    "UPDATE ot_request SET reason = $2, exception_basis = NULL, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    "UPDATE attendance_adjustment SET reason = $2, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    "UPDATE reconciliation_note SET note = $2 WHERE employee_id = ANY($1::uuid[])",
+    // sql-interp-allow: EXCEPTION_NOTE_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
+    `UPDATE period_exception_note n SET note = $2 WHERE ${EXCEPTION_NOTE_OF}`,
+    `UPDATE file_object f SET original_name = $2 || COALESCE(substring(f.original_name FROM '\\.[A-Za-z0-9]{1,8}$'), '')
+       FROM app_user u WHERE u.id = f.uploaded_by_user_id AND u.employee_id = ANY($1::uuid[])`,
+  ])
+    await tx.query(sql, [employeeIds, mark]);
+}

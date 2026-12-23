@@ -46,9 +46,11 @@ npm ci --include=dev                   # build, migrate và worker cần gói de
 npm run build
 MIGRATE_DATABASE_URL="<lấy từ kho bí mật>" npm run db:migrate   # migration append-only; xem mục Rollback về dữ liệu
 # LẦN ĐẦU: làm mục "Lần cài đầu tiên" bên dưới trước khi khởi động tiến trình.
-pm2 reload x-company || pm2 start npm --name x-company -- run start                  # web
+# Worker TRƯỚC, web SAU: worker mới xử lý được mọi loại việc cũ, còn worker cũ đẩy thẳng vào `dead` loại việc nó chưa biết.
 pm2 reload x-company-worker || pm2 start npm --name x-company-worker -- run worker   # worker: outbox, thông báo trong ứng dụng, xoá blob
+pm2 reload x-company || pm2 start npm --name x-company -- run start                  # web
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
+psql "$DATABASE_URL" -c "select topic, count(*) from outbox_event where status = 'dead' and last_error like 'không có handler%' group by 1"   # phải rỗng; có hàng → redrive theo mục DLQ
 ```
 Web và worker chạy cùng một bản mã, cùng biến môi trường (`DATABASE_URL`, `FILE_STORAGE`/`S3_*`, khoá mã hoá). Thiếu worker thì web vẫn chạy nhưng `outbox_event` tồn ở `pending`: không có thông báo trong ứng dụng, blob đã yêu cầu xoá không bị xoá.
 
@@ -67,12 +69,23 @@ ADMIN_EMAIL="<email>" ADMIN_NAME="<họ tên>" COMPANY_NAME="<tên công ty>" np
 
 ### Rollback (mã) — mục tiêu ≤ 5 phút, **chưa diễn tập**
 ```bash
+# Đọc "Lùi về bản trước migration …" bên dưới TRƯỚC: có việc phải làm khi bản mới còn chạy.
 git checkout <SHA-bản-trước>
 npm ci --include=dev && npm run build
-pm2 reload x-company
-pm2 reload x-company-worker            # worker phải lùi cùng web, nếu không mã mới tiếp tục xử lý outbox
+pm2 reload x-company                   # web lùi TRƯỚC (ngược với Deploy): từ đây không sinh thêm loại việc mới
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
+# Chờ worker MỚI (tiến trình đang chạy còn mã mới) xử lý hết việc, tối đa 5 phút. Đừng khởi động lại worker trong lúc chờ.
+for i in $(seq 60); do
+  n="$(psql "$DATABASE_URL" -Atc "select count(*) from outbox_event where status in ('pending','processing')")"
+  [ "$n" = 0 ] && break
+  sleep 5
+done
+psql "$DATABASE_URL" -c "select topic, status, count(*), max(attempts), min(next_attempt_at) from outbox_event where status in ('pending','processing') group by 1, 2"
+if [ "$n" = 0 ]; then pm2 reload x-company-worker; else echo "CÒN VIỆC trong outbox: chưa lùi worker, đọc đoạn dưới"; fi
 ```
+Bảng còn hàng của loại việc bản cũ không biết thì sửa nguyên nhân (kho tệp, kênh gửi) hoặc chờ thêm; lùi worker lúc đó là đẩy chúng vào `dead`.
+Chỉ còn loại việc bản cũ đã biết thì chạy tay `pm2 reload x-company-worker`, worker cũ xử lý tiếp.
+
 Rollback **mã** không lùi **dữ liệu**: migration đã áp là append-only (runner so checksum, không sửa tệp đã áp). Vì vậy migration viết theo kiểu mở rộng
 trước/thu hẹp sau (thêm cột nullable, chưa xoá cột cũ) để bản mã cũ vẫn chạy được; muốn lùi dữ liệu thật sự thì viết migration mới hoặc khôi phục từ sao lưu
 ([restore-db.md](runbooks/restore-db.md)) — thao tác này theo mục "Trước khi chạy lệnh lên dữ liệu" của [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md).
@@ -83,16 +96,32 @@ nhầm bản mới nhất. Kiểm trước khi lùi: `date --version | head -1` 
 hiện hành (chỉ là script vận hành, không phụ thuộc schema; có `EPOCHREALTIME`) cho cron sao lưu, hoặc đặt `BACKUP_KEEP` đủ lớn tới khi
 lên lại bản mới.
 
-**Lùi về bản trước migration 0036–0039 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
+**Lùi về bản trước migration 0036–0047 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
 1. Yêu cầu rút đồng ý theo mục đích: bản cũ bỏ qua `purposes` và sẽ rút MỌI đồng ý, dừng cả hồ sơ. HR hoàn tất hoặc từ chối hết các yêu cầu
    này trước: `select id from data_subject_request where purposes is not null and closed_at is null`.
 2. Trang website xuất bản lại sau khi gỡ: bản cũ coi `archived_at` là cờ ẩn nên trang đang hiện thành 404. Bỏ mốc gỡ của các trang đó:
    `update cms_page p set archived_at = null where archived_at is not null and exists (select 1 from cms_revision r where r.page_id = p.id and r.status = 'published' and r.publish_at > p.archived_at and r.publish_at <= now())`.
    Trang chỉ có bản hẹn giờ ở tương lai thì giữ nguyên mốc (bỏ mốc sẽ làm nội dung đã gỡ hiện lại); bản hẹn đó không tự lên khi đang chạy bản cũ.
-3. Chấm công: thiết bị gửi lại một lần chấm mà bản mới đã ghi sẽ nhận 409 và hiện "Bị từ chối"; sự kiện gốc vẫn còn trên máy chủ, không cần nhập lại.
+3. Mật khẩu tạm (0040): bản cũ không đọc `must_change_password` và không có trang đổi mật khẩu, nên mật khẩu tạm mà HR còn biết sẽ mở được mọi trang.
+   `select id, email from app_user where must_change_password and disabled_at is null`: chờ từng người đổi mật khẩu, hoặc vô hiệu tài khoản ở
+   trang Quản lý → Tài khoản. **Chạy lại câu này sau khi web đã lùi** (tài khoản có thể vừa được tạo); còn hàng thì chép danh sách id vào biên bản rồi khoá:
+   `with u as (update app_user set disabled_at = now(), auth_version = auth_version + 1 where must_change_password and disabled_at is null returning id) delete from session where user_id in (select id from u)`.
+4. Outbox: bản cũ không biết `request.approved`, `request.rejected`, `inquiry.received`, `files.blob_delete`. Lùi worker khi còn những việc này
+   thì người lao động mất thông báo duyệt đơn, liên hệ chưa có người phụ trách không được báo, và **tệp của người đã yêu cầu xoá còn nằm trong kho**.
+   Làm đúng thứ tự ở khối lệnh Rollback: web, chờ hết việc, rồi worker.
 
-Khi **lên lại** bản mới, chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
-trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
+Hệ quả khi đang chạy bản cũ (không phải làm gì, cần báo người dùng):
+- Chấm công: thiết bị gửi lại một lần chấm mà bản mới đã ghi sẽ nhận 409 và hiện "Bị từ chối"; sự kiện gốc vẫn còn trên máy chủ, không cần nhập lại.
+- Loại nghỉ đã ngừng dùng (0041) hiện lại trong danh sách chọn khi gửi đơn.
+- Chính sách "cần bằng chứng vị trí" (0043) coi như tắt: lần chấm không có mã QR và toạ độ được nhận thẳng, không vào diện cần xác minh.
+- Thông báo kết quả duyệt đơn và giờ dự án (0042, 0046) hiện câu chung, không có liên kết.
+- 0044, 0045 và 0047 không cần xử lý: bản cũ không đọc cột phiên bản của dự án, mốc; hai tệp sau chỉ đổi chú thích cột.
+
+Khi **lên lại** bản mới:
+- Mở lại các tài khoản đã khoá ở bước 3 (`update app_user set disabled_at = null where id in (…)`); cờ còn nguyên nên họ vẫn bị buộc đổi mật khẩu.
+- Redrive hàng `dead` của bốn loại việc ở bước 4: `select id, topic from outbox_event where status = 'dead' and last_error like 'không có handler%'` rồi làm theo mục DLQ.
+- Chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
+  trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
 
 ### Chẩn đoán
 ```bash

@@ -7,6 +7,7 @@ import { authorize, json, readJson, withActor, type ActorRequestContext } from "
 import { AppError } from "../nen/app-error.ts";
 import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
+import { dateField } from "../nen/date-field.ts";
 import { departmentResource, employeeIdByCode, employeeScope } from "./directory.ts";
 import {
   assignEmployment,
@@ -30,10 +31,7 @@ const optionalText = (max: number) =>
     .transform((v) => (v === undefined || v === "" ? null : v));
 const code = requiredText(50, t("validation.admin.code"));
 const name = requiredText(200, t("validation.admin.name"));
-/** Ngày trong khoảng hợp lý: z.iso.date nhận năm 0000 mà PostgreSQL thì không (500). Chuỗi ISO so được theo thứ tự chữ. */
-const date = z.iso
-  .date({ error: t("validation.admin.date") })
-  .refine((v) => v >= "1900-01-01" && v <= "2100-12-31", t("validation.admin.dateRange"));
+const date = dateField(t("validation.admin.date"));
 const id = (error: string) => z.uuid({ error });
 
 /** Độ thập phân: biểu mẫu gửi chuỗi ("21.0285" hoặc "21,0285"), client khác gửi số. Bỏ trống = không có toạ độ (không phải 0). */

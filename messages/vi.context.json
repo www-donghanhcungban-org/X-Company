@@ -920,6 +920,10 @@
           "category": "Tên danh mục bảng công và nghỉ phép được giữ lại theo luật khi xử lý yêu cầu xoá.",
           "reason": "Căn cứ pháp lý hiển thị cho chủ thể vì sao bảng công và nghỉ phép được giữ lại."
         },
+        "projectWork": {
+          "category": "Tên danh mục nội dung công việc do nhân viên viết hoặc tải lên, được giữ lại khi xử lý yêu cầu xoá.",
+          "reason": "Căn cứ hiển thị cho chủ thể vì sao nội dung công việc được giữ lại."
+        },
         "consentEvidence": {
           "category": "Tên danh mục bằng chứng đồng ý được giữ lại khi xử lý yêu cầu xoá.",
           "reason": "Căn cứ hiển thị cho chủ thể vì sao bằng chứng đồng ý được giữ lại."
@@ -1944,6 +1948,7 @@
     "completeDone": "Thông báo khi hoàn tất.",
     "completeTitle": "Tiêu đề hộp xác nhận hoàn tất.",
     "exportLink": "Liên kết tải bản xuất dữ liệu.",
+    "exportEmployeeHint": "Nhắc HR dưới liên kết tải, chỉ với chủ thể là nhân viên: đọc lại văn bản tự do trước khi gửi và bản xuất không gồm những gì.",
     "effect": {
       "access": "Hậu quả khi hoàn tất yêu cầu truy cập/cung cấp bản sao.",
       "rectify": "Hậu quả khi hoàn tất yêu cầu chỉnh sửa của nhân viên.",

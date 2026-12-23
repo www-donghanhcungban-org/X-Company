@@ -453,6 +453,101 @@ describe("retention", () => {
     assert.notEqual(a.email, ANON_EMAIL, "email phải duy nhất (app_user_email_key)");
   });
 
+  test("hết 10 năm: văn bản tự do về nhân viên (lý do, ghi chú duyệt, giải trình) và tên tệp đã tải lên bị xoá; người còn hạn giữ nguyên; số liệu công giữ", async () => {
+    const [lt, period] = [
+      await one(
+        "INSERT INTO leave_type (company_id, code, name) VALUES ($1, 'PN-10', 'Phép năm') RETURNING id",
+        [companyId],
+      ),
+      await one(
+        "INSERT INTO attendance_period (company_id, code, start_date, end_date) VALUES ($1, 'CU', '2010-01-01', '2010-01-31') RETURNING id",
+        [companyId],
+      ),
+    ];
+    const seed = async (terminated: string) => {
+      const u = await seedUser(companyId);
+      const emp = u.employeeId!;
+      await db.admin.query("UPDATE employee SET terminated_on = $2 WHERE id = $1", [emp, terminated]);
+      const leave = await one(
+        `INSERT INTO leave_request (company_id, employee_id, leave_type_id, start_at, end_at, minutes, reason, reason_enc,
+           created_by_user_id, decision_note)
+         VALUES ($1, $2, $3, '2010-01-04T01:00Z', '2010-01-04T10:00Z', 480, 'BÍ MẬT', 'BÍ MẬT', $4, 'BÍ MẬT') RETURNING id`,
+        [companyId, emp, lt.id, u.userId],
+      );
+      await db.admin.query(
+        `INSERT INTO ot_request (company_id, employee_id, business_date, minutes, reason, exception_basis, created_by_user_id, decision_note)
+         VALUES ($1, $2, '2010-01-05', 60, 'BÍ MẬT', 'BÍ MẬT', $3, 'BÍ MẬT')`,
+        [companyId, emp, u.userId],
+      );
+      await db.admin.query(
+        `INSERT INTO attendance_adjustment (company_id, employee_id, action, new_kind, new_at, reason, created_by_user_id, decision_note)
+         VALUES ($1, $2, 'add_event', 'in', '2010-01-06T01:00Z', 'BÍ MẬT', $3, 'BÍ MẬT')`,
+        [companyId, emp, u.userId],
+      );
+      const project = await one(
+        "INSERT INTO project (company_id, code, name, manager_employee_id) VALUES ($1, $2, 'Dự án', $3) RETURNING id",
+        [companyId, randomUUID().slice(0, 8), emp],
+      );
+      const task = await one(
+        `INSERT INTO task (company_id, project_id, title, responsible_employee_id, requires_acceptance, created_by_user_id)
+         VALUES ($1, $2, 'Việc', $3, false, $4) RETURNING id`,
+        [companyId, project.id, emp, u.userId],
+      );
+      await db.admin.query(
+        `INSERT INTO timesheet_entry (company_id, employee_id, project_id, task_id, business_date, minutes, note, created_by_user_id, decision_note)
+         VALUES ($1, $2, $3, $4, '2010-01-07', 90, 'BÍ MẬT', $5, 'BÍ MẬT')`,
+        [companyId, emp, project.id, task.id, u.userId],
+      );
+      await db.admin.query(
+        "INSERT INTO reconciliation_note (company_id, employee_id, business_date, note, created_by_user_id) VALUES ($1, $2, '2010-01-07', 'BÍ MẬT', $3)",
+        [companyId, emp, userId],
+      );
+      for (const ref of [`line:${emp}:2010-01-08`, `leave:${leave.id}`])
+        await db.admin.query(
+          "INSERT INTO period_exception_note (period_id, ref, note, created_by_user_id) VALUES ($1, $2, 'BÍ MẬT', $3)",
+          [period.id, ref, userId],
+        );
+      await db.admin.query(
+        `INSERT INTO file_object (company_id, storage_key, sha256, mime, size_bytes, original_name, uploaded_by_user_id)
+         VALUES ($1, $2, repeat('a', 64), 'application/pdf', 10, 'BÍ MẬT.pdf', $3)`,
+        [companyId, randomUUID(), u.userId],
+      );
+      return { emp, userId: u.userId, leave: leave.id as string };
+    };
+    const texts = async (x: Awaited<ReturnType<typeof seed>>) =>
+      Object.values(
+        await one(
+          `SELECT l.reason AS a, l.reason_enc AS b, l.decision_note AS c, o.reason AS d, o.exception_basis AS e, o.decision_note AS f,
+                  j.reason AS g, j.decision_note AS h, t.note AS i, t.decision_note AS k, r.note AS l, f.original_name AS m,
+                  (SELECT note FROM period_exception_note WHERE ref = 'line:' || $1 || ':2010-01-08') AS n,
+                  (SELECT note FROM period_exception_note WHERE ref = 'leave:' || $2) AS o
+             FROM leave_request l JOIN ot_request o USING (employee_id) JOIN attendance_adjustment j USING (employee_id)
+             JOIN timesheet_entry t USING (employee_id) JOIN reconciliation_note r USING (employee_id)
+             JOIN file_object f ON f.uploaded_by_user_id = $3::uuid
+            WHERE employee_id = $1::text::uuid`,
+          [x.emp, x.leave, x.userId],
+        ),
+      );
+    const [over, exactly] = [await seed("2016-10-17"), await seed("2016-10-18")]; // NOW = 2026-10-18
+    const rep = await runRetention({ config: CFG, now: NOW, pool: db.app });
+    assert.equal(rep.employeeAnonymized, 1);
+    const [A, S] = [ANON_NAME, "BÍ MẬT"];
+    assert.deepEqual(await texts(over), [
+      ...[null, null, null],
+      ...[A, null, null],
+      ...[A, null],
+      ...[null, null],
+      A,
+      `${A}.pdf`,
+      ...[A, A],
+    ]);
+    assert.deepEqual(await texts(exactly), [...Array(11).fill(S), `${S}.pdf`, S, S], "đúng 10 năm chưa quá");
+    const kept = await one("SELECT minutes, business_date FROM timesheet_entry WHERE employee_id = $1", [
+      over.emp,
+    ]);
+    assert.deepEqual(kept, { minutes: 90, business_date: "2010-01-07" });
+  });
+
   test("AUD-DATA-003: toạ độ GPS quá RETENTION_GEO_DAYS bị xoá (bản mã + bản rõ) theo lô; ranh giới UTC giữ; audit chỉ đếm; chạy lại = 0", async () => {
     const emp = (await seedUser(companyId)).employeeId!;
     const ev = async (receivedAt: Date, enc: string | null = "v1:g1:ban-ma-gia") =>

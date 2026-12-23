@@ -733,6 +733,10 @@
           "category": "bảng công và nghỉ phép",
           "reason": "Chứng từ chấm công/tiền lương phải lưu theo pháp luật lao động và kế toán (pháp chế xác minh số năm)"
         },
+        "projectWork": {
+          "category": "bình luận, bằng chứng và tệp công việc",
+          "reason": "Tài liệu nghiệp vụ của dự án; chỉ còn gắn với tài khoản đã bỏ định danh (pháp chế xác nhận căn cứ)"
+        },
         "consentEvidence": {
           "category": "bằng chứng đồng ý và rút đồng ý",
           "reason": "Chứng minh việc đã/ngừng được đồng ý (không chứa thông tin định danh); không thể sửa/xoá"
@@ -1748,6 +1752,7 @@
     "completeDone": "Đã hoàn tất yêu cầu",
     "completeTitle": "Hoàn tất yêu cầu?",
     "exportLink": "Tải dữ liệu của chủ thể",
+    "exportEmployeeHint": "Đọc lại ghi chú duyệt và giải trình trong tệp trước khi gửi, vì có thể nhắc tới người khác. Chấm công chỉ có tổng số lượt theo tháng; tệp không gồm vị trí GPS, việc được giao và nhật ký đăng nhập.",
     "effect": {
       "access": "Chỉ hoàn tất sau khi đã gửi bản dữ liệu cho người yêu cầu.",
       "rectify": "Chỉ hoàn tất sau khi hồ sơ nhân viên đã được sửa đúng.",

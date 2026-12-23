@@ -110,3 +110,25 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/grants` | `app/api/app/grants/route.ts` | động | Cấp vai trò theo phạm vi (quyền `access.manage`), `no-store` |
 | `/api/app/grants/[id]/revoke` | `app/api/app/grants/[id]/revoke/route.ts` | động | Thu hồi vai trò (quyền `access.manage`), `no-store` |
 | `/api/app/me/password` | `app/api/app/me/password/route.ts` | động | Tự đổi mật khẩu, xác thực lại, cấp phiên mới; `no-store` |
+| `/app/du-an` | `app/app/(secure)/du-an/page.tsx` | động | Dự án người dùng đọc được |
+| `/app/du-an/[id]` | `app/app/(secure)/du-an/[id]/page.tsx` | động | Chi tiết dự án, tiến độ, công việc; 404 khi không đọc được |
+| `/app/du-an/[id]/ke-hoach` | `app/app/(secure)/du-an/[id]/ke-hoach/page.tsx` | động | Hạng mục, mốc, baseline trọng số |
+| `/app/du-an/[id]/thanh-vien` | `app/app/(secure)/du-an/[id]/thanh-vien/page.tsx` | động | Thành viên dự án |
+| `/app/tasks/[id]` | `app/app/(secure)/tasks/[id]/page.tsx` | động | Chi tiết công việc; 404 khi không đọc được dự án |
+| `/app/gio-du-an` | `app/app/(secure)/gio-du-an/page.tsx` | động | Giờ dự án của mình và đối chiếu với công theo quyền |
+| `/api/app/projects` | `app/api/app/projects/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/update` | `app/api/app/projects/[id]/update/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/members` | `app/api/app/projects/[id]/members/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/members/[employeeId]/remove` | `app/api/app/projects/[id]/members/[employeeId]/remove/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/work-packages` | `app/api/app/projects/[id]/work-packages/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/milestones` | `app/api/app/projects/[id]/milestones/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/progress` | `app/api/app/projects/[id]/progress/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/baselines` | `app/api/app/projects/[id]/baselines/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/milestones/[id]/update` | `app/api/app/milestones/[id]/update/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/baselines/[id]/[decision]` | `app/api/app/baselines/[id]/[decision]/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/tasks/[id]/update` | `app/api/app/tasks/[id]/update/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/tasks/[id]/evidence` | `app/api/app/tasks/[id]/evidence/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/tasks/[id]/evidence-file` | `app/api/app/tasks/[id]/evidence-file/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/tasks/[id]/dependencies` | `app/api/app/tasks/[id]/dependencies/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/timesheets` | `app/api/app/timesheets/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/reconcile` | `app/api/app/reconcile/route.ts` | động | API có xác thực, `no-store` |

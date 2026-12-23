@@ -63,6 +63,8 @@ export interface UploadInput {
   title?: string | null;
   originalName: string;
   data: Buffer;
+  /** Ghi kèm trong CÙNG giao dịch với tài liệu (vd. bằng chứng của việc): lỗi ở đây thì tệp cũng không được lưu. */
+  onRecorded?: (tx: Queryable, documentId: string) => Promise<void>;
 }
 
 export interface UploadResult {
@@ -161,6 +163,7 @@ async function recordUpload(
       after: { documentId, version: v.rows[0]!.version, sha256, mime: mime, size: u.data.length },
       requestId: requestId ?? null,
     });
+    await u.onRecorded?.(tx, documentId);
     return { documentId, version: v.rows[0]!.version, fileId, mime: mime, sha256 };
   }, pool);
 }

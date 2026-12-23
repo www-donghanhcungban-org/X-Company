@@ -8,12 +8,14 @@ import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/paginati
 import type { ApprovalType } from "./approvals.ts";
 import { auditDecision } from "./scope.ts";
 
+/** Loại đơn ở màn hình "Đơn của tôi"; giờ dự án có màn hình riêng (/app/gio-du-an). */
 export const REQUEST_TYPES = ["leave", "ot", "adjustment"] as const satisfies readonly ApprovalType[];
+export type MyRequestType = (typeof REQUEST_TYPES)[number];
 export const REQUEST_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 export interface MyRequest {
-  type: ApprovalType;
+  type: MyRequestType;
   id: string;
   /** Tên loại nghỉ; null với OT/sửa công. */
   leave_type: string | null;
@@ -88,7 +90,7 @@ export async function myBalances(db: Queryable, actor: ActorContext): Promise<My
 }
 
 const OWN: Record<
-  ApprovalType,
+  MyRequestType,
   { action: Action; objectType: string; select: string; cancel: string; audit: string }
 > = {
   leave: {
@@ -123,7 +125,7 @@ const OWN: Record<
 export async function cancelMyRequest(
   tx: Queryable,
   actor: ActorContext,
-  type: ApprovalType,
+  type: MyRequestType,
   id: string,
 ): Promise<void> {
   const own = OWN[type];

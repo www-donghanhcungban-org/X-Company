@@ -11,6 +11,7 @@ const TYPE: Record<string, string> = {
   leave: t("approvals.type.leave"),
   ot: t("approvals.type.ot"),
   adjustment: t("approvals.type.adjustment"),
+  timesheet: t("approvals.type.timesheet"),
 };
 
 export default async function ApprovalsPage() {

@@ -278,3 +278,28 @@ fieldset.field {
     font-size: 0.75rem;
   }
 }
+/* Bản ghi dạng "nhãn: giá trị" (dự án, công việc). */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Văn bản người dùng nhập: giữ xuống dòng, chuỗi dài không làm trang cuộn ngang. */
+.pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Trang con đang mở của một dự án. */
+.btn[aria-current="page"] {
+  background: var(--brand);
+  color: var(--brand-fg);
+}

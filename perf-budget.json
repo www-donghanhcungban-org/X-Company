@@ -143,6 +143,30 @@
     "/app/quan-ly/ky-cong/[id]": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
+    },
+    "/app/tasks/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/du-an": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/du-an/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/du-an/[id]/ke-hoach": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/du-an/[id]/thanh-vien": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/gio-du-an": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
     }
   }
 }

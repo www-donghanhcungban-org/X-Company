@@ -5,7 +5,7 @@ import { getPool, withTx } from "../db/index.ts";
 import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
-import { decide, pendingApprovalsPage, type ApprovalType } from "./approvals.ts";
+import { APPROVAL_TYPES, decide, pendingApprovalsPage, type ApprovalType } from "./approvals.ts";
 import { requestLeave } from "./leave.ts";
 import { requestOt } from "./ot.ts";
 import { requestAdjustment } from "./period.ts";
@@ -29,7 +29,7 @@ export const postDecision = withActor(async (ctx) => {
   const type = parts.pop() as ApprovalType;
   if (
     !["approve", "reject"].includes(decision ?? "") ||
-    !["leave", "ot", "adjustment"].includes(type) ||
+    !APPROVAL_TYPES.includes(type) ||
     !z.uuid().safeParse(id).success
   )
     throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));

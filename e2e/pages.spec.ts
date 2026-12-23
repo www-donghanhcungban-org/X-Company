@@ -45,6 +45,8 @@ for (const vp of [NARROW, WIDE]) {
             "/app/ca-cua-toi",
             "/app/don-cua-toi",
             "/app/cham-qr",
+            "/app/du-an",
+            "/app/gio-du-an",
           ],
         ],
         [
@@ -61,7 +63,7 @@ for (const vp of [NARROW, WIDE]) {
             "/app/quan-ly/diem-qr",
           ],
         ],
-        ["exec", ["/app/dashboard"]],
+        ["exec", ["/app/dashboard", "/app/du-an", "/app/gio-du-an"]],
         ["hr", ["/app/quan-ly/nhan-vien", `/app/quan-ly/nhan-vien/${seed().users.nv!.employeeId}`]],
         [
           "admin",

@@ -83,4 +83,4 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
 - **Hiện mục trong menu không phải là quyền:** `canSomewhere` chỉ trả lời "có vai trò ở phạm vi nào đó"; dữ liệu và thao tác vẫn lọc bằng `can()` với tài nguyên cụ thể.
 - **Giá trị chỉ hiện một lần** (mật khẩu tạm): API khai `{ idempotent: true, oneTimeFields: ["x"] }` để bản lưu phát lại mang `null`; form khai `reveal="x"` để nối giá trị vào thông báo thành công. Form có `reveal` không làm mới trang sau khi lưu (làm mới có thể gỡ form cùng giá trị đang hiện).
 - **Thao tác chiếm được tài khoản hoặc không đảo ngược** (đặt lại mật khẩu): đòi xác thực lại bằng `withReauth` (`lib/identity/account.ts`) và `<ReauthFields />` (`app/components/account-forms.tsx`).
-- Ô mật khẩu và tải tệp lên: ApiForm bỏ qua ô `type="file"`; tải tệp cần client riêng.
+- **Tải tệp:** form có ô `type="file"` được gửi nguyên dạng `multipart/form-data` (vd. `/api/app/tasks/:id/evidence-file`); khi đó `values`, `kind` và ô lý do của hộp xác nhận không được gửi. Trang có nhiều danh sách: `<Pager name="…" label="…">`, mỗi danh sách một tham số.

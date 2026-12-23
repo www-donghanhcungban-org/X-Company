@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { controlFor, formToJson, setPath, type Control } from "../../app/components/form-json.pure.ts";
 import { DataTable, Field, Pager, StatusBadge } from "../../app/components/ui.tsx";
 import { MODULES, visibleModules } from "../../app/server/modules.ts";
-import { offsetOf, pageHref } from "../../app/server/page-params.ts";
+import { dateParam, offsetOf, pageHref, textParam } from "../../app/server/page-params.ts";
 import { canSomewhere, type ActorContext, type Grant } from "../../lib/authz/index.ts";
 
 const html = (n: ReactElement) => renderToStaticMarkup(n);
@@ -209,6 +209,20 @@ describe("khối giao diện server", () => {
     assert.equal(offsetOf(["40", "9"]), 40);
     for (const bad of [undefined, "", "-1", "1.5", "abc"]) assert.equal(offsetOf(bad), 0);
     assert.equal(offsetOf("999999999"), 10_000);
+    assert.equal(dateParam("2026-02-28"), "2026-02-28");
+    for (const bad of [undefined, "", "2026-02-31", "2026-13-01", "0001-01-01", "28/02/2026"])
+      assert.equal(dateParam(bad), null, String(bad));
+  });
+
+  test("Pager nhiều danh sách: mỗi danh sách một tham số, giữ vị trí của danh sách kia; textParam lấy giá trị đầu, cắt dài", () => {
+    assert.equal(
+      pageHref("/x", { comments: "50", history: "20" }, 40, "history"),
+      "/x?comments=50&history=40",
+    );
+    assert.equal(pageHref("/x", { comments: "50", history: "20" }, 0, "history"), "/x?comments=50");
+    assert.equal(textParam([" a ", "b"]), "a");
+    assert.equal(textParam(undefined), "");
+    assert.equal(textParam("x".repeat(500)).length, 100);
   });
 
   test("StatusBadge: màu kèm chữ", () => {

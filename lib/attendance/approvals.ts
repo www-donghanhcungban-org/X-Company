@@ -1,4 +1,4 @@
-// Hộp phê duyệt (§3 Webapp: Phê duyệt): đơn nghỉ, OT, sửa công đang chờ mà người dùng CÓ QUYỀN duyệt (phạm vi),
+// Hộp phê duyệt (§3 Webapp: Phê duyệt): đơn nghỉ, OT, sửa công, giờ dự án đang chờ mà người dùng CÓ QUYỀN duyệt (phạm vi),
 // không gồm đơn của chính họ (R5). Quyết định đi qua đúng hàm nghiệp vụ (kiểm quyền + kỳ khoá ở đó).
 import type { ActorContext } from "../authz/index.ts";
 import { can } from "../authz/index.ts";
@@ -10,9 +10,12 @@ import { decideLeave } from "./leave.ts";
 import { decideOt } from "./ot.ts";
 import { decideAdjustment } from "./period.ts";
 import { employeeResource } from "./scope.ts";
+import { projectScope } from "../work/project-read.ts";
+import { decideTimesheet } from "../work/timesheet.ts";
 import { t } from "../i18n/index.ts";
 
-export type ApprovalType = "leave" | "ot" | "adjustment";
+export const APPROVAL_TYPES = ["leave", "ot", "adjustment", "timesheet"] as const;
+export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
 export interface PendingItem {
   type: ApprovalType;
@@ -29,6 +32,8 @@ const BATCH = 500; // khớp `LIMIT 500` trong PENDING_APPROVALS_SQL
 /**
  * Truy vấn lõi hàng chờ duyệt — xuất ra để test EXPLAIN (DB-PERF-001). $2/$3 = con trỏ keyset (created_at, id) của dòng cuối
  * lô trước (NULL = lô đầu). Cột `at_from`/`at_to`/`kind` để người duyệt thấy NGÀY của đơn nghỉ và LOẠI/GIỜ của sự kiện thêm tay.
+ * Giờ dự án do quản lý DỰ ÁN duyệt nên lọc quyền ngay trong SQL: $4 = quản lý mọi dự án, $5 = id dự án theo grant, $6 = nhân viên
+ * của người duyệt (quản lý dự án theo quan hệ) — đúng luật `projectAccess().canManage`.
  */
 export const PENDING_APPROVALS_SQL = `SELECT 'leave' AS type, r.id, r.employee_id, e.full_name, t.name AS label, r.minutes AS minutes, false AS awaiting_consent,
          r.start_at AS at_from, r.end_at AS at_to, NULL::text AS kind, r.created_at, r.created_at::text AS cursor_at, r.created_by_user_id
@@ -44,6 +49,12 @@ export const PENDING_APPROVALS_SQL = `SELECT 'leave' AS type, r.id, r.employee_i
          a.new_at, NULL::timestamptz, a.new_kind, a.created_at, a.created_at::text, a.created_by_user_id
        FROM attendance_adjustment a JOIN employee e ON e.id = a.employee_id
        WHERE a.company_id = $1 AND a.status = 'pending' AND ($2::timestamptz IS NULL OR (a.created_at, a.id) > ($2::timestamptz, $3::uuid))
+     UNION ALL
+     SELECT 'timesheet', s.id, s.employee_id, e.full_name, p.name || ' · ' || k.title, s.minutes, false,
+         s.business_date::timestamptz, NULL::timestamptz, s.note, s.created_at, s.created_at::text, s.created_by_user_id
+       FROM timesheet_entry s JOIN employee e ON e.id = s.employee_id JOIN project p ON p.id = s.project_id JOIN task k ON k.id = s.task_id
+       WHERE s.company_id = $1 AND s.status = 'submitted' AND ($4::boolean OR p.id = ANY($5::uuid[]) OR p.manager_employee_id = $6::uuid)
+         AND ($2::timestamptz IS NULL OR (s.created_at, s.id) > ($2::timestamptz, $3::uuid))
      ORDER BY created_at, id LIMIT 500`; // 500 = BATCH (viết thẳng: không nội suy vào SQL)
 
 interface PendingRow {
@@ -66,6 +77,12 @@ interface PendingRow {
 /** Tóm tắt hiển thị dựng ở TS (không nhúng chữ vào SQL) từ cột thô: nhãn/ngày/lý do, số phút, cờ chờ đồng ý. */
 function summarize(r: PendingRow): string {
   const minutes = r.minutes ?? 0;
+  if (r.type === "timesheet") {
+    const p = { work: r.label, date: r.at_from ? formatDate(r.at_from) : "", minutes };
+    return r.kind
+      ? t("msg.approvals.summaryTimesheetNote", { ...p, note: r.kind })
+      : t("msg.approvals.summaryTimesheet", p);
+  }
   if (r.type === "leave")
     return t("msg.approvals.summaryLeave", {
       name: r.label,
@@ -86,6 +103,15 @@ function summarize(r: PendingRow): string {
   return t("msg.approvals.summaryAdjustment", { reason: r.label });
 }
 
+const pending = (r: PendingRow): PendingItem => ({
+  type: r.type,
+  id: r.id,
+  employeeId: r.employee_id,
+  employeeName: r.full_name,
+  summary: summarize(r),
+  createdAt: r.created_at,
+});
+
 /**
  * Đơn chờ người dùng CÓ QUYỀN duyệt, cũ nhất trước. Lọc quyền sau SQL nên lấy theo lô keyset tới khi đủ `want` mục (hoặc hết đơn) —
  * trước đây cắt cứng 500 đơn đầu của cả công ty rồi mới lọc, đơn của phòng khác đứng trước làm hộp trống (AUD-CODE-008).
@@ -96,6 +122,7 @@ export async function pendingApprovals(
   want = Number.POSITIVE_INFINITY,
 ): Promise<PendingItem[]> {
   const out: PendingItem[] = [];
+  const projects = projectScope(actor, ["project.manage"]);
   const resources = new Map<string, Awaited<ReturnType<typeof employeeResource>>>();
   let curAt: string | null = null;
   let curId: string | null = null;
@@ -104,12 +131,19 @@ export async function pendingApprovals(
       actor.companyId,
       curAt,
       curId,
+      projects.all,
+      projects.ids,
+      actor.employeeId,
     ]);
     const rows = res.rows;
     for (const r of rows) {
       if (r.created_by_user_id === actor.userId || r.employee_id === actor.employeeId) continue; // R5
       // Cùng ngày xét phạm vi với hàm quyết định (AUD-CODE-009): OT theo business_date (`decideOt`), nghỉ/sửa công theo hôm
       // nay (`decideLeave`/`decideAdjustment`) — lệch ngày thì người thấy đơn bị 403 còn người duyệt được lại không thấy.
+      if (r.type === "timesheet") {
+        out.push(pending(r)); // quyền đã lọc trong SQL
+        continue;
+      }
       const date = r.type === "ot" ? r.label : undefined;
       const key = `${r.employee_id}|${date ?? ""}`;
       let scope = resources.get(key);
@@ -118,14 +152,7 @@ export async function pendingApprovals(
         resources.set(key, scope);
       }
       if (!can(actor, "attendance.approve", scope)) continue;
-      out.push({
-        type: r.type,
-        id: r.id,
-        employeeId: r.employee_id,
-        employeeName: r.full_name,
-        summary: summarize(r),
-        createdAt: r.created_at,
-      });
+      out.push(pending(r));
     }
     const last: PendingRow | undefined = rows[rows.length - 1];
     if (rows.length < BATCH || last === undefined) break;
@@ -162,5 +189,6 @@ export async function decide(
     await decideAdjustment(tx, actor, id, decision, note);
     return;
   }
+  if (type === "timesheet") return decideTimesheet(tx, actor, id, decision, note);
   throw new AppError("NOT_FOUND", 404, t("err.attendance.loaiDonKhongHopLe"));
 }

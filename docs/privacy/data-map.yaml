@@ -228,6 +228,16 @@ pii:
     copies: "sao lưu DB"
     recipients: "người phụ trách yêu cầu"
     status: implemented
+  - table: inquiry_history
+    column: note
+    class: thuong
+    subject: khach_lien_he
+    purpose: "ghi chú của người xử lý liên hệ (văn bản tự do, có thể chứa dữ liệu cá nhân)"
+    legal_basis: "đồng ý của chủ thể (consent_at, phiên bản thông báo)"
+    retention: "24 tháng, xoá cùng lúc ẩn danh yêu cầu liên hệ (D-030; Luật 91/2025 Đ3.3, Đ14 mức A; số tháng chờ xác nhận pháp chế)"
+    copies: "sao lưu DB"
+    recipients: "người xử lý liên hệ (kinh doanh)"
+    status: implemented
   - table: inquiry
     column: ip_hash
     class: thuong

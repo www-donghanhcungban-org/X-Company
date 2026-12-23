@@ -258,6 +258,20 @@ export async function listRequests(
 export const listOverdue = (db: Queryable, companyId: string, now: Date = new Date()) =>
   listRequests(db, companyId, { overdueOnly: true, now });
 
+/** Số yêu cầu đang quá hạn (thực hiện hoặc phản hồi). */
+export async function countOverdue(
+  db: Queryable,
+  companyId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  // sql-interp-allow: điều kiện quá hạn (deadlines.ts) là hằng nội bộ; mọi giá trị qua $n.
+  const { rows } = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM data_subject_request WHERE company_id = $1 AND ${dsarAnyOverdueSql("$2")}`,
+    [companyId, now],
+  );
+  return rows[0]?.n ?? 0;
+}
+
 export async function startRequest(tx: Queryable, actor: PrivacyActor, id: string): Promise<RequestRow> {
   const cur = await lockRequest(tx, actor.companyId, id);
   if (cur.status !== "received")

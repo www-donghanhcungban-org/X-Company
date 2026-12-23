@@ -75,6 +75,10 @@ for (const vp of [NARROW, WIDE]) {
             "/app/quan-ly/dia-diem",
           ],
         ],
+        ["ed", ["/app/quan-ly/noi-dung"]],
+        ["sales", ["/app/quan-ly/lien-he", "/app/quan-ly/lien-he/phan-cong"]],
+        ["hr", ["/app/quan-ly/ung-vien", "/app/quan-ly/quyen-du-lieu"]],
+        ["sys2", ["/app/quan-ly/loi"]],
       ];
       for (const [who, paths] of byRole) {
         await login(page, who);

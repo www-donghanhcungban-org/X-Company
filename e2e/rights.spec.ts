@@ -5,7 +5,7 @@ import { failOnCspViolation, login } from "./helpers";
 failOnCspViolation();
 
 // STD-PRIV-004: quyền chủ thể là luồng có E2E — truy cập, xoá, rút đồng ý. Khách gửi form công khai; HR (người phụ trách)
-// đăng nhập, ghi yêu cầu nhận qua kênh liên hệ rồi xử lý. Chưa có giao diện HR (T-032) → HR gọi API với phiên đã đăng nhập.
+// đăng nhập, ghi yêu cầu nhận qua kênh liên hệ rồi xử lý. HR gọi API với phiên đã đăng nhập (màn hình: noi-dung.spec.ts).
 const ORIGIN = "http://localhost:3100";
 
 interface ApiBody {

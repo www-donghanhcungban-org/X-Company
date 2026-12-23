@@ -235,6 +235,18 @@ export interface ErrorGroupRow {
   last_seen_at: Date;
 }
 
+// sql-interp-allow: hằng danh sách cột, không có giá trị từ ngoài.
+const GROUP_COLS = `id::text AS id, source, release, group_key, error_type, message, stack, page, context, occurrence_count,
+            first_seen_at, last_seen_at`;
+
+/** Một nhóm lỗi theo id; id sai dạng hoặc không có → null. */
+export async function getErrorGroup(db: Pick<pg.Pool, "query">, id: string): Promise<ErrorGroupRow | null> {
+  if (!/^[1-9][0-9]{0,17}$/.test(id)) return null;
+  // sql-interp-allow: GROUP_COLS là hằng module; id đi qua tham số.
+  const { rows } = await db.query<ErrorGroupRow>(`SELECT ${GROUP_COLS} FROM error_group WHERE id = $1`, [id]);
+  return rows[0] ?? null;
+}
+
 /** Nhóm lỗi mới gặp nhất trước; lọc tuỳ chọn theo nguồn/release. Lấy `limit + 1` dòng (toPage cắt). */
 export async function listErrorGroups(
   db: Pick<pg.Pool, "query">,
@@ -243,8 +255,8 @@ export async function listErrorGroups(
   fetch: number,
 ): Promise<ErrorGroupRow[]> {
   const { rows } = await db.query<ErrorGroupRow>(
-    `SELECT id::text AS id, source, release, group_key, error_type, message, stack, page, context, occurrence_count,
-            first_seen_at, last_seen_at
+    // sql-interp-allow: GROUP_COLS là hằng module; giá trị đi qua tham số.
+    `SELECT ${GROUP_COLS}
        FROM error_group
       WHERE ($1::text IS NULL OR source = $1) AND ($2::text IS NULL OR release = $2)
       ORDER BY last_seen_at DESC, id DESC

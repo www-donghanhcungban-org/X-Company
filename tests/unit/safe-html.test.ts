@@ -110,7 +110,11 @@ describe("renderSafeHtml (FE-SEC-001, SEC-WEB-004): fixture XSS không sinh ph�
 });
 
 // SEC-WEB-004: mọi điểm tắt escape của React nằm trong allowlist có review; thêm điểm mới = sửa danh sách này kèm lý do.
-const SINK_ALLOWLIST = new Set(["app/(public)/page.tsx", "app/(public)/[...slug]/page.tsx"]);
+const SINK_ALLOWLIST = new Set([
+  "app/(public)/page.tsx",
+  "app/(public)/[...slug]/page.tsx",
+  "app/app/(secure)/quan-ly/noi-dung/phien-ban/[id]/page.tsx", // xem trước bản nháp: cùng renderer với trang công khai
+]);
 const SINK_RE =
   /dangerouslySetInnerHTML|\binnerHTML\s*=|\bouterHTML\s*=|insertAdjacentHTML|document\.write\b/;
 
@@ -126,7 +130,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe("DOM sink (FE-SEC-001, SEC-WEB-004)", () => {
-  test("dangerouslySetInnerHTML/innerHTML chỉ ở đúng 2 tệp trang công khai, mỗi chỗ có chú thích tắt lint kèm lý do", () => {
+  test("dangerouslySetInnerHTML/innerHTML chỉ ở các tệp trong danh sách cho phép, mỗi chỗ có chú thích tắt lint kèm lý do", () => {
     const hits: string[] = [];
     for (const dir of ["app", "lib", "public"]) {
       for (const f of walk(path.join(root, dir))) {

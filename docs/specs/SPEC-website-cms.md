@@ -4,14 +4,14 @@ features: [F-003]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-23
 ---
 
 # SPEC — Website công ty, CMS, liên hệ & tuyển dụng (F-003)
 
 Trạng thái: Approved for implementation (D-006)
 
-> Nguồn: kế hoạch §3 (Website), §8. Nghiệm thu: AT01. Cập nhật 2026-10-18.
+> Nguồn: kế hoạch §3 (Website), §8. Nghiệm thu: AT01. Cập nhật 2026-12-23.
 
 ## Trang công khai
 Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án tiêu biểu, Năng lực & chứng nhận, Tin tức, Tuyển dụng
@@ -21,9 +21,12 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 ## CMS
 - `cms_page(id, company_id, type, slug, locale)` + `cms_revision(page_id, version, title, summary, body_markdown, seo_title, seo_description, og_image_file_id, canonical_url, status, author, reviewer, publish_at, created_at)`.
 - Luồng: `draft → in_review → approved → published`; `archived`. Người duyệt ≠ tác giả (R5). Hoàn tác = xuất bản lại phiên bản cũ thành phiên bản mới (không sửa lịch sử).
+- Màn hình quản trị ở `/app/quan-ly/noi-dung`. Chỉ tác giả sửa và gửi duyệt bản nháp của mình; mọi thao tác gửi `tag` của bản đang xem, bản đã đổi → 409 `VERSION_CONFLICT` (người duyệt chỉ duyệt đúng nội dung đã đọc).
+- `archived_at` là **mốc gỡ**, không phải cờ đang ẩn: trang `live` khi có bản `published` với `publish_at ≤ now` và sau mốc gỡ; `scheduled` khi chỉ có bản hẹn giờ; `archived` khi đã gỡ và không còn bản nào hiện. Giờ hẹn phải ở tương lai; huỷ được lịch của bản chưa tới giờ.
+- Chưa có (hoặc đã gỡ) trang `chinh-sach-du-lieu`: website hiện bản mặc định mô tả đúng cách phần mềm xử lý dữ liệu và nói rõ chưa nêu pháp nhân.
 - Xem trước bản nháp chỉ qua route nội bộ có xác thực; bản chưa duyệt **không** xuất hiện ở route công khai, sitemap, tìm kiếm (AT01).
 - Markdown render an toàn: không cho HTML thô (escape), liên kết `javascript:` bị loại; ảnh phải có `alt` (cảnh báo khi duyệt nếu thiếu).
-- SEO: `<title>`, mô tả, canonical, Open Graph, `sitemap.xml` (chỉ trang published), `robots.txt` (chặn `/app`, `/api`), redirect 301 khi đổi slug (`cms_redirect`).
+- SEO: `<title>`, mô tả, canonical, Open Graph, `sitemap.xml` (chỉ trang published), `robots.txt` (chặn `/app`, `/api`), redirect khi đổi slug (`cms_redirect`), chỉ khi trang đích đang công khai.
 
 ## Liên hệ & tuyển dụng
 - Form liên hệ: họ tên (bắt buộc, ≤ 120), phương thức liên hệ (email hoặc điện thoại hợp lệ — ít nhất một), nhu cầu (≤ 4.000), dịch vụ quan tâm (tuỳ chọn), đồng ý xử lý dữ liệu (bắt buộc, lưu phiên bản thông báo quyền riêng tư đã hiển thị), tệp tuỳ chọn (≤ 10 MB⚙, pdf/png/jpg/docx dò theo nội dung) — hoãn sang P1 cùng hàng cách ly + quét tệp (D-013); P0 chỉ nhận tệp từ người dùng nội bộ.
@@ -31,6 +34,7 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - Chống gửi trùng: client gửi `submission_id` (UUID sinh khi mở form); cùng id → trả cùng mã hồ sơ (không tạo thêm).
 - Chống spam nhiều lớp: trường bẫy ẩn (honeypot) có giá trị → trả 200 giả nhưng không lưu; thời gian điền < 3 s → đánh dấu `suspected_spam`; giới hạn 5 lần/10 phút/IP → 429. Thử thách bổ sung (captcha) chỉ khi bật cấu hình.
 - Hồ sơ ứng viên (`job_application`) tách quyền: chỉ vai trò `hr` (và grant tuyển dụng) đọc; `sales`/`editor` không thấy.
+- Hộp tiếp nhận: `/app/quan-ly/lien-he` (`sales`: trạng thái, người phụ trách, ghi chú, quy tắc phân công) và `/app/quan-ly/ung-vien` (`hr`: thư, tệp, trạng thái `new → screening → interview → offer → hired`, hoặc `rejected`/`withdrawn`; kết quả cuối không mở lại). Không khớp quy tắc phân công, hoặc người nhận đã mất quyền → yêu cầu ở `new` và mọi người có `inquiry.manage` được báo.
 - Phản hồi cho khách không lộ thông tin nội bộ (chỉ mã hồ sơ + thông điệp).
 
 ## Kịch bản
@@ -40,7 +44,7 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - S-WEB-04: honeypot có giá trị → 200, không có bản ghi.
 - S-WEB-05: `sales` mở hồ sơ ứng viên → 403.
 - S-WEB-06: body markdown chứa `<script>` → hiển thị dạng chữ, không thực thi.
-- Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới; thiếu cả email lẫn điện thoại → 422.
+- Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới, trừ khi trang đích còn nháp, hẹn giờ hoặc đã gỡ (404; riêng `/chinh-sach-du-lieu` hiện bản mặc định); thiếu cả email lẫn điện thoại → 422.
 
 ## Tiêu chí chấp nhận
 

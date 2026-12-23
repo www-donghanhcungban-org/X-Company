@@ -28,6 +28,7 @@ import { AppError } from "../../lib/nen/app-error.ts";
 import { dsarAnyOverdueSql, dsarConfig } from "../../lib/privacy/deadlines.ts";
 import {
   completeRequest,
+  countOverdue,
   createRequest,
   CreateRequestInput,
   exportSubject,
@@ -1093,6 +1094,7 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       await withTx((tx) => respondRequest(tx, hr, oldReq.id, new Date("2026-08-03T00:00:00Z")));
       const now = new Date("2026-09-15T00:00:00Z");
       const overdue = await listOverdue(db.admin, companyId, now);
+      assert.equal(await countOverdue(db.admin, companyId, now), overdue.length);
       assert.deepEqual(
         overdue.map((r) => r.id),
         [oldReq.id],

@@ -19,6 +19,8 @@ thiếu comment hoặc tệp chưa có trong bảng. Thêm chỗ mới = thêm d
 | `lib/org/directory.ts` | `PLACEMENT` | hằng module (JOIN phân công đang hiệu lực); mọi giá trị qua `$n` |
 | `lib/identity/users.ts` | `PLACEMENT` | hằng của `lib/org/directory.ts` |
 | `lib/cms/index.ts` | `VISIBLE_SQL`, `where` (` AND p.type = $${n}`) | hằng module; chỉ chèn số thứ tự tham số |
+| `lib/cms/admin.ts` | `PAGES_SQL`, `PAGE_COLS`, `REVISION_SQL` | hằng module; bộ lọc, id và phân trang qua `$n` |
+| `lib/errors/index.ts` | `GROUP_COLS` | hằng danh sách cột của `error_group`; bộ lọc và id qua `$n` |
 | `lib/inquiry/index.ts` | `table` | kiểu hợp nhất `"inquiry" \| "job_application"` |
 | `lib/worker/retention.ts` | `table`, `sets`, `where`, `old` | hằng của các lời gọi nội bộ; `before`/giá trị qua `$n` |
 | `lib/privacy/index.ts` | `COLS`, `TABLE_OF[type]` | hằng danh sách cột của `data_subject_request`; bảng chủ thể theo enum SubjectType; mọi giá trị qua `$n` |

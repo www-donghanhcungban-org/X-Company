@@ -222,6 +222,29 @@ fieldset.field {
   text-align: left;
   vertical-align: top;
 }
+/* Cặp nhãn–giá trị ở trang chi tiết. */
+.facts {
+  margin: 0 0 1rem;
+}
+.facts dt {
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+/* Chữ do người ngoài gửi: giữ xuống dòng, từ dài không làm trang cuộn ngang. */
+.prewrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.preview {
+  overflow-wrap: anywhere;
+}
+.preview img {
+  max-width: 100%;
+  height: auto;
+}
 .confirm-dialog {
   max-width: min(32rem, calc(100vw - 2rem));
   border: 1px solid var(--muted);

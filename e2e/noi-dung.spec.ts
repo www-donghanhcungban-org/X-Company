@@ -1,0 +1,236 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+
+failOnCspViolation();
+
+// CMS, hộp tiếp nhận, quyền dữ liệu, kho lỗi (day-du-7, day-du-8, day-du-12): luồng ghi chính trong trình duyệt ở 320 px, kèm axe ở các
+// trang chi tiết (trang danh sách đã có ở byRole của pages.spec.ts).
+const NARROW = { width: 320, height: 800 };
+
+async function checkHere(page: Page) {
+  await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
+}
+
+/** Bấm nút rồi xác nhận trong hộp thoại; `reason` = điền ô lý do bắt buộc. */
+async function confirm(page: Page, scope: Page | Locator, button: string, reason?: string) {
+  await scope.getByRole("button", { name: button, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  if (reason) await dialog.getByRole("textbox").fill(reason);
+  await dialog.getByRole("button", { name: button, exact: true }).click();
+}
+
+// @desktop: website công khai thuộc công ty desktop của seed.
+test.describe("CMS @desktop", () => {
+  test.use({ viewport: NARROW });
+
+  test("biên tập viên soạn và xem trước, người khác duyệt và xuất bản, khách đọc được; gỡ thì 404", async ({
+    page,
+  }) => {
+    const slug = `thong-bao-${randomUUID().slice(0, 8)}`;
+    const title = `Thông báo ${slug}`;
+    await login(page, "ed");
+    await page.goto("/app/quan-ly/noi-dung");
+    const create = page.getByRole("form", { name: "Tạo trang" });
+    await create.getByLabel("Loại trang").selectOption("page");
+    await create.getByLabel("Đường dẫn").fill(slug);
+    await create.getByLabel("Tiêu đề (bắt buộc)").fill(title);
+    await create.getByLabel("Nội dung (Markdown)").fill("Bản đầu");
+    await create.getByRole("button", { name: "Tạo trang" }).click();
+    await page.getByRole("link", { name: title }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByText("Chưa xuất bản")).toBeVisible();
+    await checkHere(page);
+
+    await page.getByRole("link", { name: "Mở bản 1" }).click();
+    const edit = page.getByRole("form", { name: "Soạn nội dung" });
+    await edit.getByLabel("Nội dung (Markdown)").fill("Lịch **nghỉ lễ** <script>alert(1)</script>");
+    await edit.getByRole("button", { name: "Lưu bản nháp" }).click();
+    const preview = page.getByRole("region", { name: "Xem trước bản đã lưu" });
+    await expect(preview.locator("strong")).toHaveText("nghỉ lễ");
+    await expect(preview.locator("script")).toHaveCount(0);
+    await checkHere(page);
+    await confirm(page, page, "Gửi duyệt");
+    await expect(page.getByText("Bạn là người viết bản này nên cần người khác duyệt.")).toBeVisible();
+    const revision = page.url();
+    expect((await page.request.get(`/${slug}`)).status()).toBe(404);
+    await logout(page);
+
+    await login(page, "ed2");
+    await page.goto("/app/quan-ly/noi-dung?state=in_review");
+    await expect(page.getByRole("link", { name: title })).toBeVisible();
+    await page.goto(revision);
+    await checkHere(page);
+    await page.getByRole("button", { name: "Duyệt", exact: true }).click();
+    await expect(page.getByLabel("Hẹn giờ (giờ Việt Nam)")).toBeVisible();
+    await checkHere(page);
+    await confirm(page, page, "Xuất bản");
+    await expect(page.getByText("Đang hiện", { exact: true })).toBeVisible();
+    await page.goto(`/${slug}`);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+
+    await page.goto(revision);
+    await page.getByRole("link", { name: "Về trang và lịch sử phiên bản" }).click();
+    await confirm(page, page, "Gỡ khỏi website", "Hết hiệu lực");
+    await expect(page.getByText("Đã gỡ", { exact: true })).toHaveCount(2); // trang và phiên bản duy nhất của nó
+    await checkHere(page);
+    expect((await page.request.get(`/${slug}`)).status()).toBe(404);
+    await page.goto(revision);
+    await expect(page.getByText("Đã gỡ", { exact: true })).toBeVisible();
+    await expect(page.getByText("Đang hiện", { exact: true })).toHaveCount(0);
+    await logout(page);
+  });
+
+  test("gỡ trang chính sách dữ liệu: khách vẫn thấy bản mặc định trung thực, không 404; khôi phục thì về bản của công ty", async ({
+    page,
+  }) => {
+    await login(page, "ed2");
+    await page.goto("/app/quan-ly/noi-dung?state=live");
+    await page.getByRole("link", { name: "Chính sách dữ liệu cá nhân" }).click();
+    await expect(page.getByRole("heading", { name: "Lịch sử phiên bản" })).toBeVisible();
+    const detail = page.url();
+    await confirm(page, page, "Gỡ khỏi website", "Thử bản mặc định");
+    await expect(page.getByText("Đã gỡ", { exact: true })).toHaveCount(2); // trang và phiên bản duy nhất của nó
+
+    await page.goto("/lien-he");
+    await page.getByRole("link", { name: "chính sách dữ liệu cá nhân" }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Chính sách dữ liệu cá nhân" })).toBeVisible();
+    await expect(page.getByText("Đây là bản mặc định")).toBeVisible();
+    await expect(page.getByText("Yêu cầu liên hệ được ẩn danh sau 730 ngày.")).toBeVisible();
+    await checkHere(page);
+    expect(await (await page.request.get("/sitemap.xml")).text()).toContain("/chinh-sach-du-lieu<");
+    await page.goto("/app/quan-ly/noi-dung");
+    await expect(page.getByText("đang hiện bản mặc định của hệ thống")).toBeVisible();
+
+    await page.goto(detail);
+    await confirm(page, page, "Khôi phục bản 1");
+    await expect(page.getByText("Đang hiện", { exact: true }).first()).toBeVisible();
+    await page.goto("/chinh-sach-du-lieu");
+    await expect(page.getByText("Mục đích, căn cứ, thời hạn lưu.")).toBeVisible();
+    await expect(page.getByText("Đây là bản mặc định")).toHaveCount(0);
+
+    // Đổi đường dẫn: liên kết gắn cứng ở biểu mẫu chuyển hướng TẠM (307) để trình duyệt không nhớ đích; đổi lại thì hết chuyển hướng.
+    const rename = async (slug: string) => {
+      await page.goto(detail);
+      const form = page.getByRole("form", { name: "Đổi đường dẫn" });
+      await form.getByLabel("Đường dẫn").fill(slug);
+      await form.getByRole("button", { name: "Đổi đường dẫn" }).click();
+      await expect(page.getByText(`Địa chỉ: /${slug}`, { exact: true })).toBeVisible();
+    };
+    const visit = () => page.request.get("/chinh-sach-du-lieu", { maxRedirects: 0 });
+    await rename("chinh-sach-bao-mat");
+    const moved = await visit();
+    expect([moved.status(), moved.headers().location]).toEqual([307, "/chinh-sach-bao-mat"]);
+    await rename("chinh-sach-du-lieu");
+    expect((await visit()).status()).toBe(200);
+    await logout(page);
+  });
+});
+
+test.describe("hộp tiếp nhận và quyền dữ liệu @desktop", () => {
+  test.use({ viewport: NARROW });
+
+  test("kinh doanh: mở yêu cầu liên hệ, ghi chú, chuyển trạng thái; lịch sử hiện đúng", async ({ page }) => {
+    const res = await page.request.post("/api/public/inquiries", {
+      data: {
+        submission_id: randomUUID(),
+        name: "Khách Màn Hình",
+        phone: "0123456782",
+        message: "Dòng một\nDòng hai",
+        consent: true,
+        elapsed_ms: 9000,
+      },
+    });
+    expect(res.status()).toBe(201);
+    const { code } = (await res.json()) as { code: string };
+    await login(page, "sales");
+    await page.goto("/app/quan-ly/lien-he?mine=1");
+    await page.getByRole("link", { name: code }).click();
+    await expect(page.getByRole("heading", { level: 1, name: code })).toBeVisible();
+    await expect(page.getByText("0123456782")).toBeVisible();
+    await checkHere(page);
+    const form = page.getByRole("form", { name: "Cập nhật xử lý" });
+    await form.getByRole("button", { name: "Lưu cập nhật" }).click();
+    await expect(form.getByRole("alert")).toContainText("Chưa có thay đổi nào");
+    await form.getByLabel("Trạng thái").selectOption("in_progress");
+    await form.getByLabel("Ghi chú nội bộ").fill("Đã gọi lại, hẹn khảo sát");
+    await form.getByRole("button", { name: "Lưu cập nhật" }).click();
+    const latest = page.getByRole("main").getByRole("listitem").first();
+    await expect(latest).toContainText("Đang xử lý");
+    await expect(latest).toContainText("Đã gọi lại, hẹn khảo sát");
+    await logout(page);
+  });
+
+  test("nhân sự: chuyển hồ sơ ứng viên, rồi ghi nhận và hoàn tất yêu cầu hạn chế xử lý; hồ sơ chỉ còn xem", async ({
+    page,
+  }) => {
+    const res = await page.request.post("/api/public/applications", {
+      data: {
+        submission_id: randomUUID(),
+        name: "Ứng Viên Màn Hình",
+        email: "uv.man.hinh@example.test",
+        cover_letter: "Tôi có năm năm kinh nghiệm.",
+        consent: true,
+        elapsed_ms: 9000,
+      },
+    });
+    expect(res.status()).toBe(201);
+    const { code } = (await res.json()) as { code: string };
+    await login(page, "hr");
+    await page.goto("/app/quan-ly/ung-vien");
+    await page.getByRole("link", { name: code }).click();
+    await expect(page.getByText("Tôi có năm năm kinh nghiệm.")).toBeVisible();
+    const detail = page.url();
+    await checkHere(page);
+    await page.getByRole("button", { name: "Chuyển sang: Đang sàng lọc" }).click();
+    await expect(page.getByRole("button", { name: "Chuyển sang: Phỏng vấn" })).toBeVisible();
+
+    await page.goto("/app/quan-ly/quyen-du-lieu");
+    const create = page.getByRole("form", { name: "Ghi nhận yêu cầu mới" });
+    await create.getByLabel("Dữ liệu của ai").selectOption("job_application");
+    await create.getByLabel("Mã hồ sơ").fill(code);
+    await create.getByLabel("Loại yêu cầu").selectOption("restrict");
+    await create.getByRole("button", { name: "Ghi nhận yêu cầu" }).click();
+    const item = page.getByRole("main").getByRole("listitem").filter({ hasText: code });
+    await expect(item).toContainText("Mới nhận");
+    await checkHere(page);
+    await item.getByRole("button", { name: "Bắt đầu xử lý" }).click();
+    await expect(item).toContainText("Đang xử lý");
+    await confirm(page, item, "Gia hạn", "Cần đối chiếu hồ sơ giấy");
+    await expect(item).toContainText("Cần đối chiếu hồ sơ giấy");
+    await confirm(page, item, "Hoàn tất");
+    await expect(item.getByRole("button", { name: "Hoàn tất" })).toHaveCount(0);
+
+    await page.goto(detail);
+    await expect(page.getByText("Chỉ xem, không xử lý tiếp.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Chuyển sang/ })).toHaveCount(0);
+    await logout(page);
+  });
+});
+
+test.describe("kho lỗi và quyền vào trang", () => {
+  test.use({ viewport: NARROW });
+
+  test("quản trị hệ thống: mở nhóm lỗi, đọc dấu vết gọi hàm", async ({ page }) => {
+    await login(page, "sys2");
+    await page.goto("/app/quan-ly");
+    await page.getByRole("list", { name: "Phân hệ quản lý" }).getByRole("link", { name: "Kho lỗi" }).click();
+    await page.getByRole("link", { name: "TypeError" }).first().click();
+    await expect(page.getByRole("region", { name: "Dấu vết gọi hàm" })).toContainText("render");
+    await checkHere(page);
+    await logout(page);
+  });
+
+  test("người không có quyền mở thẳng trang quản lý nội dung, liên hệ, ứng viên, quyền dữ liệu, kho lỗi → 404", async ({
+    page,
+  }) => {
+    await login(page, "nv");
+    for (const p of ["noi-dung", "lien-he", "lien-he/phan-cong", "ung-vien", "quyen-du-lieu", "loi"]) {
+      await page.goto(`/app/quan-ly/${p}`);
+      await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();
+    }
+    await logout(page);
+  });
+});

@@ -167,6 +167,50 @@
     "/app/gio-du-an": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
+    },
+    "/app/quan-ly/ung-vien": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/ung-vien/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/quyen-du-lieu": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/noi-dung": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/noi-dung/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/noi-dung/phien-ban/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/loi": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/loi/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/lien-he": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/lien-he/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/lien-he/phan-cong": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
     }
   }
 }

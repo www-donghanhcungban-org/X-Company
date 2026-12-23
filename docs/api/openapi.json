@@ -16,6 +16,7 @@
     { "name": "Liên hệ" },
     { "name": "Nghỉ phép" },
     { "name": "Ngoại tuyến" },
+    { "name": "Nội dung" },
     { "name": "Phê duyệt" },
     { "name": "Quyền riêng tư" },
     { "name": "Thông báo" },
@@ -90,6 +91,94 @@
           "503": { "$ref": "#/components/responses/Problem503" }
         },
         "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/applications/{id}/files/{fileId}": {
+      "get": {
+        "operationId": "downloadApplicationFile",
+        "tags": ["Tuyển dụng"],
+        "summary": "Tải tệp của hồ sơ ứng tuyển",
+        "description": "Mỗi lần tải ghi audit. Luôn `Content-Disposition: attachment`, `nosniff`, không cache.\n\nQuyền: `application.read` (HR) trong phạm vi công ty.",
+        "x-permission": "`application.read` (HR) trong phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id hồ sơ.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "description": "Id tệp.",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nội dung tệp.",
+            "content": {
+              "application/octet-stream": {
+                "schema": { "type": "string", "contentMediaType": "application/octet-stream" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/applications/{id}/status": {
+      "post": {
+        "operationId": "updateApplicationStatus",
+        "tags": ["Tuyển dụng"],
+        "summary": "Chuyển trạng thái hồ sơ ứng tuyển",
+        "description": "`from` là trạng thái đang thấy; đã bị đổi ở nơi khác → 409 `VERSION_CONFLICT`.\n\nQuyền: `application.manage` (HR) trong phạm vi công ty.",
+        "x-permission": "`application.manage` (HR) trong phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id hồ sơ.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ApplicationStatusRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã chuyển trạng thái (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
     "/api/app/approvals": {
@@ -672,6 +761,187 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/cms/pages": {
+      "get": {
+        "operationId": "listCmsPages",
+        "tags": ["Nội dung"],
+        "summary": "Danh sách trang CMS kèm trạng thái công khai",
+        "description": "Quyền: `cms.edit` hoặc `cms.approve` trong phạm vi công ty.",
+        "x-permission": "`cms.edit` hoặc `cms.approve` trong phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "Lọc theo trạng thái công khai, hoặc `in_review` = có bản chờ duyệt.",
+            "schema": {
+              "type": "string",
+              "enum": ["live", "scheduled", "archived", "unpublished", "in_review"]
+            }
+          },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang danh sách, mới sửa trước.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CmsPagePage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "createCmsPage",
+        "tags": ["Nội dung"],
+        "summary": "Tạo trang và bản nháp đầu tiên",
+        "description": "Quyền: `cms.edit` (biên tập viên).",
+        "x-permission": "`cms.edit` (biên tập viên).",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CmsPageCreateRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo trang (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CmsPageCreated" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/cms/pages/{id}/{action}": {
+      "post": {
+        "operationId": "actOnCmsPage",
+        "tags": ["Nội dung"],
+        "summary": "Bản nháp mới, đổi đường dẫn, gỡ hoặc khôi phục phiên bản",
+        "description": "`tag` của trang đang xem đã cũ → 409 `VERSION_CONFLICT`.\n\nQuyền: `cms.edit` cho `draft`; `cms.approve` cho các hành động còn lại.",
+        "x-permission": "`cms.edit` cho `draft`; `cms.approve` cho các hành động còn lại.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id trang.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Hành động.",
+            "schema": { "type": "string", "enum": ["draft", "slug", "archive", "restore"] }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CmsPageActionRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã thực hiện (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/cms/revisions/{id}/{action}": {
+      "post": {
+        "operationId": "actOnCmsRevision",
+        "tags": ["Nội dung"],
+        "summary": "Lưu nháp, gửi duyệt, duyệt, trả lại, xuất bản/hẹn giờ, huỷ lịch",
+        "description": "`tag` của phiên bản đang xem đã cũ → 409 `VERSION_CONFLICT`: chỉ duyệt đúng nội dung đã đọc.\n\nQuyền: `cms.edit` và là tác giả cho `save`, `submit`; `cms.approve` cho phần còn lại (duyệt: khác tác giả).",
+        "x-permission": "`cms.edit` và là tác giả cho `save`, `submit`; `cms.approve` cho phần còn lại (duyệt: khác tác giả).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id phiên bản.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Hành động.",
+            "schema": {
+              "type": "string",
+              "enum": ["save", "submit", "approve", "return", "publish", "unschedule"]
+            }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CmsRevisionActionRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã thực hiện (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/comments": {
       "get": {
         "operationId": "listComments",
@@ -974,6 +1244,130 @@
           "503": { "$ref": "#/components/responses/Problem503" }
         },
         "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/inquiries/{id}/update": {
+      "post": {
+        "operationId": "updateInquiry",
+        "tags": ["Liên hệ"],
+        "summary": "Đổi trạng thái, người phụ trách, thêm ghi chú",
+        "description": "`version` = số dòng lịch sử đang thấy; đã cũ → 409 `VERSION_CONFLICT`.\n\nQuyền: `inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+        "x-permission": "`inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id yêu cầu liên hệ.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/InquiryUpdateRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã cập nhật (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/inquiry-routes": {
+      "post": {
+        "operationId": "setInquiryRoute",
+        "tags": ["Liên hệ"],
+        "summary": "Tạo hoặc đổi quy tắc phân công",
+        "description": "Quyền: `inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+        "x-permission": "`inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/InquiryRouteRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu quy tắc (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/inquiry-routes/{id}/delete": {
+      "post": {
+        "operationId": "deleteInquiryRoute",
+        "tags": ["Liên hệ"],
+        "summary": "Xoá quy tắc phân công",
+        "description": "Quyền: `inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+        "x-permission": "`inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id quy tắc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã xoá quy tắc (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
     "/api/app/leave-ledger": {
@@ -3806,7 +4200,7 @@
           "id": { "type": "string", "format": "uuid" },
           "topic": {
             "type": "string",
-            "description": "Chủ đề sự kiện (inquiry.assigned, application.received, task.<hành động>, request.approved, request.rejected)."
+            "description": "Chủ đề sự kiện (inquiry.assigned, inquiry.received, application.received, task.<hành động>, request.approved, request.rejected)."
           },
           "ref_type": {
             "type": "string",
@@ -3897,6 +4291,69 @@
           }
         },
         "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "CmsPageItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "type": {
+            "type": "string",
+            "enum": ["home", "about", "service", "project", "capability", "news", "job", "contact", "page"]
+          },
+          "slug": { "type": "string" },
+          "archived_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Mốc gỡ gần nhất; không có nghĩa là trang đang ẩn."
+          },
+          "title": { "type": "string" },
+          "state": { "type": "string", "enum": ["live", "scheduled", "archived", "unpublished"] },
+          "live_version": { "type": ["integer", "null"], "minimum": 1 },
+          "next_publish_at": { "type": ["string", "null"], "format": "date-time" },
+          "last_version": { "type": "integer", "minimum": 1 },
+          "last_status": { "type": "string", "enum": ["draft", "in_review", "approved", "published"] },
+          "in_review": { "type": "boolean" },
+          "tag": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Dấu phiên bản để gửi kèm thao tác."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "slug",
+          "archived_at",
+          "title",
+          "state",
+          "live_version",
+          "next_publish_at",
+          "last_version",
+          "last_status",
+          "in_review",
+          "tag"
+        ]
+      },
+      "CmsPagePage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/CmsPageItem" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          }
+        },
+        "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "CmsPageCreated": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "revision_id": { "type": "string", "format": "uuid" }
+        },
+        "required": ["id", "revision_id"]
       },
       "NotificationReadResult": {
         "type": "object",
@@ -5074,7 +5531,9 @@
             "anyOf": [{ "type": "string", "pattern": "^\\+?[0-9][0-9 .-]{6,18}[0-9]$" }, { "type": "null" }]
           },
           "message": { "type": "string", "minLength": 1, "maxLength": 4000 },
-          "service": { "anyOf": [{ "type": "string", "pattern": "^[a-z0-9-]{1,80}$" }, { "type": "null" }] },
+          "service": {
+            "anyOf": [{ "type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+$" }, { "type": "null" }]
+          },
           "consent": { "type": "boolean", "const": true },
           "website": { "default": "", "type": "string", "maxLength": 200 },
           "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -5120,7 +5579,9 @@
         "type": "object",
         "properties": {
           "submission_id": { "type": "string", "format": "uuid" },
-          "job_slug": { "anyOf": [{ "type": "string", "pattern": "^[a-z0-9-]{1,80}$" }, { "type": "null" }] },
+          "job_slug": {
+            "anyOf": [{ "type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+$" }, { "type": "null" }]
+          },
           "name": { "type": "string", "minLength": 1, "maxLength": 120 },
           "email": { "type": "string", "maxLength": 254, "format": "email" },
           "phone": {
@@ -5133,6 +5594,154 @@
           "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
         },
         "required": ["submission_id", "name", "email", "consent"]
+      },
+      "InquiryUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "status": { "type": "string", "enum": ["new", "assigned", "in_progress", "qualified", "closed"] },
+          "assignee_user_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "note": { "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }] }
+        },
+        "required": ["version", "status", "assignee_user_id"]
+      },
+      "InquiryRouteRequest": {
+        "type": "object",
+        "properties": {
+          "service_slug": {
+            "anyOf": [{ "type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+$" }, { "type": "null" }]
+          },
+          "assignee_user_id": { "type": "string", "format": "uuid" },
+          "current_assignee_user_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+          }
+        },
+        "required": ["service_slug", "assignee_user_id", "current_assignee_user_id"]
+      },
+      "ApplicationStatusRequest": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "enum": ["new", "screening", "interview", "offer", "rejected", "hired", "withdrawn"]
+          },
+          "to": {
+            "type": "string",
+            "enum": ["new", "screening", "interview", "offer", "rejected", "hired", "withdrawn"]
+          }
+        },
+        "required": ["from", "to"]
+      },
+      "CmsPageCreateRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "summary": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+          "body_markdown": { "anyOf": [{ "type": "string", "maxLength": 200000 }, { "type": "null" }] },
+          "seo_title": { "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
+          "seo_description": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+          "canonical_url": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+          "type": {
+            "type": "string",
+            "enum": ["home", "about", "service", "project", "capability", "news", "job", "contact", "page"]
+          },
+          "slug": { "anyOf": [{ "type": "string", "maxLength": 120 }, { "type": "null" }] }
+        },
+        "required": ["title", "type"]
+      },
+      "CmsPageActionRequest": {
+        "anyOf": [
+          {
+            "title": "draft",
+            "type": "object",
+            "properties": {
+              "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 }
+            },
+            "required": ["tag", "version"]
+          },
+          {
+            "title": "slug",
+            "type": "object",
+            "properties": {
+              "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "slug": { "type": "string", "maxLength": 120 }
+            },
+            "required": ["tag", "slug"]
+          },
+          {
+            "title": "archive",
+            "type": "object",
+            "properties": {
+              "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            },
+            "required": ["tag", "reason"]
+          },
+          {
+            "title": "restore",
+            "type": "object",
+            "properties": {
+              "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 }
+            },
+            "required": ["tag", "version"]
+          }
+        ]
+      },
+      "CmsRevisionActionRequest": {
+        "anyOf": [
+          {
+            "title": "save",
+            "type": "object",
+            "properties": {
+              "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "summary": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+              "body_markdown": { "anyOf": [{ "type": "string", "maxLength": 200000 }, { "type": "null" }] },
+              "seo_title": { "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
+              "seo_description": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+              "canonical_url": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] }
+            },
+            "required": ["tag", "title"]
+          },
+          {
+            "title": "submit",
+            "type": "object",
+            "properties": { "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+            "required": ["tag"]
+          },
+          {
+            "title": "approve",
+            "type": "object",
+            "properties": { "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+            "required": ["tag"]
+          },
+          {
+            "title": "return",
+            "type": "object",
+            "properties": {
+              "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            },
+            "required": ["tag", "reason"]
+          },
+          {
+            "title": "publish",
+            "type": "object",
+            "properties": {
+              "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "publish_at": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+            },
+            "required": ["tag"]
+          },
+          {
+            "title": "unschedule",
+            "type": "object",
+            "properties": { "tag": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+            "required": ["tag"]
+          }
+        ]
       }
     }
   }

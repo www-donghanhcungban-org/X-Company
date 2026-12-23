@@ -338,6 +338,7 @@
       "displayName": "Lỗi khi thiếu tên hiển thị của tài khoản.",
       "email": "Lỗi khi email sai định dạng.",
       "date": "Lỗi khi ngày thiếu hoặc sai định dạng.",
+      "dateRange": "Lỗi khi ngày ngoài khoảng 1900–2100 (gõ nhầm năm).",
       "datetime": "Lỗi khi thời điểm sai định dạng.",
       "branch": "Lỗi khi mã định danh chi nhánh thiếu hoặc sai.",
       "branchOrParent": "Lỗi khi tạo phòng ban mà bỏ trống cả hai ô.",
@@ -424,7 +425,7 @@
       "phamViKhongThuocCongTy": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_SCOPE 422); miền authz. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTimThayQuyenDangHieu": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền authz. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTheThuHoiSysadminCuoi": "Thông báo lỗi nghiệp vụ trả client (AppError LAST_SYSADMIN 409); miền authz. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
-      "taiKhoanConMatKhauTam": "Lỗi khi cấp vai trò cao cho tài khoản còn mật khẩu tạm.",
+      "taiKhoanConMatKhauTam": "Lỗi khi cấp vai trò cao hoặc phạm vi rộng hơn chính người đó cho tài khoản còn mật khẩu tạm.",
       "daCoVaiTroNay": "Lỗi khi cấp trùng vai trò và phạm vi.",
       "hetHanPhaiOTuongLai": "Lỗi khi cấp vai trò với hạn đã qua."
     },
@@ -520,7 +521,7 @@
       "nhanVienDaCoTaiKhoan": "Lỗi khi tạo tài khoản thứ hai cho một nhân viên.",
       "khongTuVoHieu": "Lỗi khi người dùng vô hiệu chính mình.",
       "chiQuanTriVoHieuSysadmin": "Lỗi khi HR vô hiệu tài khoản có vai trò quản trị hệ thống.",
-      "chiQuanTriDatLaiMatKhau": "Lỗi khi HR đặt lại mật khẩu tài khoản có vai trò ngoài Nhân viên/Trưởng nhóm.",
+      "chiQuanTriDatLaiMatKhau": "Lỗi khi HR đặt lại mật khẩu tài khoản có vai trò ngoài Nhân viên/Trưởng nhóm, hoặc có vai trò ở chi nhánh/phòng ban HR không quản lý.",
       "tuDoiMatKhauOCaNhan": "Lỗi khi dùng chức năng đặt lại cho chính mình.",
       "taiKhoanDaVoHieu": "Lỗi khi đặt lại mật khẩu tài khoản đã vô hiệu.",
       "matKhauMoiTrungCu": "Lỗi khi mật khẩu mới trùng mật khẩu hiện tại."
@@ -949,6 +950,10 @@
     "passwordChanged": "Thông báo sau khi tự đổi mật khẩu.",
     "logout": "Nút đăng xuất trên trang buộc đổi mật khẩu tạm.",
     "loggedOut": "Thông báo sau khi đăng xuất ở trang buộc đổi mật khẩu tạm.",
+    "logoutTitle": "Tiêu đề hộp thoại đăng xuất trên trang buộc đổi mật khẩu tạm (dạng câu hỏi).",
+    "logoutConsequence": "Hậu quả: đăng xuất xoá dữ liệu trên thiết bị, kể cả lượt chấm công ngoại tuyến chưa gửi.",
+    "logoutConfirm": "Nút xác nhận xoá dữ liệu chưa gửi và đăng xuất.",
+    "logoutCancel": "Nút đóng hộp thoại, không đăng xuất.",
     "mustChangeTitle": "Tiêu đề trang buộc đổi mật khẩu ở lần đăng nhập đầu.",
     "mustChangeIntro": "Giải thích trên trang buộc đổi mật khẩu."
   }

@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: t("account.mustChangeTitle") };
 
 /**
  * Buộc đổi mật khẩu tạm: trang DUY NHẤT không gọi requireSession (hàm đó chuyển về đây). Đổi xong → hết cờ → về Hôm nay.
- * Đăng xuất ở đây không dùng LogoutButton: còn mật khẩu tạm thì /api/app/sync trả 403, hàng chờ trên thiết bị (nếu có) phải ở lại
- * tới khi người dùng đổi xong mật khẩu, không hỏi "đồng bộ hay xoá".
+ * Đăng xuất xoá mọi dữ liệu trên thiết bị (Clear-Site-Data) kể cả lượt chấm công chưa gửi, mà còn mật khẩu tạm thì /api/app/sync
+ * trả 403 nên không đồng bộ trước được như LogoutButton → luôn hỏi trước khi xoá; muốn gửi thì đổi mật khẩu trước.
  */
 export default async function MustChangePasswordPage() {
   const s = await getSession();
@@ -26,6 +26,12 @@ export default async function MustChangePasswordPage() {
         submit={t("account.logout")}
         success={t("account.loggedOut")}
         plain
+        confirm={{
+          title: t("account.logoutTitle"),
+          consequence: t("account.logoutConsequence"),
+          confirmLabel: t("account.logoutConfirm"),
+          cancelLabel: t("account.logoutCancel"),
+        }}
       />
     </>
   );

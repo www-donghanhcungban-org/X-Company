@@ -6,6 +6,40 @@ failOnCspViolation();
 // Luồng tài khoản (docs/specs/SPEC-identity-org.md S-ID-14): quản trị tạo tài khoản → mật khẩu tạm hiện một lần → người mới
 // buộc đổi mật khẩu → cấp vai trò → vô hiệu có hiệu lực ngay. Email theo thời điểm chạy nên chạy lại được trên cùng dữ liệu.
 
+/** Trong trình duyệt: hàng chờ của người đang đăng nhập (SyncProvider đã tạo); `add` thêm một lượt chưa gửi. Trả số bản. */
+async function queueSize(add: boolean): Promise<number> {
+  const name = (await indexedDB.databases()).find((d) => d.name?.startsWith("xc-"))!.name!;
+  const done = <T>(r: IDBRequest<T>) =>
+    new Promise<T>((ok, fail) => {
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => fail(r.error);
+    });
+  const db = await done(indexedDB.open(name));
+  const store = db.transaction("queue", "readwrite").objectStore("queue");
+  if (add) {
+    const at = new Date();
+    await done(
+      store.put({
+        id: crypto.randomUUID(),
+        userId: name.slice(3),
+        kind: "attendance",
+        payload: { kind: "in", device_time: at.toISOString() },
+        createdAt: at.toISOString(),
+        attempts: 0,
+        nextAttemptAt: at.getTime(),
+        state: "pending",
+        lastError: null,
+        reviewReason: null,
+        serverId: null,
+      }),
+    );
+  }
+  const n = await done(store.count());
+  db.close();
+  return n;
+}
+const deviceDatabases = async () => (await indexedDB.databases()).length;
+
 test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu", async ({ page, browser }, info) => {
   test.slow(); // đăng nhập nhiều lần, có thể phải chờ bước mã TOTP kế tiếp
   const stamp = `${Date.now()}`;
@@ -35,6 +69,26 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   await mine.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
   await expect(mine.getByRole("heading", { level: 1, name: "Đổi mật khẩu tạm" })).toBeVisible();
+
+  // Còn lượt chấm công chưa gửi trên thiết bị (SPEC-pwa): đăng xuất ở đây phải hỏi; giữ lại thì không mất, xoá thì xoá thật.
+  await expect.poll(() => mine.evaluate(deviceDatabases)).toBe(1);
+  expect(await mine.evaluate(queueSize, true)).toBe(1);
+  await mine.getByRole("button", { name: "Đăng xuất" }).click();
+  const discard = mine.getByRole("dialog", { name: "Đăng xuất khi chưa đổi mật khẩu?" });
+  await expect(discard).toContainText("Lượt chấm công chưa gửi trên thiết bị này (nếu có) sẽ bị xoá");
+  await expectAccessible(mine);
+  await discard.getByRole("button", { name: "Ở lại" }).click();
+  await expect(discard).toBeHidden();
+  await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
+  expect(await mine.evaluate(queueSize, false)).toBe(1);
+  await mine.getByRole("button", { name: "Đăng xuất" }).click();
+  await discard.getByRole("button", { name: "Xoá và đăng xuất" }).click();
+  await expect(mine).toHaveURL(/\/app\/login$/);
+  await expect.poll(() => mine.evaluate(deviceDatabases)).toBe(0);
+  await mine.getByLabel("Email").fill(email);
+  await mine.getByLabel("Mật khẩu").fill(temp!);
+  await mine.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
   await mine.goto("/app/me");
   await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
   await expectNoHorizontalScroll(mine);

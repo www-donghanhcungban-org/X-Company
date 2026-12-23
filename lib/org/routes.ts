@@ -30,7 +30,10 @@ const optionalText = (max: number) =>
     .transform((v) => (v === undefined || v === "" ? null : v));
 const code = requiredText(50, t("validation.admin.code"));
 const name = requiredText(200, t("validation.admin.name"));
-const date = z.iso.date({ error: t("validation.admin.date") });
+/** Ngày trong khoảng hợp lý: z.iso.date nhận năm 0000 mà PostgreSQL thì không (500). Chuỗi ISO so được theo thứ tự chữ. */
+const date = z.iso
+  .date({ error: t("validation.admin.date") })
+  .refine((v) => v >= "1900-01-01" && v <= "2100-12-31", t("validation.admin.dateRange"));
 const id = (error: string) => z.uuid({ error });
 
 /** Độ thập phân: biểu mẫu gửi chuỗi ("21.0285" hoặc "21,0285"), client khác gửi số. Bỏ trống = không có toạ độ (không phải 0). */
@@ -247,7 +250,7 @@ export const postEmployee = withActor(
   { idempotent: true },
 );
 
-/** Phân công mới từ ngày hiệu lực: cần quyền trên nhân viên (nơi hiện tại) VÀ phòng ban đến. */
+/** Phân công mới từ ngày hiệu lực: cần quyền trên nhân viên (nơi hiện tại), phòng ban đến VÀ phòng ban của bản sẽ đóng. */
 export const postAssignment = withActor(
   async (ctx) => {
     const { companyId } = ctx.actor;
@@ -274,11 +277,21 @@ export const postAssignment = withActor(
         await departmentResource(tx, companyId, b.department_id),
         object,
       );
-      const open = await tx.query<{ id: string }>(
-        "SELECT id FROM employment_history WHERE company_id = $1 AND employee_id = $2 AND valid_to IS NULL",
+      const open = await tx.query<{ id: string; department_id: string }>(
+        "SELECT id, department_id FROM employment_history WHERE company_id = $1 AND employee_id = $2 AND valid_to IS NULL",
         [companyId, employeeId],
       );
-      if ((open.rows[0]?.id ?? null) !== b.current_id) throw conflict();
+      const cur = open.rows[0];
+      // Bản đang mở có thể là lịch chuyển tương lai sang nơi khác: đóng nó là thao tác trên nơi đó.
+      if (cur)
+        await requireOn(
+          tx,
+          ctx.actor,
+          "employee.manage",
+          await departmentResource(tx, companyId, cur.department_id),
+          object,
+        );
+      if ((cur?.id ?? null) !== b.current_id) throw conflict();
       const managerEmployeeId = await managerOf(tx, companyId, b.manager_code);
       if (managerEmployeeId === employeeId)
         throw new AppError("INVALID_REFERENCE", 422, t("err.org.tuQuanLyMinh"));

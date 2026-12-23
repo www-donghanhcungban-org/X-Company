@@ -204,6 +204,11 @@ describe("quản lý tổ chức", () => {
     assert.equal((await newEmployee(hr, { manager_code: "KHONG-CO" })).status, 422);
     assert.equal((await newEmployee(hr, { department_id: foreign.deptId })).status, 422);
     assert.equal((await newEmployee(hr, { hired_on: "2026-02-30" })).status, 400);
+    for (const hired_on of ["0000-01-01", "1899-12-31", "2101-01-01"]) {
+      const r = await newEmployee(hr, { hired_on });
+      assert.equal(r.status, 400, hired_on);
+      assert.match(await r.text(), /từ năm 1900 đến năm 2100/);
+    }
     assert.equal(await n(), before);
   });
 
@@ -226,7 +231,18 @@ describe("quản lý tổ chức", () => {
     const current_id = await openOf(id);
     assert.equal((await assign(emp, id, { current_id })).status, 403);
     assert.equal((await assign(hrBranch, id, { current_id, department_id: sgDept })).status, 403);
+    assert.equal((await assign(hr, id, { current_id, valid_from: "0000-01-01" })).status, 400);
     assert.equal((await assign(hrDept, id, { current_id })).status, 201);
+  });
+
+  test("phân công: HR chi nhánh không đóng được lịch chuyển tương lai sang chi nhánh khác", async () => {
+    const id = await idOf(await newEmployee(hr));
+    const toSg = { department_id: sgDept, valid_from: "2099-01-01", current_id: await openOf(id) };
+    const planned = await idOf(await assign(hr, id, toSg));
+    const back = { department_id: org.deptId, valid_from: "2099-01-02", current_id: planned };
+    assert.equal((await assign(hrBranch, id, back)).status, 403);
+    assert.equal(await openOf(id), planned, "bản của chi nhánh kia còn nguyên");
+    assert.equal((await assign(hr, id, back)).status, 201);
   });
 
   test("api1-bola POST /api/app/org/employees/[id]/assignments: người ngoài phạm vi 403, công ty khác 404, cũ 409, lùi ngày 422, tự quản lý 422", async () => {

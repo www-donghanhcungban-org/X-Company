@@ -56,7 +56,7 @@ describe("quản trị tài khoản", () => {
   let db: TestDb;
   let org: Awaited<ReturnType<typeof seedCompany>>;
   let foreign: Awaited<ReturnType<typeof seedCompany>>;
-  let otherBranchDept: string;
+  let otherBranch: string, otherBranchDept: string;
   let sys: S, sys2: S, hr: S, hrBranch: S, emp: S;
 
   /** Nhân viên có phòng ban, chưa có tài khoản. */
@@ -106,8 +106,12 @@ describe("quản trị tài khoản", () => {
     org = await seedCompany();
     foreign = await seedCompany("Công ty khác");
     otherBranchDept = await withTx(async (tx) => {
-      const b = await createBranch(tx, SYSTEM_ACTOR, org.companyId, { code: "SG", name: "Sài Gòn" });
-      return createDepartment(tx, SYSTEM_ACTOR, org.companyId, { code: "SG-KD", name: "KD", branchId: b });
+      otherBranch = await createBranch(tx, SYSTEM_ACTOR, org.companyId, { code: "SG", name: "Sài Gòn" });
+      return createDepartment(tx, SYSTEM_ACTOR, org.companyId, {
+        code: "SG-KD",
+        name: "KD",
+        branchId: otherBranch,
+      });
     });
     const co = (role: "sysadmin" | "hr") =>
       seedUser(org.companyId, { grants: [{ role, scopeType: "company" }] });
@@ -312,6 +316,39 @@ describe("quản trị tài khoản", () => {
     assert.equal((await reset(sys, later.userId)).status, 200);
   });
 
+  test("S-ID-15: HR chi nhánh không đặt lại mật khẩu người có vai trò ở phạm vi khác; vai trò trong phạm vi thì được", async () => {
+    const actor = (await loadActor(db.app, hrBranch.userId))!;
+    const inFuture = new Date(Date.now() + 86_400_000);
+    const project = await db.admin.query<{ id: string }>(
+      `INSERT INTO project (company_id, code, name, manager_employee_id)
+       SELECT company_id, 'P-RESET', 'Dự án', employee_id FROM app_user WHERE id = $1 RETURNING id`,
+      [emp.userId],
+    );
+    for (const [g, allowed] of [
+      [{ role: "team_lead", scopeType: "branch", scopeId: otherBranch }, false],
+      [{ role: "team_lead", scopeType: "branch", scopeId: otherBranch, validFrom: inFuture }, false],
+      [{ role: "team_lead", scopeType: "department", scopeId: otherBranchDept }, false],
+      [{ role: "team_lead", scopeType: "company" }, false],
+      [{ role: "employee", scopeType: "company" }, false],
+      [{ role: "employee", scopeType: "project", scopeId: project.rows[0]!.id }, false],
+      [{ role: "team_lead", scopeType: "branch", scopeId: org.branchId }, true],
+      [{ role: "team_lead", scopeType: "department", scopeId: org.subDeptId }, true],
+      [{ role: "team_lead", scopeType: "self" }, true],
+    ] as const) {
+      const u = await account("employee");
+      await withTx((tx) => grantRole(tx, SYSTEM_ACTOR, org.companyId, { userId: u.userId, ...g }));
+      const label = JSON.stringify(g);
+      assert.equal((await getUser(db.app, actor, u.userId))!.canReset, allowed, label);
+      const before = await row(u.userId);
+      const r = await reset(hrBranch, u.userId);
+      assert.equal(r.status, allowed ? 200 : 403, label);
+      if (!allowed) assert.deepEqual(await row(u.userId), before, label);
+    }
+    // HR toàn công ty quản lý mọi chi nhánh nên vẫn đặt lại được.
+    const lead = await account("team_lead");
+    assert.equal((await reset(hr, lead.userId)).status, 200);
+  });
+
   test("api1-bola POST /api/app/users/[id]/reset-password: công ty khác/không có 404, chi nhánh khác 403, chính mình 409, đã vô hiệu 409", async () => {
     const theirs = await seedUser(foreign.companyId);
     assert.equal((await reset(sys, theirs.userId)).status, 404);
@@ -446,6 +483,10 @@ describe("quản trị tài khoản", () => {
     const r = await grant(sys, u.userId, { role: "hr", scope: "company" });
     assert.equal(r.status, 409);
     assert.equal(await codeOf(r), "PASSWORD_CHANGE_PENDING");
+    // Trưởng nhóm ở phạm vi rộng hơn chính người đó: người cấp mật khẩu tạm (HR nơi khác) sẽ có quyền họ không có.
+    const lead = await grant(sys, u.userId, { role: "team_lead", scope: `branch:${otherBranch}` });
+    assert.equal(lead.status, 409);
+    assert.equal(await codeOf(lead), "PASSWORD_CHANGE_PENDING");
     assert.equal((await grant(sys, u.userId)).status, 201);
   });
 

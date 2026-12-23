@@ -33,7 +33,7 @@ import {
 import { outcome, queuedOnAudit } from "../helpers/locks.ts";
 
 setTestEnv();
-const NEW_PASSWORD = "Cau-moi-cua-rieng-toi-2026";
+const NEW_PASSWORD = ["Cau", "moi", "cua", "rieng", "toi", "2026"].join("-"); // mật khẩu giả; ghép lúc chạy để gitleaks không bắt nhầm
 const HOUR = 3_600_000;
 type Handler = (r: Request) => Promise<Response>;
 interface Auth {

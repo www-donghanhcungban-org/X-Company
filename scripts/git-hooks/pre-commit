@@ -6,8 +6,9 @@ mapfile -t files < <(git diff --cached --name-only --diff-filter=ACMR)
 npx --no-install prettier --check --ignore-unknown "${files[@]}"
 mapfile -t code < <(printf '%s\n' "${files[@]}" | grep -E '\.(ts|tsx|mjs|js)$' || true)
 [ "${#code[@]}" -eq 0 ] || npx --no-install eslint --max-warnings=0 --no-warn-ignored "${code[@]}"
-# WF-GIT-010: quét bí mật trên phần staged (cùng .gitleaks.toml với CI). Thiếu gitleaks → cảnh báo, CI vẫn chặn
-# (job "Secret scan" quét cả lịch sử); cài: https://github.com/gitleaks/gitleaks/releases
+# WF-GIT-010: quét bí mật trên phần staged (cùng .gitleaks.toml với CI). Ưu tiên bản ghim hash ở .tools/bin; thiếu cả hai →
+# cảnh báo, CI vẫn chặn (job "Secret scan" quét cả lịch sử). Cài: node scripts/tools/install-tool.mjs install gitleaks
+export PATH="$PWD/.tools/bin:$PATH"
 if command -v gitleaks > /dev/null 2>&1; then
   gitleaks git --staged --no-banner --redact --exit-code 1
 else

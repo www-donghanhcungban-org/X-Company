@@ -1101,6 +1101,25 @@
       "adjustmentApproved": "Đề nghị sửa công của bạn đã được duyệt",
       "adjustmentRejected": "Đề nghị sửa công của bạn bị từ chối",
       "open": "Xem đơn của tôi"
+    },
+    "title": "Thông báo",
+    "empty": "Chưa có thông báo nào.",
+    "unreadSummary": "{count} thông báo chưa đọc",
+    "allRead": "Bạn đã đọc hết thông báo.",
+    "unreadLabel": "Chưa đọc",
+    "readLabel": "Đã đọc",
+    "openTask": "Xem công việc",
+    "prev": "Trang trước",
+    "next": "Trang sau",
+    "listLabel": "Danh sách thông báo",
+    "pagerLabel": "Phân trang thông báo",
+    "text": {
+      "inquiryAssigned": "Bạn được giao liên hệ {code}",
+      "inquiryAssignedNoCode": "Bạn được giao một liên hệ mới",
+      "applicationReceived": "Hồ sơ ứng tuyển mới {code}",
+      "taskAssigned": "Bạn được giao một việc mới",
+      "taskUpdated": "Việc của bạn có cập nhật",
+      "other": "Có thông báo mới"
     }
   },
   "period": {
@@ -1392,5 +1411,10 @@
       "submit": "Lưu giải trình",
       "done": "Đã lưu giải trình."
     }
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "body": "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
+    "home": "Về trang chủ"
   }
 }

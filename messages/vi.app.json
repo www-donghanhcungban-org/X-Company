@@ -38,6 +38,7 @@
   "clock": {
     "confirmed": "Đã được xác nhận",
     "needs_review": "Đã gửi — chờ xác minh",
+    "sending": "Đã lưu trên thiết bị — đang gửi…",
     "pending": "Đã lưu trên thiết bị — sẽ gửi khi có mạng",
     "rejected": "Bị từ chối",
     "result": "{kind}: {state}",
@@ -135,7 +136,8 @@
     "rejectConsequence": "Người gửi sẽ nhận được lý do từ chối.",
     "rejectReason": "Lý do từ chối",
     "rejectConfirm": "Từ chối đơn",
-    "rejectCancel": "Không từ chối"
+    "rejectCancel": "Không từ chối",
+    "conflict": "{subject}: {reason}"
   },
   "validation": {
     "request": {

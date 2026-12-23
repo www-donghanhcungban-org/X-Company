@@ -112,6 +112,21 @@ describe("hàng chờ phía trình duyệt", () => {
     });
   }
 
+  test("giao-dien-6: báo đã lưu ngay khi ghi xong, trước lúc gửi; không lưu được thì không báo", async () => {
+    const log: string[] = [];
+    const ok = accept([]);
+    globalThis.fetch = ((url: string, init?: RequestInit) => {
+      log.push("gửi");
+      return ok(url, init);
+    }) as typeof fetch;
+    await submitAttendance(U, "c", input, () => log.push("đã lưu"));
+    assert.deepEqual(log, ["đã lưu", "gửi"]);
+    g.indexedDB = fakeIndexedDb("abort-on-commit");
+    log.length = 0;
+    await submitAttendance(U, "c", input, () => log.push("đã lưu"));
+    assert.deepEqual(log, ["gửi"]);
+  });
+
   test("giao-dien-4: xoá database bị chặn hoặc ném lỗi → vẫn xong (đăng xuất không treo)", async () => {
     for (const mode of ["delete-blocked", "open-throws"] as const) {
       g.indexedDB = fakeIndexedDb(mode);

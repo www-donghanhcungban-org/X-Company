@@ -43,7 +43,12 @@ export function SyncProvider({
     async (work) => {
       try {
         const store = await openQueue(userId);
-        await work?.(store);
+        if (work) {
+          // Lần đọc đầu không chờ mạng: gửi có thể treo tới hạn 30 giây, trong lúc đó màn phải biết bản đang chờ (giao-dien-6).
+          const saved = await store.all();
+          setItems((cur) => cur ?? saved);
+          await work(store);
+        }
         setItems(await store.all());
         setErr(null);
       } catch (e) {

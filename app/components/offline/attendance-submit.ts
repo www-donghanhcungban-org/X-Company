@@ -13,7 +13,8 @@ export interface SubmitOutcome {
 
 /**
  * Không lưu được trên thiết bị (bộ nhớ đầy, bị chặn) → vẫn gửi ngay với cùng id qua kho trong bộ nhớ; gửi cũng hỏng thì ném
- * lỗi lưu trữ để giao diện báo — không bao giờ khai "đã lưu" khi chưa lưu (giao-dien-4).
+ * lỗi lưu trữ để giao diện báo — không bao giờ khai "đã lưu" khi chưa lưu (giao-dien-4). `onSaved` gọi ngay khi đã lưu xong,
+ * trước lúc gửi: lượt gửi có thể phải chờ lượt đồng bộ nền đang chạy.
  */
 export async function submitAttendance(
   userId: string,
@@ -23,6 +24,7 @@ export async function submitAttendance(
     source: "gps" | "qr" | "kiosk";
     qr?: string;
   },
+  onSaved?: () => void,
 ): Promise<SubmitOutcome> {
   const item = newItem(
     userId,
@@ -41,6 +43,7 @@ export async function submitAttendance(
     store = memoryStore();
     await store.put(item);
   }
+  if (saveError === null) onSaved?.();
   let after: QueueItem | undefined;
   try {
     await syncQueue(store, csrf, true);

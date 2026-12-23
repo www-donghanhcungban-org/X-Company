@@ -74,6 +74,7 @@
   "clock": {
     "confirmed": "Kết quả sau khi bấm Vào ca/Ra ca: đã được xác nhận ngay.",
     "needs_review": "Kết quả sau khi bấm Vào ca/Ra ca: đã gửi, đang chờ người xác minh.",
+    "sending": "Hiện ngay sau khi bấm Vào ca/Ra ca: đã lưu trên thiết bị, đang chờ máy chủ trả lời.",
     "pending": "Kết quả sau khi bấm Vào ca/Ra ca khi mất mạng: đã lưu trên thiết bị, sẽ gửi khi có mạng.",
     "rejected": "Kết quả sau khi bấm Vào ca/Ra ca: bị từ chối.",
     "result": "Dòng trạng thái dưới nút chấm công: {kind} là loại lần chấm (Vào ca/Ra ca), {state} là kết quả.",
@@ -130,7 +131,8 @@
     "rejectConsequence": "Hậu quả nêu trong hộp thoại từ chối: người gửi nhận được lý do.",
     "rejectReason": "Nhãn ô nhập lý do từ chối (bắt buộc).",
     "rejectConfirm": "Nút xác nhận từ chối trong hộp thoại; ghi đúng động từ.",
-    "rejectCancel": "Nút bỏ qua việc từ chối trong hộp thoại; không từ chối."
+    "rejectCancel": "Nút bỏ qua việc từ chối trong hộp thoại; không từ chối.",
+    "conflict": "Thông báo đầu danh sách khi đơn vừa bấm đã được người khác xử lý và biến mất; {subject} là đơn nào (loại và người gửi), {reason} là lý do máy chủ trả."
   },
   "dashboard": {
     "title": "Tiêu đề màn hình bảng điều hành cho quản lý (mốc bàn giao và ngoại lệ).",

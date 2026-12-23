@@ -148,8 +148,52 @@ test.describe("ứng dụng nội bộ", () => {
     await context.setOffline(false);
     await next.goto("/app/today");
     await expect(next.getByText(/Chờ gửi:\s*0/)).toBeVisible();
-    await expect(next.getByRole("button", { name: "Ra ca" })).toBeVisible();
+    // Ra ca để trả nv4 về trạng thái ban đầu: e2e/pages.spec.ts dùng cùng người này và cần nút Vào ca.
+    await next.getByRole("button", { name: "Ra ca" }).click();
+    await expect(next.getByRole("status").first()).toContainText("Ra ca: Đã được xác nhận");
     await logout(next);
+  });
+
+  test.describe("giao-dien-6: lượt đồng bộ nền chậm", () => {
+    // Giữ phản hồi bằng page.route: SW đã giành trang thì route bị trượt (check:tests bắt buộc). Có ghi lần chấm → không thử lại.
+    test.use({ serviceWorkers: "block" });
+    test.describe.configure({ retries: 0 });
+
+    test("bản Vào ca đã tới hạn đang gửi → nút là Ra ca ngay; bấm thì báo đã lưu trước khi có kết quả", async ({
+      page,
+      context,
+    }) => {
+      await login(page, "nv3");
+      await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+      await context.setOffline(true);
+      await page.getByRole("button", { name: "Vào ca" }).click();
+      await expect(page.getByText(/Chờ gửi:\s*1/)).toBeVisible();
+      const retryAt = Date.now() + 1500; // lần thử đầu hỏng → tới hạn lại sau tối đa 1 giây
+      const next = await context.newPage();
+      await page.close();
+      await expect.poll(() => Date.now() > retryAt).toBe(true);
+      await context.setOffline(false);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await next.route("**/api/app/sync", async (route) => {
+        await held;
+        await route.continue();
+      });
+      const sending = next.waitForRequest("**/api/app/sync");
+      await next.goto("/app/today");
+      await sending;
+      const out = next.getByRole("button", { name: "Ra ca" });
+      await expect(out).toBeEnabled();
+      await expect(next.getByText(/Chờ gửi:\s*1/)).toBeVisible();
+      await out.click();
+      await expect(next.getByRole("status").first()).toHaveText("Ra ca: Đã lưu trên thiết bị — đang gửi…");
+      release();
+      await expect(next.getByRole("status").first()).toHaveText("Ra ca: Đã được xác nhận");
+      await expect(next.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+      const recent = next.getByRole("list", { name: "Lần chấm gần đây" });
+      await expect(recent.getByRole("listitem")).toHaveText([/Vào ca/, /Ra ca/, /Vào ca/, /Ra ca/]);
+      await logout(next);
+    });
   });
 
   test("giao-dien-1 (S-PWA-02): đăng xuất rồi bấm Back không thấy trang của người trước, kể cả khi người khác đã đăng nhập @smoke", async ({
@@ -196,6 +240,8 @@ test.describe("ứng dụng nội bộ", () => {
     await context.setOffline(false);
     await button.click();
     await expect(page).toHaveURL(/\/app\/login$/);
+    // Clear-Site-Data của máy chủ xoá mọi Cache Storage trên thiết bị (kể cả precache tĩnh, nạp lại ở lần mở app kế tiếp).
+    expect(await page.evaluate(() => caches.keys())).toEqual([]);
     await page.goto("/app/today");
     await expect(page).toHaveURL(/\/app\/login$/);
   });
@@ -431,6 +477,38 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(page.getByText("Không có đơn chờ bạn duyệt.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused(); // hết mục → về tiêu đề trang
     await expectAccessible(page);
+    await logout(page);
+  });
+
+  test("giao-dien-9: duyệt đơn đã bị từ chối ở tab khác → đơn biến mất nhưng thông báo lỗi còn, nêu rõ đơn nào", async ({
+    page,
+    context,
+  }) => {
+    await login(page, "nv2");
+    await page.goto("/app/attendance");
+    const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
+    await leave.getByLabel("Ngày").fill("2026-12-03");
+    await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
+    await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
+    await logout(page);
+    await login(page, "tl");
+    await page.goto("/app/approvals");
+    const other = await context.newPage();
+    await other.goto("/app/approvals");
+    const itemOf = (p: typeof page) => p.getByRole("listitem").filter({ hasText: "Nghỉ phép" });
+    await itemOf(other).getByRole("button", { name: "Từ chối" }).click();
+    const dialog = other.getByRole("dialog", { name: "Từ chối đơn?" });
+    await dialog.getByLabel("Lý do từ chối").fill("Trùng lịch nghiệm thu");
+    await dialog.getByRole("button", { name: "Từ chối đơn" }).click();
+    await expect(itemOf(other)).toHaveCount(0);
+    await itemOf(page).getByRole("button", { name: "Duyệt" }).click();
+    await expect(itemOf(page)).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: "Nghỉ phép của Lê Thị Hai" })).toHaveText(
+      "Nghỉ phép của Lê Thị Hai: Đơn đã được xử lý",
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expectAccessible(page);
+    await other.close();
     await logout(page);
   });
 

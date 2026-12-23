@@ -21,11 +21,12 @@ const LABEL: Record<SubmitOutcome["state"], string> = {
 /** Nút Vào/Ra ca (SPEC-pwa): vùng bấm lớn; trạng thái Đã lưu trên thiết bị / Đã gửi / Đã xác nhận. `events` là lần chấm máy
  *  chủ biết lúc `asOf`; gộp với hàng chờ để vào ca khi mất mạng thì nút thành Ra ca ngay. */
 export function ClockButtons({ events, asOf }: { events: { kind: string; at: string }[]; asOf: string }) {
-  const { items, rev, run } = useSync();
+  const { items, err, rev, run } = useSync();
   const nextKind = nextClockKind(events, items ?? [], asOf);
   const { csrf, userId } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const reading = items === null && err === null; // chưa biết hàng chờ thì chưa biết lần kế là Vào hay Ra ca
   const [msg, setMsg] = useState<{ text: string; cls: string } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -50,8 +51,11 @@ export function ClockButtons({ events, asOf }: { events: { kind: string; at: str
   async function clock(kind: "in" | "out") {
     setBusy(true);
     try {
-      const r = await submitAttendance(userId, csrf, { kind, source: "gps" });
-      const params = { kind: KIND_LABEL[kind] ?? kind, state: LABEL[r.state] };
+      const label = KIND_LABEL[kind] ?? kind;
+      const r = await submitAttendance(userId, csrf, { kind, source: "gps" }, () =>
+        setMsg({ text: t("clock.result", { kind: label, state: t("clock.sending") }), cls: "muted" }),
+      );
+      const params = { kind: label, state: LABEL[r.state] };
       setMsg({
         text: r.reason
           ? t("clock.resultWithReason", { ...params, reason: r.reason })
@@ -74,7 +78,7 @@ export function ClockButtons({ events, asOf }: { events: { kind: string; at: str
         <button
           ref={button}
           className="btn btn-primary btn-big"
-          disabled={busy}
+          disabled={busy || reading}
           onClick={() => clock(nextKind)}
         >
           {KIND_LABEL[nextKind]}

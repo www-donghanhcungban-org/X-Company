@@ -48,7 +48,7 @@ describe("dữ liệu thiết bị theo người dùng (T-022, S-PWA-02, AT12)",
     assert.deepEqual(migrateItem(2, v2), v2);
   });
 
-  test("giao-dien-5: đăng xuất chỉ xoá trang đã lưu; trang ngoại tuyến (tĩnh, không dữ liệu cá nhân) còn", async () => {
+  test("giao-dien-5: lệnh logout của SW chỉ xoá trang đã lưu, giữ phần tĩnh (Clear-Site-Data của máy chủ kiểm ở e2e)", async () => {
     const deleted: string[] = [];
     const listeners: Record<string, (e: unknown) => void> = {};
     const self = {

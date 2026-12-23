@@ -52,7 +52,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/org/employees · /org/employees/:id/assignments (kèm `current_id`) | `employee.manage` tại phòng ban (cả nơi đi và nơi đến) |
 | POST | /api/app/users · /users/:id/{disable,reset-password} | `account.manage` trong phạm vi; HR bị chặn với vai trò cao hơn (SPEC-identity-org) |
 | POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
-| POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time?, qr?, geo?, worksite_id?}` + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
+| POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, source, device_time?, queued?, device?, qr?, geo?, worksite_id?}` (`source` = `qr`, `gps` hoặc `kiosk`) + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
 | POST | /api/app/attendance/shifts · /shifts/remove · /shifts/:id/remove | `shift.manage` theo phòng ban của nhân viên ở ngày của ca; kỳ đã khoá → 409 `PERIOD_LOCKED`, ca có sự kiện công → 409 `SHIFT_HAS_EVENTS`, chồng giờ → 409 `SHIFT_OVERLAP`, ca của chính mình từ hôm nay về trước → 409 `SELF_APPROVAL` |
@@ -92,5 +92,7 @@ Phân loại kiểm quyền của mọi route nội bộ ở `tests/http/authz-c
 - Huỷ đơn nghỉ **đã duyệt** (`cancelApprovedLeave` ở `lib/attendance/leave.ts`).
 - Đồng ý làm thêm giờ **sau khi đơn đã tạo** (`giveOtConsent` ở `lib/attendance/ot.ts`).
 - Đọc/sửa chính sách OT (`ot_policy`); gửi căn cứ vượt hạn mức OT (`exception_basis`).
+- Đọc/sửa các ngưỡng `attendance_policy` (lệch giờ, hạn ngoại tuyến, hạn mã QR, cửa sổ trùng) — chỉ bật/tắt bằng chứng vị trí có route.
+- Cấp đồng ý vị trí `geo_attendance` cho nhân viên (cổng GPS đòi đồng ý này).
 - Sửa hồ sơ nhân viên (tên, email, điện thoại, cho nghỉ việc) — chỉ có tạo và phân công.
 - Sửa nội dung yêu cầu liên hệ, hồ sơ ứng viên — chỉ đổi trạng thái, người phụ trách, ghi chú.

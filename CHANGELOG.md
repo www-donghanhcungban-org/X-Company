@@ -74,12 +74,13 @@ Tính năng P0 (trạng thái mã lúc 2026-12-23, đối chiếu route và màn
   công), tài khoản và vai trò. Sửa hồ sơ nhân viên, cho nghỉ việc: chưa.
 - F-002 Nhật ký kiểm toán chỉ thêm, chuỗi băm, `npm run audit:verify`.
 - F-003 Website công khai, liên hệ, ứng tuyển, soạn/duyệt/xuất bản CMS, hộp liên hệ và ứng viên. Sửa dữ liệu khách/ứng viên: chưa.
-- F-004 Chấm công, mẫu ca, giao/bỏ ca, ca của tôi, màn QR và trang quét. Màn chính sách chấm công: chưa (trừ yêu cầu bằng chứng vị trí).
+- F-004 Chấm công, mẫu ca, giao/bỏ ca, ca của tôi, màn QR và trang quét. Màn chính sách chấm công: chưa (trừ yêu cầu bằng chứng vị trí). Cấp
+  đồng ý `geo_attendance`: chưa. Cảnh báo nghỉ giữa ca, giữa hai ca, nghỉ tuần: mới có hàm, chưa nơi nào gọi.
 - F-005 Gửi và duyệt đơn nghỉ, OT, sửa công, đơn của tôi, loại nghỉ, sổ phép. Huỷ đơn nghỉ đã duyệt và đồng ý OT sau khi tạo: chỉ ở
   `lib/`; chính sách OT và ngoại lệ vượt hạn mức: chưa có API hay màn hình.
 - F-006 Kỳ công: tạo, đối chiếu, giải trình, khoá, tải bản xuất.
-- F-007 Dự án, thành viên, hạng mục, mốc, việc, phụ thuộc, danh sách và chi tiết việc. Kế hoạch tuần: chưa. Kanban, lịch, checklist: hoãn
-  ([SCOPE.md](SCOPE.md) SC-002).
+- F-007 Dự án, thành viên, hạng mục, mốc, việc, phụ thuộc, danh sách và chi tiết việc. Kế hoạch tuần: chưa. Kanban, lịch, checklist: chưa, đề xuất
+  hoãn ([SCOPE.md](SCOPE.md) SC-002).
 - F-008 Bằng chứng, nghiệm thu/trả lại, baseline trọng số, 3 con số tiến độ.
 - F-009 Giờ dự án và đối chiếu với công.
 - F-010 Thông báo trong ứng dụng; tệp bằng chứng và bình luận trên trang việc; API tải tệp chung có phiên bản chưa có màn hình. Email và Web

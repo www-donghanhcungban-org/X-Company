@@ -40,9 +40,10 @@ Mọi lỗi nghiệp vụ là `AppError(code, http)`; không lộ stack ra clien
 | Website & liên hệ | cms_page, cms_revision, cms_redirect (tin tuyển dụng là trang CMS), inquiry, inquiry_history, inquiry_route, job_application, public_rate_event |
 | Riêng tư | consent_record, data_subject_request, processing_restriction, subject_file |
 
-Quy ước: khoá chính `uuid` (sinh ở DB `gen_random_uuid()`); mọi bảng nghiệp vụ có `company_id NOT NULL` và khoá ngoại
+Quy ước: khoá chính `uuid` (sinh ở DB `gen_random_uuid()`); bảng nghiệp vụ có `company_id NOT NULL` (trừ bảng con lấy phạm vi công ty qua bảng cha:
+`period_line`, `period_export`, `period_exception_note` → `attendance_period`; `task_collaborator` → `task`) và khoá ngoại
 quan trọng gồm `company_id` (ràng buộc phạm vi công ty); thời điểm `timestamptz` UTC; ngày nghiệp vụ `date` +
-`business_tz`; tiền (nếu có ở P1) `numeric(18,2)` + `currency`; khối lượng kèm đơn vị.
+múi giờ (`shift_template.tz`); tiền (nếu có ở P1) `numeric(18,2)` + `currency`; khối lượng kèm đơn vị.
 
 ## Thư mục
 ```text

@@ -21,7 +21,7 @@ Trạng thái: Approved for implementation (D-006)
 
 ## Màn hình công việc
 - Danh sách việc của tôi (`/app/tasks`, việc theo dự án ở `/app/du-an/:id`) và trang chi tiết (`/app/tasks/:id`): tiêu chí nghiệm thu, bằng chứng, việc đi trước, bình luận, lịch sử, thao tác.
-- **Hoãn** (SCOPE.md SC-002): Kanban, lịch công việc, checklist trong công việc. Danh sách, trang chi tiết và tiêu chí nghiệm thu thay thế.
+- **Đề xuất hoãn** (SCOPE.md SC-002, chưa quyết): Kanban, lịch công việc, checklist trong công việc. Danh sách, trang chi tiết và tiêu chí nghiệm thu thay thế.
 - **Chưa có:** kế hoạch tuần (F-007).
 
 ## Trạng thái công việc (§7)

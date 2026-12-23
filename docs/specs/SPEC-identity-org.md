@@ -17,7 +17,7 @@ Trạng thái: Approved for implementation (D-006)
 - `company` (pháp nhân/công ty) → `branch` → `department` (cây, `parent_id`) ; `worksite` (địa điểm làm việc, toạ độ + bán kính tuỳ chọn).
 - `employee` (hồ sơ nhân sự, mã nhân viên duy nhất trong công ty) — `employment_history` ghi đơn vị/chức danh/quản lý trực tiếp **theo khoảng hiệu lực** `[valid_from, valid_to)`; báo cáo lịch sử dùng bản ghi tại thời điểm đó (§11 "không viết lại theo phòng ban hiện tại").
 - `app_user` (tài khoản đăng nhập, email duy nhất toàn hệ thống, `disabled_at`) liên kết 0..1 `employee`.
-- `membership(user, company)` + `role_grant(user, company, role, scope_type, scope_id)`; `scope_type` ∈ `company | branch | department | project | self`.
+- `app_user.company_id` (tài khoản thuộc đúng một công ty) + `role_grant(user, company, role, scope_type, scope_id)`; `scope_type` ∈ `company | branch | department | project | self`.
 - Vai trò (§5): `employee`, `team_lead`, `project_manager`, `hr`, `accountant`, `editor`, `sales`, `executive`, `sysadmin`. Một người nhiều vai trò.
 
 ## Quy tắc quyền (kiểm ở server, mặc định từ chối)

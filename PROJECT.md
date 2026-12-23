@@ -42,16 +42,19 @@
 | F-012 | Dashboard ngoại lệ: công cần xử lý, việc trễ, tiến độ nghiệm thu | Must | docs/specs/SPEC-work.md |
 
 ### Không làm (lúc này)
-- Hoãn (SCOPE.md SC-002): Kanban, lịch công việc, checklist trong công việc — danh sách việc, trang chi tiết và tiêu chí nghiệm thu thay thế.
+- Đề xuất hoãn (SCOPE.md SC-002, chưa có quyết định D-NNN): Kanban, lịch công việc, checklist trong công việc — danh sách việc, trang chi tiết và tiêu chí nghiệm thu thay thế.
 - P1/P2 (§4): Gantt, CRM, chi phí, tài sản, tri thức, tiếng Anh, AI, cổng khách hàng, native — lý do: ranh giới P0.
 - Kế toán pháp định, thuế, bảo hiểm, tính lương, kho, chat/video, BIM — dự án mở rộng (§4).
 - Nhận diện khuôn mặt (§12). SaaS đa doanh nghiệp, billing (§11).
 
 ### P0 chưa xong (đối chiếu mã 2026-12-23)
-- F-004/F-005: màn hình chính sách chấm công/OT, huỷ đơn nghỉ đã duyệt, đồng ý OT sau khi tạo.
+- F-004/F-005: màn hình chính sách chấm công (trừ yêu cầu bằng chứng vị trí) và chính sách OT; huỷ đơn nghỉ đã duyệt; đồng ý OT sau khi
+  tạo; gửi căn cứ vượt hạn mức OT; cấp đồng ý vị trí `geo_attendance` cho nhân viên; cảnh báo nghỉ giữa ca, giữa hai ca, nghỉ tuần (mới
+  có hàm `restViolations`, chưa nơi nào gọi).
 - F-001: sửa hồ sơ nhân viên, cho nghỉ việc.
 - F-003: sửa dữ liệu khách liên hệ/ứng viên.
 - F-007: kế hoạch tuần.
+- F-010: màn hình tải tệp có phiên bản (đã có API); thông báo email và Web Push.
 
 ## 4. Luồng chính (bắt buộc E2E — §17)
 ID yêu cầu `R-NNN` ổn định, không tái sử dụng khi bỏ (PM-REQ-007); mỗi dòng trỏ tính năng `F-NNN` ở mục 3.

@@ -154,6 +154,8 @@ async function recordUpload(
        RETURNING version`,
       [documentId, actor.companyId, fileId, actor.userId],
     );
+    // Trước audit: phần ghi kèm khoá dòng nghiệp vụ (vd. việc); mọi thao tác khác trên dòng đó cũng khoá nó rồi mới tới audit.
+    await u.onRecorded?.(tx, documentId);
     await appendAudit(tx, {
       actorUserId: actor.userId,
       companyId: actor.companyId,
@@ -163,7 +165,6 @@ async function recordUpload(
       after: { documentId, version: v.rows[0]!.version, sha256, mime: mime, size: u.data.length },
       requestId: requestId ?? null,
     });
-    await u.onRecorded?.(tx, documentId);
     return { documentId, version: v.rows[0]!.version, fileId, mime: mime, sha256 };
   }, pool);
 }

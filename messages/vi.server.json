@@ -530,7 +530,8 @@
       "nhanVienDaCoTaiKhoan": "Nhân viên này đã có tài khoản",
       "khongTuVoHieu": "Không thể tự vô hiệu tài khoản của mình",
       "chiQuanTriVoHieuSysadmin": "Chỉ quản trị hệ thống vô hiệu được tài khoản quản trị",
-      "chiQuanTriDatLaiMatKhau": "Tài khoản này có vai trò cao hơn hoặc vai trò ngoài phạm vi của bạn; chỉ quản trị hệ thống đặt lại mật khẩu được",
+      "chiQuanTriDatLaiMatKhau": "Tài khoản này có vai trò cao hơn, có vai trò ngoài phạm vi của bạn hoặc đang quản lý dự án; chỉ quản trị hệ thống đặt lại mật khẩu được",
+      "chiQuanTriTaoChoQuanLyDuAn": "Nhân viên này đang quản lý dự án; chỉ quản trị hệ thống tạo tài khoản được",
       "tuDoiMatKhauOCaNhan": "Hãy đổi mật khẩu của chính bạn ở trang Cá nhân",
       "taiKhoanDaVoHieu": "Tài khoản đã bị vô hiệu",
       "matKhauMoiTrungCu": "Mật khẩu mới phải khác mật khẩu hiện tại"
@@ -600,6 +601,7 @@
       "khongTimThayDuAn": "Không tìm thấy dự án",
       "maDuAnDaTonTai": "Mã dự án đã tồn tại",
       "quanLyDuAnKhongHop": "Quản lý dự án không hợp lệ",
+      "quanLyConMatKhauTam": "Người này chưa đổi mật khẩu tạm; hãy để họ đăng nhập và đổi mật khẩu trước khi giao quản lý dự án",
       "ngayDuAnKhongHopLe": "Ngày dự án không hợp lệ",
       "nhanVienKhongHopLe": "Nhân viên không hợp lệ",
       "hangMucChaKhongThuocDu": "Hạng mục cha không thuộc dự án",

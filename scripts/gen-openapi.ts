@@ -1033,7 +1033,8 @@ export const REGISTRY: Registry = {
       summary: "Tạo tài khoản với mật khẩu tạm",
       description:
         "Mật khẩu tạm do máy chủ sinh, chỉ có trong phản hồi lần đầu; bản phát lại cùng Idempotency-Key trả `temporary_password: null` (không lưu bí mật). Tài khoản mới chưa có vai trò và phải đổi mật khẩu ở lần đăng nhập đầu.",
-      permission: "`account.manage` trong phạm vi của nhân viên; không gắn nhân viên → phạm vi toàn công ty.",
+      permission:
+        "`account.manage` trong phạm vi của nhân viên; không gắn nhân viên → phạm vi toàn công ty; nhân viên đang quản lý dự án cần `access.manage`.",
       idempotency: "guard",
       body: { kind: "json", schema: "UserCreateRequest" },
       ok: created("UserCreateResult", "Đã tạo tài khoản"),
@@ -1065,7 +1066,7 @@ export const REGISTRY: Registry = {
       description:
         "Người thao tác xác thực lại bằng mật khẩu của CHÍNH MÌNH (+ TOTP khi đã bật): sai → 403 `REAUTH_FAILED`/`MFA_CODE_REQUIRED`/`INVALID_MFA_CODE`. Mật khẩu tạm do máy chủ sinh, chỉ có trong phản hồi lần đầu; bản phát lại cùng Idempotency-Key trả `temporary_password: null` (không lưu bí mật).",
       permission:
-        "`account.manage` trong phạm vi; tài khoản có vai trò ngoài `employee`/`team_lead` cần `access.manage`.",
+        "`account.manage` trong phạm vi; tài khoản có vai trò ngoài `employee`/`team_lead` hoặc của người đang quản lý dự án cần `access.manage`.",
       idempotency: "guard",
       params: [idParam("Id tài khoản.")],
       body: { kind: "json", schema: "ResetPasswordRequest" },
@@ -2057,7 +2058,7 @@ export const REGISTRY: Registry = {
       tag: "Dự án",
       summary: "Sửa dự án",
       description:
-        "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Đóng khi còn việc mở → 409 `PROJECT_HAS_OPEN_TASKS`.",
+        "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Đóng khi còn việc mở → 409 `PROJECT_HAS_OPEN_TASKS`. Đổi sang người còn mật khẩu tạm → 409 `PASSWORD_CHANGE_PENDING`.",
       permission: "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
       idempotency: "guard",
       params: [idParam("Id dự án.")],

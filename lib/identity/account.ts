@@ -43,6 +43,8 @@ type Outcome<T> = { kind: "ok"; value: T } | { kind: "fail"; err: AppError; mfa:
  * Xác thực lại người đang đăng nhập (mật khẩu hiện tại + TOTP nếu đã bật) rồi chạy `action` TRONG CÙNG giao dịch với bước
  * tiêu thụ mã TOTP và khoá dòng tài khoản (hai request song song tuần tự hoá; mã đã dùng không dùng lại). Nhận POOL như
  * login: lần sai commit riêng rồi mới ném. `action` lỗi → giao dịch lùi, lượt thử vẫn tính là mật khẩu đúng.
+ * Audit `auth.reauth` ghi SAU `action`: khoá audit của công ty phải lấy sau mọi dòng `app_user` mà `action` khoá (đăng nhập,
+ * TOTP, cấp vai trò đều khoá theo thứ tự đó), nếu không hai bên khoá chéo 40P01.
  */
 export async function withReauth<T>(
   pool: pg.Pool,
@@ -143,9 +145,10 @@ export async function withReauth<T>(
         }
         await tx.query("UPDATE app_user SET totp_last_step_seq = $2 WHERE id = $1", [ctx.userId, step]);
       }
-      await appendAudit(tx, { ...audit, action: "auth.reauth" });
       reachedAction = true;
-      return { kind: "ok", value: await action(tx) };
+      const value = await action(tx);
+      await appendAudit(tx, { ...audit, action: "auth.reauth" });
+      return { kind: "ok", value };
     }, pool);
   } catch (err) {
     // Mật khẩu đúng nhưng thao tác lỗi nghiệp vụ: lượt thử không phải "sai" (không làm khoá đăng nhập của chính chủ).

@@ -27,6 +27,7 @@ Trạng thái: Approved for implementation (D-006)
 - W4. Cập nhật kèm `version` cũ → 409 `VERSION_CONFLICT` (không "bản cuối thắng" — §10).
 - W5. `cancelled` không tính hoàn thành.
 - W6. Dự án đã đóng không có việc mở và người của việc mở luôn là thành viên: áp cho cả đóng dự án, gỡ thành viên và mở lại việc.
+- W7. Tạo dự án hoặc đổi quản lý dự án sang người có tài khoản còn mật khẩu tạm → 409 `PASSWORD_CHANGE_PENDING` (S-ID-18): người cấp mật khẩu còn biết nó. Sửa dự án mà giữ nguyên quản lý thì không xét.
 
 ## Tiến độ (§7, AT10)
 - Ba con số tách: `planned_pct` (theo baseline + ngày), `reported_pct` (người thực hiện báo), `accepted_pct` (đã nghiệm thu).

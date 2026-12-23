@@ -717,7 +717,8 @@
       "nhanVienDaCoTaiKhoan": "Lỗi khi tạo tài khoản thứ hai cho một nhân viên.",
       "khongTuVoHieu": "Lỗi khi người dùng vô hiệu chính mình.",
       "chiQuanTriVoHieuSysadmin": "Lỗi khi HR vô hiệu tài khoản có vai trò quản trị hệ thống.",
-      "chiQuanTriDatLaiMatKhau": "Lỗi khi HR đặt lại mật khẩu tài khoản có vai trò ngoài Nhân viên/Trưởng nhóm, hoặc có vai trò ở chi nhánh/phòng ban HR không quản lý.",
+      "chiQuanTriDatLaiMatKhau": "Lỗi khi HR đặt lại mật khẩu tài khoản có vai trò ngoài Nhân viên/Trưởng nhóm, có vai trò ở chi nhánh/phòng ban HR không quản lý, hoặc của người đang là quản lý dự án.",
+      "chiQuanTriTaoChoQuanLyDuAn": "Lỗi khi HR tạo tài khoản cho nhân viên đang là quản lý dự án.",
       "tuDoiMatKhauOCaNhan": "Lỗi khi dùng chức năng đặt lại cho chính mình.",
       "taiKhoanDaVoHieu": "Lỗi khi đặt lại mật khẩu tài khoản đã vô hiệu.",
       "matKhauMoiTrungCu": "Lỗi khi mật khẩu mới trùng mật khẩu hiện tại."
@@ -787,6 +788,7 @@
       "khongTimThayDuAn": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "maDuAnDaTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE 409); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "quanLyDuAnKhongHop": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_REFERENCE 422); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "quanLyConMatKhauTam": "Lỗi khi tạo dự án hoặc đổi quản lý dự án sang người còn mật khẩu tạm.",
       "ngayDuAnKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "nhanVienKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_REFERENCE 422); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "hangMucChaKhongThuocDu": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_REFERENCE 422); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",

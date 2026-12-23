@@ -26,7 +26,15 @@ export default async function SecureLayout({ children }: { children: ReactNode }
   const modules = visibleModules(s.actor);
   const unread = await unreadCount(getPool(), s.actor.companyId, s.actor.userId);
   return (
-    <SessionProvider csrf={s.csrf} userId={s.actor.userId}>
+    <SessionProvider
+      csrf={s.csrf}
+      userId={s.actor.userId}
+      device={
+        s.shared
+          ? null
+          : { who: s.displayName.trim().split(/\s+/).at(-1) ?? "", until: s.expiresAt.toISOString() }
+      }
+    >
       <div className="app-shell">
         <header className="app-top">
           <strong>{t("brand.name")}</strong>

@@ -3,6 +3,7 @@ import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { myTasks } from "@/lib/work/routes";
 import { TASK_STATUS } from "@/app/components/labels";
+import { SyncStatus } from "@/app/components/sync-status";
 import { TaskActions } from "@/app/components/task-actions";
 import { formatDate } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
@@ -39,6 +40,7 @@ export default async function TasksPage() {
           ))}
         </ul>
       )}
+      <SyncStatus />
     </>
   );
 }

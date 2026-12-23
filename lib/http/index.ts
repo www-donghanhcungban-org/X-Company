@@ -31,7 +31,7 @@ import { t } from "../i18n/index.ts";
 
 export { readCapped, readFormCapped } from "./body.ts";
 export type { GuardOptions } from "./idempotency.ts";
-export { isValidIdempotencyKey } from "./idempotency.ts";
+export { guarded, isValidIdempotencyKey } from "./idempotency.ts";
 
 export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
@@ -295,30 +295,41 @@ export function withActor(
         return guard.idempotent || guard.rateLimit ? guarded(ctx, guard, () => handler(ctx)) : handler(ctx);
       });
     } catch (err) {
-      // 403 từ lớp nghiệp vụ (requireOn) → ghi audit denied ở giao dịch riêng rồi trả lỗi như cũ.
-      if (err instanceof AppError && err.code === "FORBIDDEN" && err.details?.action !== undefined) {
-        const object = err.details.object as { type?: string; id?: string } | undefined;
-        await withTx((tx) =>
-          appendAudit(tx, {
-            actorUserId: actor.userId,
-            companyId: actor.companyId,
-            action: String(err.details!.action),
-            objectType: object?.type ?? "unknown",
-            objectId: object?.id ?? null,
-            result: "denied",
-            requestId,
-          }),
-        );
-        logSecurityEvent({
-          event: "authz.denied",
-          outcome: "denied",
-          actorId: actor.userId,
-          target: { type: object?.type ?? "unknown", id: object?.id ?? null },
-          detail: { action: String(err.details.action) },
-        });
-      }
+      await recordForbidden({ actor, requestId }, err);
       throw err;
     }
+  });
+}
+
+/**
+ * 403 từ lớp nghiệp vụ (`details.action`) → audit `denied` ở giao dịch riêng; lỗi khác bỏ qua. withActor tự gọi; route tự bắt
+ * lỗi từng bản ghi (đồng bộ lô) phải gọi, nếu không lần từ chối mất dấu.
+ */
+export async function recordForbidden(
+  ctx: { actor: ActorContext; requestId: string },
+  err: unknown,
+): Promise<void> {
+  if (!(err instanceof AppError) || err.code !== "FORBIDDEN" || err.details?.action === undefined) return;
+  const action = String(err.details.action);
+  const object = err.details.object as { type?: string; id?: string } | undefined;
+  const target = { type: object?.type ?? "unknown", id: object?.id ?? null };
+  await withTx((tx) =>
+    appendAudit(tx, {
+      actorUserId: ctx.actor.userId,
+      companyId: ctx.actor.companyId,
+      action,
+      objectType: target.type,
+      objectId: target.id,
+      result: "denied",
+      requestId: ctx.requestId,
+    }),
+  );
+  logSecurityEvent({
+    event: "authz.denied",
+    outcome: "denied",
+    actorId: ctx.actor.userId,
+    target,
+    detail: { action },
   });
 }
 

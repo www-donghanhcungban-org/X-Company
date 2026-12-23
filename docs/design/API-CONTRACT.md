@@ -50,6 +50,6 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/files · GET /api/app/files/:id | quyền đối tượng chứa |
 | GET/POST | /api/app/cms/pages … /revisions/:id/{submit,approve,publish} | `editor` / người duyệt |
 | GET/PATCH | /api/app/inquiries | `sales` |
-| POST | /api/app/sync | đồng bộ lô hàng chờ: `[{id, kind, payload, created_at}]` → `[{id, status, result|error}]` |
+| POST | /api/app/sync | đồng bộ lô hàng chờ (`kind`: `attendance`, `task` — chỉ start/submit/block/unblock kèm `version`): `[{id, kind, payload, created_at}]` → `[{id, status, result|error}]` |
 
 Mọi route nội bộ có test: 401 khi không phiên, 403 khi ngoài phạm vi, 2xx đường đúng.

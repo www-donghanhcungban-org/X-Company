@@ -5,6 +5,10 @@ import type { ActorRequestContext } from "../../lib/http/index.ts";
 import { renderMetrics, resetMetrics } from "../../lib/http/metrics.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { postSync, processBatch } from "../../lib/offline/sync-route.ts";
+import { withTx } from "../../lib/db/index.ts";
+import { loadActor } from "../../lib/authz/load.ts";
+import { addMember, createProject, createTask } from "../../lib/work/tasks.ts";
+import { postTaskAction } from "../../lib/work/routes.ts";
 import { flush, memoryStore, newItem, type ItemResult, type QueueItem } from "../../lib/offline/queue.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { cookieFrom, req, seedCompany, seedUser, setTestEnv, loginThrough } from "../helpers/fixtures.ts";
@@ -183,6 +187,147 @@ describe("đồng bộ hàng chờ /api/app/sync (T-021, AT05)", () => {
       ).status,
       400,
     );
+  });
+});
+
+describe("S-PWA-06: báo tiến độ việc qua hàng chờ", () => {
+  let db: TestDb;
+  type U = Awaited<ReturnType<typeof seedUser>>;
+  let worker: U;
+  let reviewer: U;
+  let manager: U;
+  let outsider: U;
+  let projectId: string;
+  const self = { role: "employee", scopeType: "self" } as const;
+
+  before(async () => {
+    db = await freshDb();
+    const { companyId } = await seedCompany();
+    worker = await seedUser(companyId, { grants: [self] });
+    reviewer = await seedUser(companyId, { grants: [self] });
+    outsider = await seedUser(companyId, { grants: [self] });
+    manager = await seedUser(companyId, {
+      grants: [{ role: "project_manager", scopeType: "company" }, self],
+    });
+    await withTx(async (tx) => {
+      const pm = (await loadActor(tx, manager.userId))!;
+      projectId = await createProject(tx, pm, {
+        code: "DA-OFF",
+        name: "Dự án",
+        managerEmployeeId: manager.employeeId!,
+      });
+      for (const m of [worker, reviewer]) await addMember(tx, pm, projectId, m.employeeId!);
+    });
+  });
+  after(async () => {
+    await db.close();
+  });
+
+  const task = () =>
+    withTx(async (tx) =>
+      createTask(tx, (await loadActor(tx, manager.userId))!, {
+        projectId,
+        title: "Kéo cáp",
+        responsibleEmployeeId: worker.employeeId!,
+        reviewerEmployeeId: reviewer.employeeId!,
+        acceptanceCriteria: "Biên bản",
+      }),
+    );
+  const item = (
+    task_id: string,
+    action: string,
+    version: number,
+    id = randomUUID(),
+    reason: string | null = null,
+  ) => ({
+    id,
+    kind: "task",
+    payload: { task_id, action, version, reason, label: "x" },
+    created_at: new Date().toISOString(),
+  });
+  const send = async (who: U, ...items: unknown[]) => {
+    const res = await sync(await login(who.email), items);
+    assert.equal(res.status, 200);
+    return (await res.json()).results as { id: string; ok: boolean; httpStatus?: number; code?: string }[];
+  };
+  const state = async (id: string) =>
+    (
+      await db.admin.query(
+        `SELECT status, version::int AS version,
+                (SELECT count(*)::int FROM task_history h WHERE h.task_id = t.id AND h.action <> 'create') AS moves
+         FROM task t WHERE id = $1`,
+        [id],
+      )
+    ).rows[0];
+
+  test("gửi lại cùng bản ghi → chuyển một lần; hai việc trong một lô độc lập", async () => {
+    const [a, b] = [await task(), await task()];
+    const first = item(a, "start", 1);
+    const r = await send(worker, first, item(b, "block", 1, randomUUID(), "Thiếu vật tư"));
+    assert.deepEqual(
+      r.map((x) => x.ok),
+      [true, true],
+    );
+    assert.equal((await send(worker, first))[0]!.ok, true);
+    assert.deepEqual(await state(a), { status: "in_progress", version: 2, moves: 1 });
+    assert.deepEqual(await state(b), { status: "blocked", version: 2, moves: 1 });
+  });
+
+  test("bấm trực tuyến đã ghi nhưng mất phản hồi, rồi hàng chờ gửi cùng khoá → vẫn một lần, báo thành công", async () => {
+    const id = await task();
+    const key = randomUUID();
+    const s = await login(worker.email);
+    const online = await postTaskAction(
+      req("POST", `/api/app/tasks/${id}/start`, {
+        cookie: s.cookie,
+        csrf: s.csrf,
+        body: { version: 1, reason: null },
+        idempotencyKey: key,
+      }),
+    );
+    assert.equal(online.status, 200);
+    assert.equal((await send(worker, item(id, "start", 1, key)))[0]!.ok, true);
+    assert.deepEqual(await state(id), { status: "in_progress", version: 2, moves: 1 });
+  });
+
+  test("người khác đã đổi việc → 409 VERSION_CONFLICT, không ghi đè; client đánh dấu bị từ chối", async () => {
+    const id = await task();
+    assert.equal((await send(manager, item(id, "block", 1, randomUUID(), "Chờ bản vẽ")))[0]!.ok, true);
+    const store = memoryStore();
+    await store.put(newItem(worker.userId, "task", item(id, "start", 1).payload, randomUUID()));
+    await flush(store, sender(await login(worker.email)), Date.now(), true);
+    const it = (await store.all())[0]!;
+    assert.equal(it.state, "rejected");
+    assert.match(it.lastError ?? "", /công việc/i);
+    assert.deepEqual(await state(id), { status: "blocked", version: 2, moves: 1 });
+  });
+
+  test("phê duyệt và thao tác lạ không đi qua hàng chờ; thiếu trường → 400 của riêng bản ghi", async () => {
+    const id = await task();
+    await send(worker, item(id, "start", 1));
+    await send(worker, item(id, "submit", 2));
+    for (const action of ["accept", "return", "reopen", "cancel", "xoa"]) {
+      const [r] = await send(reviewer, item(id, action, 3, randomUUID(), "x"));
+      assert.deepEqual([r!.ok, r!.httpStatus], [false, 400], action);
+    }
+    const bad = { ...item(id, "start", 3), payload: { task_id: id } };
+    assert.equal((await send(worker, bad))[0]!.httpStatus, 400);
+    assert.equal((await state(id)).status, "awaiting_acceptance");
+  });
+
+  test("BFLA: người ngoài dự án 404; thành viên không phụ trách 403 kèm audit denied; chưa đăng nhập 401, thiếu CSRF 403", async () => {
+    const id = await task();
+    assert.equal((await send(outsider, item(id, "start", 1)))[0]!.httpStatus, 404);
+    assert.equal((await send(reviewer, item(id, "start", 1)))[0]!.httpStatus, 403);
+    const denied = await db.admin.query(
+      "SELECT count(*)::int AS n FROM audit_event WHERE object_id = $1 AND action = 'task.start' AND result = 'denied'",
+      [id],
+    );
+    assert.equal(denied.rows[0].n, 1);
+    assert.equal((await sync({ cookie: "", csrf: "" }, [item(id, "start", 1)])).status, 401);
+    const s = await login(worker.email);
+    assert.equal((await sync({ ...s, csrf: "sai" }, [item(id, "start", 1)])).status, 403);
+    assert.deepEqual(await state(id), { status: "todo", version: 1, moves: 0 });
   });
 });
 

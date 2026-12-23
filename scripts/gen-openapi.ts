@@ -951,8 +951,9 @@ export const REGISTRY: Registry = {
       tag: "Ngoại tuyến",
       summary: "Đồng bộ lô hàng chờ ngoại tuyến",
       description:
-        "Không dùng header `Idempotency-Key`: mỗi bản ghi idempotent theo `id` bản ghi hàng chờ (= khoá chấm công). Mỗi bản ghi xử lý độc lập; kết quả từng bản ghi nằm trong `results` (HTTP 200 kể cả khi một bản ghi lỗi).",
-      permission: "Như chấm công trực tuyến (`attendance.write_own`).",
+        "Không dùng header `Idempotency-Key`: mỗi bản ghi idempotent theo `id` bản ghi hàng chờ (= khoá chấm công, hoặc `Idempotency-Key` của thao tác việc). `kind=task`: `payload` là `{task_id, action: start|submit|block|unblock, version, reason}`, cùng luật với POST /api/app/tasks/{id}/{action} (lệch `version` → 409 trong kết quả của bản ghi). Mỗi bản ghi xử lý độc lập; kết quả từng bản ghi nằm trong `results` (HTTP 200 kể cả khi một bản ghi lỗi).",
+      permission:
+        "Như thao tác trực tuyến: chấm công `attendance.write_own`; việc theo SPEC-work (người phụ trách / quản lý dự án).",
       idempotency: "none",
       rateLimited: true,
       body: { kind: "json", schema: "SyncBatchRequest" },

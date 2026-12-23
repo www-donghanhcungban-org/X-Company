@@ -14,11 +14,16 @@ import { appendAudit } from "../audit/index.ts";
 import { logSecurityEvent } from "../nen/security-event.ts";
 import { login } from "./auth.ts";
 import { verifyMfa } from "./mfa.ts";
-import { ABSOLUTE_MS, csrfTokenFor, destroySession } from "./session.ts";
+import { ABSOLUTE_MS, csrfTokenFor, destroySession, SHARED_ABSOLUTE_MS } from "./session.ts";
 import { kb, msToSeconds } from "../nen/units.ts";
 
 /** Thân POST /api/app/auth/login — xuất ra cho hợp đồng OpenAPI. */
-export const LoginBody = z.object({ email: z.string().max(254), password: z.string().min(1).max(256) });
+export const LoginBody = z.object({
+  email: z.string().max(254),
+  password: z.string().min(1).max(256),
+  /** Thiết bị dùng chung: phiên ngắn, client không lưu hàng chờ bền (SPEC-pwa). */
+  shared: z.boolean().optional(),
+});
 
 export const loginHandler = publicRoute(async ({ req, requestId }) => {
   assertSameOrigin(req); // chống login CSRF
@@ -26,6 +31,7 @@ export const loginHandler = publicRoute(async ({ req, requestId }) => {
   const r = await login(getPool(), {
     email: body.email,
     password: body.password,
+    shared: body.shared,
     ip: clientIp(req),
     userAgent: req.headers.get("user-agent"),
     requestId,
@@ -37,17 +43,22 @@ export const loginHandler = publicRoute(async ({ req, requestId }) => {
       challenge: r.challenge,
       ...(r.secret ? { secret: r.secret, otpauth_uri: r.otpauthUri } : {}),
     });
-  return sessionResponse(r.token, r.userId);
+  return sessionResponse(r.token, r.userId, body.shared);
 });
 
-function sessionResponse(token: string, userId: string): Response {
+function sessionResponse(token: string, userId: string, shared = false): Response {
   return json({ user_id: userId, csrf_token: csrfTokenFor(token) }, 200, {
-    "set-cookie": sessionCookie(token, msToSeconds(ABSOLUTE_MS)),
+    "set-cookie": sessionCookie(token, msToSeconds(shared ? SHARED_ABSOLUTE_MS : ABSOLUTE_MS)),
   });
 }
 
 /** Thân POST /api/app/auth/mfa — xuất ra cho hợp đồng OpenAPI. */
-export const MfaBody = z.object({ challenge: z.string().min(1).max(100), code: z.string().max(16) });
+export const MfaBody = z.object({
+  challenge: z.string().min(1).max(100),
+  code: z.string().max(16),
+  /** Như `shared` của bước mật khẩu (client gửi lại vì phiên chỉ tạo ở bước này). */
+  shared: z.boolean().optional(),
+});
 
 /** Bước hai đăng nhập: mã TOTP cho thử thách → cookie phiên đã xác thực hai bước (cùng dạng phản hồi với login). */
 export const mfaHandler = publicRoute(async ({ req, requestId }) => {
@@ -56,11 +67,12 @@ export const mfaHandler = publicRoute(async ({ req, requestId }) => {
   const r = await verifyMfa(getPool(), {
     challenge: body.challenge,
     code: body.code,
+    shared: body.shared,
     ip: clientIp(req),
     userAgent: req.headers.get("user-agent"),
     requestId,
   });
-  return sessionResponse(r.token, r.userId);
+  return sessionResponse(r.token, r.userId, body.shared);
 });
 
 export const logoutHandler = withActor(async ({ actor, sessionToken, requestId }) => {

@@ -58,6 +58,7 @@ describe("PWA: manifest + service worker (T-020, S-PWA-04)", () => {
       "cache-first",
       "kiểu trang ngoại tuyến (AUD-A11Y-011)",
     );
+    assert.equal(strategy(u("/offline.js"), "no-cors", "GET"), "cache-first", "chấm công khi mất mạng");
     assert.equal(strategy(u("/app/today"), "navigate", "GET"), "network-first");
     assert.equal(
       strategy(u("/dich-vu"), "navigate", "GET"),
@@ -78,15 +79,15 @@ describe("PWA: manifest + service worker (T-020, S-PWA-04)", () => {
     assert.ok(existsSync("public/offline.html"));
     const html = readFileSync("public/offline.html", "utf8");
     assert.match(html, /<html lang="vi">/);
-    // giao-dien-7: hàng chờ chỉ có chấm công — không hứa lưu cập nhật công việc.
+    // giao-dien-7: trang này chỉ chấm công được — không hứa lưu cập nhật công việc.
     const text = html.replace(/\s+/g, " ");
-    assert.match(text, /Lần chấm công đã bấm vẫn được lưu trên thiết bị/);
-    assert.match(text, /Cập nhật công việc, gửi đơn và phê duyệt cần kết nối/);
+    assert.match(text, /Lần chấm công đã bấm được lưu trên thiết bị/);
+    assert.match(text, /Công việc, gửi đơn và phê duyệt không mở được từ trang này, cần kết nối/);
     assert.ok(!/(src|href)="https?:\/\//.test(html));
     // AUD-A11Y-011: kiểu ở tệp riêng (CSP cấm <style> inline) và SW precache tệp đó cùng trang.
     assert.ok(!/<style/i.test(html));
     assert.match(html, /<link rel="stylesheet" href="\/offline\.css" \/>/);
     assert.ok(existsSync("public/offline.css"));
-    assert.match(readFileSync("public/sw.js", "utf8"), /addAll\(\[OFFLINE_URL, OFFLINE_CSS,/);
+    assert.match(readFileSync("public/sw.js", "utf8"), /addAll\(\[OFFLINE_URL, OFFLINE_CSS, OFFLINE_JS,/);
   });
 });

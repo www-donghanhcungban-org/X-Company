@@ -47,6 +47,14 @@ describe("proxy: header bảo mật + chuyển hướng /app", () => {
     assert.equal(pub.headers.get("x-frame-options"), "DENY");
   });
 
+  test("trang ngoại tuyến tĩnh: script chỉ từ tệp cùng nguồn, không inline; đường dẫn khác vẫn đòi nonce", () => {
+    const csp = (p: string) =>
+      proxy(new NextRequest(`http://xc.test${p}`)).headers.get("content-security-policy") ?? "";
+    assert.match(csp("/offline.html"), /(^|; )script-src 'self'(;|$)/);
+    assert.match(csp("/offline.html"), /default-src 'self'/);
+    for (const p of ["/offline.html/x", "/offline", "/dich-vu"]) assert.match(csp(p), /strict-dynamic/, p);
+  });
+
   test("HTML /app/* (kể cả chuyển hướng đăng nhập) là private, no-store; trang công khai không bị ép", () => {
     const withCookie = proxy(
       new NextRequest("http://xc.test/app/today", { headers: { cookie: "xc_session=abc" } }),

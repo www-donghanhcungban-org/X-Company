@@ -78,6 +78,9 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   await mk("nv4", "Bùi Thị Tư", [{ role: "employee", scopeType: "self" }]);
   // Riêng cho e2e thông báo (AUD-DOC-002): nhận hai việc được giao → worker thật ghi hai thông báo chưa đọc; không ai khác đăng nhập.
   await mk("nv5", "Mai Thị Năm", [{ role: "employee", scopeType: "self" }]);
+  // Riêng cho e2e/offline.spec.ts: chấm công từ trang ngoại tuyến (nv6), báo tiến độ việc khi mất mạng (nv7).
+  await mk("nv6", "Phan Văn Sáu", [{ role: "employee", scopeType: "self" }]);
+  await mk("nv7", "Hồ Thị Bảy", [{ role: "employee", scopeType: "self" }]);
   await mk("tl", "Trần Trưởng Nhóm", [{ role: "team_lead", scopeType: "department", scopeId: deptId }]);
   await mk("ed", "Phạm Biên Tập", [{ role: "editor", scopeType: "company" }]);
   await mk("ed2", "Hoàng Duyệt Bài", [{ role: "editor", scopeType: "company" }]);
@@ -171,6 +174,15 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
       responsibleEmployeeId: users.nv5!.employeeId,
       reviewerEmployeeId: users.tl!.employeeId,
       acceptanceCriteria: "Biên bản đo",
+    });
+  await addMember(tx, execAsPm, projectId, users.nv7!.employeeId);
+  for (const title of ["Kéo cáp trục đứng", "Đấu nối tủ phân phối"])
+    await createTask(tx, execAsPm, {
+      projectId,
+      title,
+      responsibleEmployeeId: users.nv7!.employeeId,
+      reviewerEmployeeId: users.tl!.employeeId,
+      acceptanceCriteria: "Biên bản kiểm tra",
     });
   return { companyId, users };
 }

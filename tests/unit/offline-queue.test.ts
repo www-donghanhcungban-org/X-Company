@@ -134,6 +134,28 @@ describe("hàng chờ ngoại tuyến (T-021)", () => {
     );
   });
 
+  test("bản bấm từ hơn 7 ngày trước mà vừa gửi xong → còn lại tới 7 ngày sau lúc gửi", async () => {
+    const s = memoryStore();
+    await s.put(item("a"));
+    const sent = T0 + 10 * 86_400_000;
+    await flush(s, okAll, sent, true);
+    assert.equal(await prune(s, sent), 0);
+    assert.equal(await prune(s, sent + 8 * 86_400_000), 1);
+  });
+
+  test("máy chủ bảo chờ (Retry-After) kèm 409: thao tác cùng khoá đang chạy → thử lại, không từ chối", async () => {
+    const s = memoryStore();
+    await s.put(item("a"));
+    const busy = {
+      ok: false,
+      httpStatus: 409,
+      code: "IDEMPOTENCY_IN_PROGRESS",
+      message: "đang chạy",
+    } as const;
+    await flush(s, async () => [{ id: "a", ...busy, retryAfterSec: 1 }], T0, true);
+    assert.equal((await s.all())[0]!.state, "pending");
+  });
+
   test("giao-dien-2: lần gửi gần nhất là lúc máy chủ nhận, không phải lúc bấm; bản bị từ chối không tính", async () => {
     const s = memoryStore();
     await s.put(item("a"));

@@ -40,6 +40,7 @@
   "me": {
     "title": "Cá nhân",
     "roles": "Vai trò: {roles}",
+    "installLink": "Cài ứng dụng lên thiết bị",
     "role": {
       "employee": "Nhân viên",
       "team_lead": "Trưởng nhóm",
@@ -52,6 +53,38 @@
       "sysadmin": "Quản trị",
       "sensitive_exporter": "Xuất dữ liệu nhạy cảm"
     }
+  },
+  "install": {
+    "title": "Cài ứng dụng lên thiết bị",
+    "intro": "Cài xong, ứng dụng mở từ màn hình chính như ứng dụng thường và chấm công được khi mất mạng. Cần mở ứng dụng lúc có mạng ít nhất một lần sau khi đăng nhập.",
+    "sharedNote": "Không cài trên máy nhiều người dùng chung.",
+    "yours": "Thiết bị bạn đang dùng",
+    "android": {
+      "heading": "Điện thoại Android (Chrome)",
+      "s1": "Mở trang này bằng Chrome.",
+      "s2": "Chạm nút menu ba chấm ở góc trên bên phải.",
+      "s3": "Chọn Thêm vào màn hình chính (hoặc Cài đặt ứng dụng), rồi chọn Cài đặt.",
+      "s4": "Mở X-Company từ màn hình chính và đăng nhập."
+    },
+    "ios": {
+      "heading": "iPhone, iPad (Safari)",
+      "s1": "Mở trang này bằng Safari.",
+      "s2": "Chạm nút Chia sẻ (hình vuông có mũi tên lên).",
+      "s3": "Kéo xuống, chọn Thêm vào MH chính, rồi chạm Thêm.",
+      "s4": "Mở X-Company từ màn hình chính và đăng nhập lại: ứng dụng đã cài không dùng chung phiên đăng nhập với Safari."
+    },
+    "desktop": {
+      "heading": "Máy tính (Chrome, Edge)",
+      "s1": "Mở trang này bằng Chrome hoặc Edge.",
+      "s2": "Bấm biểu tượng cài đặt ở cuối thanh địa chỉ. Nếu không thấy, mở menu của trình duyệt và tìm mục cài trang thành ứng dụng.",
+      "s3": "Bấm Cài đặt. Ứng dụng mở trong cửa sổ riêng.",
+      "s4": "Trên máy Mac dùng Safari: mở menu Tệp, chọn Thêm vào Dock."
+    },
+    "offlineHeading": "Dùng khi mất mạng",
+    "offlineClock": "Mở ứng dụng, bấm Vào ca hoặc Ra ca trên màn hình Bạn đang ngoại tuyến. Lần chấm được lưu trên thiết bị và tự gửi khi có mạng, lúc ứng dụng đang mở.",
+    "offlineTask": "Trang Công việc đang mở sẵn: bấm Bắt đầu, Gửi nghiệm thu, Báo bị chặn hoặc Tiếp tục như thường. Nếu trong lúc đó có người khác đổi công việc, thao tác bị từ chối và lý do hiện ở mục Đồng bộ.",
+    "offlineOther": "Gửi đơn, phê duyệt và nghiệm thu cần có mạng.",
+    "back": "Về trang Cá nhân"
   },
   "today": {
     "title": "Hôm nay",
@@ -136,7 +169,9 @@
   },
   "login": {
     "title": "Đăng nhập",
-    "heading": "Đăng nhập X-Company"
+    "heading": "Đăng nhập X-Company",
+    "shared": "Đây là thiết bị dùng chung",
+    "sharedHint": "Phiên hết hạn sau 30 phút không dùng; thao tác khi mất mạng không được lưu trên máy."
   },
   "err": {
     "attendance": {

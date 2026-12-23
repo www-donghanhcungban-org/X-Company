@@ -12,6 +12,10 @@ export interface PageSession {
   actor: ActorContext;
   csrf: string;
   displayName: string;
+  /** Hết hạn tuyệt đối của phiên. */
+  expiresAt: Date;
+  /** Đăng nhập với tuỳ chọn thiết bị dùng chung. */
+  shared: boolean;
 }
 
 export async function getSession(): Promise<PageSession | null> {
@@ -26,7 +30,13 @@ export async function getSession(): Promise<PageSession | null> {
     "SELECT display_name FROM app_user WHERE id = $1",
     [actor.userId],
   );
-  return { actor, csrf: csrfTokenFor(token), displayName: rows[0]?.display_name ?? "" };
+  return {
+    actor,
+    csrf: csrfTokenFor(token),
+    displayName: rows[0]?.display_name ?? "",
+    expiresAt: s.expiresAt,
+    shared: s.shared,
+  };
 }
 
 /** Trang nội bộ: chưa đăng nhập → chuyển tới /app/login. */

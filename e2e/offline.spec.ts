@@ -1,0 +1,212 @@
+// Ngoại tuyến (SPEC-pwa S-PWA-05..08): chấm công từ trang tự đủ, báo tiến độ việc, thiết bị dùng chung, kho bị thu hồi.
+// Tài khoản riêng nv6 (chấm công), nv7 (việc) — không giành trạng thái với spec khác.
+import { expect, test, type Page } from "@playwright/test";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  seed,
+} from "./helpers";
+
+failOnCspViolation();
+// Có ghi lần chấm/đổi trạng thái việc: chạy lại trên cùng dữ liệu sẽ đỏ vì dữ liệu đã đổi, không phải vì lỗi.
+test.describe.configure({ retries: 0 });
+
+const synced = (page: Page) => expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+/** Chờ service worker cài xong (precache trang ngoại tuyến) rồi mới ngắt mạng. */
+const workerReady = (page: Page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+const databases = (page: Page) =>
+  page.evaluate(async () => (await indexedDB.databases()).filter((d) => d.name?.startsWith("xc-")).length);
+
+test("S-PWA-05: mở ứng dụng khi mất mạng vẫn vào ca được; có mạng thì tự về trang đang xem và gửi @smoke", async ({
+  page,
+  context,
+}) => {
+  await login(page, "nv6");
+  await synced(page);
+  await workerReady(page);
+  await context.setOffline(true);
+  await page.goto("/app/today");
+  await expect(page.getByRole("heading", { name: "Bạn đang ngoại tuyến" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Chấm công cho Sáu" })).toBeVisible();
+  await expect(page.getByText("Phan Văn")).toHaveCount(0); // chỉ tên gọi, không họ tên đầy đủ
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expectNoHorizontalScroll(page);
+  await expectAccessible(page);
+  await page.setViewportSize(viewport);
+
+  const into = page.getByRole("button", { name: "Vào ca" });
+  const result = page.locator("#ket-qua");
+  await into.click();
+  await expect(result).toHaveText(/^Vào ca lúc .+: đã lưu trên thiết bị, sẽ gửi khi có mạng\.$/);
+  await expect(into).toBeFocused();
+  await expect(page.getByText("1 thao tác đang chờ gửi.")).toBeVisible();
+  await into.click(); // bấm nhầm hai lần
+  await expect(result).toContainText("không lưu thêm lần nữa");
+  await expect(page.getByText("1 thao tác đang chờ gửi.")).toBeVisible();
+  await expectAccessible(page);
+  // Đóng mở lại khi vẫn mất mạng: hàng chờ còn nguyên.
+  await page.reload();
+  await expect(page.getByText(/Lần chấm gần nhất trên thiết bị này: Vào ca/)).toBeVisible();
+  await expect(page.getByText("1 thao tác đang chờ gửi.")).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
+  await synced(page);
+  const recent = page.getByRole("list", { name: "Lần chấm gần đây" });
+  await expect(recent.getByRole("listitem")).toHaveText([/Vào ca.*Đã xác nhận/]);
+  await expect(page.getByRole("button", { name: "Ra ca" })).toBeEnabled();
+  await logout(page);
+
+  // Đã đăng xuất: trang ngoại tuyến không nhận chấm công, không còn tên người trước.
+  await page.goto("/offline.html");
+  await expect(page.getByText(/Chưa chấm công được ở đây/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vào ca" })).toBeHidden();
+  await expect(page.getByText("Sáu")).toHaveCount(0);
+  expect(await databases(page)).toBe(0);
+});
+
+test("S-PWA-05: tab khác vừa đăng xuất → bấm trên trang ngoại tuyến không ghi gì", async ({ page }) => {
+  await login(page, "nv6");
+  await synced(page);
+  const second = await page.context().newPage();
+  await second.goto("/offline.html");
+  await expect(second.getByRole("button", { name: "Ra ca" })).toBeVisible();
+  await logout(page);
+  await second.getByRole("button", { name: "Ra ca" }).click();
+  await expect(second.getByText(/Chưa chấm công được ở đây/)).toBeVisible();
+  expect(await databases(second)).toBe(0);
+});
+
+test("S-PWA-08: trình duyệt thu hồi IndexedDB khi còn bản chờ → cảnh báo số bản, bấm Đã hiểu thì thôi", async ({
+  page,
+  context,
+}) => {
+  await login(page, "nv6");
+  await synced(page);
+  await workerReady(page);
+  await context.setOffline(true);
+  await page.goto("/app/today");
+  await page.getByRole("button", { name: "Ra ca" }).click();
+  await expect(page.getByText("1 thao tác đang chờ gửi.")).toBeVisible();
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((resolve, reject) => {
+        const r = indexedDB.deleteDatabase(name);
+        r.onsuccess = () => resolve();
+        r.onerror = () => reject(r.error!);
+      }),
+    `xc-${seed().users.nv6!.userId}`,
+  );
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("còn 1 thao tác chưa gửi");
+  await context.setOffline(false);
+  const warning = page.getByRole("alert").filter({ hasText: "còn 1 thao tác chưa gửi" });
+  await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
+  await expect(warning).toBeVisible();
+  await expectAccessible(page);
+  await warning.getByRole("button", { name: "Đã hiểu" }).click();
+  await expect(warning).toHaveCount(0);
+  await page.reload();
+  await synced(page);
+  await expect(warning).toHaveCount(0);
+  await logout(page);
+});
+
+test("S-PWA-06: báo tiến độ việc khi mất mạng → tự gửi; việc đã bị đổi trong lúc đó → báo rõ, không ghi đè", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const [first, second] = ["Kéo cáp trục đứng", "Đấu nối tủ phân phối"];
+  await login(page, "nv7");
+  await page.goto("/app/tasks");
+  const row = (p: Page, title: string) => p.getByRole("listitem").filter({ hasText: title }).first();
+  await synced(page);
+
+  await context.setOffline(true);
+  await row(page, first!).getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(row(page, first!).getByRole("status")).toHaveText(
+    "Bắt đầu: đã lưu trên thiết bị, sẽ gửi khi có mạng",
+  );
+  await expect(row(page, first!)).toBeFocused();
+  await expect(row(page, first!).getByRole("button")).toHaveCount(0);
+  await expectAccessible(page);
+  await context.setOffline(false);
+  await expect(row(page, first!)).toContainText("Đang làm");
+  await synced(page);
+
+  await context.setOffline(true);
+  await row(page, second!).getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(row(page, second!).getByRole("status")).toBeVisible();
+  const other = await browser.newContext();
+  const elsewhere = await other.newPage();
+  await login(elsewhere, "nv7");
+  await elsewhere.goto("/app/tasks");
+  await row(elsewhere, second!).getByRole("button", { name: "Báo bị chặn" }).click();
+  await elsewhere.getByRole("dialog").getByLabel("Lý do").fill("Chờ vật tư");
+  await elsewhere.getByRole("dialog").getByRole("button", { name: "Báo bị chặn" }).click();
+  await expect(row(elsewhere, second!)).toContainText("Bị chặn");
+  await other.close();
+
+  await context.setOffline(false);
+  const card = page.getByRole("region", { name: "Đồng bộ" });
+  const rejected = card.getByRole("listitem").filter({ hasText: second! });
+  await expect(rejected).toContainText("Bị từ chối");
+  await expect(rejected).toContainText(/người khác/);
+  await expect(row(page, second!)).toContainText("Bị chặn");
+  await expect(card.getByRole("link", { name: "Gửi đề nghị sửa công" })).toHaveCount(0);
+  await expectAccessible(page);
+  await rejected.getByRole("button", { name: "Đã hiểu" }).click();
+  await expect(rejected).toHaveCount(0);
+  await logout(page);
+});
+
+test("S-PWA-07: thiết bị dùng chung → không ghi gì xuống máy, không khai đã lưu; có mạng thì gửi", async ({
+  page,
+  context,
+}) => {
+  const s = seed();
+  await page.goto("/app/login");
+  await page.getByLabel("Email").fill(s.users.nv7!.email);
+  await page.getByLabel("Mật khẩu").fill(s.password);
+  await page.getByLabel("Đây là thiết bị dùng chung").check();
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page).toHaveURL(/\/app\/today$/);
+  await synced(page);
+  const session = (await context.cookies()).find((c) => c.name.endsWith("xc_session"))!;
+  expect(session.expires).toBeLessThanOrEqual(Date.now() / 1000 + 8 * 3600 + 5);
+  await workerReady(page);
+
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Vào ca" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Chưa gửi. Thiết bị dùng chung không lưu lại");
+  await expect(page.getByText(/Chờ gửi:\s*1/)).toBeVisible();
+  await expect.poll(() => databases(page)).toBe(0);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await context.setOffline(false);
+  await synced(page);
+  await expect(page.getByRole("list", { name: "Lần chấm gần đây" })).toContainText("Vào ca");
+
+  await context.setOffline(true);
+  await page.goto("/app/today");
+  await expect(page.getByText(/Chưa chấm công được ở đây/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vào ca" })).toBeHidden();
+  await context.setOffline(false);
+  await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
+  await logout(page);
+});
+
+test("hướng dẫn cài: mở từ trang Cá nhân, phần của thiết bị đang dùng nằm đầu", async ({ page }) => {
+  await login(page, "nv7");
+  await page.goto("/app/me");
+  await page.getByRole("link", { name: "Cài ứng dụng lên thiết bị" }).click();
+  await expect(page).toHaveURL(/\/app\/cai-dat$/);
+  const mine = test.info().project.name.startsWith("mobile") ? /Android/ : /Máy tính/;
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(mine);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+  await logout(page);
+});

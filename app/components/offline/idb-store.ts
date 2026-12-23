@@ -1,8 +1,17 @@
 "use client";
 
 // Kho IndexedDB cho hàng chờ (trình duyệt). Database theo người dùng; nâng cấp lược đồ giữ bản ghi chờ.
-import { dbNameFor, foreignDatabases, migrateItem, SCHEMA_VERSION } from "@/lib/offline/device";
-import type { QueueItem, QueueStore } from "@/lib/offline/queue";
+import {
+  dbNameFor,
+  DEVICE_KEY,
+  foreignDatabases,
+  markDevice,
+  migrateItem,
+  noteQueue,
+  SCHEMA_VERSION,
+  type DeviceInfo,
+} from "@/lib/offline/device";
+import { memoryStore, type QueueItem, type QueueStore } from "@/lib/offline/queue";
 import { reportClientError } from "../client-log";
 
 const STORE = "queue";
@@ -23,7 +32,7 @@ function commit(store: IDBObjectStore): Promise<void> {
   });
 }
 
-export async function openQueue(userId: string): Promise<QueueStore> {
+async function openDisk(userId: string): Promise<QueueStore> {
   const open = indexedDB.open(dbNameFor(userId), SCHEMA_VERSION);
   open.onupgradeneeded = (ev) => {
     const db = open.result;
@@ -73,8 +82,59 @@ async function drop(name: string): Promise<void> {
   }
 }
 
+/** Thiết bị dùng chung: hàng chờ chỉ nằm trong bộ nhớ của trang, mất khi đóng trang. */
+let shared = false;
+let memory: Promise<QueueStore> | null = null;
+
+/** Bản chờ còn trên đĩa từ lần đăng nhập thường trước của chính người này: đưa vào bộ nhớ để gửi nốt, đĩa xoá sau (`noteDevice`). */
+async function takeOver(userId: string): Promise<QueueStore> {
+  const mem = memoryStore();
+  try {
+    for (const i of await (await openDisk(userId)).all()) if (i.state === "pending") await mem.put(i);
+  } catch (e) {
+    reportClientError("đọc hàng chờ cũ thất bại", e);
+  }
+  return mem;
+}
+
+export const openQueue = (userId: string): Promise<QueueStore> =>
+  shared ? (memory ??= takeOver(userId)) : openDisk(userId);
+
+/** Mở trang nội bộ: ghi (hoặc gỡ, thiết bị dùng chung: `info` null) dấu đăng nhập và xoá database của người khác. */
+export function startDevice(userId: string, info: DeviceInfo | null): Promise<void> {
+  shared = info === null;
+  try {
+    if (info === null) localStorage.removeItem(DEVICE_KEY);
+    else
+      localStorage.setItem(
+        DEVICE_KEY,
+        JSON.stringify(markDevice(localStorage.getItem(DEVICE_KEY), userId, info)),
+      );
+  } catch (e) {
+    reportClientError("ghi dấu thiết bị thất bại", e);
+  }
+  return removeForeignDatabases(userId);
+}
+
+/** Ghi số bản chờ mới biết; trả số bản đã mất vì trình duyệt thu hồi dữ liệu. `seen` = người dùng đã đọc cảnh báo. */
+export function noteDevice(userId: string, items: QueueItem[], seen = false): number {
+  if (shared) {
+    if (!items.some((i) => i.state === "pending")) void deleteUserDatabase(userId);
+    return 0;
+  }
+  try {
+    const m = noteQueue(localStorage.getItem(DEVICE_KEY), userId, items);
+    if (!m) return 0;
+    if (seen) m.lost = 0;
+    localStorage.setItem(DEVICE_KEY, JSON.stringify(m));
+    return m.lost;
+  } catch {
+    return 0; // trình duyệt chặn localStorage: startDevice đã báo
+  }
+}
+
 /** Xoá database của người dùng khác (thiết bị dùng chung, AT12). */
-export async function removeForeignDatabases(currentUserId: string | null): Promise<void> {
+async function removeForeignDatabases(currentUserId: string | null): Promise<void> {
   const list = typeof indexedDB.databases === "function" ? await indexedDB.databases() : [];
   for (const name of foreignDatabases(list.map((d) => d.name ?? "").filter(Boolean), currentUserId)) {
     await drop(name);
@@ -88,6 +148,11 @@ export const deleteUserDatabase = (userId: string): Promise<void> => drop(dbName
  * của Next nằm trong bộ nhớ trang, `router.replace` giữ nó nên bấm Back vẫn hiện trang của người trước (giao-dien-1).
  */
 export async function leaveDevice(userId: string): Promise<void> {
+  try {
+    localStorage.removeItem(DEVICE_KEY); // trước tiên: từ đây trang ngoại tuyến không nhận chấm công nữa
+  } catch (e) {
+    reportClientError("gỡ dấu thiết bị thất bại", e);
+  }
   await deleteUserDatabase(userId);
   navigator.serviceWorker?.controller?.postMessage({ type: "logout" });
   window.addEventListener("pageshow", () => window.location.reload()); // trang này sống lại từ bfcache → hỏi lại máy chủ

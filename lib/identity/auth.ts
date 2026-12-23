@@ -110,6 +110,8 @@ export async function login(
   input: {
     email: string;
     password: string;
+    /** Thiết bị dùng chung → phiên ngắn. */
+    shared?: boolean;
     ip: string;
     userAgent?: string | null;
     requestId?: string | null;
@@ -179,7 +181,12 @@ export async function login(
       });
       return { kind: "mfa" as const, userId: user.id, companyId: user.company_id, ...out };
     }
-    const s = await createSession(tx, user.id, { userAgent: input.userAgent, ip: input.ip }, now);
+    const s = await createSession(
+      tx,
+      user.id,
+      { userAgent: input.userAgent, ip: input.ip, shared: input.shared },
+      now,
+    );
     await appendAudit(tx, {
       actorUserId: user.id,
       companyId: user.company_id,

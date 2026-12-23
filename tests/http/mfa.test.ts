@@ -7,6 +7,7 @@ import { SYSTEM_ACTOR } from "../../lib/authz/index.ts";
 import { withTx } from "../../lib/db/index.ts";
 import { loginHandler, meHandler, mfaHandler } from "../../lib/identity/routes.ts";
 import { verifyMfa } from "../../lib/identity/mfa.ts";
+import { resolveSession } from "../../lib/identity/session.ts";
 import { base32Decode, hotp, totpStep } from "../../lib/identity/totp.pure.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
@@ -75,6 +76,19 @@ describe("TOTP hai bước (AUD-SEC-002)", () => {
     assert.ok(st.secret);
     return { ...u, secret: st.secret };
   }
+
+  test("S-PWA-07: thiết bị dùng chung giữ qua bước TOTP — phiên cấp ở bước mã cũng là phiên ngắn", async () => {
+    const u = await enrolled("hr");
+    const { body } = await firstLoginStep(u.email);
+    const code = await nextTotpCode(u.secret, (await totpStateOf(u.email)).lastStep);
+    const res = await mfaHandler(
+      req("POST", "/api/app/auth/mfa", { body: { challenge: body.challenge, code, shared: true } }),
+    );
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("set-cookie") ?? "", /Max-Age=28800(;|$)/);
+    const s = await resolveSession(db.app, cookieFrom(res).split("=")[1]!);
+    assert.deepEqual([s?.shared, s?.mfaAt instanceof Date], [true, true]);
+  });
 
   test("S-ID-10: HR đã bật TOTP — đúng mật khẩu → không cookie, có challenge; mã đúng → 200 + cookie phiên có mfa_at", async () => {
     const u = await enrolled("hr");

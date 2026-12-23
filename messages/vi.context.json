@@ -54,7 +54,8 @@
     },
     "lastSent": "Thời điểm gần nhất máy chủ nhận dữ liệu từ hàng chờ; {at} là ngày giờ đã định dạng.",
     "dismiss": "Nút gỡ một lần chấm công bị từ chối/chờ xác minh khỏi danh sách trên thiết bị sau khi người dùng đã đọc lý do.",
-    "adjustLink": "Liên kết tới biểu mẫu sửa công, dưới danh sách lần chấm công bị từ chối/chờ xác minh."
+    "adjustLink": "Liên kết tới biểu mẫu sửa công, dưới danh sách lần chấm công bị từ chối/chờ xác minh.",
+    "lost": "Cảnh báo ở thẻ Đồng bộ khi trình duyệt thu hồi IndexedDB lúc còn bản chờ; {count} là số bản chờ lần cuối biết."
   },
   "attendance": {
     "kind": {
@@ -77,6 +78,7 @@
     "needs_review": "Kết quả sau khi bấm Vào ca/Ra ca: đã gửi, đang chờ người xác minh.",
     "sending": "Hiện ngay sau khi bấm Vào ca/Ra ca: đã lưu trên thiết bị, đang chờ máy chủ trả lời.",
     "pending": "Kết quả sau khi bấm Vào ca/Ra ca khi mất mạng: đã lưu trên thiết bị, sẽ gửi khi có mạng.",
+    "pendingShared": "Kết quả sau khi bấm Vào ca/Ra ca khi mất mạng trên thiết bị dùng chung: chỉ giữ trong bộ nhớ của trang.",
     "rejected": "Kết quả sau khi bấm Vào ca/Ra ca: bị từ chối.",
     "result": "Dòng trạng thái dưới nút chấm công: {kind} là loại lần chấm (Vào ca/Ra ca), {state} là kết quả.",
     "resultWithReason": "Như dòng kết quả chấm công nhưng kèm lý do trong ngoặc; {reason} là lý do do hệ thống trả về."
@@ -114,7 +116,8 @@
       "acceptConsequence": "Hậu quả nêu trong hộp thoại nghiệm thu: việc hoàn thành và rời danh sách mở.",
       "acceptButton": "Nút xác nhận trong hộp thoại nghiệm thu."
     },
-    "conflict": "Thông báo cạnh nút thao tác khi việc đã bị người khác đổi trước (409); màn hình tự tải dữ liệu mới."
+    "conflict": "Thông báo cạnh nút thao tác khi việc đã bị người khác đổi trước (409); màn hình tự tải dữ liệu mới.",
+    "queued": "Thay cho các nút của một việc khi thao tác đã vào hàng chờ vì mất mạng; {action} là nhãn nút vừa bấm."
   },
   "approvals": {
     "title": "Tiêu đề màn hình và tab danh sách đơn chờ người dùng phê duyệt.",
@@ -167,6 +170,7 @@
   "me": {
     "title": "Tiêu đề màn hình Cá nhân (thông tin tài khoản, đồng bộ, đăng xuất).",
     "roles": "Dòng liệt kê vai trò của người dùng; {roles} là danh sách vai trò phân cách bằng dấu phẩy.",
+    "installLink": "Liên kết từ trang Cá nhân tới trang hướng dẫn cài ứng dụng.",
     "role": {
       "employee": "Vai trò: nhân viên.",
       "team_lead": "Vai trò: trưởng nhóm.",
@@ -179,6 +183,38 @@
       "sysadmin": "Vai trò: quản trị hệ thống.",
       "sensitive_exporter": "Vai trò: được xuất dữ liệu nhạy cảm."
     }
+  },
+  "install": {
+    "title": "Tiêu đề trang hướng dẫn cài ứng dụng (PWA) lên thiết bị.",
+    "intro": "Lợi ích của việc cài và điều kiện: mở lúc có mạng một lần sau khi đăng nhập.",
+    "sharedNote": "Lưu ý không cài trên máy dùng chung.",
+    "yours": "Nhãn ở phần hướng dẫn khớp thiết bị đang mở trang.",
+    "android": {
+      "heading": "Tiêu đề hướng dẫn cho điện thoại Android.",
+      "s1": "Android, bước 1.",
+      "s2": "Android, bước 2: menu của Chrome.",
+      "s3": "Android, bước 3: mục cài trong menu.",
+      "s4": "Android, bước 4: mở ứng dụng và đăng nhập."
+    },
+    "ios": {
+      "heading": "Tiêu đề hướng dẫn cho iPhone, iPad.",
+      "s1": "iOS, bước 1.",
+      "s2": "iOS, bước 2: nút Chia sẻ.",
+      "s3": "iOS, bước 3: Thêm vào MH chính.",
+      "s4": "iOS, bước 4: ứng dụng đã cài có phiên riêng nên phải đăng nhập lại."
+    },
+    "desktop": {
+      "heading": "Tiêu đề hướng dẫn cho máy tính.",
+      "s1": "Máy tính, bước 1.",
+      "s2": "Máy tính, bước 2: biểu tượng cài ở thanh địa chỉ.",
+      "s3": "Máy tính, bước 3: xác nhận cài.",
+      "s4": "Máy tính, cách làm riêng cho Safari trên Mac."
+    },
+    "offlineHeading": "Tiêu đề phần nói rõ việc gì làm được khi mất mạng.",
+    "offlineClock": "Chấm công khi mất mạng qua trang ngoại tuyến.",
+    "offlineTask": "Cập nhật công việc khi mất mạng từ trang đang mở, và cách báo xung đột.",
+    "offlineOther": "Việc không làm được khi mất mạng.",
+    "back": "Liên kết quay lại trang Cá nhân."
   },
   "today": {
     "title": "Tiêu đề màn hình Hôm nay của nhân viên (ca, chấm công, việc ưu tiên).",
@@ -207,6 +243,8 @@
   },
   "login": {
     "title": "Tiêu đề tab của trang đăng nhập.",
+    "shared": "Nhãn ô tích ở form đăng nhập: máy nhiều người dùng.",
+    "sharedHint": "Giải thích dưới ô tích thiết bị dùng chung: phiên ngắn, không lưu hàng chờ trên máy.",
     "heading": "Tiêu đề chính của trang đăng nhập nội bộ.",
     "email": "Nhãn ô nhập email đăng nhập.",
     "password": "Nhãn ô nhập mật khẩu.",

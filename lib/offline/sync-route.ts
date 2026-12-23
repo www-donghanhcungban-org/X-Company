@@ -1,17 +1,19 @@
 // POST /api/app/sync — đồng bộ lô hàng chờ ngoại tuyến (SPEC-pwa). Mỗi bản ghi xử lý ĐỘC LẬP bằng đúng nghiệp vụ trực
 // tuyến (kiểm quyền, nhân viên còn hiệu lực, kỳ khoá…) với id bản ghi = Idempotency-Key và cờ queued; lỗi của bản ghi
-// này không làm hỏng bản ghi khác. Chỉ thao tác được phép ngoại tuyến (chấm công) — duyệt/quyền/khoá kỳ không có ở đây.
+// này không làm hỏng bản ghi khác. Chỉ thao tác được phép ngoại tuyến (chấm công, người làm
+// chuyển trạng thái việc của mình) — duyệt/quyền/khoá kỳ không có ở đây.
 import { z } from "zod";
 // $ZodError là lớp gốc chung của zod đầy đủ và zod/mini (schema dùng chung client/server viết bằng mini).
 import { $ZodError } from "zod/v4/core";
 import { eventResponseBody, handleEvent } from "../attendance/routes.ts";
-import { json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
+import { json, readJson, recordForbidden, withActor, type ActorRequestContext } from "../http/index.ts";
 import { countSyncItemError } from "../http/metrics.ts";
 import { log } from "../nen/log.ts";
 import { AppError } from "../nen/app-error.ts";
 import type { ItemResult } from "./queue.ts";
 import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
+import { applyQueuedTask } from "../work/routes.ts";
 
 /** Thân POST /api/app/sync — xuất ra cho hợp đồng OpenAPI. */
 export const Batch = z.object({
@@ -19,7 +21,7 @@ export const Batch = z.object({
     .array(
       z.object({
         id: z.uuid(),
-        kind: z.literal("attendance"),
+        kind: z.enum(["attendance", "task"]),
         payload: z.record(z.string(), z.unknown()),
         created_at: z.iso.datetime({ offset: true }),
       }),
@@ -31,7 +33,7 @@ export const Batch = z.object({
 type BatchItem = z.infer<typeof Batch>["items"][number];
 type OkResult = Omit<Extract<ItemResult, { ok: true }>, "id">;
 
-// Không bắt Idempotency-Key header: mỗi bản ghi đã idempotent theo `id` bản ghi hàng chờ (= khoá chấm công, UNIQUE trong DB).
+// Không bắt Idempotency-Key header: mỗi bản ghi đã idempotent theo `id` bản ghi hàng chờ (chấm công: UNIQUE trong DB; việc: idempotency_record).
 // BE-REL-006: giới hạn theo user_id (mỗi request tới 50 bản ghi) — 60 lô/phút, dư cho thiết bị thử lại sau khi có mạng.
 const SYNC_LIMIT = { bucket: "sync.post", max: 60, windowSec: 60 };
 
@@ -39,6 +41,10 @@ const SYNC_LIMIT = { bucket: "sync.post", max: 60, windowSec: 60 };
 export type ItemHandler = (ctx: ActorRequestContext, item: BatchItem) => Promise<OkResult>;
 
 const handleItem: ItemHandler = async (ctx, item) => {
+  if (item.kind === "task") {
+    await applyQueuedTask(ctx, item.id, item.payload);
+    return { ok: true, status: "accepted" };
+  }
   const r = await handleEvent(ctx, item.payload, item.id, true);
   const body = eventResponseBody(r);
   return { ok: true, status: body.status, reviewReason: body.review_reason, eventId: body.event_id };
@@ -57,6 +63,7 @@ export async function processBatch(
       results.push({ id: item.id, ...(await handle(ctx, item)) });
     } catch (err) {
       if (err instanceof AppError) {
+        await recordForbidden(ctx, err);
         const ra = err.details?.retryAfter;
         results.push({
           id: item.id,

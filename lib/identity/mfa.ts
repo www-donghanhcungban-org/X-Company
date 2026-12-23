@@ -107,6 +107,7 @@ export async function verifyMfa(
   input: {
     challenge: string;
     code: string;
+    shared?: boolean;
     ip: string;
     userAgent?: string | null;
     requestId?: string | null;
@@ -169,6 +170,7 @@ async function evaluate(
   input: {
     challenge: string;
     code: string;
+    shared?: boolean;
     ip: string;
     userAgent?: string | null;
     requestId?: string | null;
@@ -278,7 +280,7 @@ async function evaluate(
     const s = await createSession(
       tx,
       row.user_id,
-      { userAgent: input.userAgent, ip: input.ip, mfaAt: now },
+      { userAgent: input.userAgent, ip: input.ip, mfaAt: now, shared: input.shared },
       now,
     );
     await appendAudit(tx, { ...audit, action: "auth.login", objectType: "session", objectId: s.id });

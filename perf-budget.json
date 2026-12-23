@@ -17,6 +17,7 @@
     "/app/approvals": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/dashboard": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/me": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/cai-dat": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/quan-ly": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/thong-bao": { "max_js_gzip_kb": 200, "max_requests": 15 }
   }

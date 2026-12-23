@@ -6,7 +6,8 @@ import { daysToMs, hoursToMs, minutesToMs, secondsToMs } from "../nen/units.ts";
 import { t } from "../i18n/client-app.ts";
 
 export type QueueState = "pending" | "confirmed" | "needs_review" | "rejected";
-export type QueueKind = "attendance";
+/** `task`: người làm chuyển trạng thái việc của mình, kèm `version` lúc bấm (lệch → máy chủ trả 409 → rejected có lý do). */
+export type QueueKind = "attendance" | "task";
 
 export interface QueueItem {
   id: string;
@@ -196,7 +197,7 @@ export async function flush(
         item.lastError = null;
         if (item.state === "confirmed") report.confirmed++;
         else report.needsReview++;
-      } else if (isRetryable(r.httpStatus)) {
+      } else if (isRetryable(r.httpStatus) || r.retryAfterSec !== undefined) {
         item.attempts++;
         const retryAfterMs = r.retryAfterSec === undefined ? undefined : secondsToMs(r.retryAfterSec);
         item.nextAttemptAt = now + nextDelayMs(item.attempts, { retryAfterMs, random });
@@ -258,7 +259,7 @@ export function nextClockKind(
   return last?.kind === "in" ? "out" : "in";
 }
 
-/** Bỏ bản ghi máy chủ đã nhận cũ hơn `keepMs`. Bản pending không bao giờ bị xoá ở đây; bản bị từ chối ở lại tới khi người dùng
+/** Bỏ bản ghi máy chủ đã nhận từ hơn `keepMs` trước (tính từ lúc gửi: bản gửi muộn không biến mất ngay — `noteQueue`). Bản pending không bao giờ bị xoá ở đây; bản bị từ chối ở lại tới khi người dùng
  *  bấm Đã hiểu (họ cần biết lần chấm nào mất để gửi đề nghị sửa công). */
 export async function prune(
   store: QueueStore,
@@ -267,7 +268,11 @@ export async function prune(
 ): Promise<number> {
   let n = 0;
   for (const i of await store.all()) {
-    if (i.state !== "pending" && i.state !== "rejected" && now - Date.parse(i.createdAt) > keepMs) {
+    if (
+      i.state !== "pending" &&
+      i.state !== "rejected" &&
+      now - Date.parse(i.sentAt ?? i.createdAt) > keepMs
+    ) {
       await store.remove(i.id);
       n++;
     }

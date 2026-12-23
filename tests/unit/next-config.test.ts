@@ -129,6 +129,10 @@ describe("MALFORMED_PATH_RE", () => {
     assert.match(pkg.scripts.build!, /^next build && node scripts\/sourcemaps-stash\.mjs$/);
   });
 
+  test("next dev không tự chèn khối hướng dẫn vào AGENTS.md (ci-phu-thuoc-9)", () => {
+    assert.equal(nextConfig.agentRules, false);
+  });
+
   test("header API: nosniff + HSTS, HSTS trùng giá trị của proxy.ts", async () => {
     const h = await nextConfig.headers?.();
     const api = h?.find((x) => x.source === "/api/:path*");

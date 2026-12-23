@@ -18,7 +18,7 @@ owner: www-donghanhcungban-org
 | RK-004 | Khối lượng P0 lớn hơn thời gian/ngân sách một phiên tự động (hạn mong muốn 2026-10-20) | Cao | TB | www-donghanhcungban-org | mitigate | lát xếp theo rủi ro (nền → quyền/audit → nghiệp vụ); phần chưa xong ghi rõ ở báo cáo/`loop defer`; cắt lát cuối về backlog, không hạ cổng | còn task chưa xong khi gần ngân sách token hoặc hạn | mở | 2026-10-18 |
 
 ## Phụ thuộc quan trọng (thẩm định)
-EOL tra <https://endoflife.date/api/> ngày 2026-10-18; license lấy từ `package.json` của gói đã cài. OSI = giấy phép được Open Source Initiative duyệt.
+EOL tra <https://endoflife.date/docs/api/v1/> ngày 2026-10-18; license lấy từ `package.json` của gói đã cài. OSI = giấy phép được Open Source Initiative duyệt.
 Telemetry: mặc định của sản phẩm; "không" nghĩa là không thấy cơ chế gửi dữ liệu dùng ra ngoài trong tài liệu/mã đã đọc (chưa kiểm bằng bắt gói mạng).
 
 | Phụ thuộc | Phiên bản | License (OSI?) | EOL / hỗ trợ | Telemetry mặc định | Cách thoát / xuất dữ liệu |

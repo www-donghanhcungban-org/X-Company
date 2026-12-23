@@ -91,6 +91,17 @@ export function classify(expr, policy) {
   return tokens.length === 0 ? "unknown" : parseOr();
 }
 
+/**
+ * Ngoại lệ duyệt ĐÚNG MỘT SPDX id: coi id đó như `allow` thì cả biểu thức phải đạt. Không so nguyên chuỗi vì gói có thể
+ * mang biểu thức ghép (`Apache-2.0 AND LGPL-3.0-or-later`).
+ */
+const coversLicense = (expr, approved, policy) =>
+  classify(expr, {
+    ...policy,
+    allow: [...(policy.allow ?? []), approved],
+    review: (policy.review ?? []).filter((x) => x !== approved),
+  }) === "allow";
+
 const matches = (pattern, name) =>
   pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : pattern === name;
 const validUntil = (e, now) => Boolean(e.expires) && new Date(`${e.expires}T23:59:59Z`) >= now;
@@ -117,9 +128,15 @@ export function checkLicenses(lock, policy, now = new Date()) {
     if (cls === "deny") errs.push(`${id}: license bị cấm (${lic})`);
     else if (cls === "unknown") errs.push(`${id}: license không có trong chính sách (${lic})`);
     else if (cls === "review") {
-      const ex = exceptions.find((e) => matches(e.package ?? "", name));
-      if (!ex) errs.push(`${id}: license cần review (${lic}) và chưa có ngoại lệ`);
-      else if (!validUntil(ex, now)) errs.push(`${id}: ngoại lệ ${ex.package} đã hết hạn`);
+      const byName = exceptions.filter((e) => matches(e.package ?? "", name));
+      const approved = byName.filter((e) => coversLicense(lic, e.license, policy));
+      if (byName.length === 0) errs.push(`${id}: license cần review (${lic}) và chưa có ngoại lệ`);
+      else if (approved.length === 0)
+        errs.push(
+          `${id}: license ${lic} khác ngoại lệ đã duyệt (${byName.map((e) => e.license).join(", ")}) — xét lại rồi sửa license-policy.yaml`,
+        );
+      else if (!approved.some((e) => validUntil(e, now)))
+        errs.push(`${id}: ngoại lệ ${approved[0].package} đã hết hạn`);
     }
   }
   return errs;

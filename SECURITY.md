@@ -2,12 +2,13 @@
 
 ## Phiên bản được hỗ trợ
 
-Dự án chưa có bản phát hành. Trong giai đoạn P0, chỉ nhánh `main` được sửa lỗ hổng. Sau bản phát hành đầu tiên,
-bảng này liệt kê các bản còn được vá.
+Dự án đang ở giai đoạn P0, các bản phát hành đều là 0.x. Hiện chỉ nhánh `main` được sửa lỗ hổng; bản vá vào bản phát hành
+kế tiếp, chưa có cam kết vá ngược cho bản 0.x đã phát hành.
 
 | Phiên bản | Hỗ trợ bản vá bảo mật |
 |---|---|
-| `main` (chưa phát hành) | có |
+| `main` | có |
+| 0.x đã phát hành | không — nâng lên bản mới nhất |
 
 ## Báo lỗ hổng — kênh riêng tư
 

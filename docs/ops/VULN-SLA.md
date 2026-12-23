@@ -19,7 +19,7 @@ status: đề xuất — chủ dự án chốt
 | EOL runtime/CSDL | `scripts/eol-check.mjs --strict` (job `eol-check`, `maintenance.yml`): đỏ khi đã EOL hoặc còn < 90 ngày | lịch tuần |
 | Image | không có container image của dự án; khi có: thêm quét image (Trivy/Grype) vào lịch tuần | — |
 
-Ngoại lệ hiện có: braces (GHSA-vfj7-8cjw-p6xm), phụ thuộc dev trong chuỗi `eslint-config-next` — D-008, hạn xem lại 2027-01-18 ở `osv-scanner.toml`; `dep-audit` giữ `--omit=dev` (phần dev do osv-scanner phủ).
+Ngoại lệ hiện có: không (mục braces GHSA-vfj7-8cjw-p6xm của D-008 đã gỡ ngày 2026-12-23: `npm audit` gồm dev báo 0 lỗ hổng, OSV không còn khớp braces 3.0.3); `dep-audit` giữ `--omit=dev` (phần dev do osv-scanner phủ).
 
 ## SLA xử lý (kể từ khi phát hiện/được báo)
 | Mức | Ví dụ | Đánh giá | Có bản vá/giảm thiểu | Ghi chú |

@@ -11,7 +11,7 @@ type Result = { jobs: number; minutes: number; errors: string[] };
 const { checkCiBudget, runsOnPr, workflowJobs } = mod as {
   checkCiBudget: (dir: string, budget: unknown) => Result;
   runsOnPr: (t: string) => boolean;
-  workflowJobs: (t: string) => Array<{ job: string; timeout: number | null; copies: number }>;
+  workflowJobs: (t: string) => Array<{ job: string; timeout: number | null; copies: number | null }>;
 };
 
 const wf = (on: string, jobs: string) => `name: X\n${on}\njobs:\n${jobs}`;
@@ -66,6 +66,27 @@ describe("ci-budget (XC-GREEN-002)", () => {
       { job: "b", timeout: null, copies: 1 },
       { job: "c", timeout: 10, copies: 6 },
     ]);
+  });
+
+  test("matrix không đọc được (dạng khối, include, fromJSON, một dòng) → lỗi, không tính im lặng 1 bản (AUD-CI-009)", () => {
+    const budget = { max_jobs_per_pr: 99, max_minutes_per_pr: 9999 };
+    const errorsOf = (strategy: string) =>
+      checkCiBudget(tree({ "a.yml": wf("on: pull_request", job("x", 5, strategy)) }), budget).errors;
+    for (const s of [
+      "    strategy:\n      matrix:\n        os:\n          - a\n          - b\n",
+      "    strategy:\n      matrix:\n        os: [a, b]\n        include:\n          - os: c\n",
+      "    strategy:\n      matrix: ${{ fromJSON(needs.a.outputs.m) }}\n",
+      "    strategy:\n      matrix:\n        os: ${{ fromJSON(needs.a.outputs.m) }}\n",
+      "    strategy: { matrix: { os: [a, b] } }\n",
+      "    strategy:\n      matrix: { os: [a, b] }\n",
+      "    strategy:\n        matrix:\n            os: [a, b]\n",
+    ])
+      assert.match(errorsOf(s).join(), /a\.yml job x: không đọc được matrix/, s);
+    const ok =
+      "    strategy:\n      # matrix: ghi chú\n      fail-fast: false\n      matrix: # hai chiều\n\n        os: [a, b] # máy\n        # chú thích\n        node: [22, 24]\n";
+    assert.deepEqual(errorsOf(ok), []);
+    assert.equal(workflowJobs(wf("on: pull_request", job("x", 5, ok)))[0]?.copies, 4);
+    assert.deepEqual(errorsOf("    strategy:\n      fail-fast: false\n"), []);
   });
 
   test("đúng ngân sách → xanh; vượt số job / vượt phút (biên +1) → đỏ; workflow không chạy trên PR không tính", () => {

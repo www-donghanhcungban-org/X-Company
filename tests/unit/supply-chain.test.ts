@@ -76,6 +76,26 @@ describe("license-policy (CMP-LIC-002, BASE-DEP-005)", () => {
   });
 });
 
+describe("ngoại lệ license gắn với license đã duyệt (ci-phu-thuoc-8)", () => {
+  const p = parsePolicy(
+    POLICY_TEXT.replace("  - LGPL-3.0-or-later\n", "  - LGPL-3.0-or-later\n  - EPL-2.0\n"),
+  );
+  const at = (license: string) =>
+    checkLicenses(
+      { packages: { "node_modules/@img/sharp-x": { version: "2", license } } },
+      p,
+      new Date("2026-10-18T00:00:00Z"),
+    ) as string[];
+  test("gói đổi sang license review khác → đỏ, nêu license mới và license đã duyệt", () => {
+    assert.match(at("EPL-2.0").join(), /EPL-2\.0.*LGPL-3\.0-or-later/);
+    assert.match(at("LGPL-3.0-or-later AND EPL-2.0").join(), /khác ngoại lệ đã duyệt/);
+  });
+  test("biểu thức ghép với license allow, hoặc OR có vế đã duyệt → vẫn được miễn", () => {
+    assert.deepEqual(at("Apache-2.0 AND LGPL-3.0-or-later"), []);
+    assert.deepEqual(at("EPL-2.0 OR LGPL-3.0-or-later"), []);
+  });
+});
+
 describe("osv-scanner.toml ngoại lệ (BASE-DEP-004)", () => {
   const now = new Date("2026-10-18T00:00:00Z");
   const t = (until: string, reason = "lý do đủ dài để hợp lệ, nêu người duyệt") =>
@@ -167,6 +187,18 @@ describe("THIRD_PARTY_NOTICES, SBOM, wiring", () => {
   test("wiring: repo thật đạt; thiếu tệp → đỏ", () => {
     assert.deepEqual(checkWiring(), []);
     assert.ok((checkWiring(() => "") as string[]).length > 10);
+  });
+  test("wiring: gỡ check:ci-policy hoặc kiểm notices khỏi CI → đỏ; chỉ còn trong chú thích cũng đỏ (ci-phu-thuoc-2, -5)", () => {
+    const real = (f: string) => readFileSync(f, "utf8");
+    const edit = (file: string, from: string, to: string) => (f: string) =>
+      f === file ? real(f).replaceAll(from, to) : real(f);
+    const ci = ".github/workflows/ci.yml";
+    for (const cmd of ["npm run -s check:ci-policy", "npm run -s check:supply-chain"]) {
+      assert.ok((checkWiring(edit(ci, cmd, "true")) as string[]).length > 0, cmd);
+      assert.ok((checkWiring(edit(ci, cmd, `# ${cmd}`)) as string[]).length > 0, `# ${cmd}`);
+    }
+    const noNotices = edit("package.json", "gen-third-party-notices.mjs --check", "x");
+    assert.match((checkWiring(noNotices) as string[]).join(), /CMP-LIC-001/);
   });
   test("wiring: manifest release-please nhận mọi SemVer khớp package.json, không ghim 0.1.0", () => {
     const real = (f: string) => readFileSync(f, "utf8");

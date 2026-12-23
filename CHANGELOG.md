@@ -1,7 +1,8 @@
 # Changelog
 
 Mọi thay đổi đáng chú ý của dự án ghi ở đây. Định dạng theo [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
-phiên bản theo [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html). Chưa có bản phát hành nào.
+phiên bản theo [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html).
+Mục của từng bản do release-please sinh khi merge Release PR; mục Unreleased ở cuối tệp ghi trạng thái tính năng trên `main`.
 
 ## [0.3.0](https://github.com/seeker19110/X-Company/compare/v0.2.1...v0.3.0) (2026-10-24)
 
@@ -66,22 +67,26 @@ Nền (F-000):
 - Next.js 16 + TypeScript strict, ESLint, Prettier, `node:test`, CI (quality, protection-guard, gitleaks, dep-audit).
 - Test trên PostgreSQL thật (`scripts/with-test-db.sh`), migration append-only có checksum, role ứng dụng không superuser/BYPASSRLS.
 
-Tính năng P0 (trạng thái lúc 2026-10-18; chi tiết ở [PROJECT.md](PROJECT.md) mục 3 và [PLAN](docs/autopilot/PLAN.md)):
+Tính năng P0 (trạng thái trên `main` lúc 2026-12-23, đối chiếu mã; phạm vi ở [PROJECT.md](PROJECT.md) mục 3). "Chỉ ở `lib/`" = nghiệp vụ
+và test đã có, nhưng chưa có API hay màn hình gọi tới:
 
-- F-001 Danh tính, tổ chức, phân quyền theo vai trò và phạm vi — mới có lược đồ tổ chức; `can()` và đăng nhập chưa xong.
+- F-001 Danh tính, tổ chức, phân quyền — đăng nhập, phiên, xác thực hai bước (TOTP), `can()` theo vai trò và phạm vi, `npm run admin:create`:
+  đã có. Quản lý công ty/phòng ban/nhân viên và cấp, thu hồi vai trò: chỉ ở `lib/`.
 - F-002 Nhật ký kiểm toán chỉ thêm, chuỗi băm, `npm run audit:verify` — đã có.
-- F-003 Website công ty + CMS + liên hệ & tuyển dụng — chưa.
-- F-004 Chấm công: ca, sự kiện chống trùng, QR động, ca qua đêm — chưa.
-- F-005 Nghỉ phép, OT, sửa công có duyệt — chưa.
-- F-006 Kỳ công: khoá, xuất có phiên bản — chưa.
-- F-007 Dự án, hạng mục, công việc, kế hoạch tuần — chưa.
-- F-008 Nghiệm thu, baseline trọng số, 3 con số tiến độ — chưa.
-- F-009 Giờ dự án và đối chiếu với công — chưa.
-- F-010 Tệp private có phiên bản, bình luận, thông báo — chưa.
-- F-011 PWA: cài đặt, Hôm nay, hàng chờ ngoại tuyến — chưa.
-- F-012 Dashboard ngoại lệ — chưa.
+- F-003 Website công khai, biểu mẫu liên hệ và ứng tuyển, API đọc hộp tiếp nhận — đã có. Soạn/duyệt/xuất bản CMS và xử lý hồ sơ tiếp nhận:
+  chỉ ở `lib/`; chưa có màn hình hộp tiếp nhận.
+- F-004 Chấm công: sự kiện chống trùng, tổng hợp ca qua đêm — đã có. QR động: mới có API phát mã, chưa có màn hình hiện hoặc quét.
+  Khai báo ca và phân ca: mới có bảng CSDL, chưa có hàm ở `lib/`.
+- F-005 Nghỉ phép, OT, sửa công: gửi đơn và duyệt — đã có.
+- F-006 Kỳ công: tạo kỳ, đối chiếu, khoá, xuất có phiên bản — chỉ ở `lib/`.
+- F-007 Công việc: danh sách việc của tôi và chuyển trạng thái — đã có. Tạo dự án, hạng mục, việc, phụ thuộc: chỉ ở `lib/`. Kế hoạch tuần: chưa.
+- F-008 Nghiệm thu/trả lại việc — đã có. 3 con số tiến độ tính ở `lib/`, mới dùng cho cảnh báo mốc trên dashboard; lập và duyệt baseline: chỉ ở `lib/`.
+- F-009 Giờ dự án và đối chiếu với công — chỉ ở `lib/`.
+- F-010 Thông báo trong ứng dụng — đã có. Tệp private có phiên bản và bình luận: mới có API, chưa có màn hình. Email và Web Push: chưa.
+- F-011 PWA: cài đặt, Hôm nay, hàng chờ ngoại tuyến — đã có.
+- F-012 Dashboard ngoại lệ — đã có.
 
-Tài liệu dự án: README, LICENSE (độc quyền), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, `security.txt`, mẫu issue,
+Tài liệu dự án: README, LICENSE (MIT), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, `security.txt`, mẫu issue,
 CODEOWNERS, threat model, sổ rủi ro, runbook, kiểm kê dữ liệu cá nhân, các script `check:repo-docs` và `check:docs`.
 
 [Unreleased]: https://github.com/seeker19110/X-Company/commits/main

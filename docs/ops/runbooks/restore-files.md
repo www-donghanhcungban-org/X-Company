@@ -47,10 +47,10 @@ rm -rf "$W"
 ### Kho đĩa
 ```bash
 set -euo pipefail
-pm2 stop x-company
+pm2 stop x-company x-company-worker      # worker xoá blob theo outbox
 rsync -a "<nơi-lưu-sao-lưu>/files-<thời-điểm>/" "$FILE_STORAGE_DIR"/
 chmod -R go-rwx "$FILE_STORAGE_DIR"
-pm2 start x-company
+pm2 start x-company x-company-worker
 ```
 
 ## Xác minh (so với DB)

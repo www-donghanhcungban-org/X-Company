@@ -87,5 +87,57 @@ describe("test-prev-release.sh chọn tag N−1", () => {
     const dir = repo();
     const r = spawnSync("bash", [SCRIPT, "--resolve-only", "v9.9.9"], { cwd: dir, encoding: "utf8" });
     assert.equal(r.status, 2);
+    assert.match(r.stderr, /không có tag v9\.9\.9/);
+  });
+
+  test("HEAD là merge commit của PR (như actions/checkout): manifest HEAD^1 là nhánh đích → bản trước (AUD-TEST-007)", () => {
+    const dir = repo();
+    git(dir, "checkout", "-q", "-b", "release-pr");
+    bumpManifest(dir, "0.3.0");
+    git(dir, "checkout", "-q", "main");
+    writeFileSync(path.join(dir, "x.txt"), "x");
+    git(dir, "add", "x.txt");
+    git(dir, "commit", "-q", "-m", "feat: x");
+    git(dir, "merge", "-q", "--no-ff", "-m", "Merge release-pr into main", "release-pr");
+    const r = resolve(dir);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), "v0.2.0");
+  });
+
+  test("bản mới đã merge, tag chưa có, main có thêm commit → vẫn tìm ra bản trước (AUD-CI-008)", () => {
+    const dir = repo();
+    bumpManifest(dir, "0.3.0");
+    for (const f of ["x.txt", "y.txt"]) {
+      writeFileSync(path.join(dir, f), f);
+      git(dir, "add", f);
+      git(dir, "commit", "-q", "-m", `feat: ${f}`);
+    }
+    const r = resolve(dir);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), "v0.2.0");
+  });
+
+  test("bản ngay trước không có tag → exit 2 nêu tag thiếu, không nhảy lùi về bản xa hơn", () => {
+    const dir = repo();
+    git(dir, "tag", "-d", "v0.2.0");
+    bumpManifest(dir, "0.3.0");
+    const r = resolve(dir);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /không có tag v0\.2\.0/);
+  });
+
+  test("commit không có manifest / manifest hỏng → exit 2 kèm thông báo, không thoát im lặng (AUD-CI-007)", () => {
+    const dir = repo();
+    git(dir, "rm", "-q", ".release-please-manifest.json");
+    git(dir, "commit", "-q", "-m", "chore: bỏ manifest");
+    const none = resolve(dir);
+    assert.equal(none.status, 2, none.stderr);
+    assert.match(none.stderr, /không có phiên bản gốc/);
+    writeFileSync(path.join(dir, ".release-please-manifest.json"), "{hỏng");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "chore: manifest hỏng");
+    const broken = resolve(dir);
+    assert.equal(broken.status, 2, broken.stderr);
+    assert.match(broken.stderr, /không có phiên bản gốc/);
   });
 });

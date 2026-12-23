@@ -11,7 +11,7 @@ status: nháp — đã có sao lưu + diễn tập khôi phục cục bộ (fait
 > Repo có `npm run -s backup` (sao lưu) và `npm run -s backup:drill` (diễn tập khôi phục vào CSDL tạm) — xem [../RUNBOOK.md](../RUNBOOK.md) mục "Sao lưu và khôi phục thử cục bộ"; chưa có lịch tự động/ngoài máy trên hạ tầng thật. Các lệnh dưới là mẫu khôi phục cho cơ chế được đề xuất ở [../RPO-RTO.md](../RPO-RTO.md) (mục A dùng đúng định dạng `pg_dump -Fc` mà `backup.sh` tạo ra). `<chủ dự án điền>` = thông tin hạ tầng chưa có.
 
 ## Thứ tự phụ thuộc
-1. Dừng ghi: `pm2 stop x-company` (tránh ghi vào DB đang khôi phục).
+1. Dừng ghi: `pm2 stop x-company x-company-worker` (worker cũng ghi DB và xoá blob).
 2. Khôi phục DB (tài liệu này) → 3. xác minh → 4. khôi phục tệp ([restore-files.md](restore-files.md), cùng thời điểm T để `file_object` khớp tệp) → 5. xoay bí mật nếu nguyên nhân là lộ ([../RUNBOOK.md](../RUNBOOK.md)) → 6. `pm2 start x-company`.
 
 ## A. Khôi phục từ bản `pg_dump` (logical)
@@ -39,5 +39,5 @@ npm run audit:verify                                                       # exi
 psql "$DATABASE_URL" -c "select code, status, current_version from attendance_period order by created_at desc limit 5"
 psql "$DATABASE_URL" -c "select count(*) from file_object"                # đối chiếu với restore-files.md
 ```
-Chuyển hướng: đổi `DATABASE_URL` của ứng dụng sang `xc_restore` (hoặc đổi tên DB), `pm2 restart x-company --update-env`, kiểm `curl -fsS "$APP_ORIGIN/robots.txt"`.
+Chuyển hướng: đổi `DATABASE_URL` của ứng dụng sang `xc_restore` (hoặc đổi tên DB), `pm2 restart x-company x-company-worker --update-env`, kiểm `curl -fsS "$APP_ORIGIN/api/readyz"`.
 Mất dữ liệu giữa T và lúc sự cố: ghi vào timeline sự cố; sự kiện chấm công ngoại tuyến sẽ đồng bộ lại từ thiết bị (idempotency theo khoá).

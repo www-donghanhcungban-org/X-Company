@@ -1,12 +1,12 @@
 ---
 title: RUNBOOK — X-Company
-updated: 2026-10-18
+updated: 2026-12-23
 owner: www-donghanhcungban-org
 last_drilled: chưa diễn tập
 status: nháp — chưa có môi trường production thật; lệnh PM2/psql là mẫu chưa chạy trên hạ tầng thật
 ---
 
-# RUNBOOK — X-Company · cập nhật 2026-10-18 · chủ: www-donghanhcungban-org
+# RUNBOOK — X-Company · cập nhật 2026-12-23 · chủ: www-donghanhcungban-org
 
 > Luật: mọi bước là lệnh chép-chạy được; **không ghi giá trị bí mật** (chỉ ghi nơi lấy). Chỗ cần người điền: `<chủ dự án điền>`.
 > `last_drilled: chưa diễn tập` — chưa có bước nào ở đây đã chạy trên production; diễn tập đầu tiên do người **không phải tác giả** thực hiện (OPS-DR-008), ghi tên và ngày vào bảng cuối tài liệu. Quá 6 tháng kể từ `last_drilled` thì `npm run -s check:docs` cảnh báo/đỏ.
@@ -18,7 +18,7 @@ status: nháp — chưa có môi trường production thật; lệnh PM2/psql l�
 | Môi trường | dev: máy cá nhân (`npm run dev`) · staging: `<chủ dự án điền>` · production: `<chủ dự án điền>` (tự host, PM2 — ADR-0001) |
 | Repo / nhánh phát hành | <https://github.com/www-donghanhcungban-org/X-Company> · `main` (squash merge, ruleset ở `.github/rulesets/main.json`) |
 | Hạ tầng | máy chủ/nhà cung cấp: `<chủ dự án điền>` · IaC: chưa có |
-| Dashboard / log / trace | chưa có — dự kiến T-026/T-038 (log JSON, metric); tạm: `pm2 logs` |
+| Dashboard / log / trace | log JSON một dòng ra stdout (`lib/nen/log.ts`, xem bằng `pm2 logs`), có `request_id`/`trace_id` · metric Prometheus ở `GET /api/metrics` (cần `METRICS_TOKEN`) · dashboard và nơi gom log/trace tập trung: chưa có |
 | Kho bí mật | `<chủ dự án điền: tên kho/đường dẫn>` — KHÔNG ghi giá trị ở đây; biến môi trường mẫu ở `.env.example` |
 | Trang trạng thái / kênh người dùng | `<chủ dự án điền>` |
 | Người trực | `<chủ dự án điền: tên, kênh liên lạc>` — mặc định chủ dự án (@www-donghanhcungban-org) |
@@ -30,10 +30,10 @@ Biến môi trường mà mã đọc (tên thật trong mã; giá trị không g
 ## 1. Lệnh vận hành (mẫu — chưa chạy trên production)
 
 ### Kiểm tra sức khoẻ
-Chưa có `/healthz` (dự kiến T-027). Tạm thời:
 ```bash
-curl -fsS -o /dev/null -w '%{http_code}\n' "$APP_ORIGIN/robots.txt"   # 200 = web sống
-pm2 status x-company
+curl -fsS "$APP_ORIGIN/api/healthz"    # 200 {"status":"ok"} = tiến trình web sống (không chạm DB)
+curl -fsS "$APP_ORIGIN/api/readyz"     # 200 = DB trả lời; 503 `db_unavailable` (DB lỗi/quá 2 s) hoặc `shutting_down`
+pm2 status                             # x-company (web) VÀ x-company-worker đều `online`
 psql "$DATABASE_URL" -c 'select 1'                                    # DB nhận kết nối bằng role ứng dụng
 ```
 
@@ -42,18 +42,36 @@ psql "$DATABASE_URL" -c 'select 1'                                    # DB nhậ
 set -euo pipefail
 cd /srv/x-company                      # <chủ dự án điền: thư mục cài>
 git fetch --tags origin && git checkout <SHA-hoặc-tag>
-npm ci
+npm ci --include=dev                   # build, migrate và worker cần gói dev (typescript, tsx); npm bỏ gói dev khi NODE_ENV=production
 npm run build
 MIGRATE_DATABASE_URL="<lấy từ kho bí mật>" npm run db:migrate   # migration append-only; xem mục Rollback về dữ liệu
-pm2 reload x-company || pm2 start npm --name x-company -- run start   # lần đầu: tạo tiến trình
+# LẦN ĐẦU: làm mục "Lần cài đầu tiên" bên dưới trước khi khởi động tiến trình.
+pm2 reload x-company || pm2 start npm --name x-company -- run start                  # web
+pm2 reload x-company-worker || pm2 start npm --name x-company-worker -- run worker   # worker: outbox, thông báo trong ứng dụng, xoá blob
+curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
 ```
+Web và worker chạy cùng một bản mã, cùng biến môi trường (`DATABASE_URL`, `FILE_STORAGE`/`S3_*`, khoá mã hoá). Thiếu worker thì web vẫn chạy nhưng `outbox_event` tồn ở `pending`: không có thông báo trong ứng dụng, blob đã yêu cầu xoá không bị xoá.
+
 Trước deploy: CI `quality` xanh trên SHA; `docs/ops/RPO-RTO.md` có bản sao lưu mới nhất; migration mới đã đọc kỹ (không phá vỡ, có đường lùi).
+
+### Lần cài đầu tiên — quản trị viên đầu tiên (`admin:create`)
+Không có tài khoản hay mật khẩu mặc định. Chạy **một lần**, sau `db:migrate` và trước khi khởi động web:
+```bash
+export DATABASE_URL="<lấy từ kho bí mật>"      # role ứng dụng
+ADMIN_EMAIL="<email>" ADMIN_NAME="<họ tên>" COMPANY_NAME="<tên công ty>" npm run admin:create
+# mật khẩu nhập ở dấu nhắc (ẩn). In "Đã tạo quản trị viên … (user <uuid>, công ty <uuid>)".
+```
+- Đặt `SITE_COMPANY_ID=<uuid công ty vừa in>` trong môi trường của web: thiếu thì trang công khai và biểu mẫu liên hệ/ứng tuyển lỗi.
+- Lệnh tạo công ty nếu CSDL chưa có, cấp vai trò `sysadmin` phạm vi công ty và ghi audit `admin.bootstrap`. Exit 1 và không ghi gì khi đã có `sysadmin` còn hiệu lực (`ADMIN_EXISTS`), mật khẩu yếu, hoặc có nhiều công ty mà thiếu `COMPANY_ID`; exit 2 khi thiếu `ADMIN_EMAIL`/`ADMIN_NAME`.
+- Quản trị viên mất thiết bị xác thực hai bước: `npm run mfa:reset` (cách dùng ở đầu `scripts/mfa-reset.ts`).
 
 ### Rollback (mã) — mục tiêu ≤ 5 phút, **chưa diễn tập**
 ```bash
 git checkout <SHA-bản-trước>
-npm ci && npm run build
+npm ci --include=dev && npm run build
 pm2 reload x-company
+pm2 reload x-company-worker            # worker phải lùi cùng web, nếu không mã mới tiếp tục xử lý outbox
+curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
 ```
 Rollback **mã** không lùi **dữ liệu**: migration đã áp là append-only (runner so checksum, không sửa tệp đã áp). Vì vậy migration viết theo kiểu mở rộng
 trước/thu hẹp sau (thêm cột nullable, chưa xoá cột cũ) để bản mã cũ vẫn chạy được; muốn lùi dữ liệu thật sự thì viết migration mới hoặc khôi phục từ sao lưu
@@ -67,15 +85,16 @@ lên lại bản mới.
 
 ### Chẩn đoán
 ```bash
-pm2 logs x-company --lines 200 --nostream     # log gần nhất (PM2 mặc định không che PII — chưa có logger che trường, T-026)
-pm2 describe x-company                         # số lần khởi động lại, bộ nhớ
+pm2 logs x-company --lines 200 --nostream     # log JSON của web; bí mật, email, SĐT, toạ độ được che theo tên trường và theo mẫu — họ tên thì không, vẫn coi log là dữ liệu hạn chế
+pm2 logs x-company-worker --lines 200 --nostream   # log worker (`[worker] …`)
+pm2 describe x-company                         # số lần khởi động lại, bộ nhớ (tương tự x-company-worker)
 npm run audit:verify                           # cần DATABASE_URL; exit 1 và in id hàng đầu tiên sai nếu chuỗi audit bị sửa (S-ID-08)
 psql "$DATABASE_URL" -c "select count(*) filter (where processed_at is null) as chua_xu_ly, max(attempts) from outbox_event"
 psql "$DATABASE_URL" -c "select count(*) from session where absolute_expires_at > now()"   # phiên còn hiệu lực
 ```
 
 ### DLQ / redrive
-Worker (`npm run worker`, một tiến trình dưới pm2/systemd; nhiều bản cùng chạy được — `SKIP LOCKED`) thử tối đa `WORKER_MAX_ATTEMPTS` (mặc định 5) lần với backoff mũ có jitter (10 s → trần 15 phút).
+Worker (`npm run worker`, tiến trình pm2 `x-company-worker` — khởi động ở mục Deploy; nhiều bản cùng chạy được — `SKIP LOCKED`) thử tối đa `WORKER_MAX_ATTEMPTS` (mặc định 5) lần với backoff mũ có jitter (10 s → trần 15 phút).
 Việc vào DLQ = `outbox_event.status = 'dead'` (giữ nguyên `payload`, `last_error`, `attempts`, `dead_at`) khi: hết lần thử · payload sai schema · không có handler cho topic · lỗi vĩnh viễn. Kênh tắt **không** vào DLQ (giữ `pending`).
 Topic `files.blob_delete` (T-125): blob của chủ thể đã yêu cầu xoá, xoá ở kho tệp SAU commit (payload chỉ `{"storageKey": "xx/<40 hex>"}`). Hàng `dead` của topic này = **blob còn nằm trong kho** (đĩa/S3) dù hồ sơ đã ẩn danh — sửa kết nối/quyền kho rồi redrive (xoá lũy đẳng: blob đã mất vẫn `done`). Worker phải chạy cùng `FILE_STORAGE`/`S3_*` với web (`scripts/worker.ts` gọi `registerStorage()`), nếu không sẽ xoá nhầm kho.
 Cảnh báo: số hàng `dead` > 0 quá 15 phút (gauge `outbox_dead_total` ở `/api/metrics`; rule mẫu `XCOutboxDeadLetter` ở `ops/prometheus/alerts.yml`, chưa nối Prometheus thật — tạm nhìn tay bằng truy vấn dưới).
@@ -200,8 +219,8 @@ Hai role đăng nhập tách vai trò: role ứng dụng (thành viên `xc_app_r
 ```bash
 openssl rand -base64 32
 psql "$MIGRATE_DATABASE_URL" -c "alter role <role-ứng-dụng> with password '<mật-khẩu-mới>'"   # chạy bằng role đủ quyền, không dán lịch sử shell
-# cập nhật DATABASE_URL trong kho bí mật + môi trường PM2, rồi:
-pm2 restart x-company --update-env
+# cập nhật DATABASE_URL trong kho bí mật + môi trường PM2, rồi (web và worker cùng dùng DATABASE_URL):
+pm2 restart x-company x-company-worker --update-env
 psql "$DATABASE_URL" -c 'select 1'     # xác nhận kết nối bằng mật khẩu mới
 ```
 Role migration: làm tương tự, cập nhật `MIGRATE_DATABASE_URL` trong kho bí mật (không để trên máy chạy ứng dụng).

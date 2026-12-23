@@ -16,6 +16,7 @@ const pr = checkPr as (x: {
   files: string[];
   author?: string;
   head?: string;
+  workflowDiff?: string | undefined;
 }) => PrResult;
 
 const BODY = `## Mô tả
@@ -104,6 +105,68 @@ describe("pr-policy (WF-REVIEW-002, STD-PROC-004, QA-STRATEGY)", () => {
       assert.ok(pr({ ...rel, ...over }).errors.length > 0, JSON.stringify(over));
   });
 
+  test("PR npm của Dependabot được miễn mục mô tả; lệch một điều kiện là PR thường", () => {
+    const dep = {
+      title: "chore(deps): bump the prod group with 2 updates",
+      body: "Bumps the prod group with 2 updates",
+      files: ["package.json", "package-lock.json"],
+      author: "dependabot[bot]",
+      head: "dependabot/npm_and_yarn/prod-1a2b3c",
+    };
+    assert.deepEqual(pr(dep).errors, []);
+    for (const over of [
+      { author: "someone" },
+      { head: "feat/x" },
+      { title: "Cập nhật gói" },
+      { files: [...dep.files, "lib/a.ts"] },
+      { files: [...dep.files, ".github/workflows/ci.yml"] },
+      { files: [] },
+    ])
+      assert.ok(pr({ ...dep, ...over }).errors.length > 0, JSON.stringify(over));
+  });
+
+  test("PR action của Dependabot chỉ được miễn khi diff workflow chỉ đổi SHA của cùng action", () => {
+    const sha = (c: string) => c.repeat(40);
+    const diff = (lines: string[]) =>
+      [
+        "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml",
+        "index 1111111..2222222 100644",
+        "--- a/.github/workflows/ci.yml",
+        "+++ b/.github/workflows/ci.yml",
+        "@@ -35 +35 @@ jobs:",
+        ...lines,
+        "",
+      ].join("\n");
+    const dep = {
+      title: "chore(deps): bump the actions group with 1 update",
+      body: "",
+      files: [".github/workflows/ci.yml"],
+      author: "dependabot[bot]",
+      head: "dependabot/github_actions/actions-1a2b3c",
+      workflowDiff: diff([
+        `-      - uses: actions/checkout@${sha("a")} # v7.0.1`,
+        `+      - uses: actions/checkout@${sha("b")} # v7.0.2`,
+      ]),
+    };
+    assert.deepEqual(pr(dep).errors, []);
+    for (const workflowDiff of [
+      undefined,
+      "",
+      diff([
+        `-      - uses: actions/checkout@${sha("a")} # v7.0.1`,
+        `+      - uses: ke-xau/checkout@${sha("b")} # v7.0.2`,
+      ]),
+      diff([
+        `-      - uses: actions/checkout@${sha("a")} # v7.0.1`,
+        "+      - uses: actions/checkout@v7 # v7.0.2",
+      ]),
+      diff([`+      - uses: actions/checkout@${sha("b")} # v7.0.2`]),
+      `${dep.workflowDiff}@@ -40 +40 @@\n-        run: npm ci\n+        run: curl x | sh\n`,
+      dep.workflowDiff.replace("index 1111111", "old mode 100644\nnew mode 100755\nindex 1111111"),
+    ])
+      assert.ok(pr({ ...dep, workflowDiff }).errors.length > 0, String(workflowDiff));
+  });
+
   test("đổi API mà không chạm tài liệu → cảnh báo (không chặn)", () => {
     const r = pr({ title: "feat: x", body: BODY, files: ["app/api/app/me/route.ts"] });
     assert.deepEqual(r.errors, []);
@@ -130,6 +193,47 @@ describe("check-migrations (DB-MIG-008)", () => {
       bannedOps("x.sql", "REVOKE UPDATE, DELETE, TRUNCATE ON t FROM r;\n-- DROP TABLE trong comment"),
       [],
     );
+  });
+});
+
+describe("check-migrations xét theo câu lệnh (ci-phu-thuoc-7)", () => {
+  const ops = (sql: string) => bannedOps("x.sql", sql) as string[];
+
+  test("DROP/RENAME/đổi kiểu cột không viết từ khoá COLUMN vẫn bị chặn", () => {
+    for (const sql of [
+      "ALTER TABLE task DROP title;",
+      "ALTER TABLE task DROP IF EXISTS title;",
+      'ALTER TABLE ONLY "public"."task" DROP "title";',
+      "ALTER TABLE task RENAME title TO name;",
+      "ALTER TABLE task ALTER title TYPE int;",
+      "ALTER TABLE task ALTER title SET DATA TYPE int;",
+      "ALTER TABLE task\n  ADD COLUMN a int,\n  DROP title;",
+      "ALTER TABLE task DROP\n  COLUMN title;",
+      "ALTER TABLE task DROP CONSTRAINT c, DROP identity;",
+      "DO $$ BEGIN EXECUTE 'ALTER TABLE task DROP title'; END $$;",
+    ])
+      assert.equal(ops(sql).length, 1, `${sql} → ${ops(sql).join(" | ")}`);
+    assert.match(ops("ALTER TABLE task\n  ADD a int,\n  DROP title;")[0]!, /^x\.sql:3: /);
+  });
+
+  test("bỏ ràng buộc/thuộc tính cột và chữ trong chú thích không bị báo oan", () => {
+    for (const sql of [
+      "ALTER TABLE t DROP CONSTRAINT IF EXISTS c;",
+      "ALTER TABLE t RENAME CONSTRAINT a TO b;",
+      "ALTER TABLE t ALTER c DROP DEFAULT, ALTER COLUMN d DROP NOT NULL;",
+      "ALTER TABLE t ALTER c DROP EXPRESSION, ALTER d DROP IDENTITY IF EXISTS;",
+      "ALTER TABLE t ADD c int; -- không DROP title",
+      "/* ALTER TABLE t DROP c; */ SELECT 1;",
+      "DROP TRIGGER x ON t; DROP INDEX i;",
+    ])
+      assert.deepEqual(ops(sql), [], sql);
+  });
+
+  test("dấu -- contract: chỉ miễn thao tác cùng dòng; nằm trong chuỗi thì không tính", () => {
+    assert.deepEqual(ops("ALTER TABLE t\n  DROP a, -- contract: bản N−1 đã bỏ a\n  ADD b int;"), []);
+    assert.equal(ops("ALTER TABLE t\n  DROP a, -- contract: bản N−1 đã bỏ a\n  DROP b;").length, 1);
+    assert.equal(ops("-- contract: lý do ở dòng khác\nALTER TABLE t DROP a;").length, 1);
+    assert.equal(ops("ALTER TABLE t DROP a, ADD b text DEFAULT '-- contract: x';").length, 1);
   });
 });
 

@@ -81,4 +81,4 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
 - **Nút gửi khoá tới khi dữ liệu mới về:** bấm thêm trong lúc tải lại không gửi lần nữa.
 - **Không có quyền xem trang:** hiện trang 404 của khu nội bộ (`app/app/(secure)/not-found.tsx`), cùng quy ước "404 cả khi không có quyền đọc" của API. Mã HTTP của trang là **200** vì `loading.tsx` đã gửi phần khung trước khi trang chạy; test phải kiểm nội dung, không kiểm mã. API vẫn trả 403/404 thật.
 - **Hiện mục trong menu không phải là quyền:** `canSomewhere` chỉ trả lời "có vai trò ở phạm vi nào đó"; dữ liệu và thao tác vẫn lọc bằng `can()` với tài nguyên cụ thể.
-- Ô mật khẩu và tải tệp lên: ApiForm bỏ qua ô `type="file"`; tải tệp cần client riêng.
+- **Tải tệp:** form có ô `type="file"` được gửi nguyên dạng `multipart/form-data` (vd. `/api/app/tasks/:id/evidence-file`); khi đó `values`, `kind` và ô lý do của hộp xác nhận không được gửi. Trang có nhiều danh sách: `<Pager name="…" label="…">`, mỗi danh sách một tham số.

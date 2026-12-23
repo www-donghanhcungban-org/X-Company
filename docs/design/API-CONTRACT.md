@@ -44,7 +44,12 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/leave-requests · /ot-requests · /adjustments | `self` |
 | POST | /api/app/approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
 | POST | /api/app/periods/:id/{advance,lock} · GET /export | `hr` phạm vi |
-| GET/POST/PATCH | /api/app/projects · /tasks (PATCH kèm `version`) | thành viên/PM |
+| GET/POST | /api/app/projects · POST /projects/:id/{update,members,work-packages,milestones,baselines} · /projects/:id/members/:employeeId/remove · /milestones/:id/update | đọc: thành viên hoặc `project.read`; tạo: `project.create`; ghi: quản lý dự án (`update` kèm `version` + lý do) |
+| POST | /api/app/baselines/:id/{approve,reject} | `project.approve_baseline`, khác người đề xuất |
+| GET/POST | /api/app/tasks (việc của tôi · tạo) · POST /tasks/:id/{update,dependencies} | tạo/sửa: quản lý dự án; `update` kèm `version`, chỉ khoá có trong thân được đổi; người thực hiện chỉ gửi `reported_pct` |
+| GET/POST | /api/app/tasks/:id/evidence · POST /tasks/:id/evidence-file (multipart) | đọc: ai đọc được dự án; ghi: người thực hiện/phối hợp |
+| GET/POST | /api/app/timesheets | giờ của chính mình; duyệt qua `/approvals/timesheet/:id/:decision` (quản lý dự án) |
+| GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |
 | POST | /api/app/tasks/:id/{submit,accept,return,reopen,block,cancel} | theo SPEC-work |
 | GET | /api/app/projects/:id/progress | thành viên |
 | POST | /api/app/files · GET /api/app/files/:id | quyền đối tượng chứa |

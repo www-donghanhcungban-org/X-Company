@@ -4,6 +4,7 @@ import { appendAudit } from "../audit/index.ts";
 import { can, type ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
+import { localDate } from "../nen/time.ts";
 import { enqueue } from "../outbox/index.ts";
 import { t as tr } from "../i18n/index.ts";
 
@@ -63,6 +64,29 @@ export async function requireProjectRead(
   return a;
 }
 
+/** Quyền quản lý dự án: không đọc được → 404 (`notFound` = thông điệp theo đối tượng đang gọi), đọc được mà không quản lý → 403. */
+export async function requireProjectManage(
+  db: Queryable,
+  actor: ActorContext,
+  projectId: string,
+  notFound = tr("err.work.khongTimThayDuAn"),
+): Promise<ProjectAccess> {
+  const a = await projectAccess(db, actor, projectId);
+  if (!a.canRead) throw new AppError("NOT_FOUND", 404, notFound);
+  if (!a.canManage) throw forbidden("project.manage", "project", projectId);
+  return a;
+}
+
+/** Nhân viên của công ty, chưa nghỉ việc (giao dự án/việc cho người đã nghỉ là việc không ai làm). */
+export async function requireActiveEmployee(tx: Queryable, companyId: string, employeeId: string) {
+  const e = await tx.query(
+    "SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 AND (terminated_on IS NULL OR terminated_on > $3::date)",
+    [companyId, employeeId, localDate(new Date())],
+  );
+  if ((e.rowCount ?? 0) === 0)
+    throw new AppError("INVALID_REFERENCE", 422, tr("err.work.nhanVienKhongHopLe"), { employeeId });
+}
+
 function audit(
   tx: Queryable,
   actor: ActorContext,
@@ -95,6 +119,7 @@ export async function createProject(
 ): Promise<string> {
   if (!can(actor, "project.create", { companyId: actor.companyId }))
     throw forbidden("project.create", "project", p.code);
+  await requireActiveEmployee(tx, actor.companyId, p.managerEmployeeId);
   let id: string;
   try {
     const { rows } = await tx.query<{ id: string }>(
@@ -125,18 +150,12 @@ export async function addMember(
   projectId: string,
   employeeId: string,
 ): Promise<void> {
-  const a = await projectAccess(tx, actor, projectId);
-  if (!a.canManage) throw forbidden("project.manage", "project", projectId);
-  try {
-    await tx.query(
-      "INSERT INTO project_member (company_id, project_id, employee_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-      [actor.companyId, projectId, employeeId],
-    );
-  } catch (err) {
-    if ((err as { code?: string }).code === "23503")
-      throw new AppError("INVALID_REFERENCE", 422, tr("err.work.nhanVienKhongHopLe"));
-    throw err;
-  }
+  await requireProjectManage(tx, actor, projectId);
+  await requireActiveEmployee(tx, actor.companyId, employeeId);
+  await tx.query(
+    "INSERT INTO project_member (company_id, project_id, employee_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+    [actor.companyId, projectId, employeeId],
+  );
   await audit(tx, actor, "project.add_member", "project", projectId, { after: { employeeId } });
 }
 
@@ -146,8 +165,7 @@ export async function createWorkPackage(
   projectId: string,
   w: { code: string; name: string; parentId?: string | null },
 ): Promise<string> {
-  const a = await projectAccess(tx, actor, projectId);
-  if (!a.canManage) throw forbidden("project.manage", "project", projectId);
+  await requireProjectManage(tx, actor, projectId);
   if (w.parentId) {
     const p = await tx.query("SELECT 1 FROM work_package WHERE id = $1 AND project_id = $2", [
       w.parentId,
@@ -157,20 +175,34 @@ export async function createWorkPackage(
       throw new AppError("INVALID_REFERENCE", 422, tr("err.work.hangMucChaKhongThuocDu"));
   }
   const { rows } = await tx.query<{ id: string }>(
-    "INSERT INTO work_package (company_id, project_id, parent_id, code, name) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+    `INSERT INTO work_package (company_id, project_id, parent_id, code, name) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (project_id, code) DO NOTHING RETURNING id`,
     [actor.companyId, projectId, w.parentId ?? null, w.code, w.name],
   );
-  await audit(tx, actor, "work_package.create", "work_package", rows[0]!.id, { after: w });
-  return rows[0]!.id;
+  if (!rows[0]) throw new AppError("DUPLICATE", 409, tr("err.work.maHangMucDaTonTai"));
+  await audit(tx, actor, "work_package.create", "work_package", rows[0].id, { after: w });
+  return rows[0].id;
 }
 
+async function requireWorkPackage(tx: Queryable, projectId: string, workPackageId: string) {
+  const w = await tx.query("SELECT 1 FROM work_package WHERE id = $1 AND project_id = $2", [
+    workPackageId,
+    projectId,
+  ]);
+  if ((w.rowCount ?? 0) === 0)
+    throw new AppError("INVALID_REFERENCE", 422, tr("err.work.hangMucKhongThuocDuAn"));
+}
+
+/** Người được giao: thành viên dự án, còn làm việc. FOR SHARE: gỡ thành viên đồng thời (`removeMember`) phải chờ. */
 async function requireMembers(tx: Queryable, projectId: string, ids: (string | null | undefined)[]) {
+  const today = localDate(new Date());
   for (const id of ids) {
     if (!id) continue;
-    const m = await tx.query("SELECT 1 FROM project_member WHERE project_id = $1 AND employee_id = $2", [
-      projectId,
-      id,
-    ]);
+    const m = await tx.query(
+      `SELECT 1 FROM project_member m JOIN employee e ON e.id = m.employee_id
+       WHERE m.project_id = $1 AND m.employee_id = $2 AND (e.terminated_on IS NULL OR e.terminated_on > $3::date) FOR SHARE OF m`,
+      [projectId, id, today],
+    );
     if ((m.rowCount ?? 0) === 0)
       throw new AppError("NOT_MEMBER", 422, tr("err.work.nguoiDuocGiaoPhaiLaThanh"), { employeeId: id });
   }
@@ -193,21 +225,18 @@ export interface TaskInput {
 }
 
 export async function createTask(tx: Queryable, actor: ActorContext, t: TaskInput): Promise<string> {
-  const a = await projectAccess(tx, actor, t.projectId);
-  if (!a.canManage) throw forbidden("project.manage", "project", t.projectId);
+  await requireProjectManage(tx, actor, t.projectId);
+  // FOR SHARE: đóng dự án đồng thời (`updateProject` khoá FOR UPDATE) phải chờ, không tạo được việc mở trong dự án đã đóng.
+  const pr = await tx.query<{ status: string }>("SELECT status FROM project WHERE id = $1 FOR SHARE", [
+    t.projectId,
+  ]);
+  if (pr.rows[0]?.status === "closed") throw new AppError("INVALID_STATE", 409, tr("err.work.duAnDaDong"));
   await requireMembers(tx, t.projectId, [
     t.responsibleEmployeeId,
     t.reviewerEmployeeId,
     ...(t.collaborators ?? []),
   ]);
-  if (t.workPackageId) {
-    const w = await tx.query("SELECT 1 FROM work_package WHERE id = $1 AND project_id = $2", [
-      t.workPackageId,
-      t.projectId,
-    ]);
-    if ((w.rowCount ?? 0) === 0)
-      throw new AppError("INVALID_REFERENCE", 422, tr("err.work.hangMucKhongThuocDuAn"));
-  }
+  if (t.workPackageId) await requireWorkPackage(tx, t.projectId, t.workPackageId);
   const requires = t.requiresAcceptance ?? true;
   if (requires && !t.reviewerEmployeeId)
     throw new AppError("VALIDATION", 422, tr("err.work.viecCanNghiemThuPhaiCo"));
@@ -314,8 +343,11 @@ interface TaskRow {
   evidence_required: boolean;
   due_date: string | null;
   title: string;
+  description: string | null;
   priority: number;
   acceptance_criteria: string | null;
+  work_package_id: string | null;
+  estimate_minutes: number | null;
 }
 
 async function loadTask(tx: Queryable, actor: ActorContext, taskId: string): Promise<TaskRow> {
@@ -342,6 +374,36 @@ const TRANSITIONS: Record<TaskAction, { from: TaskStatus[]; to: TaskStatus; need
   },
 };
 
+type TaskPeople = Pick<TaskRow, "responsible_employee_id" | "reviewer_employee_id">;
+
+function actionRights(actor: ActorContext, t: TaskPeople, canManage: boolean): Record<TaskAction, boolean> {
+  const me = actor.employeeId;
+  const isResponsible = !!me && me === t.responsible_employee_id;
+  const isReviewer = !!me && me === t.reviewer_employee_id;
+  return {
+    start: isResponsible || canManage,
+    submit: isResponsible,
+    block: isResponsible || canManage,
+    unblock: isResponsible || canManage,
+    accept: isReviewer,
+    return: isReviewer,
+    reopen: isReviewer || canManage,
+    cancel: canManage,
+  };
+}
+
+/** Thao tác người dùng làm được ở trạng thái hiện tại — cùng luật với `transitionTask` nên màn hình không hiện nút bị từ chối. */
+export function availableActions(
+  actor: ActorContext,
+  t: TaskPeople & { status: TaskStatus },
+  canManage: boolean,
+): TaskAction[] {
+  const rights = actionRights(actor, t, canManage);
+  return (Object.keys(TRANSITIONS) as TaskAction[]).filter(
+    (a) => rights[a] && TRANSITIONS[a].from.includes(t.status),
+  );
+}
+
 /** Chuyển trạng thái (W1–W5). `expectedVersion` cũ → 409 VERSION_CONFLICT. Trả version mới. */
 export async function transitionTask(
   tx: Queryable,
@@ -354,20 +416,8 @@ export async function transitionTask(
   const a = await projectAccess(tx, actor, t.project_id);
   // Không đọc được dự án → 404, không lộ việc tồn tại (API-CONTRACT).
   if (!a.canRead) throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayCongViec"));
-  const me = actor.employeeId;
-  const isResponsible = !!me && me === t.responsible_employee_id;
-  const isReviewer = !!me && me === t.reviewer_employee_id;
-  const allowed: Record<TaskAction, boolean> = {
-    start: isResponsible || a.canManage,
-    submit: isResponsible,
-    block: isResponsible || a.canManage,
-    unblock: isResponsible || a.canManage,
-    accept: isReviewer,
-    return: isReviewer,
-    reopen: isReviewer || a.canManage,
-    cancel: a.canManage,
-  };
-  if (!allowed[action]) {
+  const isResponsible = !!actor.employeeId && actor.employeeId === t.responsible_employee_id;
+  if (!actionRights(actor, t, a.canManage)[action]) {
     // Người thực hiện tự nghiệm thu → lỗi riêng (R5), không chỉ 403.
     if ((action === "accept" || action === "return") && isResponsible)
       throw new AppError("SELF_APPROVAL", 409, tr("err.work.nguoiThucHienKhongTuNghiem"));
@@ -419,6 +469,11 @@ export async function transitionTask(
 
 export interface TaskChanges {
   title?: string;
+  description?: string | null;
+  workPackageId?: string | null;
+  collaborators?: string[];
+  estimateMinutes?: number | null;
+  evidenceRequired?: boolean;
   dueDate?: string | null;
   responsibleEmployeeId?: string;
   reviewerEmployeeId?: string | null;
@@ -455,7 +510,17 @@ export async function updateTask(
   if (["done", "cancelled"].includes(t.status))
     throw new AppError("INVALID_STATE", 409, tr("err.work.khongSuaViecDaHoanTat"));
   const significant = keys.some((k) =>
-    ["dueDate", "responsibleEmployeeId", "reviewerEmployeeId", "acceptanceCriteria", "title"].includes(k),
+    [
+      "dueDate",
+      "responsibleEmployeeId",
+      "reviewerEmployeeId",
+      "acceptanceCriteria",
+      "title",
+      "description",
+      "workPackageId",
+      "collaborators",
+      "evidenceRequired",
+    ].includes(k),
   );
   if (significant && !reason?.trim())
     throw new AppError("VALIDATION", 422, tr("err.work.doiHanNguoiPhamViCan"));
@@ -466,8 +531,27 @@ export async function updateTask(
     reviewer: changes.reviewerEmployeeId === undefined ? t.reviewer_employee_id : changes.reviewerEmployeeId,
     priority: changes.priority ?? t.priority,
     criteria: changes.acceptanceCriteria === undefined ? t.acceptance_criteria : changes.acceptanceCriteria,
+    description: changes.description === undefined ? t.description : changes.description,
+    workPackage: changes.workPackageId === undefined ? t.work_package_id : changes.workPackageId,
+    estimate: changes.estimateMinutes === undefined ? t.estimate_minutes : changes.estimateMinutes,
+    evidence: changes.evidenceRequired ?? t.evidence_required,
   };
-  await requireMembers(tx, t.project_id, [next.responsible, next.reviewer]);
+  const collaborators = (
+    await tx.query<{ employee_id: string }>(
+      "SELECT employee_id FROM task_collaborator WHERE task_id = $1 ORDER BY employee_id",
+      [taskId],
+    )
+  ).rows.map((r) => r.employee_id);
+  const nextCollaborators =
+    changes.collaborators === undefined ? collaborators : [...new Set(changes.collaborators)].sort();
+  // Chỉ kiểm người MỚI được giao: người cũ vừa nghỉ việc không chặn việc sửa các trường khác.
+  await requireMembers(tx, t.project_id, [
+    next.responsible === t.responsible_employee_id ? null : next.responsible,
+    next.reviewer === t.reviewer_employee_id ? null : next.reviewer,
+    ...nextCollaborators.filter((c) => !collaborators.includes(c)),
+  ]);
+  if (next.workPackage !== null && next.workPackage !== t.work_package_id)
+    await requireWorkPackage(tx, t.project_id, next.workPackage);
   if (next.reviewer && next.reviewer === next.responsible)
     throw new AppError("SELF_APPROVAL", 409, tr("err.work.nguoiNghiemThuPhaiKhacNguoi"));
   if (changes.reportedPct !== undefined && (changes.reportedPct < 0 || changes.reportedPct > 100))
@@ -481,6 +565,9 @@ export async function updateTask(
     ["reviewerEmployeeId", t.reviewer_employee_id, next.reviewer],
     ["priority", t.priority, next.priority],
     ["acceptanceCriteria", t.acceptance_criteria, next.criteria],
+    ["workPackageId", t.work_package_id, next.workPackage],
+    ["estimateMinutes", t.estimate_minutes, next.estimate],
+    ["evidenceRequired", t.evidence_required, next.evidence],
   ];
   for (const [k, b, n] of map)
     if (keys.includes(k) && b !== n) {
@@ -488,11 +575,18 @@ export async function updateTask(
       after[k] = n;
     }
   if (changes.reportedPct !== undefined) after.reportedPct = changes.reportedPct;
+  // Mô tả là văn bản tự do dài: lịch sử/nhật ký chỉ ghi "đã đổi", không chép nội dung.
+  if (next.description !== t.description) after.descriptionChanged = true;
+  if (nextCollaborators.join() !== collaborators.join()) {
+    before.collaborators = collaborators;
+    after.collaborators = nextCollaborators;
+  }
   let u;
   try {
     u = await tx.query<{ version: number }>(
       `UPDATE task SET title = $3, due_date = $4, responsible_employee_id = $5, reviewer_employee_id = $6, priority = $7,
-         acceptance_criteria = $8, reported_pct = COALESCE($9, reported_pct), version = version + 1, updated_at = now()
+         acceptance_criteria = $8, reported_pct = COALESCE($9, reported_pct), description = $10, work_package_id = $11,
+         estimate_minutes = $12, evidence_required = $13, version = version + 1, updated_at = now()
        WHERE id = $1 AND version = $2 RETURNING version`,
       [
         taskId,
@@ -504,6 +598,10 @@ export async function updateTask(
         next.priority,
         next.criteria,
         changes.reportedPct ?? null,
+        next.description,
+        next.workPackage,
+        next.estimate,
+        next.evidence,
       ],
     );
   } catch (err) {
@@ -512,23 +610,40 @@ export async function updateTask(
     throw err;
   }
   if (!u.rows[0]) throw new AppError("VERSION_CONFLICT", 409, tr("err.work.congViecDaDuocNguoiKhac"));
+  if (after.collaborators !== undefined) {
+    await tx.query("DELETE FROM task_collaborator WHERE task_id = $1 AND employee_id <> ALL($2::uuid[])", [
+      taskId,
+      nextCollaborators,
+    ]);
+    await tx.query(
+      "INSERT INTO task_collaborator (task_id, employee_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
+      [taskId, nextCollaborators],
+    );
+  }
   await history(tx, actor, taskId, "update", t.status, t.status, { before, after }, reason ?? null);
   await notify(
     tx,
     actor,
     taskId,
-    [t.responsible_employee_id, next.responsible, t.reviewer_employee_id, next.reviewer, a.managerEmployeeId],
+    [
+      t.responsible_employee_id,
+      next.responsible,
+      t.reviewer_employee_id,
+      next.reviewer,
+      a.managerEmployeeId,
+      ...nextCollaborators.filter((c) => !collaborators.includes(c)),
+    ],
     "task.updated",
   );
   return u.rows[0].version;
 }
 
-export async function addEvidence(
+/** Người được thêm bằng chứng: người thực hiện hoặc người phối hợp, khi việc còn mở. Trả dòng việc đã khoá. */
+export async function requireEvidenceWriter(
   tx: Queryable,
   actor: ActorContext,
   taskId: string,
-  e: { kind: "file" | "link" | "note"; ref: string },
-): Promise<string> {
+): Promise<TaskRow> {
   const t = await loadTask(tx, actor, taskId);
   if (!(await projectAccess(tx, actor, t.project_id)).canRead)
     throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayCongViec"));
@@ -539,6 +654,19 @@ export async function addEvidence(
   const ok =
     (!!actor.employeeId && actor.employeeId === t.responsible_employee_id) || (collab.rowCount ?? 0) > 0;
   if (!ok) throw forbidden("task.evidence", "task", taskId);
+  // Hồ sơ nghiệm thu của việc đã đóng không thêm được nữa — mở lại việc trước.
+  if (["done", "cancelled"].includes(t.status))
+    throw new AppError("INVALID_STATE", 409, tr("err.work.khongSuaViecDaHoanTat"));
+  return t;
+}
+
+export async function addEvidence(
+  tx: Queryable,
+  actor: ActorContext,
+  taskId: string,
+  e: { kind: "file" | "link" | "note"; ref: string },
+): Promise<string> {
+  const t = await requireEvidenceWriter(tx, actor, taskId);
   if (e.kind === "link" && !/^https?:\/\//.test(e.ref))
     throw new AppError("VALIDATION", 422, tr("err.work.lienKetPhaiLaHttpS"));
   if (e.kind === "file") {
@@ -553,7 +681,9 @@ export async function addEvidence(
     "INSERT INTO task_evidence (company_id, task_id, kind, ref, added_by_user_id) VALUES ($1, $2, $3, $4, $5) RETURNING id",
     [actor.companyId, taskId, e.kind, e.ref, actor.userId],
   );
-  await history(tx, actor, taskId, "evidence", t.status, t.status, e, null);
+  // Ghi chú là văn bản tự do (có thể chứa dữ liệu cá nhân): lịch sử/nhật ký chỉ giữ loại và id bằng chứng.
+  const trace = { kind: e.kind, evidenceId: rows[0]!.id, ...(e.kind === "note" ? {} : { ref: e.ref }) };
+  await history(tx, actor, taskId, "evidence", t.status, t.status, trace, null);
   return rows[0]!.id;
 }
 
@@ -564,8 +694,14 @@ export async function addDependency(
   predecessorId: string,
   successorId: string,
 ) {
-  const p = await loadTask(tx, actor, predecessorId);
-  const s = await loadTask(tx, actor, successorId);
+  // Khoá theo thứ tự id cố định: hai người thêm A→B và B→A cùng lúc không khoá chéo nhau, người sau thấy vòng lặp.
+  const locked = new Map<string, TaskRow>();
+  for (const id of [...new Set([predecessorId, successorId])].sort())
+    locked.set(id, await loadTask(tx, actor, id));
+  const p = locked.get(predecessorId)!;
+  const s = locked.get(successorId)!;
+  if (!(await projectAccess(tx, actor, s.project_id)).canRead)
+    throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayCongViec"));
   if (p.project_id !== s.project_id)
     throw new AppError("VALIDATION", 422, tr("err.work.phuThuocPhaiTrongCungDu"));
   const a = await projectAccess(tx, actor, p.project_id);

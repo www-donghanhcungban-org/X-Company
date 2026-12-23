@@ -548,9 +548,10 @@ describe("EXPLAIN các truy vấn lõi: không Seq Scan trên bảng lớn", () 
     "ot_request",
     "leave_ledger",
     "attendance_adjustment",
+    "timesheet_entry",
   ];
   const SEED_NOTE =
-    "1.000 nhân viên · 30.000 task · 60.000 sự kiện công · 20.000 đơn nghỉ · 20.000 đơn OT · 5.000 điều chỉnh công · 40.000 bút toán phép (sau ANALYZE)";
+    "1.000 nhân viên · 30.000 task · 60.000 sự kiện công · 20.000 đơn nghỉ · 20.000 đơn OT · 5.000 điều chỉnh công · 40.000 bút toán phép · 20.000 dòng giờ dự án (sau ANALYZE)";
 
   interface Core {
     name: string;
@@ -575,7 +576,7 @@ describe("EXPLAIN các truy vấn lõi: không Seq Scan trên bảng lớn", () 
       name: "approvals-pending",
       from: "lib/attendance/approvals.ts PENDING_APPROVALS_SQL — hàng chờ duyệt",
       sql: PENDING_APPROVALS_SQL,
-      params: () => [companyId, null, null],
+      params: () => [companyId, null, null, true, [], empId],
     },
     {
       name: "attendance-needs-review",
@@ -660,6 +661,13 @@ describe("EXPLAIN các truy vấn lõi: không Seq Scan trên bảng lớn", () 
         `INSERT INTO leave_ledger (company_id, employee_id, leave_type_id, entry_type, minutes, reason)
          SELECT $1, e.id, $2, 'accrual', 60, 'seed' FROM generate_series(1, 40000) g JOIN e ON e.n = (g % 1000) + 1`,
         [companyId, leaveTypeId],
+      );
+      await c.query(
+        `INSERT INTO timesheet_entry (company_id, employee_id, project_id, task_id, business_date, minutes, status, created_by_user_id, created_at)
+         SELECT $1, e.id, $2, (SELECT id FROM task WHERE company_id = $1 LIMIT 1), date '2026-01-01' + (g / 1000), 60,
+                CASE WHEN g % 40 = 0 THEN 'submitted' ELSE 'approved' END, gen_random_uuid(), now() - g * interval '1 minute'
+         FROM generate_series(1, 20000) g JOIN e ON e.n = (g % 1000) + 1`,
+        [companyId, proj.rows[0].id],
       );
     } finally {
       c.release();

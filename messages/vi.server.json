@@ -106,7 +106,112 @@
     "title": "Công việc",
     "empty": "Bạn không có việc đang mở.",
     "due": "hạn {date}",
-    "youReview": "bạn nghiệm thu"
+    "youReview": "bạn nghiệm thu",
+    "priority": {
+      "p1": "Khẩn cấp",
+      "p2": "Bình thường",
+      "p3": "Thấp",
+      "p4": "Khi rảnh"
+    },
+    "field": {
+      "title": "Tên việc",
+      "description": "Mô tả",
+      "responsible": "Người thực hiện",
+      "reviewer": "Người nghiệm thu",
+      "reviewerHint": "Phải khác người thực hiện. Bắt buộc khi việc cần nghiệm thu.",
+      "collaborators": "Người phối hợp",
+      "collaboratorsHint": "Giữ Ctrl (hoặc Command) để chọn nhiều người.",
+      "priority": "Ưu tiên",
+      "estimate": "Ước lượng (phút)",
+      "requiresAcceptance": "Cần nghiệm thu",
+      "criteria": "Tiêu chí hoàn thành",
+      "criteriaHint": "Bắt buộc khi việc cần nghiệm thu.",
+      "evidenceRequired": "Cần bằng chứng khi gửi nghiệm thu",
+      "reported": "Phần trăm hoàn thành"
+    },
+    "action": {
+      "reopen": "Mở lại",
+      "cancel": "Huỷ việc"
+    },
+    "confirm": {
+      "reopenTitle": "Mở lại việc?",
+      "reopenConsequence": "Việc quay về trạng thái đang làm và không còn tính là đã nghiệm thu.",
+      "reopenButton": "Mở lại việc",
+      "cancelTitle": "Huỷ việc?",
+      "cancelConsequence": "Việc bị đóng, không tính vào tiến độ và không mở lại được.",
+      "cancelButton": "Huỷ việc",
+      "cancelKeep": "Giữ việc"
+    },
+    "detail": {
+      "title": "Chi tiết công việc",
+      "blocked": "Đang bị chặn: {reason}",
+      "onLeave": "{name} có đơn nghỉ đã duyệt vào ngày hạn {date}. Cân nhắc đổi hạn hoặc đổi người.",
+      "noCriteria": "Việc này không cần nghiệm thu.",
+      "evidenceRequired": "Cần ít nhất một bằng chứng trước khi gửi nghiệm thu.",
+      "actions": "Thao tác",
+      "actionDone": "Đã cập nhật công việc."
+    },
+    "report": {
+      "heading": "Báo tiến độ",
+      "submit": "Báo tiến độ",
+      "done": "Đã báo tiến độ.",
+      "hint": "Số do bạn khai, tách riêng với phần đã nghiệm thu."
+    },
+    "evidence": {
+      "heading": "Bằng chứng",
+      "empty": "Chưa có bằng chứng.",
+      "missing": "Tệp không còn",
+      "by": "{name}, {time}",
+      "pager": "Phân trang bằng chứng",
+      "addFile": "Tải tệp lên",
+      "file": "Tệp",
+      "fileHint": "PDF, ảnh hoặc tệp văn phòng, tối đa 20 MB.",
+      "fileSubmit": "Tải lên",
+      "addText": "Thêm liên kết hoặc ghi chú",
+      "kind": "Loại",
+      "link": "Liên kết",
+      "note": "Ghi chú",
+      "ref": "Nội dung",
+      "textSubmit": "Thêm bằng chứng",
+      "done": "Đã thêm bằng chứng."
+    },
+    "dependency": {
+      "heading": "Việc phải xong trước",
+      "late": "Hạn sau hạn của việc này",
+      "add": "Thêm việc đi trước",
+      "predecessor": "Việc đi trước",
+      "hint": "Việc này nên bắt đầu sau khi việc đi trước xong.",
+      "submit": "Thêm phụ thuộc",
+      "done": "Đã thêm phụ thuộc."
+    },
+    "comments": {
+      "heading": "Bình luận",
+      "empty": "Chưa có bình luận.",
+      "pager": "Phân trang bình luận",
+      "body": "Nội dung bình luận",
+      "submit": "Gửi bình luận",
+      "done": "Đã gửi bình luận."
+    },
+    "edit": {
+      "heading": "Sửa và giao lại",
+      "submit": "Lưu thay đổi",
+      "done": "Đã lưu thay đổi.",
+      "reasonHint": "Lý do được ghi vào lịch sử và báo cho người liên quan."
+    },
+    "history": {
+      "heading": "Lịch sử",
+      "pager": "Phân trang lịch sử",
+      "create": "Tạo việc",
+      "update": "Sửa thông tin",
+      "evidence": "Thêm bằng chứng",
+      "dependency": "Thêm phụ thuộc",
+      "change": "{field}: {from} → {to}",
+      "set": "{field}: {to}",
+      "descriptionChanged": "Mô tả đã đổi",
+      "reason": "Lý do: {reason}",
+      "yes": "Có",
+      "no": "Không"
+    }
   },
   "approvals": {
     "title": "Phê duyệt",
@@ -116,7 +221,8 @@
     "type": {
       "leave": "Nghỉ phép",
       "ot": "Làm thêm",
-      "adjustment": "Sửa công"
+      "adjustment": "Sửa công",
+      "timesheet": "Giờ dự án"
     },
     "approve": "Duyệt",
     "reject": "Từ chối",
@@ -340,7 +446,6 @@
       "giaTriVuotTran": "Giá trị vượt trần {max}"
     },
     "work": {
-      "banKhongCoQuyenDeXuat": "Bạn không có quyền đề xuất baseline",
       "canLyDoDeXuatBaseline": "Cần lý do đề xuất baseline",
       "trongSoChiGanChoHang": "Trọng số chỉ gán cho hạng mục lá của dự án",
       "trongSoPhai0": "Trọng số phải ≥ 0",
@@ -381,7 +486,28 @@
       "chiQuanLyDuAnDuyet": "Chỉ quản lý dự án duyệt giờ",
       "khongTuDuyetGioCuaMinh": "Không tự duyệt giờ của mình",
       "dongGioDaDuocXuLy": "Dòng giờ đã được xử lý",
-      "actionNotAllowedInState": "Không thể \"{action}\" khi công việc đang ở trạng thái {status}"
+      "actionNotAllowedInState": "Không thể \"{action}\" khi công việc đang ở trạng thái {status}",
+      "maHangMucDaTonTai": "Mã hạng mục đã có trong dự án",
+      "duAnDaDong": "Dự án đã đóng, không giao thêm việc",
+      "duAnConViecMo": "Dự án còn việc chưa xong. Hoàn tất hoặc huỷ các việc đó trước khi đóng",
+      "duLieuDaDuocNguoiKhac": "Dữ liệu đã được người khác cập nhật. Hãy mở lại trang rồi sửa lại",
+      "khongPhaiThanhVien": "Người này không phải thành viên dự án",
+      "khongGoQuanLyDuAn": "Không gỡ được quản lý dự án. Đổi quản lý trước",
+      "thanhVienConViecMo": "Người này còn việc chưa xong trong dự án. Giao lại việc trước khi gỡ",
+      "keHoachDay": "Mỗi dự án có tối đa {max} mục",
+      "khongTimThayMoc": "Không tìm thấy mốc",
+      "chuaCoThayDoi": "Chưa có thay đổi nào",
+      "ngayChuaToi": "Chưa tới ngày này nên chưa khai được",
+      "khoangDoiChieu": "Chọn khoảng từ 1 đến {max} ngày",
+      "field": {
+        "required": "Vui lòng nhập nội dung.",
+        "tooLong": "Tối đa {max}.",
+        "pick": "Vui lòng chọn một mục trong danh sách.",
+        "date": "Ngày chưa hợp lệ.",
+        "int": "Nhập số nguyên từ {min} đến {max}.",
+        "version": "Thiếu phiên bản dữ liệu. Hãy tải lại trang.",
+        "weights": "Nhập trọng số cho ít nhất một hạng mục."
+      }
     },
     "audit": {
       "chainBroken": "đứt chuỗi (prev_hash không khớp)",
@@ -407,7 +533,9 @@
       "summaryOt": "OT {date} · {minutes} phút",
       "summaryOtAwaitingConsent": "OT {date} · {minutes} phút (chờ đồng ý)",
       "summaryAdjustment": "Sửa công: {reason}",
-      "summaryAdjustmentAdd": "Sửa công: thêm {kind} lúc {at} · {reason}"
+      "summaryAdjustmentAdd": "Sửa công: thêm {kind} lúc {at} · {reason}",
+      "summaryTimesheet": "{work} · {date} · {minutes} phút",
+      "summaryTimesheetNote": "{work} · {date} · {minutes} phút · {note}"
     },
     "cms": {
       "imageMissingAlt": "Ảnh {src} thiếu văn bản thay thế"
@@ -490,7 +618,9 @@
     "intro": "Các phân hệ bạn có quyền sử dụng.",
     "listLabel": "Phân hệ quản lý",
     "module": {
-      "approvals": "Duyệt hoặc từ chối đơn nghỉ, làm thêm giờ và đề nghị sửa công."
+      "approvals": "Duyệt hoặc từ chối đơn nghỉ, làm thêm giờ và đề nghị sửa công.",
+      "projects": "Tạo dự án, giao việc, theo dõi mốc và tiến độ.",
+      "timesheets": "Đối chiếu giờ dự án với chấm công của nhân viên."
     },
     "field": {
       "required": "{label} (bắt buộc)",
@@ -506,6 +636,197 @@
       "title": "Không tìm thấy trang",
       "body": "Trang không tồn tại hoặc bạn không có quyền xem.",
       "home": "Về màn hình Hôm nay"
+    }
+  },
+  "projects": {
+    "title": "Dự án",
+    "detailTitle": "Chi tiết dự án",
+    "empty": "Bạn chưa tham gia dự án nào.",
+    "name": "Tên dự án",
+    "code": "Mã dự án",
+    "codeHint": "Mã ngắn, không trùng, ví dụ DA-2026-01.",
+    "manager": "Quản lý dự án",
+    "start": "Ngày bắt đầu",
+    "due": "Hạn",
+    "statusLabel": "Trạng thái",
+    "openTasks": "Việc mở",
+    "workPackage": "Hạng mục",
+    "weight": "Trọng số",
+    "reason": "Lý do",
+    "none": "Không chọn",
+    "pct": "{value}%",
+    "person": "{name} ({code})",
+    "status": {
+      "active": "Đang chạy",
+      "on_hold": "Tạm dừng",
+      "closed": "Đã đóng"
+    },
+    "nav": {
+      "label": "Các trang của dự án",
+      "overview": "Tổng quan",
+      "plan": "Kế hoạch",
+      "members": "Thành viên"
+    },
+    "create": {
+      "heading": "Tạo dự án",
+      "submit": "Tạo dự án",
+      "done": "Đã tạo dự án."
+    },
+    "edit": {
+      "heading": "Sửa dự án",
+      "submit": "Lưu dự án",
+      "done": "Đã lưu dự án.",
+      "managerHint": "Chọn trong số thành viên. Muốn giao cho người khác, thêm họ vào dự án trước.",
+      "statusHint": "Chỉ đóng được dự án khi mọi việc đã hoàn tất hoặc đã huỷ."
+    },
+    "progress": {
+      "heading": "Tiến độ",
+      "noBaseline": "Chưa có baseline trọng số được duyệt nên chưa tính được tiến độ.",
+      "baseline": "Tính theo baseline phiên bản {version}.",
+      "planned": "Theo kế hoạch",
+      "reported": "Người làm báo",
+      "accepted": "Đã nghiệm thu",
+      "byPackage": "Tiến độ theo hạng mục"
+    },
+    "tasks": {
+      "heading": "Công việc của dự án",
+      "empty": "Dự án chưa có công việc.",
+      "title": "Công việc",
+      "responsible": "Người thực hiện",
+      "reported": "Báo cáo",
+      "onLeave": "Nghỉ vào ngày hạn"
+    },
+    "newTask": {
+      "heading": "Giao việc mới",
+      "membersOnly": "Chỉ giao được cho thành viên dự án.",
+      "submit": "Giao việc",
+      "done": "Đã giao việc."
+    },
+    "members": {
+      "title": "Thành viên dự án",
+      "heading": "Thành viên: {project}",
+      "empty": "Dự án chưa có thành viên.",
+      "name": "Nhân viên",
+      "role": "Vai trò",
+      "actions": "Thao tác",
+      "member": "Thành viên",
+      "left": "Đã nghỉ việc",
+      "remove": "Gỡ",
+      "removed": "Đã gỡ khỏi dự án.",
+      "removeTitle": "Gỡ khỏi dự án?",
+      "removeConsequence": "Người này sẽ không còn xem được dự án, công việc và tệp của dự án.",
+      "removeConfirm": "Gỡ thành viên",
+      "add": "Thêm thành viên",
+      "addSubmit": "Thêm vào dự án",
+      "added": "Đã thêm vào dự án."
+    },
+    "plan": {
+      "title": "Kế hoạch dự án",
+      "heading": "Kế hoạch: {project}"
+    },
+    "packages": {
+      "heading": "Hạng mục",
+      "empty": "Dự án chưa có hạng mục.",
+      "code": "Mã hạng mục",
+      "parent": "Thuộc hạng mục",
+      "root": "Hạng mục cấp cao nhất",
+      "tasks": "Số việc",
+      "add": "Thêm hạng mục",
+      "addSubmit": "Thêm hạng mục",
+      "added": "Đã thêm hạng mục."
+    },
+    "milestones": {
+      "heading": "Mốc bàn giao",
+      "empty": "Dự án chưa có mốc bàn giao.",
+      "name": "Tên mốc",
+      "dates": "Hạn {due} · hạn gốc {baseline}",
+      "edit": "Sửa mốc {name}",
+      "editSubmit": "Lưu mốc",
+      "edited": "Đã lưu mốc.",
+      "achieved": "Đã đạt mốc",
+      "add": "Thêm mốc",
+      "addSubmit": "Thêm mốc",
+      "added": "Đã thêm mốc."
+    },
+    "baseline": {
+      "heading": "Baseline trọng số",
+      "intro": "Tiến độ tính theo trọng số của bản được duyệt mới nhất. Người đề xuất không tự duyệt.",
+      "empty": "Chưa có baseline nào.",
+      "version": "Phiên bản {version}",
+      "proposed": "Chờ duyệt",
+      "approved": "Đã duyệt",
+      "rejected": "Bị từ chối",
+      "by": "{name} đề xuất lúc {time}. Lý do: {reason}",
+      "approvedBy": "{name} đã duyệt.",
+      "note": "Ghi chú của người duyệt: {note}",
+      "weight": "{name}: {weight}",
+      "weightOf": "Trọng số: {name}",
+      "approve": "Duyệt baseline",
+      "approvedDone": "Đã duyệt baseline.",
+      "approveTitle": "Duyệt baseline?",
+      "approveConsequence": "Tiến độ dự án sẽ tính lại theo trọng số này.",
+      "reject": "Từ chối baseline",
+      "rejectedDone": "Đã từ chối baseline.",
+      "rejectTitle": "Từ chối baseline?",
+      "rejectConsequence": "Tiến độ vẫn tính theo bản đã duyệt trước đó.",
+      "needPackages": "Thêm hạng mục trước khi đề xuất trọng số.",
+      "propose": "Đề xuất baseline mới",
+      "proposeSubmit": "Gửi đề xuất",
+      "proposeDone": "Đã gửi đề xuất, chờ duyệt."
+    },
+    "people": {
+      "range": "Đang chọn trong nhóm từ {from} đến {to}.",
+      "pager": "Phân trang nhân viên",
+      "empty": "Không còn nhân viên nào để chọn."
+    }
+  },
+  "timesheets": {
+    "title": "Giờ dự án",
+    "task": "Công việc",
+    "taskOption": "{task} ({project})",
+    "date": "Ngày",
+    "minutes": "Số phút",
+    "note": "Ghi chú",
+    "status": {
+      "submitted": "Chờ duyệt",
+      "approved": "Đã duyệt",
+      "rejected": "Bị từ chối"
+    },
+    "log": {
+      "heading": "Khai giờ",
+      "noTasks": "Bạn chưa có việc nào để khai giờ.",
+      "minutesHint": "Ví dụ: 90 là 1 giờ 30 phút.",
+      "submit": "Gửi giờ",
+      "done": "Đã gửi, chờ quản lý dự án duyệt."
+    },
+    "mine": {
+      "heading": "Giờ đã khai",
+      "empty": "Bạn chưa khai giờ nào."
+    },
+    "recon": {
+      "heading": "Đối chiếu với công",
+      "intro": "Giờ có mặt, làm thêm và giờ dự án được tách riêng, đơn vị phút. Chênh lệch lớn cần giải trình.",
+      "employee": "Chọn nhân viên",
+      "me": "Tôi",
+      "result": "{name}: {from} – {to}",
+      "present": "Có mặt",
+      "ot": "Làm thêm đã duyệt",
+      "project": "Dự án đã duyệt",
+      "pending": "Dự án chờ duyệt",
+      "diff": "Chênh lệch",
+      "note": "Ghi chú",
+      "overPresent": "Giờ dự án vượt giờ có mặt",
+      "needsReason": "Cần giải trình",
+      "empty": "Chưa có dữ liệu trong khoảng này.",
+      "range": "Khoảng ngày đối chiếu",
+      "earlier": "14 ngày trước",
+      "later": "14 ngày sau"
+    },
+    "explain": {
+      "heading": "Giải trình chênh lệch",
+      "note": "Nội dung giải trình",
+      "submit": "Lưu giải trình",
+      "done": "Đã lưu giải trình."
     }
   }
 }

@@ -1,10 +1,26 @@
-// Route công việc: GET /api/app/tasks (việc của tôi), POST /api/app/tasks/:id/:action (chuyển trạng thái, kèm version).
+// Route công việc: GET /api/app/tasks (việc của tôi), POST /api/app/tasks (tạo), POST /api/app/tasks/:id/:action (chuyển trạng
+// thái, kèm version), POST /tasks/:id/{update,evidence,evidence-file,dependencies}, GET /tasks/:id/evidence.
 import { z } from "zod";
 import { getPool, withTx, type Queryable } from "../db/index.ts";
-import { json, readJson, withActor } from "../http/index.ts";
+import { json, readFormCapped, readJson, withActor, type GuardOptions } from "../http/index.ts";
+import { MAX_FILE_BYTES, uploadFile } from "../files/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, MAX_PAGE, parsePage, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
-import { transitionTask, type TaskAction } from "./tasks.ts";
+import { kb } from "../nen/units.ts";
+import { pathId } from "./path.ts";
+import { assignmentWarnings } from "./progress.ts";
+import { DependencyBody, EvidenceBody, TaskCreateBody, TaskUpdateBody } from "./schemas.ts";
+import { listEvidence, taskDetail } from "./task-read.ts";
+import {
+  addDependency,
+  addEvidence,
+  createTask,
+  requireEvidenceWriter,
+  transitionTask,
+  updateTask,
+  type TaskAction,
+  type TaskChanges,
+} from "./tasks.ts";
 import { t } from "../i18n/index.ts";
 
 export const ACTIONS: readonly TaskAction[] = [
@@ -90,3 +106,120 @@ export const postTaskAction = withActor(
   },
   { idempotent: true },
 ); // ARC-INT-001, BE-API-008
+
+const IDEMPOTENT: GuardOptions = { idempotent: true };
+
+/** Cảnh báo người thực hiện đang nghỉ vào ngày hạn (S-WK-04): không chặn, trả kèm để nơi gọi hiển thị. */
+const warningsJson = (w: Awaited<ReturnType<typeof assignmentWarnings>>) =>
+  w.map((x) => ({ code: x.code, employee_id: x.employeeId, date: x.date }));
+
+export const postTask = withActor(async (ctx) => {
+  const b = TaskCreateBody.parse(await readJson(ctx.req));
+  const r = await withTx(async (tx) => {
+    const id = await createTask(tx, ctx.actor, {
+      projectId: b.project_id,
+      workPackageId: b.work_package_id,
+      title: b.title,
+      description: b.description,
+      responsibleEmployeeId: b.responsible_employee_id,
+      reviewerEmployeeId: b.reviewer_employee_id,
+      collaborators: b.collaborator_ids,
+      dueDate: b.due_date,
+      priority: b.priority,
+      estimateMinutes: b.estimate_minutes,
+      requiresAcceptance: b.requires_acceptance,
+      acceptanceCriteria: b.acceptance_criteria,
+      evidenceRequired: b.evidence_required,
+    });
+    return { id, warnings: await assignmentWarnings(tx, b.responsible_employee_id, b.due_date ?? null) };
+  });
+  return json({ id: r.id, warnings: warningsJson(r.warnings) }, 201);
+}, IDEMPOTENT);
+
+export const postTaskUpdate = withActor(async (ctx) => {
+  const id = pathId(ctx.req, 1);
+  const b = TaskUpdateBody.parse(await readJson(ctx.req));
+  const all: Record<keyof TaskChanges, unknown> = {
+    title: b.title,
+    description: b.description,
+    workPackageId: b.work_package_id,
+    responsibleEmployeeId: b.responsible_employee_id,
+    reviewerEmployeeId: b.reviewer_employee_id,
+    collaborators: b.collaborator_ids,
+    dueDate: b.due_date,
+    priority: b.priority,
+    estimateMinutes: b.estimate_minutes,
+    acceptanceCriteria: b.acceptance_criteria,
+    evidenceRequired: b.evidence_required,
+    reportedPct: b.reported_pct,
+  };
+  // Khoá vắng mặt = không đổi: `updateTask` xét quyền và đòi lý do theo khoá CÓ mặt.
+  const changes: TaskChanges = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined));
+  if (Object.keys(changes).length === 0) throw new AppError("VALIDATION", 422, t("err.work.chuaCoThayDoi"));
+  const r = await withTx(async (tx) => {
+    const version = await updateTask(tx, ctx.actor, id, b.version, changes, b.reason);
+    return { version, warnings: (await taskDetail(tx, ctx.actor, id)).warnings };
+  });
+  return json({ id, version: r.version, warnings: warningsJson(r.warnings) });
+}, IDEMPOTENT);
+
+export const getEvidence = withActor(async (ctx) =>
+  json(
+    await listEvidence(
+      getPool(),
+      ctx.actor,
+      pathId(ctx.req, 1),
+      parsePage(new URL(ctx.req.url).searchParams),
+    ),
+  ),
+);
+
+export const postEvidence = withActor(async (ctx) => {
+  const taskId = pathId(ctx.req, 1);
+  const b = EvidenceBody.parse(await readJson(ctx.req));
+  const id = await withTx((tx) => addEvidence(tx, ctx.actor, taskId, b));
+  return json({ id }, 201);
+}, IDEMPOTENT);
+
+/** Tải tệp và ghi nhận làm bằng chứng trong MỘT giao dịch: không có tệp mồ côi khi bước ghi bằng chứng bị từ chối. */
+export const postEvidenceFile = withActor(
+  async (ctx) => {
+    const taskId = pathId(ctx.req, 1);
+    await withTx((tx) => requireEvidenceWriter(tx, ctx.actor, taskId)); // kiểm quyền trước khi nhận 20 MB vào kho
+    let form: FormData;
+    try {
+      form = await readFormCapped(ctx.req, MAX_FILE_BYTES + kb(64));
+    } catch (e) {
+      if (e instanceof AppError && e.code === "PAYLOAD_TOO_LARGE")
+        throw new AppError("PAYLOAD_TOO_LARGE", 413, t("err.files.tepVuot20Mb"));
+      throw e;
+    }
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0)
+      throw new AppError("VALIDATION", 422, t("err.files.thieuTep"));
+    let id = "";
+    await uploadFile(
+      getPool(),
+      ctx.actor,
+      {
+        objectType: "task",
+        objectId: taskId,
+        originalName: file.name,
+        data: Buffer.from(await file.arrayBuffer()),
+        onRecorded: async (tx, documentId) => {
+          id = await addEvidence(tx, ctx.actor, taskId, { kind: "file", ref: documentId });
+        },
+      },
+      ctx.requestId,
+    );
+    return json({ id }, 201);
+  },
+  { idempotent: true, rateLimit: { bucket: "files.post", max: 60, windowSec: 60 } }, // cùng nhóm đếm với POST /files
+);
+
+export const postDependency = withActor(async (ctx) => {
+  const taskId = pathId(ctx.req, 1);
+  const b = DependencyBody.parse(await readJson(ctx.req));
+  await withTx((tx) => addDependency(tx, ctx.actor, b.predecessor_id, taskId));
+  return json({ ok: true });
+}, IDEMPOTENT);

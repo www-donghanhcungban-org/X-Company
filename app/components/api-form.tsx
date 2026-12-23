@@ -150,7 +150,7 @@ function Form(p: ApiFormProps) {
     const issues = problems(form);
     if (issues.length > 0) return fail(form, issues, t("common.checkMarkedFields"));
     const values = p.children === undefined ? p.values : shown.current;
-    const body = { ...formToJson(form.elements as unknown as Iterable<Control>), ...values };
+    const body: JsonObject = { ...formToJson(form.elements as unknown as Iterable<Control>), ...values };
     if (p.confirm) {
       const r = await ask(p.confirm);
       if (!r.confirmed) return;
@@ -159,7 +159,9 @@ function Form(p: ApiFormProps) {
     showIssues(form, []);
     setMsg({});
     setBusy(true);
-    const r = await api("POST", p.action, { csrf, body });
+    // Có ô chọn tệp → gửi nguyên biểu mẫu (multipart); `values` và lý do chỉ đi với JSON.
+    const upload = form.querySelector("[type=file]") ? new FormData(form) : body;
+    const r = await api("POST", p.action, { csrf, body: upload });
     setBusy(false);
     if (!r.ok) {
       fail(form, r.fields ?? [], r.error ?? t("common.actionFailed"));

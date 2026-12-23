@@ -16,7 +16,23 @@ export const MODULES: readonly AdminModule[] = [
     href: "/app/approvals",
     title: t("approvals.title"),
     description: t("manage.module.approvals"),
-    visible: (a) => canSomewhere(a, "attendance.approve"),
+    // Giờ dự án do quản lý dự án duyệt; người tạo được dự án thường cũng là quản lý của nó.
+    visible: (a) =>
+      canSomewhere(a, "attendance.approve") ||
+      canSomewhere(a, "project.manage") ||
+      canSomewhere(a, "project.create"),
+  },
+  {
+    href: "/app/du-an",
+    title: t("projects.title"),
+    description: t("manage.module.projects"),
+    visible: (a) => canSomewhere(a, "project.read") || canSomewhere(a, "project.create"),
+  },
+  {
+    href: "/app/gio-du-an",
+    title: t("timesheets.title"),
+    description: t("manage.module.timesheets"),
+    visible: (a) => canSomewhere(a, "attendance.read"),
   },
 ];
 

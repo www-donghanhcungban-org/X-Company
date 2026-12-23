@@ -5,7 +5,7 @@ import { can } from "../authz/index.ts";
 import { appendAudit } from "../audit/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
-import { projectAccess } from "./tasks.ts";
+import { projectAccess, requireProjectManage } from "./tasks.ts";
 
 import { computeProgress, type LeafInput, type Progress } from "./progress-compute.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
@@ -21,12 +21,9 @@ export async function proposeBaseline(
   weights: Record<string, number>,
   reason: string,
 ): Promise<string> {
-  const a = await projectAccess(tx, actor, projectId);
-  if (!a.canManage)
-    throw new AppError("FORBIDDEN", 403, tr("err.work.banKhongCoQuyenDeXuat"), {
-      action: "project.manage",
-      object: { type: "project", id: projectId },
-    });
+  await requireProjectManage(tx, actor, projectId);
+  // Số phiên bản = max + 1 nên hai đề xuất cùng lúc phải nối tiếp, không thì người sau gặp lỗi UNIQUE (500).
+  await tx.query("SELECT 1 FROM project WHERE id = $1 FOR UPDATE", [projectId]);
   if (reason.trim() === "") throw new AppError("VALIDATION", 422, tr("err.work.canLyDoDeXuatBaseline"));
   const leaves = await tx.query<{ id: string }>(
     `SELECT w.id FROM work_package w WHERE w.project_id = $1
@@ -58,12 +55,24 @@ export async function proposeBaseline(
 }
 
 export async function approveBaseline(tx: Queryable, actor: ActorContext, baselineId: string): Promise<void> {
+  return decideBaseline(tx, actor, baselineId, "approve");
+}
+
+/** Duyệt/từ chối baseline (người có `project.approve_baseline`, khác người đề xuất). Từ chối cần lý do. */
+export async function decideBaseline(
+  tx: Queryable,
+  actor: ActorContext,
+  baselineId: string,
+  decision: "approve" | "reject",
+  note?: string | null,
+): Promise<void> {
   const { rows } = await tx.query<{ project_id: string; status: string; proposed_by_user_id: string }>(
     "SELECT project_id, status, proposed_by_user_id FROM plan_baseline WHERE company_id = $1 AND id = $2 FOR UPDATE",
     [actor.companyId, baselineId],
   );
   const b = rows[0];
-  if (!b) throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayBaseline"));
+  if (!b || !(await projectAccess(tx, actor, b.project_id)).canRead)
+    throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayBaseline"));
   if (!can(actor, "project.approve_baseline", { companyId: actor.companyId, projectId: b.project_id }))
     throw new AppError("FORBIDDEN", 403, tr("err.work.banKhongCoQuyenDuyetBaseline"), {
       action: "project.approve_baseline",
@@ -72,16 +81,28 @@ export async function approveBaseline(tx: Queryable, actor: ActorContext, baseli
   if (b.proposed_by_user_id === actor.userId)
     throw new AppError("SELF_APPROVAL", 409, tr("err.work.khongTuDuyetBaselineMinhDe"));
   if (b.status !== "proposed") throw new AppError("INVALID_STATE", 409, tr("err.work.baselineDaDuocXuLy"));
-  await tx.query(
-    "UPDATE plan_baseline SET status = 'approved', approved_by_user_id = $2, approved_at = now() WHERE id = $1",
-    [baselineId, actor.userId],
-  );
+  const trimmed = note?.trim() ?? "";
+  const reason = trimmed === "" ? null : trimmed;
+  if (decision === "reject" && reason === null)
+    throw new AppError("VALIDATION", 422, tr("err.shared.tuChoiCanLyDo"));
+  if (decision === "approve")
+    await tx.query(
+      `UPDATE plan_baseline SET status = 'approved', approved_by_user_id = $2, approved_at = now(), decision_note = $3
+       WHERE id = $1`,
+      [baselineId, actor.userId, reason],
+    );
+  else
+    await tx.query("UPDATE plan_baseline SET status = 'rejected', decision_note = $2 WHERE id = $1", [
+      baselineId,
+      reason,
+    ]);
   await appendAudit(tx, {
     actorUserId: actor.userId,
     companyId: actor.companyId,
-    action: "baseline.approve",
+    action: `baseline.${decision}`,
     objectType: "plan_baseline",
     objectId: baselineId,
+    reason,
   });
 }
 

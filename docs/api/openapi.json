@@ -10,6 +10,8 @@
     { "name": "Chấm công" },
     { "name": "Công khai" },
     { "name": "Công việc" },
+    { "name": "Dự án" },
+    { "name": "Giờ dự án" },
     { "name": "Liên hệ" },
     { "name": "Ngoại tuyến" },
     { "name": "Phê duyệt" },
@@ -122,8 +124,8 @@
             "name": "type",
             "in": "path",
             "required": true,
-            "description": "Loại đơn.",
-            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment"] }
+            "description": "Loại đơn (`timesheet` = giờ dự án, do quản lý dự án duyệt).",
+            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet"] }
           },
           {
             "name": "id",
@@ -323,6 +325,60 @@
           "500": { "$ref": "#/components/responses/Problem500" }
         },
         "security": []
+      }
+    },
+    "/api/app/baselines/{id}/{decision}": {
+      "post": {
+        "operationId": "decideBaseline",
+        "tags": ["Dự án"],
+        "summary": "Duyệt hoặc từ chối baseline trọng số",
+        "description": "Quyền: `project.approve_baseline` (lãnh đạo), khác người đề xuất (`SELF_APPROVAL` → 409). Từ chối cần lý do.",
+        "x-permission": "`project.approve_baseline` (lãnh đạo), khác người đề xuất (`SELF_APPROVAL` → 409). Từ chối cần lý do.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id baseline.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "decision",
+            "in": "path",
+            "required": true,
+            "description": "Quyết định.",
+            "schema": { "type": "string", "enum": ["approve", "reject"] }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/BaselineDecisionRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã ghi quyết định (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
     "/api/app/comments": {
@@ -647,6 +703,53 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/milestones/{id}/update": {
+      "post": {
+        "operationId": "updateMilestone",
+        "tags": ["Dự án"],
+        "summary": "Sửa mốc: tên, hạn, đã đạt",
+        "description": "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Hạn gốc giữ nguyên.\n\nQuyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id mốc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/MilestoneUpdateRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/notifications": {
       "get": {
         "operationId": "listMyNotifications",
@@ -910,6 +1013,457 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "tags": ["Dự án"],
+        "summary": "Dự án người gọi đọc được",
+        "description": "Quyền: Phiên hợp lệ; chỉ dự án mình là thành viên, quản lý, hoặc có `project.read`/`project.manage`.",
+        "x-permission": "Phiên hợp lệ; chỉ dự án mình là thành viên, quản lý, hoặc có `project.read`/`project.manage`.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang dự án.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "createProject",
+        "tags": ["Dự án"],
+        "summary": "Tạo dự án",
+        "description": "Quyền: `project.create` (quản lý dự án, lãnh đạo).",
+        "x-permission": "`project.create` (quản lý dự án, lãnh đạo).",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ProjectCreateRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo dự án (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/projects/{id}/baselines": {
+      "post": {
+        "operationId": "proposeBaseline",
+        "tags": ["Dự án"],
+        "summary": "Đề xuất baseline trọng số hạng mục lá",
+        "description": "Quyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BaselineRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo đề xuất (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/projects/{id}/members": {
+      "post": {
+        "operationId": "addProjectMember",
+        "tags": ["Dự án"],
+        "summary": "Thêm thành viên dự án",
+        "description": "Quyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ProjectMemberRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã là thành viên (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/projects/{id}/members/{employeeId}/remove": {
+      "post": {
+        "operationId": "removeProjectMember",
+        "tags": ["Dự án"],
+        "summary": "Gỡ thành viên dự án",
+        "description": "Còn việc mở → 409 `MEMBER_HAS_OPEN_TASKS`; là quản lý dự án → 409 `MEMBER_IS_MANAGER`.\n\nQuyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "description": "Id nhân viên.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã gỡ (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/projects/{id}/milestones": {
+      "post": {
+        "operationId": "createMilestone",
+        "tags": ["Dự án"],
+        "summary": "Thêm mốc bàn giao",
+        "description": "Quyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MilestoneRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo mốc (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/projects/{id}/progress": {
+      "get": {
+        "operationId": "getProjectProgress",
+        "tags": ["Dự án"],
+        "summary": "Ba con số tiến độ tách bạch",
+        "description": "Quyền: Ai đọc được dự án.",
+        "x-permission": "Ai đọc được dự án.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kế hoạch, người làm báo, đã nghiệm thu; null khi chưa có baseline được duyệt.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProjectProgress" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/projects/{id}/update": {
+      "post": {
+        "operationId": "updateProject",
+        "tags": ["Dự án"],
+        "summary": "Sửa dự án",
+        "description": "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Đóng khi còn việc mở → 409 `PROJECT_HAS_OPEN_TASKS`.\n\nQuyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ProjectUpdateRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/projects/{id}/work-packages": {
+      "post": {
+        "operationId": "createWorkPackage",
+        "tags": ["Dự án"],
+        "summary": "Thêm hạng mục",
+        "description": "Quyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/WorkPackageRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo hạng mục (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/reconcile": {
+      "get": {
+        "operationId": "getReconciliation",
+        "tags": ["Giờ dự án"],
+        "summary": "Đối chiếu giờ dự án với công theo ngày",
+        "description": "Quyền: Chính chủ hoặc `attendance.read` trên nhân viên.",
+        "x-permission": "Chính chủ hoặc `attendance.read` trên nhân viên.",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "description": "Mặc định: chính người gọi.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "Từ ngày.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Đến ngày.",
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Từng ngày trong khoảng (tối đa 31 ngày).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ReconciliationResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "explainReconciliation",
+        "tags": ["Giờ dự án"],
+        "summary": "Giải trình chênh lệch của một ngày",
+        "description": "Quyền: Chính chủ hoặc `attendance.read` trên nhân viên.",
+        "x-permission": "Chính chủ hoặc `attendance.read` trên nhân viên.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReconcileExplainRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu giải trình (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/sync": {
       "post": {
         "operationId": "syncOfflineQueue",
@@ -959,6 +1513,264 @@
           "503": { "$ref": "#/components/responses/Problem503" }
         },
         "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "createTask",
+        "tags": ["Công việc"],
+        "summary": "Tạo và giao việc",
+        "description": "Người thực hiện có đơn nghỉ đã duyệt vào ngày hạn → vẫn tạo, kèm cảnh báo `ASSIGNEE_ON_LEAVE` trong `warnings`.\n\nQuyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TaskCreateRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo việc (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TaskCreateResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/tasks/{id}/dependencies": {
+      "post": {
+        "operationId": "addTaskDependency",
+        "tags": ["Công việc"],
+        "summary": "Thêm việc đi trước (FS)",
+        "description": "Tạo vòng lặp → 422 `DEPENDENCY_CYCLE`.\n\nQuyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TaskDependencyRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã thêm phụ thuộc (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/tasks/{id}/evidence": {
+      "get": {
+        "operationId": "listTaskEvidence",
+        "tags": ["Công việc"],
+        "summary": "Bằng chứng của việc",
+        "description": "Quyền: Ai đọc được dự án chứa việc.",
+        "x-permission": "Ai đọc được dự án chứa việc.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang bằng chứng, cũ trước.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EvidencePage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "addTaskEvidence",
+        "tags": ["Công việc"],
+        "summary": "Thêm bằng chứng: liên kết, ghi chú, tài liệu đã tải lên việc này",
+        "description": "Quyền: Người thực hiện hoặc người phối hợp, khi việc còn mở.",
+        "x-permission": "Người thực hiện hoặc người phối hợp, khi việc còn mở.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EvidenceRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã thêm bằng chứng (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/tasks/{id}/evidence-file": {
+      "post": {
+        "operationId": "uploadTaskEvidence",
+        "tags": ["Công việc"],
+        "summary": "Tải tệp lên làm bằng chứng (multipart)",
+        "description": "Tệp và bằng chứng ghi trong một giao dịch. Tối đa 20 MB; kiểm kiểu thật theo nội dung.\n\nQuyền: Người thực hiện hoặc người phối hợp, khi việc còn mở.",
+        "x-permission": "Người thực hiện hoặc người phối hợp, khi việc còn mở.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": { "schema": { "$ref": "#/components/schemas/EvidenceFileRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã lưu tệp và bằng chứng (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "415": { "$ref": "#/components/responses/Problem415" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/tasks/{id}/update": {
+      "post": {
+        "operationId": "updateTask",
+        "tags": ["Công việc"],
+        "summary": "Sửa việc, giao lại, đổi hạn, báo phần trăm",
+        "description": "Khoá lạc quan theo `version`, lệch → 409 `VERSION_CONFLICT`. Chỉ khoá có trong thân được đổi; `null` = xoá giá trị.\n\nQuyền: Quản lý dự án (đổi hạn/người/phạm vi cần lý do); người thực hiện chỉ gửi `reported_pct`.",
+        "x-permission": "Quản lý dự án (đổi hạn/người/phạm vi cần lý do); người thực hiện chỉ gửi `reported_pct`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TaskUpdateRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TaskUpdateResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
     "/api/app/tasks/{id}/{action}": {
@@ -1006,6 +1818,64 @@
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/TaskTransitionResult" } }
             }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/timesheets": {
+      "get": {
+        "operationId": "listMyTimesheets",
+        "tags": ["Giờ dự án"],
+        "summary": "Giờ dự án của tôi",
+        "description": "Quyền: Phiên hợp lệ; chỉ giờ của chính người gọi.",
+        "x-permission": "Phiên hợp lệ; chỉ giờ của chính người gọi.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang dòng giờ, ngày mới nhất trước.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TimesheetPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "logProjectTime",
+        "tags": ["Giờ dự án"],
+        "summary": "Khai giờ dự án",
+        "description": "Quyền: Người thực hiện hoặc phối hợp của việc.",
+        "x-permission": "Người thực hiện hoặc phối hợp của việc.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TimesheetRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã ghi giờ, chờ duyệt (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
           },
           "400": { "$ref": "#/components/responses/Problem400" },
           "401": { "$ref": "#/components/responses/Problem401" },
@@ -1258,6 +2128,10 @@
         "description": "Dữ liệu gửi lên quá lớn (`PAYLOAD_TOO_LARGE`).",
         "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
       },
+      "Problem415": {
+        "description": "Loại tệp không được nhận (`UNSUPPORTED_TYPE`).",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
       "Problem422": {
         "description": "Vi phạm nghiệp vụ, hoặc `Idempotency-Key` đã dùng cho nội dung khác (`IDEMPOTENCY_KEY_REUSED`).",
         "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
@@ -1438,6 +2312,193 @@
         },
         "required": ["items", "limit", "offset", "next_offset"]
       },
+      "VersionResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["id", "version"]
+      },
+      "AssignWarning": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "enum": ["ASSIGNEE_ON_LEAVE"] },
+          "employee_id": { "type": "string", "format": "uuid" },
+          "date": { "type": "string", "format": "date" }
+        },
+        "required": ["code", "employee_id", "date"]
+      },
+      "TaskCreateResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "warnings": { "type": "array", "items": { "$ref": "#/components/schemas/AssignWarning" } }
+        },
+        "required": ["id", "warnings"]
+      },
+      "TaskUpdateResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "warnings": { "type": "array", "items": { "$ref": "#/components/schemas/AssignWarning" } }
+        },
+        "required": ["id", "version", "warnings"]
+      },
+      "EvidenceItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["file", "link", "note"] },
+          "ref": {
+            "type": "string",
+            "description": "Liên kết, ghi chú, hoặc id tài liệu khi `kind` là `file`."
+          },
+          "file_id": { "type": ["string", "null"], "format": "uuid" },
+          "file_name": { "type": ["string", "null"] },
+          "added_by": { "type": ["string", "null"] },
+          "added_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "kind", "ref", "file_id", "file_name", "added_by", "added_at"]
+      },
+      "EvidencePage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceItem" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          }
+        },
+        "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "ProjectItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "code": { "type": "string" },
+          "name": { "type": "string" },
+          "status": { "type": "string", "enum": ["active", "on_hold", "closed"] },
+          "manager_name": { "type": "string" },
+          "start_date": { "type": ["string", "null"], "format": "date" },
+          "due_date": { "type": ["string", "null"], "format": "date" },
+          "open_tasks": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["id", "code", "name", "status", "manager_name", "start_date", "due_date", "open_tasks"]
+      },
+      "ProjectPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ProjectItem" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          }
+        },
+        "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "ProjectProgress": {
+        "type": "object",
+        "properties": {
+          "baseline_version": { "type": ["integer", "null"] },
+          "planned_pct": { "type": ["number", "null"] },
+          "reported_pct": { "type": ["number", "null"] },
+          "accepted_pct": { "type": ["number", "null"] },
+          "leaves": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "work_package_id": { "type": "string", "format": "uuid" },
+                "weight": { "type": "number" },
+                "planned_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+                "reported_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+                "accepted_ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+              },
+              "required": ["work_package_id", "weight", "planned_ratio", "reported_ratio", "accepted_ratio"]
+            }
+          }
+        },
+        "required": ["baseline_version", "planned_pct", "reported_pct", "accepted_pct", "leaves"]
+      },
+      "TimesheetItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "task_id": { "type": "string", "format": "uuid" },
+          "task_title": { "type": "string" },
+          "project_name": { "type": "string" },
+          "business_date": { "type": "string", "format": "date" },
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+          "note": { "type": ["string", "null"] },
+          "status": { "type": "string", "enum": ["submitted", "approved", "rejected"] },
+          "decision_note": { "type": ["string", "null"] }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "task_title",
+          "project_name",
+          "business_date",
+          "minutes",
+          "note",
+          "status",
+          "decision_note"
+        ]
+      },
+      "TimesheetPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/TimesheetItem" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          }
+        },
+        "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "ReconciliationResult": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "business_date": { "type": "string", "format": "date" },
+                "present_minutes": { "type": ["integer", "null"] },
+                "ot_approved_minutes": { "type": "integer" },
+                "project_approved_minutes": { "type": "integer" },
+                "project_pending_minutes": { "type": "integer" },
+                "diff_minutes": { "type": ["integer", "null"] },
+                "note": { "type": ["string", "null"] },
+                "warnings": {
+                  "type": "array",
+                  "items": { "type": "string", "enum": ["PROJECT_GT_PRESENT", "DIFF_NEEDS_REASON"] }
+                }
+              },
+              "required": [
+                "business_date",
+                "present_minutes",
+                "ot_approved_minutes",
+                "project_approved_minutes",
+                "project_pending_minutes",
+                "diff_minutes",
+                "note",
+                "warnings"
+              ]
+            }
+          }
+        },
+        "required": ["items"]
+      },
       "TaskTransitionResult": {
         "type": "object",
         "properties": {
@@ -1549,7 +2610,7 @@
       "ApprovalItem": {
         "type": "object",
         "properties": {
-          "type": { "type": "string", "enum": ["leave", "ot", "adjustment"] },
+          "type": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet"] },
           "id": { "type": "string", "format": "uuid" },
           "employeeId": { "type": "string", "format": "uuid" },
           "employeeName": { "type": "string" },
@@ -1894,6 +2955,173 @@
           "reason": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
         },
         "required": ["version"]
+      },
+      "ProjectCreateRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 30 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "manager_employee_id": { "type": "string", "format": "uuid" },
+          "start_date": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] },
+          "due_date": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] }
+        },
+        "required": ["code", "name", "manager_employee_id"]
+      },
+      "ProjectUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "manager_employee_id": { "type": "string", "format": "uuid" },
+          "start_date": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] },
+          "due_date": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] },
+          "status": { "type": "string", "enum": ["active", "on_hold", "closed"] },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["version", "name", "manager_employee_id", "status", "reason"]
+      },
+      "ProjectMemberRequest": {
+        "type": "object",
+        "properties": { "employee_id": { "type": "string", "format": "uuid" } },
+        "required": ["employee_id"]
+      },
+      "WorkPackageRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 30 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "parent_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
+        },
+        "required": ["code", "name"]
+      },
+      "MilestoneRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "due_date": { "type": "string", "format": "date" }
+        },
+        "required": ["name", "due_date"]
+      },
+      "MilestoneUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "due_date": { "type": "string", "format": "date" },
+          "achieved": { "type": "boolean" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["version", "name", "due_date", "achieved", "reason"]
+      },
+      "BaselineRequest": {
+        "type": "object",
+        "properties": {
+          "weights": {
+            "type": "object",
+            "propertyNames": { "type": "string", "format": "uuid" },
+            "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+          },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["weights", "reason"]
+      },
+      "BaselineDecisionRequest": {
+        "type": "object",
+        "properties": { "note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] } }
+      },
+      "TaskCreateRequest": {
+        "type": "object",
+        "properties": {
+          "project_id": { "type": "string", "format": "uuid" },
+          "work_package_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "description": { "anyOf": [{ "type": "string", "maxLength": 5000 }, { "type": "null" }] },
+          "responsible_employee_id": { "type": "string", "format": "uuid" },
+          "reviewer_employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "collaborator_ids": {
+            "maxItems": 50,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
+          "due_date": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 4 },
+          "estimate_minutes": {
+            "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 1000000 }, { "type": "null" }]
+          },
+          "requires_acceptance": { "type": "boolean" },
+          "acceptance_criteria": { "anyOf": [{ "type": "string", "maxLength": 5000 }, { "type": "null" }] },
+          "evidence_required": { "type": "boolean" }
+        },
+        "required": ["project_id", "title", "responsible_employee_id"]
+      },
+      "TaskUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "description": { "anyOf": [{ "type": "string", "maxLength": 5000 }, { "type": "null" }] },
+          "work_package_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "responsible_employee_id": { "type": "string", "format": "uuid" },
+          "reviewer_employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "collaborator_ids": {
+            "maxItems": 50,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
+          "due_date": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 4 },
+          "estimate_minutes": {
+            "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 1000000 }, { "type": "null" }]
+          },
+          "acceptance_criteria": { "anyOf": [{ "type": "string", "maxLength": 5000 }, { "type": "null" }] },
+          "evidence_required": { "type": "boolean" },
+          "reported_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "reason": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
+        },
+        "required": ["version"]
+      },
+      "TaskDependencyRequest": {
+        "type": "object",
+        "properties": { "predecessor_id": { "type": "string", "format": "uuid" } },
+        "required": ["predecessor_id"]
+      },
+      "EvidenceRequest": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string", "enum": ["file", "link", "note"] },
+          "ref": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        },
+        "required": ["kind", "ref"]
+      },
+      "EvidenceFileRequest": {
+        "type": "object",
+        "required": ["file"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "description": "Tối đa 20 MB."
+          }
+        }
+      },
+      "TimesheetRequest": {
+        "type": "object",
+        "properties": {
+          "task_id": { "type": "string", "format": "uuid" },
+          "business_date": { "type": "string", "format": "date" },
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+          "note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
+        },
+        "required": ["task_id", "business_date", "minutes"]
+      },
+      "ReconcileExplainRequest": {
+        "type": "object",
+        "properties": {
+          "employee_id": { "type": "string", "format": "uuid" },
+          "business_date": { "type": "string", "format": "date" },
+          "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["employee_id", "business_date", "note"]
       },
       "NotificationReadRequest": {
         "anyOf": [

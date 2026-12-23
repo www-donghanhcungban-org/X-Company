@@ -100,7 +100,9 @@
       "block": "Nút báo việc đang bị chặn.",
       "unblock": "Nút tiếp tục làm việc sau khi hết bị chặn.",
       "accept": "Nút của người nghiệm thu: chấp nhận kết quả.",
-      "return": "Nút của người nghiệm thu: trả việc lại cho người làm."
+      "return": "Nút của người nghiệm thu: trả việc lại cho người làm.",
+      "reopen": "Nút mở lại việc đã hoàn tất.",
+      "cancel": "Nút huỷ công việc."
     },
     "reasonLabel": "Nhãn ô nhập lý do trong hộp thoại báo chặn hoặc trả lại việc.",
     "confirm": {
@@ -112,9 +114,108 @@
       "returnButton": "Nút xác nhận trong hộp thoại trả lại việc.",
       "acceptTitle": "Tiêu đề hộp thoại xác nhận nghiệm thu việc (dạng câu hỏi).",
       "acceptConsequence": "Hậu quả nêu trong hộp thoại nghiệm thu: việc hoàn thành và rời danh sách mở.",
-      "acceptButton": "Nút xác nhận trong hộp thoại nghiệm thu."
+      "acceptButton": "Nút xác nhận trong hộp thoại nghiệm thu.",
+      "reopenTitle": "Câu hỏi xác nhận mở lại việc.",
+      "reopenConsequence": "Hậu quả khi mở lại việc.",
+      "reopenButton": "Nút xác nhận mở lại việc.",
+      "cancelTitle": "Câu hỏi xác nhận huỷ việc.",
+      "cancelConsequence": "Hậu quả khi huỷ việc.",
+      "cancelButton": "Nút xác nhận huỷ việc.",
+      "cancelKeep": "Nút đóng hộp thoại mà không huỷ việc."
     },
-    "conflict": "Thông báo cạnh nút thao tác khi việc đã bị người khác đổi trước (409); màn hình tự tải dữ liệu mới."
+    "conflict": "Thông báo cạnh nút thao tác khi việc đã bị người khác đổi trước (409); màn hình tự tải dữ liệu mới.",
+    "priority": {
+      "p1": "Mức ưu tiên 1 (cao nhất).",
+      "p2": "Mức ưu tiên 2 (mặc định).",
+      "p3": "Mức ưu tiên 3.",
+      "p4": "Mức ưu tiên 4 (thấp nhất)."
+    },
+    "field": {
+      "title": "Nhãn tên công việc.",
+      "description": "Nhãn mô tả công việc.",
+      "responsible": "Nhãn người chịu trách nhiệm thực hiện việc.",
+      "reviewer": "Nhãn người nghiệm thu việc.",
+      "reviewerHint": "Gợi ý dưới ô người nghiệm thu.",
+      "collaborators": "Nhãn những người cùng làm việc.",
+      "collaboratorsHint": "Gợi ý dưới ô chọn nhiều người phối hợp.",
+      "priority": "Nhãn mức ưu tiên.",
+      "estimate": "Nhãn thời gian ước lượng, tính bằng phút.",
+      "requiresAcceptance": "Ô tích: việc phải được người nghiệm thu chấp nhận mới hoàn tất.",
+      "criteria": "Nhãn và tiêu đề phần tiêu chí nghiệm thu.",
+      "criteriaHint": "Gợi ý dưới ô tiêu chí hoàn thành.",
+      "evidenceRequired": "Ô tích: phải có bằng chứng mới gửi nghiệm thu được.",
+      "reported": "Nhãn phần trăm người làm báo."
+    },
+    "detail": {
+      "title": "Tiêu đề tab của trang một công việc.",
+      "blocked": "Dòng nêu lý do việc bị chặn.",
+      "onLeave": "Cảnh báo cho quản lý dự án khi người thực hiện nghỉ đúng ngày hạn.",
+      "noCriteria": "Hiện khi việc không có tiêu chí.",
+      "evidenceRequired": "Nhắc yêu cầu bằng chứng.",
+      "actions": "Tiêu đề nhóm nút chuyển trạng thái việc.",
+      "actionDone": "Thông báo sau khi chuyển trạng thái việc."
+    },
+    "report": {
+      "heading": "Tiêu đề biểu mẫu báo phần trăm hoàn thành.",
+      "submit": "Nút gửi phần trăm hoàn thành.",
+      "done": "Thông báo sau khi báo phần trăm.",
+      "hint": "Gợi ý dưới ô phần trăm hoàn thành."
+    },
+    "evidence": {
+      "heading": "Tiêu đề phần bằng chứng của việc.",
+      "empty": "Trạng thái rỗng của danh sách bằng chứng.",
+      "missing": "Hiện khi bằng chứng dạng tệp không tìm thấy tệp.",
+      "by": "Người và thời điểm của một bằng chứng hoặc dòng lịch sử.",
+      "pager": "Tên vùng phân trang bằng chứng (trình đọc màn hình).",
+      "addFile": "Tiêu đề biểu mẫu tải tệp bằng chứng.",
+      "file": "Nhãn ô chọn tệp.",
+      "fileHint": "Gợi ý loại và dung lượng tệp.",
+      "fileSubmit": "Nút tải tệp bằng chứng.",
+      "addText": "Tiêu đề biểu mẫu thêm bằng chứng không phải tệp.",
+      "kind": "Nhãn ô chọn loại bằng chứng.",
+      "link": "Loại bằng chứng: địa chỉ web.",
+      "note": "Loại bằng chứng: văn bản.",
+      "ref": "Nhãn ô nhập liên kết hoặc ghi chú.",
+      "textSubmit": "Nút thêm liên kết hoặc ghi chú.",
+      "done": "Thông báo sau khi thêm bằng chứng."
+    },
+    "dependency": {
+      "heading": "Tiêu đề danh sách việc đi trước.",
+      "late": "Cảnh báo việc đi trước có hạn muộn hơn việc đang xem.",
+      "add": "Tiêu đề biểu mẫu thêm phụ thuộc.",
+      "predecessor": "Nhãn ô chọn việc đi trước.",
+      "hint": "Gợi ý dưới ô chọn việc đi trước.",
+      "submit": "Nút thêm phụ thuộc.",
+      "done": "Thông báo sau khi thêm phụ thuộc."
+    },
+    "comments": {
+      "heading": "Tiêu đề phần bình luận.",
+      "empty": "Trạng thái rỗng của bình luận.",
+      "pager": "Tên vùng phân trang bình luận (trình đọc màn hình).",
+      "body": "Nhãn ô nhập bình luận.",
+      "submit": "Nút gửi bình luận.",
+      "done": "Thông báo sau khi gửi bình luận."
+    },
+    "edit": {
+      "heading": "Tiêu đề biểu mẫu sửa công việc của quản lý dự án.",
+      "submit": "Nút lưu biểu mẫu sửa công việc.",
+      "done": "Thông báo sau khi lưu công việc.",
+      "reasonHint": "Gợi ý dưới ô lý do sửa công việc."
+    },
+    "history": {
+      "heading": "Tiêu đề phần lịch sử công việc.",
+      "pager": "Tên vùng phân trang lịch sử (trình đọc màn hình).",
+      "create": "Dòng lịch sử: việc được tạo.",
+      "update": "Dòng lịch sử: đổi thông tin hoặc báo phần trăm.",
+      "evidence": "Dòng lịch sử: thêm bằng chứng.",
+      "dependency": "Dòng lịch sử: thêm việc đi trước.",
+      "change": "Một trường đổi giá trị trong lịch sử.",
+      "set": "Một trường được đặt giá trị trong lịch sử.",
+      "descriptionChanged": "Lịch sử chỉ ghi mô tả đã đổi, không chép nội dung.",
+      "reason": "Lý do của một dòng lịch sử.",
+      "yes": "Giá trị đúng của trường có/không trong lịch sử.",
+      "no": "Giá trị sai của trường có/không trong lịch sử."
+    }
   },
   "approvals": {
     "title": "Tiêu đề màn hình và tab danh sách đơn chờ người dùng phê duyệt.",
@@ -124,7 +225,8 @@
     "type": {
       "leave": "Loại đơn: nghỉ phép.",
       "ot": "Loại đơn: làm thêm giờ.",
-      "adjustment": "Loại đơn: đề nghị sửa công."
+      "adjustment": "Loại đơn: đề nghị sửa công.",
+      "timesheet": "Loại đơn trong hộp duyệt: giờ làm theo dự án."
     },
     "approve": "Nút duyệt đơn.",
     "reject": "Nút từ chối đơn (mở hộp thoại hỏi lý do).",
@@ -532,7 +634,6 @@
       "giaTriVuotTran": "Lỗi theo trường trong phản hồi 400 của beacon RUM: giá trị chỉ số vượt trần cho phép; {max} là trần (máy đọc, không tới người dùng cuối)."
     },
     "work": {
-      "banKhongCoQuyenDeXuat": "Thông báo lỗi nghiệp vụ trả client (AppError FORBIDDEN 403); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "canLyDoDeXuatBaseline": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "trongSoChiGanChoHang": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_LEAF 422); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "trongSoPhai0": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -573,7 +674,28 @@
       "chiQuanLyDuAnDuyet": "Thông báo lỗi nghiệp vụ trả client (AppError FORBIDDEN 403); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTuDuyetGioCuaMinh": "Thông báo lỗi nghiệp vụ trả client (AppError SELF_APPROVAL 409); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "dongGioDaDuocXuLy": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
-      "actionNotAllowedInState": "Lỗi 409 INVALID_STATE khi thao tác không hợp lệ với trạng thái công việc; {action} = tên thao tác (mã), {status} = mã trạng thái."
+      "actionNotAllowedInState": "Lỗi 409 INVALID_STATE khi thao tác không hợp lệ với trạng thái công việc; {action} = tên thao tác (mã), {status} = mã trạng thái.",
+      "maHangMucDaTonTai": "Lỗi khi thêm hạng mục trùng mã.",
+      "duAnDaDong": "Lỗi khi tạo việc trong dự án đã đóng.",
+      "duAnConViecMo": "Lỗi khi đóng dự án còn việc mở.",
+      "duLieuDaDuocNguoiKhac": "Lỗi xung đột phiên bản khi lưu dự án hoặc mốc.",
+      "khongPhaiThanhVien": "Lỗi khi gỡ người không thuộc dự án.",
+      "khongGoQuanLyDuAn": "Lỗi khi gỡ người đang quản lý dự án.",
+      "thanhVienConViecMo": "Lỗi khi gỡ thành viên còn việc mở.",
+      "keHoachDay": "Lỗi khi vượt trần số hạng mục hoặc số mốc.",
+      "khongTimThayMoc": "Lỗi khi mốc không tồn tại hoặc không được xem.",
+      "chuaCoThayDoi": "Lỗi khi gửi yêu cầu sửa việc mà không có trường nào.",
+      "ngayChuaToi": "Lỗi khi khai giờ hoặc giải trình cho ngày tương lai.",
+      "khoangDoiChieu": "Lỗi khi khoảng đối chiếu sai hoặc quá dài.",
+      "field": {
+        "required": "Lỗi dưới ô bắt buộc bị bỏ trống.",
+        "tooLong": "Lỗi dưới ô vượt độ dài hoặc số lượng cho phép.",
+        "pick": "Lỗi dưới ô chọn không hợp lệ.",
+        "date": "Lỗi dưới ô ngày.",
+        "int": "Lỗi dưới ô số.",
+        "version": "Lỗi khi yêu cầu sửa không kèm phiên bản.",
+        "weights": "Lỗi khi đề xuất baseline không có trọng số."
+      }
     },
     "audit": {
       "chainBroken": "Mô tả sự cố khi kiểm tra chuỗi băm nhật ký: liên kết với bản ghi trước bị đứt (báo cho quản trị).",
@@ -599,7 +721,9 @@
       "summaryOt": "Tóm tắt một đơn làm thêm giờ đã được người lao động đồng ý; {date} = ngày YYYY-MM-DD.",
       "summaryOtAwaitingConsent": "Tóm tắt đơn làm thêm giờ còn chờ người lao động đồng ý; {date} = ngày YYYY-MM-DD.",
       "summaryAdjustment": "Tóm tắt đề nghị sửa công trong hộp phê duyệt; {reason} = lý do do nhân viên nhập.",
-      "summaryAdjustmentAdd": "Tóm tắt đề nghị sửa công THÊM sự kiện; {kind} = loại sự kiện (in/out/break_start/break_end), {at} = ngày giờ dd/mm/yyyy hh:mm, {reason} = lý do do nhân viên nhập."
+      "summaryAdjustmentAdd": "Tóm tắt đề nghị sửa công THÊM sự kiện; {kind} = loại sự kiện (in/out/break_start/break_end), {at} = ngày giờ dd/mm/yyyy hh:mm, {reason} = lý do do nhân viên nhập.",
+      "summaryTimesheet": "Tóm tắt dòng giờ dự án chờ duyệt: dự án và việc, ngày, số phút.",
+      "summaryTimesheetNote": "Tóm tắt dòng giờ dự án chờ duyệt kèm ghi chú của người khai."
     },
     "cms": {
       "imageMissingAlt": "Cảnh báo khi duyệt nội dung (WCAG 1.1.1): ảnh Markdown không có văn bản thay thế; {src} = địa chỉ ảnh."
@@ -741,7 +865,9 @@
     "intro": "Câu dẫn dưới tiêu đề trang quản lý.",
     "listLabel": "Tên đọc cho trình đọc màn hình của danh sách phân hệ.",
     "module": {
-      "approvals": "Mô tả ngắn của phân hệ Phê duyệt trên trang quản lý."
+      "approvals": "Mô tả ngắn của phân hệ Phê duyệt trên trang quản lý.",
+      "projects": "Mô tả phân hệ dự án ở trang Quản lý.",
+      "timesheets": "Mô tả phân hệ giờ dự án ở trang Quản lý."
     },
     "field": {
       "required": "Nhãn ô bắt buộc; {label} là tên ô.",
@@ -757,6 +883,197 @@
       "title": "Tiêu đề trang 404 trong khu nội bộ.",
       "body": "Giải thích 404 nội bộ; không cho biết trang có tồn tại hay không.",
       "home": "Liên kết từ trang 404 nội bộ về màn hình Hôm nay."
+    }
+  },
+  "projects": {
+    "title": "Tiêu đề trang danh sách dự án, mục phân hệ và liên kết từ trang Công việc.",
+    "detailTitle": "Tiêu đề tab của trang một dự án (tên dự án là tiêu đề trong trang).",
+    "empty": "Trạng thái rỗng của danh sách dự án.",
+    "name": "Cột và nhãn ô nhập tên dự án.",
+    "code": "Nhãn mã dự án, duy nhất trong công ty.",
+    "codeHint": "Gợi ý dưới ô mã dự án.",
+    "manager": "Cột, nhãn ô chọn và vai trò của người quản lý dự án.",
+    "start": "Nhãn ngày bắt đầu dự án.",
+    "due": "Cột và nhãn ngày hạn của dự án, mốc, công việc.",
+    "statusLabel": "Cột và nhãn trạng thái.",
+    "openTasks": "Cột số việc chưa hoàn tất và chưa huỷ của dự án.",
+    "workPackage": "Nhãn hạng mục công việc của dự án.",
+    "weight": "Cột trọng số của hạng mục trong baseline.",
+    "reason": "Nhãn ô lý do thay đổi hoặc đề xuất.",
+    "none": "Mục rỗng trong ô chọn không bắt buộc.",
+    "pct": "Tỉ lệ phần trăm; {value} là số đã định dạng.",
+    "person": "Một người trong ô chọn: tên và mã nhân viên.",
+    "status": {
+      "active": "Trạng thái dự án.",
+      "on_hold": "Trạng thái dự án.",
+      "closed": "Trạng thái dự án."
+    },
+    "nav": {
+      "label": "Tên vùng điều hướng giữa các trang con của dự án (trình đọc màn hình).",
+      "overview": "Liên kết trang tiến độ và công việc của dự án.",
+      "plan": "Liên kết trang hạng mục, mốc, baseline.",
+      "members": "Liên kết trang thành viên dự án."
+    },
+    "create": {
+      "heading": "Tiêu đề biểu mẫu tạo dự án.",
+      "submit": "Nút gửi biểu mẫu tạo dự án.",
+      "done": "Thông báo sau khi tạo dự án."
+    },
+    "edit": {
+      "heading": "Tiêu đề biểu mẫu sửa dự án.",
+      "submit": "Nút gửi biểu mẫu sửa dự án.",
+      "done": "Thông báo sau khi lưu dự án.",
+      "managerHint": "Gợi ý dưới ô chọn quản lý dự án.",
+      "statusHint": "Gợi ý dưới ô trạng thái dự án."
+    },
+    "progress": {
+      "heading": "Tiêu đề phần ba con số tiến độ.",
+      "noBaseline": "Giải thích khi ba con số tiến độ còn trống.",
+      "baseline": "Nguồn của ba con số tiến độ.",
+      "planned": "Phần việc đáng lẽ xong tới hôm nay.",
+      "reported": "Phần trăm do người thực hiện khai, chưa nghiệm thu.",
+      "accepted": "Phần việc đã được nghiệm thu.",
+      "byPackage": "Tên bảng tiến độ từng hạng mục (trình đọc màn hình)."
+    },
+    "tasks": {
+      "heading": "Tiêu đề danh sách việc trong dự án.",
+      "empty": "Trạng thái rỗng của danh sách việc.",
+      "title": "Cột tên việc.",
+      "responsible": "Cột người thực hiện.",
+      "reported": "Cột phần trăm người làm báo.",
+      "onLeave": "Cảnh báo người thực hiện có đơn nghỉ đã duyệt trùng ngày hạn."
+    },
+    "newTask": {
+      "heading": "Tiêu đề biểu mẫu tạo công việc.",
+      "membersOnly": "Giải thích phía trên biểu mẫu giao việc.",
+      "submit": "Nút gửi biểu mẫu tạo công việc.",
+      "done": "Thông báo sau khi tạo công việc."
+    },
+    "members": {
+      "title": "Tiêu đề tab và tên bảng thành viên.",
+      "heading": "Tiêu đề trang thành viên của một dự án.",
+      "empty": "Trạng thái rỗng của bảng thành viên.",
+      "name": "Cột và nhãn ô chọn nhân viên.",
+      "role": "Cột vai trò trong dự án.",
+      "actions": "Cột nút thao tác trên dòng.",
+      "member": "Vai trò thành viên thường.",
+      "left": "Nhãn thành viên không còn làm ở công ty.",
+      "remove": "Nút gỡ thành viên trên dòng.",
+      "removed": "Thông báo sau khi gỡ thành viên.",
+      "removeTitle": "Câu hỏi xác nhận gỡ thành viên.",
+      "removeConsequence": "Hậu quả khi gỡ thành viên.",
+      "removeConfirm": "Nút xác nhận gỡ thành viên.",
+      "add": "Tiêu đề biểu mẫu thêm thành viên.",
+      "addSubmit": "Nút gửi biểu mẫu thêm thành viên.",
+      "added": "Thông báo sau khi thêm thành viên."
+    },
+    "plan": {
+      "title": "Tiêu đề tab của trang kế hoạch.",
+      "heading": "Tiêu đề trang kế hoạch của một dự án."
+    },
+    "packages": {
+      "heading": "Tiêu đề phần cây hạng mục.",
+      "empty": "Trạng thái rỗng của bảng hạng mục.",
+      "code": "Cột và nhãn mã hạng mục.",
+      "parent": "Cột và nhãn hạng mục cha.",
+      "root": "Mục rỗng trong ô chọn hạng mục cha.",
+      "tasks": "Cột số việc chưa huỷ của hạng mục.",
+      "add": "Tiêu đề biểu mẫu thêm hạng mục.",
+      "addSubmit": "Nút gửi biểu mẫu thêm hạng mục.",
+      "added": "Thông báo sau khi thêm hạng mục."
+    },
+    "milestones": {
+      "heading": "Tiêu đề phần mốc.",
+      "empty": "Trạng thái rỗng của danh sách mốc.",
+      "name": "Nhãn tên mốc.",
+      "dates": "Dòng phụ của một mốc: hạn hiện tại và hạn đặt lần đầu.",
+      "edit": "Nút mở biểu mẫu sửa một mốc.",
+      "editSubmit": "Nút gửi biểu mẫu sửa mốc.",
+      "edited": "Thông báo sau khi lưu mốc.",
+      "achieved": "Ô tích đánh dấu mốc đã bàn giao.",
+      "add": "Tiêu đề biểu mẫu thêm mốc.",
+      "addSubmit": "Nút gửi biểu mẫu thêm mốc.",
+      "added": "Thông báo sau khi thêm mốc."
+    },
+    "baseline": {
+      "heading": "Tiêu đề phần trọng số hạng mục đã duyệt để tính tiến độ.",
+      "intro": "Giải thích phần baseline.",
+      "empty": "Trạng thái rỗng của danh sách baseline.",
+      "version": "Tên một phiên bản baseline.",
+      "proposed": "Trạng thái baseline.",
+      "approved": "Trạng thái baseline.",
+      "rejected": "Trạng thái baseline.",
+      "by": "Người, thời điểm và lý do đề xuất baseline.",
+      "approvedBy": "Người duyệt baseline.",
+      "note": "Lý do từ chối hoặc ghi chú khi duyệt baseline.",
+      "weight": "Trọng số một hạng mục trong baseline.",
+      "weightOf": "Nhãn ô nhập trọng số của một hạng mục.",
+      "approve": "Nút duyệt baseline.",
+      "approvedDone": "Thông báo sau khi duyệt baseline.",
+      "approveTitle": "Câu hỏi xác nhận duyệt baseline.",
+      "approveConsequence": "Hậu quả khi duyệt baseline.",
+      "reject": "Nút từ chối baseline.",
+      "rejectedDone": "Thông báo sau khi từ chối baseline.",
+      "rejectTitle": "Câu hỏi xác nhận từ chối baseline.",
+      "rejectConsequence": "Hậu quả khi từ chối baseline.",
+      "needPackages": "Hướng dẫn khi dự án chưa có hạng mục.",
+      "propose": "Tiêu đề biểu mẫu đề xuất baseline.",
+      "proposeSubmit": "Nút gửi đề xuất baseline.",
+      "proposeDone": "Thông báo sau khi gửi đề xuất baseline."
+    },
+    "people": {
+      "range": "Khi công ty có hơn 200 người: khoảng tên đang có trong ô chọn nhân viên.",
+      "pager": "Tên vùng phân trang danh sách nhân viên để chọn (trình đọc màn hình).",
+      "empty": "Trạng thái rỗng khi mọi nhân viên đã là thành viên."
+    }
+  },
+  "timesheets": {
+    "title": "Tiêu đề trang khai giờ và đối chiếu với công.",
+    "task": "Cột và nhãn ô chọn việc.",
+    "taskOption": "Một việc trong ô chọn: tên việc và dự án.",
+    "date": "Cột và nhãn ngày làm việc.",
+    "minutes": "Cột và nhãn thời lượng, tính bằng phút.",
+    "note": "Nhãn ghi chú dòng giờ.",
+    "status": {
+      "submitted": "Trạng thái dòng giờ.",
+      "approved": "Trạng thái dòng giờ.",
+      "rejected": "Trạng thái dòng giờ."
+    },
+    "log": {
+      "heading": "Tiêu đề biểu mẫu khai giờ dự án.",
+      "noTasks": "Trạng thái rỗng khi không có việc tham gia.",
+      "minutesHint": "Gợi ý dưới ô số phút.",
+      "submit": "Nút gửi biểu mẫu khai giờ.",
+      "done": "Thông báo sau khi khai giờ."
+    },
+    "mine": {
+      "heading": "Tiêu đề bảng giờ của tôi.",
+      "empty": "Trạng thái rỗng của bảng giờ của tôi."
+    },
+    "recon": {
+      "heading": "Tiêu đề phần đối chiếu giờ dự án với chấm công.",
+      "intro": "Giải thích phần đối chiếu.",
+      "employee": "Nút mở danh sách người để chọn xem đối chiếu.",
+      "me": "Tên hiển thị khi đối chiếu giờ của chính mình.",
+      "result": "Tiêu đề bảng kết quả đối chiếu.",
+      "present": "Cột số phút có mặt theo chấm công.",
+      "ot": "Cột số phút làm thêm đã duyệt.",
+      "project": "Cột số phút dự án đã duyệt.",
+      "pending": "Cột số phút dự án chờ duyệt.",
+      "diff": "Cột có mặt trừ dự án đã duyệt.",
+      "note": "Cột cảnh báo và giải trình.",
+      "overPresent": "Cảnh báo tổng giờ dự án lớn hơn có mặt cộng làm thêm.",
+      "needsReason": "Cảnh báo chênh lệch lớn chưa có giải trình.",
+      "empty": "Trạng thái rỗng của bảng đối chiếu.",
+      "range": "Tên vùng chuyển khoảng ngày (trình đọc màn hình).",
+      "earlier": "Liên kết xem khoảng đối chiếu cũ hơn.",
+      "later": "Liên kết xem khoảng đối chiếu mới hơn."
+    },
+    "explain": {
+      "heading": "Tiêu đề biểu mẫu giải trình.",
+      "note": "Nhãn ô nội dung giải trình.",
+      "submit": "Nút gửi giải trình.",
+      "done": "Thông báo sau khi lưu giải trình."
     }
   }
 }

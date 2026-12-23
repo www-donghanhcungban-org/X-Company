@@ -38,6 +38,10 @@ for (const vp of [NARROW, WIDE]) {
         ["nv", ["/app/today", "/app/tasks", "/app/attendance", "/app/me"]],
         ["tl", ["/app/approvals", "/app/quan-ly"]],
         ["exec", ["/app/dashboard"]],
+        ["ed", ["/app/quan-ly/noi-dung"]],
+        ["sales", ["/app/quan-ly/lien-he", "/app/quan-ly/lien-he/phan-cong"]],
+        ["hr", ["/app/quan-ly/ung-vien", "/app/quan-ly/quyen-du-lieu"]],
+        ["sys2", ["/app/quan-ly/loi"]],
       ];
       for (const [who, paths] of byRole) {
         await login(page, who);

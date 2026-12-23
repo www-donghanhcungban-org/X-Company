@@ -20,6 +20,10 @@ export function siteCompanyId(): string {
   return id;
 }
 
+/** Trang chính sách dữ liệu mà biểu mẫu công khai và chân trang dẫn tới (CMS: loại `page`, slug cùng tên). */
+export const PRIVACY_SLUG = "chinh-sach-du-lieu";
+export const PRIVACY_PATH = `/${PRIVACY_SLUG}`;
+
 // Map, không phải object literal: "/constructor", "/toString"… không được khớp thuộc tính của Object.prototype.
 const SECTION_BY_PREFIX: ReadonlyMap<string, PageType> = new Map([
   ["dich-vu", "service"],
@@ -92,7 +96,15 @@ export async function sitemapEntries(db: Queryable, now: Date = new Date()): Pro
     seen.add(url);
     out.push({ url, lastModified: p.publishAt ?? now });
   }
-  for (const section of ["/dich-vu", "/du-an", "/nang-luc", "/tin-tuc", "/tuyen-dung", "/lien-he"]) {
+  for (const section of [
+    "/dich-vu",
+    "/du-an",
+    "/nang-luc",
+    "/tin-tuc",
+    "/tuyen-dung",
+    "/lien-he",
+    PRIVACY_PATH,
+  ]) {
     const url = origin + section;
     if (!seen.has(url)) out.push({ url, lastModified: now });
   }

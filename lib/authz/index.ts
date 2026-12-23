@@ -92,6 +92,7 @@ export const PERMISSIONS = {
   "cms.approve": { roles: ["editor", "executive"], self: false },
   "inquiry.manage": { roles: ["sales"], self: false },
   "application.read": { roles: ["hr"], self: false },
+  "application.manage": { roles: ["hr"], self: false },
   // Tiếp nhận/xử lý yêu cầu quyền chủ thể dữ liệu (DSAR, T-040) — người phụ trách là HR.
   "privacy.manage": { roles: ["hr"], self: false },
   // T-121 (D-075): nhân viên tự xoá tài khoản của CHÍNH MÌNH (kèm xác thực lại) — không vai trò nào xoá hộ qua quyền này.

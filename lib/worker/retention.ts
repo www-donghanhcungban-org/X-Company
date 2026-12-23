@@ -236,13 +236,19 @@ async function anonymize(
   for (;;) {
     // Theo lô (AUD-PERF-002): mỗi lô một giao dịch + audit đếm của lô đó; hàng đã ẩn danh rời bộ chọn nên vòng dừng.
     const n = await inTx(pool, async (tx) => {
-      const r = await tx.query<{ company_id: string }>(
+      const r = await tx.query<{ id: string; company_id: string }>(
         // sql-interp-allow: `table` là "inquiry" | "job_application"; `sets`/`where` là hằng của lời gọi nội bộ trong tệp này; `limit` là "$N" tự tính; giá trị qua tham số.
         `UPDATE ${table} SET ${sets}, anonymized_at = $2 WHERE id IN (
            SELECT id FROM ${table} WHERE anonymized_at IS NULL AND ${where} LIMIT ${limit} FOR UPDATE SKIP LOCKED)
-         RETURNING company_id`,
+         RETURNING id, company_id`,
         [...params, batch],
       );
+      // Ghi chú tự do của người xử lý có thể chứa PII của khách: xoá cùng lúc (như yêu cầu xoá của chủ thể — lib/privacy).
+      if (table === "inquiry" && r.rows.length > 0)
+        await tx.query(
+          "UPDATE inquiry_history SET note = NULL WHERE inquiry_id = ANY($1::uuid[]) AND actor_user_id IS NOT NULL AND note IS NOT NULL",
+          [r.rows.map((x) => x.id)],
+        );
       const per = new Map<string, number>();
       for (const row of r.rows) per.set(row.company_id, (per.get(row.company_id) ?? 0) + 1);
       for (const [companyId, k] of per) await audited(tx, companyId, action, table, cutoffs.a, k);

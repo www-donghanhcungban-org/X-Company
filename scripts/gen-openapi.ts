@@ -14,6 +14,10 @@ import { AdjustmentInput, LeaveInput, OtInput } from "../lib/attendance/request-
 import { ObjectRef } from "../lib/files/routes.ts";
 import { LoginBody, MfaBody } from "../lib/identity/routes.ts";
 import { ApplicationInput, InquiryInput } from "../lib/inquiry/index.ts";
+import { ApplicationStatusBody, InquiryRouteBody, InquiryUpdateBody } from "../lib/inquiry/routes.ts";
+import { PAGE_TYPES } from "../lib/cms/index.ts";
+import { PAGE_FILTERS } from "../lib/cms/admin.ts";
+import { CreatePageBody, PAGE_ACTIONS, REVISION_ACTIONS } from "../lib/cms/routes.ts";
 import { Batch } from "../lib/offline/sync-route.ts";
 import { CreateRequestInput, KINDS as PRIVACY_KINDS } from "../lib/privacy/index.ts";
 import { RumInput } from "../lib/rum/index.ts";
@@ -209,7 +213,8 @@ const SCHEMAS: Record<string, Json> = {
     id: uuid,
     topic: {
       type: "string",
-      description: "Chủ đề sự kiện (inquiry.assigned, application.received, task.<hành động>).",
+      description:
+        "Chủ đề sự kiện (inquiry.assigned, inquiry.received, application.received, task.<hành động>).",
     },
     ref_type: { type: "string", enum: [...NOTIFICATION_REF_TYPES] },
     ref_id: uuid,
@@ -247,6 +252,22 @@ const SCHEMAS: Record<string, Json> = {
     last_seen_at: dateTime,
   }),
   ErrorGroupPage: pageOf("ErrorGroup"),
+  CmsPageItem: obj({
+    id: uuid,
+    type: { type: "string", enum: [...PAGE_TYPES] },
+    slug: { type: "string" },
+    archived_at: { ...nullable(dateTime), description: "Mốc gỡ gần nhất; không có nghĩa là trang đang ẩn." },
+    title: { type: "string" },
+    state: { type: "string", enum: PAGE_FILTERS.filter((s) => s !== "in_review") },
+    live_version: nullable({ type: "integer", minimum: 1 }),
+    next_publish_at: nullable(dateTime),
+    last_version: { type: "integer", minimum: 1 },
+    last_status: { type: "string", enum: ["draft", "in_review", "approved", "published"] },
+    in_review: { type: "boolean" },
+    tag: { type: "string", pattern: "^[0-9a-f]{64}$", description: "Dấu phiên bản để gửi kèm thao tác." },
+  }),
+  CmsPagePage: pageOf("CmsPageItem"),
+  CmsPageCreated: obj({ id: uuid, revision_id: uuid }),
   NotificationReadResult: obj({
     updated: { type: "integer", minimum: 0, description: "Số thông báo vừa chuyển sang đã đọc." },
     unread: { type: "integer", minimum: 0 },
@@ -404,6 +425,11 @@ function fromZod(schema: unknown): Json {
   return tidy(js) as Json;
 }
 
+/** Thân phụ thuộc đoạn `action` của đường dẫn: mỗi hành động một nhánh, tên hành động ở `title`. */
+const anyOfActions = (bodies: Record<string, unknown>): Json => ({
+  anyOf: Object.entries(bodies).map(([title, body]) => ({ title, ...fromZod(body) })),
+});
+
 function requestSchemas(): Record<string, Json> {
   const refProps = (fromZod(ObjectRef).properties ?? {}) as Record<string, Json>;
   return {
@@ -439,6 +465,12 @@ function requestSchemas(): Record<string, Json> {
     RumRequest: fromZod(RumInput),
     ClientErrorRequest: fromZod(ClientErrorInput),
     ApplicationRequest: fromZod(ApplicationInput),
+    InquiryUpdateRequest: fromZod(InquiryUpdateBody),
+    InquiryRouteRequest: fromZod(InquiryRouteBody),
+    ApplicationStatusRequest: fromZod(ApplicationStatusBody),
+    CmsPageCreateRequest: fromZod(CreatePageBody),
+    CmsPageActionRequest: anyOfActions(PAGE_ACTIONS),
+    CmsRevisionActionRequest: anyOfActions(REVISION_ACTIONS),
   };
 }
 
@@ -463,6 +495,14 @@ const idemOk = (status: number, schema: string, what: string): Record<number, Re
     schema,
     headers: { "Idempotent-Replayed": REPLAY_HEADER },
   },
+});
+
+const actionParam = (actions: Record<string, unknown>): Param => ({
+  name: "action",
+  in: "path",
+  required: true,
+  schema: { type: "string", enum: Object.keys(actions) },
+  description: "Hành động.",
 });
 
 export const REGISTRY: Registry = {
@@ -490,6 +530,107 @@ export const REGISTRY: Registry = {
       paged: true,
       ok: { 200: { description: "Một trang hồ sơ, mới nhất trước.", schema: "ApplicationPage" } },
       errors: [403],
+    },
+  },
+  "/api/app/applications/{id}/status": {
+    POST: {
+      source: "lib/inquiry/routes.ts#postApplicationStatus",
+      operationId: "updateApplicationStatus",
+      tag: "Tuyển dụng",
+      summary: "Chuyển trạng thái hồ sơ ứng tuyển",
+      description: "`from` là trạng thái đang thấy; đã bị đổi ở nơi khác → 409 `VERSION_CONFLICT`.",
+      permission: "`application.manage` (HR) trong phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id hồ sơ.")],
+      body: { kind: "json", schema: "ApplicationStatusRequest" },
+      ok: idemOk(200, "OkResult", "Đã chuyển trạng thái"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/applications/{id}/files/{fileId}": {
+    GET: {
+      source: "lib/inquiry/routes.ts#getApplicationFile",
+      operationId: "downloadApplicationFile",
+      tag: "Tuyển dụng",
+      summary: "Tải tệp của hồ sơ ứng tuyển",
+      description: "Mỗi lần tải ghi audit. Luôn `Content-Disposition: attachment`, `nosniff`, không cache.",
+      permission: "`application.read` (HR) trong phạm vi công ty.",
+      idempotency: "none",
+      params: [idParam("Id hồ sơ."), { ...idParam("Id tệp."), name: "fileId" }],
+      ok: {
+        200: {
+          description: "Nội dung tệp.",
+          raw: {
+            type: "application/octet-stream",
+            schema: { type: "string", contentMediaType: "application/octet-stream" },
+          },
+        },
+      },
+      errors: [403, 404],
+    },
+  },
+  "/api/app/cms/pages": {
+    GET: {
+      source: "lib/cms/routes.ts#getCmsPages",
+      operationId: "listCmsPages",
+      tag: "Nội dung",
+      summary: "Danh sách trang CMS kèm trạng thái công khai",
+      permission: "`cms.edit` hoặc `cms.approve` trong phạm vi công ty.",
+      idempotency: "none",
+      paged: true,
+      params: [
+        {
+          name: "state",
+          in: "query",
+          schema: { type: "string", enum: [...PAGE_FILTERS] },
+          description: "Lọc theo trạng thái công khai, hoặc `in_review` = có bản chờ duyệt.",
+        },
+      ],
+      ok: { 200: { description: "Một trang danh sách, mới sửa trước.", schema: "CmsPagePage" } },
+      errors: [400, 403],
+    },
+    POST: {
+      source: "lib/cms/routes.ts#postCmsPage",
+      operationId: "createCmsPage",
+      tag: "Nội dung",
+      summary: "Tạo trang và bản nháp đầu tiên",
+      permission: "`cms.edit` (biên tập viên).",
+      idempotency: "guard",
+      body: { kind: "json", schema: "CmsPageCreateRequest" },
+      ok: created("CmsPageCreated", "Đã tạo trang"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/cms/pages/{id}/{action}": {
+    POST: {
+      source: "lib/cms/routes.ts#postCmsPageAction",
+      operationId: "actOnCmsPage",
+      tag: "Nội dung",
+      summary: "Bản nháp mới, đổi đường dẫn, gỡ hoặc khôi phục phiên bản",
+      description: "`tag` của trang đang xem đã cũ → 409 `VERSION_CONFLICT`.",
+      permission: "`cms.edit` cho `draft`; `cms.approve` cho các hành động còn lại.",
+      idempotency: "guard",
+      params: [idParam("Id trang."), actionParam(PAGE_ACTIONS)],
+      body: { kind: "json", schema: "CmsPageActionRequest" },
+      ok: idemOk(200, "OkResult", "Đã thực hiện"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/cms/revisions/{id}/{action}": {
+    POST: {
+      source: "lib/cms/routes.ts#postCmsRevisionAction",
+      operationId: "actOnCmsRevision",
+      tag: "Nội dung",
+      summary: "Lưu nháp, gửi duyệt, duyệt, trả lại, xuất bản/hẹn giờ, huỷ lịch",
+      description:
+        "`tag` của phiên bản đang xem đã cũ → 409 `VERSION_CONFLICT`: chỉ duyệt đúng nội dung đã đọc.",
+      permission:
+        "`cms.edit` và là tác giả cho `save`, `submit`; `cms.approve` cho phần còn lại (duyệt: khác tác giả).",
+      idempotency: "guard",
+      params: [idParam("Id phiên bản."), actionParam(REVISION_ACTIONS)],
+      body: { kind: "json", schema: "CmsRevisionActionRequest" },
+      ok: idemOk(200, "OkResult", "Đã thực hiện"),
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/approvals": {
@@ -768,6 +909,47 @@ export const REGISTRY: Registry = {
       paged: true,
       ok: { 200: { description: "Một trang yêu cầu, mới nhất trước.", schema: "InquiryPage" } },
       errors: [403],
+    },
+  },
+  "/api/app/inquiries/{id}/update": {
+    POST: {
+      source: "lib/inquiry/routes.ts#postInquiryUpdate",
+      operationId: "updateInquiry",
+      tag: "Liên hệ",
+      summary: "Đổi trạng thái, người phụ trách, thêm ghi chú",
+      description: "`version` = số dòng lịch sử đang thấy; đã cũ → 409 `VERSION_CONFLICT`.",
+      permission: "`inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id yêu cầu liên hệ.")],
+      body: { kind: "json", schema: "InquiryUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã cập nhật"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/inquiry-routes": {
+    POST: {
+      source: "lib/inquiry/routes.ts#postInquiryRoute",
+      operationId: "setInquiryRoute",
+      tag: "Liên hệ",
+      summary: "Tạo hoặc đổi quy tắc phân công",
+      permission: "`inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "InquiryRouteRequest" },
+      ok: idemOk(200, "IdResult", "Đã lưu quy tắc"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/inquiry-routes/{id}/delete": {
+    POST: {
+      source: "lib/inquiry/routes.ts#postInquiryRouteDelete",
+      operationId: "deleteInquiryRoute",
+      tag: "Liên hệ",
+      summary: "Xoá quy tắc phân công",
+      permission: "`inquiry.manage` (kinh doanh) trong phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id quy tắc.")],
+      ok: idemOk(200, "OkResult", "Đã xoá quy tắc"),
+      errors: [403, 404],
     },
   },
   "/api/app/leave-requests": {

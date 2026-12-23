@@ -132,6 +132,23 @@ describe("thông báo trong ứng dụng (worker)", () => {
     );
   });
 
+  test("inquiry.received (chưa có người phụ trách) → mọi người xử lý được liên hệ của công ty, không báo người khác", async () => {
+    await db.admin.query(
+      "UPDATE role_grant SET revoked_at = now() WHERE role = 'sales' AND revoked_at IS NULL",
+    );
+    const a = await seedUser(companyId, { grants: [{ role: "sales", scopeType: "company" }] });
+    const b = await seedUser(companyId, { grants: [{ role: "sales", scopeType: "company" }] });
+    await seedUser(companyId, { grants: [{ role: "editor", scopeType: "company" }] });
+    await seedUser(otherCompanyId, { grants: [{ role: "sales", scopeType: "company" }] });
+    const inquiryId = randomUUID();
+    const id = await add(companyId, "inquiry.received", { inquiryId, code: "YC-8" });
+    await run();
+    assert.equal(await status(id), "done");
+    const rows = await notes();
+    assert.deepEqual(rows.map((r) => r.user_id).sort(), [a.userId, b.userId].sort());
+    assert.ok(rows.every((r) => r.ref_type === "inquiry" && r.ref_id === inquiryId && r.code === "YC-8"));
+  });
+
   test("inquiry.assigned không mã (gán lại thủ công) → code NULL", async () => {
     const a = await seedUser(companyId, { grants: [{ role: "sales", scopeType: "company" }] });
     await add(companyId, "inquiry.assigned", { inquiryId: randomUUID(), assigneeUserId: a.userId });

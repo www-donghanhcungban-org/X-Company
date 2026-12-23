@@ -82,7 +82,16 @@ const RESERVED_ROOT_SLUGS: ReadonlySet<string> = new Set([
   ...Object.values(BASE_PATH).map((p) => p.slice(1)),
 ]);
 
+/** Loại chỉ có MỘT trang ở địa chỉ cố định (slug rỗng); mọi loại khác bắt buộc có slug — ngược lại thì trang không bao giờ xem được. */
+export const SINGLETON_TYPES: ReadonlySet<PageType> = new Set(["home", "about", "contact"]);
+
 function assertSlugFree(type: PageType, slug: string): void {
+  if (SINGLETON_TYPES.has(type) !== (slug === ""))
+    throw new AppError(
+      "VALIDATION",
+      422,
+      slug === "" ? t("err.cms.canDuongDan") : t("err.cms.loaiKhongCoDuongDan"),
+    );
   if (type === "page" && slug !== "" && RESERVED_ROOT_SLUGS.has(slug))
     throw new AppError("VALIDATION", 422, t("err.cms.duongDanDanhRieng"));
 }
@@ -322,6 +331,22 @@ export async function publish(
   const at = archivedAt !== null && publishAt <= archivedAt ? new Date(archivedAt.getTime() + 1) : publishAt;
   await transition(tx, a, revisionId, "approved", "published", { publishAt: at });
   await audit(tx, a, "cms.publish", revisionId, { after: { publishAt: at.toISOString() } });
+}
+
+/** Huỷ lịch bản CHƯA tới hạn: về `approved`, xuất bản lại được. Bản đã hiện công khai thì phải gỡ bằng archivePage. */
+export async function unschedule(
+  tx: Queryable,
+  a: CmsActor,
+  revisionId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const rev = await lockRevision(tx, a, revisionId);
+  if (rev.status !== "published" || rev.publishAt === null || rev.publishAt <= now)
+    throw new AppError("INVALID_STATE", 409, t("err.cms.chiHuyLichBanChuaToiHan"));
+  await tx.query("UPDATE cms_revision SET status = 'approved', publish_at = NULL WHERE id = $1", [
+    revisionId,
+  ]);
+  await audit(tx, a, "cms.unschedule", revisionId, { after: { publishAt: rev.publishAt.toISOString() } });
 }
 
 /**

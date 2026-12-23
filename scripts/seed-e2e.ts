@@ -17,6 +17,7 @@ import { grantRole } from "../lib/authz/grants.ts";
 import { hashPassword } from "../lib/identity/password.ts";
 import { MFA_REQUIRED_ROLES } from "../lib/identity/mfa.ts";
 import { sealTextAsync, textColumn } from "../lib/crypto/columns.ts";
+import { recordError } from "../lib/errors/index.ts";
 import { approve, createPage, publish, submitForReview } from "../lib/cms/index.ts";
 import { loadActor } from "../lib/authz/load.ts";
 import { addMember, createProject, createTask } from "../lib/work/tasks.ts";
@@ -86,7 +87,18 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   await mk("exec", "Vũ Giám Đốc", [{ role: "executive", scopeType: "company" }]);
   // Quản trị viên CHƯA đăng ký TOTP: e2e luồng đăng ký lần đầu (T-087) — mỗi project một người, chỉ đăng nhập một lần.
   await mk("sys", "Lý Quản Trị", [{ role: "sysadmin", scopeType: "company" }], { totp: false });
+  // Quản trị viên đã có TOTP: màn hình kho lỗi (e2e/noi-dung.spec.ts, pages.spec.ts).
+  await mk("sys2", "Tạ Vận Hành", [{ role: "sysadmin", scopeType: "company" }]);
   if (withSite) {
+    await recordError(tx, {
+      source: "client",
+      release: "e2e",
+      type: "TypeError",
+      message: "Không đọc được thuộc tính của undefined",
+      stack: "TypeError: x\n    at render (http://localhost:3100/_next/static/chunks/app.js:1:2345)",
+      page: "/app/today",
+      context: "e2e",
+    });
     const ed = { userId: users.ed!.userId, companyId };
     const ed2 = { userId: users.ed2!.userId, companyId };
     const pub = async (

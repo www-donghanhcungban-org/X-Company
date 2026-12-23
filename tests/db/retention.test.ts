@@ -104,6 +104,14 @@ describe("retention", () => {
   test("liên hệ/ứng viên quá hạn: ẩn danh PII, giữ bản ghi + mã + trạng thái; chưa quá hạn: nguyên vẹn; ghi audit", async () => {
     const oldI = await addInquiry(daysAgo(731));
     const newI = await addInquiry(daysAgo(729));
+    for (const c of [oldI, newI])
+      await db.admin.query(
+        `INSERT INTO inquiry_history (company_id, inquiry_id, from_status, to_status, actor_user_id, note)
+         SELECT company_id, id, x.f, 'new', x.u, x.n FROM inquiry,
+                (VALUES (NULL::text, NULL::uuid, 'dòng hệ thống'), ('new', $2::uuid, 'Gọi anh A 0123456781')) x(f, u, n)
+          WHERE code = $1`,
+        [c, userId],
+      );
     const oldA = await addApplication(daysAgo(366));
     const newA = await addApplication(daysAgo(364));
     const rep = await runRetention({ config: CFG, now: NOW, pool: db.app });
@@ -116,6 +124,15 @@ describe("retention", () => {
       [ANON_NAME, ANON_EMAIL, null, ANON_NAME, null, "new"],
     );
     assert.equal(new Date(i.anonymized_at).getTime(), NOW.getTime());
+    const noteOf = async (c: string) =>
+      (
+        await db.admin.query<{ note: string | null }>(
+          "SELECT h.note FROM inquiry_history h JOIN inquiry i ON i.id = h.inquiry_id WHERE i.code = $1 ORDER BY h.id",
+          [c],
+        )
+      ).rows.map((r) => r.note);
+    assert.deepEqual(await noteOf(oldI), ["dòng hệ thống", null], "ghi chú của người xử lý bị xoá cùng PII");
+    assert.deepEqual(await noteOf(newI), ["dòng hệ thống", "Gọi anh A 0123456781"]);
     const i2 = await one("SELECT * FROM inquiry WHERE code = $1", [newI]);
     assert.deepEqual([i2.name, i2.email, i2.anonymized_at], ["Nguyễn Văn A", "a@example.test", null]);
 

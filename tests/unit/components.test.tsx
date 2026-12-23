@@ -15,7 +15,7 @@ import {
 import { ApplicationFormView, applicationResult } from "../../app/components/application-form.tsx";
 import { ContactFormView, contactResult, inquirySource } from "../../app/components/contact-form.tsx";
 import {
-  notificationHref,
+  notificationTarget,
   notificationText,
   NotificationsView,
   type NotificationRow,
@@ -608,15 +608,23 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.equal(notificationText("inquiry.assigned", "LH-1"), "Bạn được giao liên hệ LH-1");
     assert.equal(notificationText("inquiry.assigned", null), "Bạn được giao một liên hệ mới");
     assert.equal(notificationText("application.received", "UV-9"), "Hồ sơ ứng tuyển mới UV-9");
+    assert.equal(notificationText("inquiry.received", "YC-2"), "Liên hệ mới YC-2 chưa có người phụ trách");
     assert.equal(notificationText("task.assigned", null), "Bạn được giao một việc mới");
     assert.equal(notificationText("task.submit", null), "Việc của bạn có cập nhật");
     assert.equal(notificationText("khac.la", null), "Có thông báo mới");
   });
 
-  test("chỉ việc có trang đích; liên hệ/hồ sơ không có liên kết", () => {
-    assert.equal(notificationHref("task"), "/app/tasks");
-    assert.equal(notificationHref("inquiry"), null);
-    assert.equal(notificationHref("job_application"), null);
+  test("trang đích theo loại đối tượng; loại lạ không có liên kết", () => {
+    assert.equal(notificationTarget("task", "t1")?.href, "/app/tasks");
+    assert.deepEqual(notificationTarget("inquiry", "i1"), {
+      href: "/app/quan-ly/lien-he/i1",
+      label: "Xem yêu cầu",
+    });
+    assert.deepEqual(notificationTarget("job_application", "a1"), {
+      href: "/app/quan-ly/ung-vien/a1",
+      label: "Xem hồ sơ",
+    });
+    assert.equal(notificationTarget("khac", "x"), null);
   });
 
   test("rỗng: thông điệp rỗng, không nút 'tất cả'", () => {

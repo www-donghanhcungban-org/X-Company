@@ -4,7 +4,8 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { resolvePath, sectionPages } from "@/app/components/site-data";
 import { cmsMetadata, pageMetadata } from "@/app/server/page-metadata";
 import { pathFor, type PageType } from "@/lib/cms";
-import { sectionTypeOf } from "@/lib/site";
+import { PRIVACY_PATH, sectionTypeOf } from "@/lib/site";
+import { DefaultPrivacy } from "@/app/components/default-privacy";
 import { ApplicationForm } from "@/app/components/application-form";
 import { ContactForm } from "@/app/components/contact-form";
 import { t } from "@/lib/i18n";
@@ -25,6 +26,9 @@ function sectionOf(slug: string[]): { type: PageType; title: string } | undefine
   return type === undefined ? undefined : { type, title: SECTION_TITLES[type] ?? "" };
 }
 
+/** Hai biểu mẫu công khai và chân trang dẫn tới đây: chưa có bản CMS thì hiện bản mặc định, không để 404. */
+const isPrivacy = (slug: string[]) => slug.length === 1 && `/${slug[0]}` === PRIVACY_PATH;
+
 type Props = { params: Promise<{ slug: string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -36,6 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // Trang Liên hệ luôn có biểu mẫu, kể cả khi CMS chưa xuất bản nội dung.
   if (slug.length === 1 && slug[0] === "lien-he")
     return pageMetadata({ title: t("contact.title"), path: "/lien-he" });
+  if (isPrivacy(slug)) return pageMetadata({ title: t("privacyDefault.title"), path: PRIVACY_PATH });
   return {};
 }
 
@@ -68,6 +73,7 @@ export default async function CmsPage({ params }: Props) {
   const r = await resolvePath(slug);
   if (r.kind === "redirect") permanentRedirect(r.to);
   const isContact = slug.length === 1 && slug[0] === "lien-he";
+  if (r.kind === "not_found" && isPrivacy(slug)) return <DefaultPrivacy />;
   if (r.kind === "not_found" && !isContact) notFound();
   return (
     <>

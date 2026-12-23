@@ -48,8 +48,13 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/tasks/:id/{submit,accept,return,reopen,block,cancel} | theo SPEC-work |
 | GET | /api/app/projects/:id/progress | thành viên |
 | POST | /api/app/files · GET /api/app/files/:id | quyền đối tượng chứa |
-| GET/POST | /api/app/cms/pages … /revisions/:id/{submit,approve,publish} | `editor` / người duyệt |
-| GET/PATCH | /api/app/inquiries | `sales` |
+| GET/POST | /api/app/cms/pages (`?state=`) | `cms.edit` / `cms.approve` |
+| POST | /api/app/cms/pages/:id/{draft,slug,archive,restore} (thân kèm `tag`) | `cms.edit` cho `draft`, còn lại `cms.approve` |
+| POST | /api/app/cms/revisions/:id/{save,submit,approve,return,publish,unschedule} (thân kèm `tag`) | tác giả / người duyệt khác tác giả |
+| GET | /api/app/inquiries | `inquiry.manage` (`sales`) |
+| POST | /api/app/inquiries/:id/update (kèm `version`) · /api/app/inquiry-routes · /api/app/inquiry-routes/:id/delete | `inquiry.manage` (`sales`) |
+| GET | /api/app/applications · /api/app/applications/:id/files/:fileId | `application.read` (`hr`) |
+| POST | /api/app/applications/:id/status (kèm `from`) | `application.manage` (`hr`) |
 | POST | /api/app/sync | đồng bộ lô hàng chờ: `[{id, kind, payload, created_at}]` → `[{id, status, result|error}]` |
 
 Mọi route nội bộ có test: 401 khi không phiên, 403 khi ngoài phạm vi, 2xx đường đúng.

@@ -30,10 +30,29 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/dashboard`                       | `app/app/(secure)/dashboard/page.tsx`                | động   | Dữ liệu theo người dùng và phạm vi quyền                   |
 | `/app/me`                              | `app/app/(secure)/me/page.tsx`                       | động   | Dữ liệu theo người dùng                                    |
 | `/app/quan-ly`                         | `app/app/(secure)/quan-ly/page.tsx`                  | động   | Phân hệ quản lý theo quyền (sổ `app/server/modules.ts`)    |
+| `/app/quan-ly/lien-he/phan-cong` | `app/app/(secure)/quan-ly/lien-he/phan-cong/page.tsx` | động | Quy tắc phân công liên hệ, quyền `inquiry.manage` |
+| `/app/quan-ly/lien-he/[id]` | `app/app/(secure)/quan-ly/lien-he/[id]/page.tsx` | động | Một yêu cầu liên hệ, quyền `inquiry.manage` |
+| `/app/quan-ly/lien-he` | `app/app/(secure)/quan-ly/lien-he/page.tsx` | động | Danh sách liên hệ, quyền `inquiry.manage` |
+| `/app/quan-ly/loi/[id]` | `app/app/(secure)/quan-ly/loi/[id]/page.tsx` | động | Chi tiết nhóm lỗi, quyền `errors.read` |
+| `/app/quan-ly/loi` | `app/app/(secure)/quan-ly/loi/page.tsx` | động | Kho lỗi, quyền `errors.read` |
+| `/app/quan-ly/noi-dung/phien-ban/[id]` | `app/app/(secure)/quan-ly/noi-dung/phien-ban/[id]/page.tsx` | động | Soạn, duyệt, xem trước một phiên bản CMS, quyền `cms.edit`/`cms.approve` |
+| `/app/quan-ly/noi-dung/[id]` | `app/app/(secure)/quan-ly/noi-dung/[id]/page.tsx` | động | Trang CMS và lịch sử phiên bản, quyền `cms.edit`/`cms.approve` |
+| `/app/quan-ly/noi-dung` | `app/app/(secure)/quan-ly/noi-dung/page.tsx` | động | Danh sách trang CMS, quyền `cms.edit`/`cms.approve` |
+| `/app/quan-ly/quyen-du-lieu` | `app/app/(secure)/quan-ly/quyen-du-lieu/page.tsx` | động | Yêu cầu quyền dữ liệu, quyền `privacy.manage` |
+| `/app/quan-ly/ung-vien/[id]` | `app/app/(secure)/quan-ly/ung-vien/[id]/page.tsx` | động | Một hồ sơ ứng viên, quyền `application.read` |
+| `/app/quan-ly/ung-vien` | `app/app/(secure)/quan-ly/ung-vien/page.tsx` | động | Danh sách hồ sơ ứng viên, quyền `application.read` |
 | `/app/tasks`                           | `app/app/(secure)/tasks/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
 | `/app/thong-bao`                        | `app/app/(secure)/thong-bao/page.tsx`                | động   | Dữ liệu theo người dùng                                    |
 | `/app/today`                           | `app/app/(secure)/today/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
 | `/api/app/adjustments`                 | `app/api/app/adjustments/route.ts`                   | động   | API có xác thực, `no-store`                                |
+| `/api/app/applications/[id]/files/[fileId]` | `app/api/app/applications/[id]/files/[fileId]/route.ts` | động | Tải tệp hồ sơ ứng viên (quyền `application.read`, ghi audit), `private, no-store` |
+| `/api/app/applications/[id]/status` | `app/api/app/applications/[id]/status/route.ts` | động | Chuyển trạng thái hồ sơ (quyền `application.manage`), `no-store` |
+| `/api/app/cms/pages/[id]/[action]` | `app/api/app/cms/pages/[id]/[action]/route.ts` | động | Bản nháp mới, đổi đường dẫn, gỡ, khôi phục (quyền `cms.edit`/`cms.approve`), `no-store` |
+| `/api/app/cms/pages` | `app/api/app/cms/pages/route.ts` | động | Danh sách/tạo trang CMS, `no-store` |
+| `/api/app/cms/revisions/[id]/[action]` | `app/api/app/cms/revisions/[id]/[action]/route.ts` | động | Lưu, gửi duyệt, duyệt, trả lại, xuất bản, huỷ lịch, `no-store` |
+| `/api/app/inquiries/[id]/update` | `app/api/app/inquiries/[id]/update/route.ts` | động | Cập nhật xử lý liên hệ (quyền `inquiry.manage`), `no-store` |
+| `/api/app/inquiry-routes/[id]/delete` | `app/api/app/inquiry-routes/[id]/delete/route.ts` | động | Xoá quy tắc phân công (quyền `inquiry.manage`), `no-store` |
+| `/api/app/inquiry-routes` | `app/api/app/inquiry-routes/route.ts` | động | Tạo/đổi quy tắc phân công (quyền `inquiry.manage`), `no-store` |
 | `/api/app/applications`                | `app/api/app/applications/route.ts`                  | động   | API có xác thực, `no-store`                                |
 | `/api/app/approvals/[type]/[id]/[decision]` | `app/api/app/approvals/[type]/[id]/[decision]/route.ts` | động | API có xác thực, `no-store`                              |
 | `/api/app/approvals`                   | `app/api/app/approvals/route.ts`                     | động   | API có xác thực, `no-store`                                |

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatDateTime } from "@/lib/i18n/format";
-import { t } from "@/lib/i18n/client-app";
+import { t } from "@/lib/i18n";
 
 /** Thông báo như API trả (chỉ chủ đề + tham chiếu + mã; ngày giờ là Date hoặc chuỗi ISO). */
 export interface NotificationRow {
@@ -20,6 +20,7 @@ export function notificationText(topic: string, code: string | null): string {
     return code
       ? t("notifications.text.inquiryAssigned", { code })
       : t("notifications.text.inquiryAssignedNoCode");
+  if (topic === "inquiry.received" && code) return t("notifications.text.inquiryReceived", { code });
   if (topic === "application.received")
     return code ? t("notifications.text.applicationReceived", { code }) : t("notifications.text.other");
   if (topic === "task.assigned") return t("notifications.text.taskAssigned");
@@ -27,9 +28,14 @@ export function notificationText(topic: string, code: string | null): string {
   return t("notifications.text.other");
 }
 
-/** Trang đích của đối tượng; chỉ việc có trang tương ứng (liên hệ/hồ sơ ứng viên chưa có màn hình nội bộ → không liên kết). */
-export function notificationHref(refType: string): string | null {
-  return refType === "task" ? "/app/tasks" : null;
+/** Trang đích của đối tượng và chữ trên nút; loại lạ → không liên kết. Trang đích tự kiểm quyền. */
+export function notificationTarget(refType: string, refId: string): { href: string; label: string } | null {
+  if (refType === "task") return { href: "/app/tasks", label: t("notifications.openTask") };
+  if (refType === "inquiry")
+    return { href: `/app/quan-ly/lien-he/${refId}`, label: t("notifications.openInquiry") };
+  if (refType === "job_application")
+    return { href: `/app/quan-ly/ung-vien/${refId}`, label: t("notifications.openApplication") };
+  return null;
 }
 
 export interface NotificationsViewProps {
@@ -64,7 +70,7 @@ export function NotificationsView({
         <ul className="list" aria-label={t("notifications.listLabel")}>
           {items.map((n) => {
             const text = notificationText(n.topic, n.code);
-            const href = notificationHref(n.ref_type);
+            const target = notificationTarget(n.ref_type, n.ref_id);
             const isUnread = n.read_at === null;
             return (
               <li key={n.id} className={isUnread ? "notif notif-unread" : "notif"}>
@@ -76,11 +82,11 @@ export function NotificationsView({
                 <strong>{text}</strong>
                 <br />
                 <span className="muted">{formatDateTime(n.created_at)}</span>
-                {(href !== null || (isUnread && markOne !== undefined)) && (
+                {(target !== null || (isUnread && markOne !== undefined)) && (
                   <div className="row row-actions">
-                    {href !== null && (
-                      <Link className="btn" href={href}>
-                        {t("notifications.openTask")}
+                    {target !== null && (
+                      <Link className="btn" href={target.href}>
+                        {target.label}
                       </Link>
                     )}
                     {isUnread ? markOne?.(n, text) : null}

@@ -2,9 +2,11 @@
 // thử lại với backoff mũ có jitter, hết lần/sai schema/lỗi vĩnh viễn → DLQ (`status = 'dead'`), khử trùng consumer.
 // Mô hình: (1) giao dịch ngắn "claim" đánh dấu processing + thuê (locked_until) rồi commit; (2) mỗi việc chạy một giao dịch
 // riêng gồm processed_message + tác động + đánh dấu done (nguyên tử). Worker chết → thuê hết hạn → việc được lấy lại.
+// Mỗi lượt lấy sinh `lease_id` mới (0037); gia hạn/kết thúc việc phải khớp dấu này → worker quá hạn thuê không ghi đè việc đã sang
+// tay worker khác (giao dịch của nó lùi, kết quả tính là `lost`).
 // Handler có `effect` (gọi mạng, vd xoá blob S3) chạy effect TRƯỚC giao dịch (2), ngoài mọi giao dịch (DB-TX-003); effect lũy đẳng.
 import type pg from "pg";
-import { getPool } from "../db/index.ts";
+import { getPool, withTx, type Queryable } from "../db/index.ts";
 import { log, redactString } from "../nen/log.ts";
 import { DEFAULT_MAX_ATTEMPTS, nextAttemptDelay } from "./backoff.pure.ts";
 import { ChannelDisabledError, PermanentJobError } from "./channels.ts";
@@ -37,11 +39,18 @@ export interface RunStats {
   retried: number;
   deferred: number;
   dead: number;
+  /** Đã mất quyền thuê (quá hạn, worker khác lấy lại; hoặc việc bị đóng từ nơi khác) — không ghi gì. */
+  lost: number;
 }
 
 interface Claimed extends JobEvent {
   payload: unknown;
+  /** Dấu chủ sở hữu lượt thuê này. */
+  leaseId: string;
 }
+
+/** Việc không còn thuộc lượt thuê này — ném trong giao dịch để mọi tác động lùi lại. */
+class LeaseLostError extends Error {}
 
 const MAX_ERROR_CHARS = 500;
 const errorText = (e: unknown): string =>
@@ -54,17 +63,17 @@ export async function claimEvents(
   leaseMs: number,
   now: Date = new Date(),
 ): Promise<Claimed[]> {
-  const c = await pool.connect();
-  try {
-    await c.query("BEGIN");
-    const r = await c.query<{
-      id: string;
-      company_id: string | null;
-      topic: string;
-      payload: unknown;
-      attempts: number;
-    }>(
-      `WITH picked AS (
+  const r = await withTx(
+    (tx) =>
+      tx.query<{
+        id: string;
+        company_id: string | null;
+        topic: string;
+        payload: unknown;
+        attempts: number;
+        lease_id: string;
+      }>(
+        `WITH picked AS (
          SELECT id FROM outbox_event
           WHERE (status = 'pending' AND next_attempt_at <= $2)
              OR (status = 'processing' AND locked_until < $2)
@@ -72,52 +81,55 @@ export async function claimEvents(
           LIMIT $1
           FOR UPDATE SKIP LOCKED)
        UPDATE outbox_event e
-          SET status = 'processing', attempts = e.attempts + 1,
+          SET status = 'processing', attempts = e.attempts + 1, lease_id = gen_random_uuid(),
               locked_until = $2::timestamptz + make_interval(secs => $3::double precision)
          FROM picked
         WHERE e.id = picked.id
-       RETURNING e.id, e.company_id, e.topic, e.payload, e.attempts`,
-      [limit, now, msToSeconds(leaseMs)],
-    );
-    await c.query("COMMIT");
-    return r.rows
-      .map((x) => ({
-        id: Number(x.id),
-        companyId: x.company_id,
-        topic: x.topic,
-        payload: x.payload,
-        attempts: x.attempts,
-      }))
-      .sort((a, b) => a.id - b.id);
-  } catch (err) {
-    await rollback(c);
-    throw err;
-  } finally {
-    c.release();
-  }
-}
-
-async function rollback(c: pg.PoolClient): Promise<void> {
-  await c.query("ROLLBACK").catch((e: unknown) => log.warn("rollback giao dịch worker thất bại", { err: e }));
-}
-
-type Outcome = "done" | "retried" | "deferred" | "dead";
-
-async function markDead(pool: pg.Pool, ev: Claimed, error: string, now: Date): Promise<void> {
-  await pool.query(
-    `UPDATE outbox_event SET status = 'dead', dead_at = $2, last_error = $3, locked_until = NULL
-      WHERE id = $1 AND status = 'processing'`,
-    [ev.id, now, error],
+       RETURNING e.id, e.company_id, e.topic, e.payload, e.attempts, e.lease_id`,
+        [limit, now, msToSeconds(leaseMs)],
+      ),
+    pool,
   );
+  return r.rows
+    .map((x) => ({
+      id: Number(x.id),
+      companyId: x.company_id,
+      topic: x.topic,
+      payload: x.payload,
+      attempts: x.attempts,
+      leaseId: x.lease_id,
+    }))
+    .sort((a, b) => a.id - b.id);
+}
+
+type Outcome = "done" | "retried" | "deferred" | "dead" | "lost";
+
+/** Gia hạn thuê ngay trước khi xử lý (lô chạy tuần tự nên việc xếp sau có thể đã gần/quá hạn). false = đã mất quyền thuê. */
+async function renewLease(db: Queryable, ev: Claimed, leaseMs: number, now: Date): Promise<boolean> {
+  const r = await db.query(
+    `UPDATE outbox_event SET locked_until = $3::timestamptz + make_interval(secs => $4::double precision)
+      WHERE id = $1 AND lease_id = $2 AND status = 'processing'`,
+    [ev.id, ev.leaseId, now, msToSeconds(leaseMs)],
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
+async function markDead(pool: pg.Pool, ev: Claimed, error: string, now: Date): Promise<Outcome> {
+  const r = await pool.query(
+    `UPDATE outbox_event SET status = 'dead', dead_at = $3, last_error = $4, locked_until = NULL
+      WHERE id = $1 AND lease_id = $2 AND status = 'processing'`,
+    [ev.id, ev.leaseId, now, error],
+  );
+  return (r.rowCount ?? 0) > 0 ? "dead" : "lost";
 }
 
 async function processOne(pool: pg.Pool, ev: Claimed, o: Required<WorkerOptions>): Promise<Outcome> {
   const now = o.now();
+  if (!(await renewLease(pool, ev, o.leaseMs, now))) return "lost";
   const handler = o.registry.find(ev.topic);
   if (!handler) {
     // i18n-ignore: lý do DLQ cho vận hành (cột last_error của hàng outbox), không tới người dùng
-    await markDead(pool, ev, `không có handler cho topic ${ev.topic}`, now);
-    return "dead";
+    return markDead(pool, ev, `không có handler cho topic ${ev.topic}`, now);
   }
   const parsed = handler.schema.safeParse(ev.payload);
   if (!parsed.success) {
@@ -126,8 +138,7 @@ async function processOne(pool: pg.Pool, ev: Claimed, o: Required<WorkerOptions>
       // i18n-ignore: lý do DLQ cho vận hành (đường dẫn trường + mã lỗi), không tới người dùng
       .map((i) => `${i.path.length > 0 ? i.path.join(".") : "(gốc)"}: ${i.code}`)
       .join("; ");
-    await markDead(pool, ev, `payload sai schema — ${issues}`, now);
-    return "dead";
+    return markDead(pool, ev, `payload sai schema — ${issues}`, now);
   }
   if (handler.effect) {
     // Tác động mạng chạy NGOÀI giao dịch và không giữ kết nối pool (DB-TX-003); lũy đẳng nên lượt sau chạy lại được.
@@ -137,27 +148,25 @@ async function processOne(pool: pg.Pool, ev: Claimed, o: Required<WorkerOptions>
       return failed(pool, ev, err, o);
     }
   }
-  const c = await pool.connect();
   try {
-    await c.query("BEGIN");
-    // Khử trùng: đã có (consumer, event_id) → không chạy lại tác động, chỉ đóng việc.
-    const mark = await c.query(
-      "INSERT INTO processed_message (consumer, event_id) VALUES ($1, $2) ON CONFLICT (consumer, event_id) DO NOTHING",
-      [handler.consumer, ev.id],
-    );
-    if ((mark.rowCount ?? 0) > 0) await handler.handle(c, parsed.data, ev);
-    await c.query(
-      `UPDATE outbox_event SET status = 'done', processed_at = $2, locked_until = NULL, last_error = NULL
-        WHERE id = $1 AND status = 'processing'`,
-      [ev.id, now],
-    );
-    await c.query("COMMIT");
+    await withTx(async (tx) => {
+      // Khử trùng: đã có (consumer, event_id) → không chạy lại tác động, chỉ đóng việc.
+      const mark = await tx.query(
+        "INSERT INTO processed_message (consumer, event_id) VALUES ($1, $2) ON CONFLICT (consumer, event_id) DO NOTHING",
+        [handler.consumer, ev.id],
+      );
+      if ((mark.rowCount ?? 0) > 0) await handler.handle(tx, parsed.data, ev);
+      const closed = await tx.query(
+        `UPDATE outbox_event SET status = 'done', processed_at = $3, locked_until = NULL, last_error = NULL
+          WHERE id = $1 AND lease_id = $2 AND status = 'processing'`,
+        [ev.id, ev.leaseId, now],
+      );
+      if ((closed.rowCount ?? 0) === 0) throw new LeaseLostError();
+    }, pool);
     return "done";
   } catch (err) {
-    await rollback(c);
+    if (err instanceof LeaseLostError) return "lost";
     return failed(pool, ev, err, o);
-  } finally {
-    c.release();
   }
 }
 
@@ -175,26 +184,24 @@ async function failed(
   const now = o.now();
   if (err instanceof ChannelDisabledError) {
     // Kênh tắt: không tính là lần lỗi; giữ pending, thử lại sau.
-    await pool.query(
+    const r = await pool.query(
       `UPDATE outbox_event SET status = 'pending', attempts = GREATEST(attempts - 1, 0), locked_until = NULL,
-              last_error = $3, next_attempt_at = $2::timestamptz + make_interval(secs => $4::double precision)
-        WHERE id = $1 AND status = 'processing'`,
-      [ev.id, now, errorText(err), msToSeconds(o.channelOffDelayMs)],
+              last_error = $4, next_attempt_at = $3::timestamptz + make_interval(secs => $5::double precision)
+        WHERE id = $1 AND lease_id = $2 AND status = 'processing'`,
+      [ev.id, ev.leaseId, now, errorText(err), msToSeconds(o.channelOffDelayMs)],
     );
-    return "deferred";
+    return (r.rowCount ?? 0) > 0 ? "deferred" : "lost";
   }
-  if (err instanceof PermanentJobError || ev.attempts >= o.maxAttempts) {
-    await markDead(pool, ev, errorText(err), now);
-    return "dead";
-  }
+  if (err instanceof PermanentJobError || ev.attempts >= o.maxAttempts)
+    return markDead(pool, ev, errorText(err), now);
   const delay = nextAttemptDelay(ev.attempts, o.rand());
-  await pool.query(
-    `UPDATE outbox_event SET status = 'pending', locked_until = NULL, last_error = $3,
-            next_attempt_at = $2::timestamptz + make_interval(secs => $4::double precision)
-      WHERE id = $1 AND status = 'processing'`,
-    [ev.id, now, errorText(err), msToSeconds(delay)],
+  const r = await pool.query(
+    `UPDATE outbox_event SET status = 'pending', locked_until = NULL, last_error = $4,
+            next_attempt_at = $3::timestamptz + make_interval(secs => $5::double precision)
+      WHERE id = $1 AND lease_id = $2 AND status = 'processing'`,
+    [ev.id, ev.leaseId, now, errorText(err), msToSeconds(delay)],
   );
-  return "retried";
+  return (r.rowCount ?? 0) > 0 ? "retried" : "lost";
 }
 
 /** Một lượt: lấy việc đến hạn và xử lý tuần tự. */
@@ -210,12 +217,18 @@ export async function runOnce(opts: WorkerOptions = {}): Promise<RunStats> {
     pool: opts.pool ?? getPool(),
   };
   const events = await claimEvents(o.pool, o.batchSize, o.leaseMs, o.now());
-  const stats: RunStats = { claimed: events.length, done: 0, retried: 0, deferred: 0, dead: 0 };
+  const stats: RunStats = { claimed: events.length, done: 0, retried: 0, deferred: 0, dead: 0, lost: 0 };
   for (const ev of events) {
     const out = await processOne(o.pool, ev, o);
     stats[out]++;
     if (out === "dead")
       log.error("việc outbox vào DLQ", { event_id: ev.id, topic: ev.topic, attempts: ev.attempts });
+    if (out === "lost")
+      log.warn("việc outbox đã mất quyền thuê — bỏ qua kết quả của lượt này", {
+        event_id: ev.id,
+        topic: ev.topic,
+        attempts: ev.attempts,
+      });
   }
   return stats;
 }

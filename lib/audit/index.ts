@@ -54,7 +54,8 @@ export function cleanUserAgent(ua: string | null | undefined): string | undefine
   const v = (ua ?? "")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .trim()
-    .slice(0, MAX_UA);
+    .slice(0, MAX_UA)
+    .toWellFormed(); // cắt giữa cặp surrogate cũng ra surrogate lẻ
   return v === "" ? undefined : v;
 }
 
@@ -66,13 +67,17 @@ async function canonicalIp(tx: Queryable, ip: string | null | undefined): Promis
   return rows[0]?.ip.replace(/\/(32|128)$/, "");
 }
 
-/** Che trường nhạy cảm (đệ quy) trước khi ghi before/after. */
+/**
+ * Che trường nhạy cảm (đệ quy) trước khi ghi before/after. Chuỗi và khoá được đưa về UTF-16 hợp lệ (`toWellFormed`): surrogate lẻ
+ * bị Postgres từ chối ở jsonb, còn ở cột text thì lưu thành U+FFFD — băm chuỗi gốc sẽ lệch vĩnh viễn với bản đọc lại.
+ */
 export function maskSensitive(value: unknown): unknown {
+  if (typeof value === "string") return value.toWellFormed();
   if (Array.isArray(value)) return value.map(maskSensitive);
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = SENSITIVE_KEY.test(k) ? MASK : maskSensitive(v);
+      out[k.toWellFormed()] = SENSITIVE_KEY.test(k) ? MASK : maskSensitive(v);
     }
     return out;
   }
@@ -119,14 +124,15 @@ export async function appendAudit(tx: Queryable, input: AuditInput): Promise<str
     occurredAt: new Date().toISOString(),
     actorUserId: input.actorUserId,
     companyId: input.companyId,
-    action: input.action,
-    objectType: input.objectType,
-    objectId: input.objectId ?? null,
-    reason: input.reason ?? null,
+    // Băm đúng giá trị DB sẽ trả lại (xem maskSensitive): mọi trường văn bản phải là UTF-16 hợp lệ TRƯỚC khi băm.
+    action: input.action.toWellFormed(),
+    objectType: input.objectType.toWellFormed(),
+    objectId: input.objectId?.toWellFormed() ?? null,
+    reason: input.reason?.toWellFormed() ?? null,
     result: input.result ?? "ok",
     before: input.before === undefined ? null : maskSensitive(input.before),
     after: input.after === undefined ? null : maskSensitive(input.after),
-    requestId: input.requestId ?? ctx.request_id ?? null,
+    requestId: (input.requestId ?? ctx.request_id)?.toWellFormed() ?? null,
     ...(sourceIp ? { sourceIp } : {}),
     ...(userAgent ? { userAgent } : {}),
     prevHash: last.rows[0]?.hash ?? GENESIS,

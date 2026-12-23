@@ -71,6 +71,8 @@ const VALUE_PATTERNS: [RegExp, string][] = [
 const MAX_STRING = 8192;
 const MAX_DEPTH = 6;
 const MAX_ITEMS = 100;
+/** Trần số lỗi con của AggregateError ghi ra log. */
+const MAX_SUB_ERRORS = 20;
 
 /** Che mẫu nhạy cảm trong một chuỗi và cắt độ dài (chống log phình). */
 export function redactString(s: string): string {
@@ -118,7 +120,8 @@ function causeChain(e: unknown): ExceptionInfo[] {
   return chain;
 }
 
-function exceptionFields(e: unknown): Record<string, unknown> {
+/** Mô tả lỗi + chuỗi `cause`. */
+function errorFields(e: unknown): Record<string, unknown> {
   const d = describeError(e);
   const out: Record<string, unknown> = {
     "exception.type": d.type,
@@ -132,6 +135,16 @@ function exceptionFields(e: unknown): Record<string, unknown> {
       "exception.message": c.message,
       "exception.stacktrace": c.stacktrace,
     }));
+  }
+  return out;
+}
+
+/** Như `errorFields`, thêm các lỗi con của AggregateError (một tầng, có trần — không đệ quy nên không lặp vòng). */
+function exceptionFields(e: unknown): Record<string, unknown> {
+  const out = errorFields(e);
+  if (e instanceof AggregateError && e.errors.length > 0) {
+    out["exception.errors"] = e.errors.slice(0, MAX_SUB_ERRORS).map(errorFields);
+    if (e.errors.length > MAX_SUB_ERRORS) out["exception.errors_total"] = e.errors.length;
   }
   return out;
 }

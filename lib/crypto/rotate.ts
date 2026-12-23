@@ -6,7 +6,7 @@
 // giữa chừng rồi chạy lại tiếp được. Không bao giờ in bản rõ/khoá — báo cáo chỉ có số dòng.
 // Chạy bằng `npm run -s crypto:rotate` / `crypto:backfill` (scripts/crypto-*.ts) với role ứng dụng (DATABASE_URL).
 import { createReadStream, createWriteStream } from "node:fs";
-import { open, readdir, rename, unlink } from "node:fs/promises";
+import { open, readdir, rename, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -324,15 +324,36 @@ export interface FileRotateReport {
   rewrapped: number;
   encryptedLegacy: number;
   alreadyCurrent: number;
+  /** Có trong danh sách nhưng bị xoá trước khi xoay xong (ứng dụng xoá song song) — không phải lỗi. */
+  vanished: number;
 }
 
 const STORAGE_NAME = /^[0-9a-f]{40}$/;
 const HEAD_BYTES = FILE_HEAD_MAX_BYTES;
+const isMissing = (err: unknown): boolean => (err as { code?: string }).code === "ENOENT";
+
+/** Khoá lưu của mọi tệp trong kho đĩa (`xx/<40 hex>`), bỏ qua tệp tạm/lạ. Thư mục gốc chưa có → rỗng. */
+async function* storedKeys(root: string): AsyncGenerator<string> {
+  let dirs: string[];
+  try {
+    dirs = (await readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+  } catch (err) {
+    if (isMissing(err)) return;
+    throw err;
+  }
+  for (const d of dirs) {
+    if (!/^[0-9a-f]{2}$/.test(d)) continue;
+    for (const name of await readdir(path.join(root, d))) if (STORAGE_NAME.test(name)) yield `${d}/${name}`;
+  }
+}
 
 async function replaceFile(file: string, build: () => Readable): Promise<void> {
   const tmp = `${file}.rot-${process.pid}`;
   try {
     await pipeline(build(), createWriteStream(/* turbopackIgnore: true */ tmp, { mode: 0o600, flags: "wx" }));
+    // Tệp gốc bị xoá trong lúc ghi bản mới → đừng tạo lại nó. Khe hở còn lại giữa hai lệnh do bên gọi bịt bằng cách áp lại
+    // `files.blob_delete` sau khi xoay (withBlobDeletesReapplied).
+    await stat(file);
     await rename(tmp, file);
   } catch (err) {
     try {
@@ -346,7 +367,8 @@ async function replaceFile(file: string, build: () => Readable): Promise<void> {
 
 /**
  * Tệp tải lên: bọc lại khoá tệp bằng khoá hiện hành (chỉ đổi đầu tệp, nội dung giữ nguyên); tệp cũ chưa mã hoá thì mã hoá luôn
- * (`encryptLegacy`). Ghi qua tệp tạm + rename (không để tệp dở dang). Idempotent.
+ * (`encryptLegacy`). Ghi qua tệp tạm + rename (không để tệp dở dang). Idempotent. Tệp bị xoá song song → đếm `vanished`, chạy tiếp;
+ * gọi trong `withBlobDeletesReapplied` (lib/files/object-admin.ts) để blob xoá theo quyền chủ thể không sống lại.
  */
 export async function rotateFiles(
   root: string,
@@ -354,52 +376,56 @@ export async function rotateFiles(
 ): Promise<FileRotateReport> {
   const ring = opts.ring ?? (await keyProvider().ringForWrite());
   const target = ring.kms === undefined ? undefined : await ring.kms.latestVersion();
-  const rep: FileRotateReport = { rewrapped: 0, encryptedLegacy: 0, alreadyCurrent: 0 };
-  let dirs: string[];
-  try {
-    dirs = (await readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
-  } catch (err) {
-    if ((err as { code?: string }).code === "ENOENT") return rep;
-    throw err;
-  }
-  for (const d of dirs) {
-    if (!/^[0-9a-f]{2}$/.test(d)) continue;
-    for (const name of await readdir(path.join(root, d))) {
-      if (!STORAGE_NAME.test(name)) continue; // bỏ qua tệp tạm/lạ
-      const key = `${d}/${name}`;
-      const file = path.join(root, d, name);
-      const fh = await open(file, "r");
-      const head = Buffer.alloc(Math.min(HEAD_BYTES, (await fh.stat()).size));
-      await fh.read(head, 0, head.length, 0);
-      await fh.close();
-      if (!isEncryptedFile(head)) {
-        if (opts.encryptLegacy === false) continue;
-        await replaceFile(file, () =>
-          Readable.from(encryptFileStream(createReadStream(file), { storageKey: key }, ring)),
-        );
-        rep.encryptedLegacy += 1;
-        continue;
-      }
-      const re =
-        ring.kms === undefined
-          ? rewrapHeader(head, { storageKey: key }, ring)
-          : await rewrapHeaderAsync(head, { storageKey: key }, ring, target);
-      if (!re.changed) {
-        rep.alreadyCurrent += 1;
-        continue;
-      }
-      await replaceFile(file, () =>
-        Readable.from(
-          (async function* () {
-            yield re.header;
-            yield* createReadStream(file, { start: re.oldLength });
-          })(),
-        ),
-      );
-      rep.rewrapped += 1;
+  const rep: FileRotateReport = { rewrapped: 0, encryptedLegacy: 0, alreadyCurrent: 0, vanished: 0 };
+  for await (const key of storedKeys(root)) {
+    try {
+      const done = await rotateFile(path.join(root, key), key, ring, target, opts.encryptLegacy !== false);
+      if (done !== null) rep[done] += 1;
+    } catch (err) {
+      if (!isMissing(err)) throw err;
+      rep.vanished += 1;
     }
   }
   return rep;
+}
+
+/** Xoay một tệp; null = tệp cũ bản rõ được để nguyên. Tệp không còn → ném ENOENT. */
+async function rotateFile(
+  file: string,
+  key: string,
+  ring: Keyring,
+  target: number | undefined,
+  encryptLegacy: boolean,
+): Promise<"rewrapped" | "encryptedLegacy" | "alreadyCurrent" | null> {
+  const fh = await open(file, "r");
+  let head: Buffer;
+  try {
+    head = Buffer.alloc(Math.min(HEAD_BYTES, (await fh.stat()).size));
+    await fh.read(head, 0, head.length, 0);
+  } finally {
+    await fh.close();
+  }
+  if (!isEncryptedFile(head)) {
+    if (!encryptLegacy) return null;
+    await replaceFile(file, () =>
+      Readable.from(encryptFileStream(createReadStream(file), { storageKey: key }, ring)),
+    );
+    return "encryptedLegacy";
+  }
+  const re =
+    ring.kms === undefined
+      ? rewrapHeader(head, { storageKey: key }, ring)
+      : await rewrapHeaderAsync(head, { storageKey: key }, ring, target);
+  if (!re.changed) return "alreadyCurrent";
+  await replaceFile(file, () =>
+    Readable.from(
+      (async function* () {
+        yield re.header;
+        yield* createReadStream(file, { start: re.oldLength });
+      })(),
+    ),
+  );
+  return "rewrapped";
 }
 
 /**
@@ -468,29 +494,49 @@ export async function rotateObjects(
   return rep;
 }
 
-/** Kiểm đọc được MỌI tệp trong kho (giải mã/đọc rõ) — dùng sau xoay khoá để chứng minh không mất tệp. Trả số tệp. */
-export async function verifyFiles(root: string, ring?: Keyring): Promise<number> {
-  let n = 0;
-  for (const d of await readdir(root)) {
-    for (const name of await readdir(path.join(root, d))) {
-      if (!STORAGE_NAME.test(name)) continue;
-      const file = path.join(root, d, name);
-      // Mở trước rồi hỏi kích thước trên chính tay cầm (không stat-rồi-mở: tránh đua tệp đổi giữa hai bước).
-      const fh = await open(file, "r");
-      const head = Buffer.alloc(FILE_MAGIC.length);
-      let bytesRead: number;
-      let size: number;
-      try {
-        size = (await fh.stat()).size;
-        ({ bytesRead } = await fh.read(head, 0, head.length, 0));
-      } finally {
-        await fh.close();
-      }
-      if (size === 0) continue;
-      if (isEncryptedFile(head.subarray(0, bytesRead)))
-        await collect(decryptFileStream(createReadStream(file), { storageKey: `${d}/${name}` }, ring));
-      n += 1;
+/** Đọc thử một tệp (giải mã/đọc rõ). false = tệp rỗng (không tính). Hỏng → ném. */
+async function readableFile(root: string, key: string, ring?: Keyring): Promise<boolean> {
+  const file = path.join(root, key);
+  // Mở trước rồi hỏi kích thước trên chính tay cầm (không stat-rồi-mở: tránh đua tệp đổi giữa hai bước).
+  const fh = await open(file, "r");
+  const head = Buffer.alloc(FILE_MAGIC.length);
+  let bytesRead: number;
+  let size: number;
+  try {
+    size = (await fh.stat()).size;
+    ({ bytesRead } = await fh.read(head, 0, head.length, 0));
+  } finally {
+    await fh.close();
+  }
+  if (size === 0) return false;
+  if (isEncryptedFile(head.subarray(0, bytesRead)))
+    await collect(decryptFileStream(createReadStream(file), { storageKey: key }, ring));
+  return true;
+}
+
+/**
+ * Đọc thử MỌI tệp của kho đĩa sau xoay khoá, gom các tệp không đọc được (nêu khoá lưu, không nội dung) thay vì dừng ở tệp đầu —
+ * cùng vai trò với `verifyObjectStore` của kho đối tượng. Tệp bị xoá song song thì bỏ qua.
+ */
+export async function verifyFileStore(
+  root: string,
+  ring?: Keyring,
+): Promise<{ readable: number; problems: string[] }> {
+  const rep = { readable: 0, problems: [] as string[] };
+  for await (const key of storedKeys(root)) {
+    try {
+      if (await readableFile(root, key, ring)) rep.readable += 1;
+    } catch (err) {
+      if (isMissing(err)) continue;
+      rep.problems.push(`${key}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return n;
+  return rep;
+}
+
+/** Như `verifyFileStore` nhưng tệp không đọc được → ném. Trả số tệp. */
+export async function verifyFiles(root: string, ring?: Keyring): Promise<number> {
+  const { readable, problems } = await verifyFileStore(root, ring);
+  if (problems.length > 0) throw new Error(`${problems.length} tệp không đọc được: ${problems[0]}`);
+  return readable;
 }

@@ -357,12 +357,38 @@ describe("sao lưu kho tệp S3 → restic + diễn tập khôi phục (T-126)",
     }).stdout.trim();
     const tdst = s3Transport(() => dst);
     await clear(tdst);
-    const restore = run(["npx", "--no-install", "tsx", "scripts/files-s3.ts", "restore", path.dirname(man)], {
-      ...dst.env,
-    });
+    const restoreTo = (databaseUrl: string) =>
+      run(["npx", "--no-install", "tsx", "scripts/files-s3.ts", "restore", path.dirname(man)], {
+        ...dst.env,
+        DATABASE_URL: databaseUrl,
+      });
+    // AUD-DATA-013e: blob đã xoá theo yêu cầu chủ thể SAU lúc chụp không được sống lại khi khôi phục.
+    const erasedKey = [...want.keys()][1]!;
+    const db = await freshDb();
+    let restore: Run;
+    try {
+      const url = new URL(process.env.DATABASE_URL!);
+      url.pathname = "/khong_co_db";
+      const noDb = restoreTo(url.toString());
+      assert.equal(noDb.status, 1, "không đọc được danh sách xoá thì không ghi gì");
+      const left: string[] = [];
+      for await (const k of tdst.listKeys()) left.push(k);
+      assert.deepEqual(left, []);
+      await db.admin.query(
+        `INSERT INTO outbox_event (topic, payload, status, processed_at)
+         VALUES ('files.blob_delete', $1, 'done', now())`,
+        [JSON.stringify({ storageKey: erasedKey })],
+      );
+      url.pathname = `/${db.name}`;
+      restore = restoreTo(url.toString());
+    } finally {
+      await db.close();
+    }
     assert.equal(restore.status, 0, restore.err);
     assert.equal(JSON.parse(restore.out).restored, 3);
-    for (const [k, s] of want) assert.equal(sha(await objectStorage(tdst).get(k)), s);
+    assert.equal(JSON.parse(restore.out).redeleted, 1);
+    assert.equal(await tdst.getObject(erasedKey), null, "blob đã xoá theo quyền chủ thể sống lại");
+    for (const [k, s] of want) if (k !== erasedKey) assert.equal(sha(await objectStorage(tdst).get(k)), s);
     for (const text of [o.out, o.err, d.out, d.err, restore.out, restore.err]) {
       assert.equal(text.includes(PW), false, "lộ mật khẩu kho");
       assert.equal(text.includes(src.secretAccessKey), false, "lộ khoá S3");

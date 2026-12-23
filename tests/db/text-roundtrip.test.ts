@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { postInquiry } from "../../lib/inquiry/routes.ts";
-import { normalizeNfc } from "../../lib/nen/text.ts";
+import { comparisonKey, normalizeNfc } from "../../lib/nen/text.ts";
 import {
   daysToMs,
   epochSeconds,
@@ -44,6 +44,14 @@ describe("văn bản & đơn vị (T-031: BASE-DATA-001/002, XC-I18N-005, XC-UNI
     assert.deepEqual(normalizeNfc({ [NFD]: [NFD, 1, null, true, { x: NFD }] }), {
       [NFC]: [NFC, 1, null, true, { x: NFC }],
     });
+  });
+
+  test("normalizeNfc: surrogate UTF-16 lẻ → U+FFFD (giá trị trong bộ nhớ = giá trị DB lưu); cặp hợp lệ giữ nguyên", async () => {
+    const parsed = normalizeNfc({ "a\ud83d": ["x\udc00", "\ud83d\ude00"] });
+    assert.deepEqual(parsed, { "a\ufffd": ["x\ufffd", "😀"] });
+    const back = await db.admin.query<{ t: string }>("SELECT $1::text AS t", ["x\udc00"]);
+    assert.equal(back.rows[0]!.t, "x\ufffd");
+    assert.equal(comparisonKey("A\ud83d"), "a\ufffd");
   });
 
   test("CSDL UTF-8: lưu/đọc lại nguyên vẹn tiếng Việt + emoji (không mất byte, không ?)", async () => {

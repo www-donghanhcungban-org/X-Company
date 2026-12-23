@@ -243,6 +243,29 @@ describe("ngoại lệ (BASE-ERR-009)", () => {
     assert.deepEqual(r3!.err, { code: 5 });
   });
 
+  test("AggregateError: liệt kê từng lỗi con kèm nguyên nhân, có trần số phần tử, lỗi con cũng được che", () => {
+    const { logger, records } = capture();
+    const subs = [
+      new Error("nhóm a", { cause: new Error("gốc a password=abc12345") }),
+      ...Array.from({ length: 30 }, (_, i) => new Error(`lỗi ${i}`)),
+    ];
+    logger.error("gom", { err: new AggregateError(subs, "31 lỗi") });
+    logger.error("rỗng", { err: new AggregateError([], "không") });
+    const loop = new AggregateError([], "vòng"); // chứa chính nó: không lặp vô hạn
+    loop.errors.push(loop);
+    logger.error("vòng", { err: loop });
+    const [r, empty] = records();
+    const errs = r!["exception.errors"] as Record<string, unknown>[];
+    assert.equal(errs.length, 20);
+    assert.equal(r!["exception.errors_total"], 31);
+    assert.equal(errs[0]!["exception.message"], "nhóm a");
+    const cause = (errs[0]!["exception.cause"] as Record<string, string>[])[0]!["exception.message"]!;
+    assert.match(cause, /gốc a/);
+    assert.equal(cause.includes("abc12345"), false);
+    assert.equal("exception.errors" in empty!, false);
+    assert.equal(records().length, 3);
+  });
+
   test("message/stack của lỗi cũng được che bí mật", () => {
     const { logger, lines } = capture();
     logger.error("x", { err: new Error("connect postgres://u:pw-leak@h/db password=abc12345") });

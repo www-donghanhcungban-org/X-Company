@@ -106,6 +106,15 @@ const EFFECTIVE_SYSADMIN = `g.role = 'sysadmin' AND g.scope_type = 'company' AND
   AND EXISTS (SELECT 1 FROM app_user u WHERE u.id = g.user_id AND u.disabled_at IS NULL)`;
 
 /**
+ * Khoá tuần tự hoá mọi thao tác có thể làm công ty mất sysadmin cuối. THỨ TỰ KHOÁ: khoá này TRƯỚC, dòng `app_user` SAU — giao dịch
+ * nào sẽ gọi `assertSysadminRemains` mà cần khoá `app_user` thì lấy khoá này trước (AUD-DATA-013c: ngược thứ tự với thu hồi quyền/
+ * vô hiệu tài khoản → deadlock 40P01). Lấy lại nhiều lần trong một giao dịch vô hại.
+ */
+export async function lockSysadminChanges(tx: Queryable, companyId: string): Promise<void> {
+  await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('grant-revoke:' || $1, 0))", [companyId]);
+}
+
+/**
  * AUD-SEC-007/010: không để công ty mất người có `access.manage` (chỉ còn đường bootstrap) — khi thu hồi một grant
  * (`grantId`) hoặc vô hiệu một tài khoản (`userId`). Khoá tư vấn theo công ty tuần tự hoá các thao tác: hai thao tác song
  * song trên hai sysadmin cuối không thể cùng thấy "còn người kia". Phải gọi trong giao dịch.
@@ -115,7 +124,7 @@ export async function assertSysadminRemains(
   companyId: string,
   target: { grantId: string } | { userId: string },
 ): Promise<void> {
-  await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('grant-revoke:' || $1, 0))", [companyId]);
+  await lockSysadminChanges(tx, companyId);
   const byGrant = "grantId" in target;
   const id = byGrant ? target.grantId : target.userId;
   const col = byGrant ? "g.id" : "g.user_id";

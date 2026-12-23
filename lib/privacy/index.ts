@@ -139,6 +139,21 @@ export async function createRequest(
 ): Promise<RequestRow> {
   const purposes = requestedPurposes(input);
   const subjectId = await resolveSubject(tx, actor.companyId, input.subject_type, input.subject_ref);
+  return insertRequest(tx, actor, input, subjectId, now, cfg);
+}
+
+/**
+ * Ghi yêu cầu cho chủ thể ĐÃ BIẾT id (đường tự phục vụ: id lấy từ phiên). Không qua `resolveSubject` vì hàm đó khớp cả `code`: mã
+ * nhân viên của người khác trùng uuid của mình sẽ trỏ yêu cầu xoá sang người đó (AUD-DATA-013b).
+ */
+export async function insertRequest(
+  tx: Queryable,
+  actor: PrivacyActor,
+  input: CreateRequestInputT,
+  subjectId: string,
+  now: Date = new Date(),
+  cfg: DsarConfig = dsarConfig(),
+): Promise<RequestRow> {
   const { dueAt, respondDueAt } = computeDeadlines(input.kind, now, cfg);
   let row: RequestRow;
   try {

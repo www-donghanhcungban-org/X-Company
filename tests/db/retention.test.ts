@@ -1,5 +1,6 @@
 // Retention (T-029, D-016, STD-PRIV-005): bản ghi quá hạn bị ẩn danh/xoá, chưa quá hạn còn nguyên; tắt được bằng cấu hình.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { verifyAuditChain } from "../../lib/audit/index.ts";
@@ -347,6 +348,47 @@ describe("retention", () => {
     // Cấu hình rumDays rút ngắn → dòng 1 ngày tuổi cũng bị xoá (không dính mốc cố định 30).
     const short = await runRetention({ config: { ...CFG, rumDays: 1 }, now: NOW, pool: db.app });
     assert.equal(short.rumSampleDeleted, 1);
+  });
+
+  test("api_rate_window: cửa sổ đếm quá 1 ngày bị xoá, cửa sổ còn mới giữ nguyên", async () => {
+    const add = (at: Date) =>
+      db.admin.query(
+        "INSERT INTO api_rate_window (user_id, bucket, window_start, n) VALUES ($1, 'ghi', $2, 3)",
+        [randomUUID(), at],
+      );
+    await add(daysAgo(400));
+    await add(daysAgo(1, 1));
+    await add(daysAgo(1)); // đúng mốc: giữ
+    await add(NOW);
+    const rep = await runRetention({ config: CFG, now: NOW });
+    assert.equal(rep.rateWindowDeleted, 2);
+    assert.equal((await one("SELECT count(*)::int AS n FROM api_rate_window")).n, 2);
+    assert.equal((await runRetention({ config: CFG, now: NOW })).rateWindowDeleted, 0);
+  });
+
+  test("CLI retention: nhóm lỗi → exit 1, log nêu tên nhóm, lỗi SQL gốc và báo cáo các nhóm đã chạy", async () => {
+    await db.admin.query("ALTER TABLE rum_sample RENAME TO rum_sample_x");
+    try {
+      const url = new URL(process.env.DATABASE_URL!);
+      url.pathname = `/${db.name}`;
+      const r = spawnSync("npx", ["--no-install", "tsx", "scripts/retention.ts"], {
+        env: { ...process.env, DATABASE_URL: url.toString(), LOG_LEVEL: "info" },
+        encoding: "utf8",
+      });
+      assert.equal(r.status, 1, r.stderr);
+      const lines = r.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as Record<string, unknown>);
+      const group = lines.find((l) => l.group !== undefined);
+      assert.equal(group?.group, "rumSampleDeleted");
+      assert.match(String(group?.["exception.message"]), /relation "rum_sample" does not exist/);
+      const last = lines.at(-1)!;
+      assert.match(JSON.stringify(last["exception.errors"]), /does not exist/);
+      assert.equal(typeof (last.report as Record<string, unknown>).loginAttemptDeleted, "number");
+    } finally {
+      await db.admin.query("ALTER TABLE rum_sample_x RENAME TO rum_sample");
+    }
   });
 
   test("RETENTION_ENABLED=false: không đụng bản ghi quá hạn nào", async () => {

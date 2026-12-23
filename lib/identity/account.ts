@@ -4,7 +4,7 @@
 // Không ghi email/mật khẩu/mã vào log hay audit (chỉ id và số đếm).
 import type pg from "pg";
 import { appendAudit } from "../audit/index.ts";
-import { assertSysadminRemains } from "../authz/grants.ts";
+import { assertSysadminRemains, lockSysadminChanges } from "../authz/grants.ts";
 import { openTextAsync, textColumn } from "../crypto/columns.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -95,6 +95,7 @@ export async function withReauth<T>(
       };
       const denied = () => new AppError("REAUTH_FAILED", 403, t("err.identity.matKhauHienTaiKhongDung"));
       if (!ok) return fail(denied());
+      await lockSysadminChanges(tx, ctx.companyId); // `action` có thể xoá tài khoản: khoá công ty phải lấy trước app_user
       const u = await tx.query<{
         password_hash: string | null;
         totp_secret_enc: string | null;
@@ -208,6 +209,7 @@ export async function eraseAccount(
   companyId: string,
   userId: string,
 ): Promise<AccountErased> {
+  await lockSysadminChanges(tx, companyId); // trước app_user — cùng thứ tự với thu hồi quyền
   const { rows } = await tx.query<{ email: string }>(
     "SELECT email FROM app_user WHERE company_id = $1 AND id = $2 FOR UPDATE",
     [companyId, userId],

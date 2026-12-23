@@ -13,6 +13,7 @@ import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:
 import path from "node:path";
 import { collect, decryptFileStream, FILE_HEAD_MAX_BYTES, isEncryptedFile } from "../crypto/file.ts";
 import type { Queryable } from "../db/index.ts";
+import { log } from "../nen/log.ts";
 import { objectStorage, STORAGE_KEY_RE, type ObjectInventory } from "./storage.ts";
 
 export const MANIFEST_NAME = "files-manifest.json";
@@ -376,4 +377,28 @@ export async function reapplyBlobDeletes(
 export async function dbNow(db: Queryable): Promise<Date> {
   const r = await db.query<{ now: Date }>("SELECT clock_timestamp() AS now");
   return r.rows[0]!.now;
+}
+
+/**
+ * Chạy `fn` (xoay khoá, mã hoá lại — thứ ghi đè blob bằng đọc rồi ghi) rồi áp lại mọi `files.blob_delete` xảy ra trong lúc đó
+ * (AUD-DATA-012), kể cả khi `fn` lỗi giữa chừng: các blob đã ghi trước lúc lỗi vẫn có thể vừa sống lại. Kho đĩa: `dirObjects(root)`.
+ */
+export async function withBlobDeletesReapplied<T>(
+  db: Queryable,
+  store: ObjectInventory,
+  fn: () => Promise<T>,
+): Promise<{ result: T; redeleted: number }> {
+  const since = await dbNow(db);
+  let result: T;
+  try {
+    result = await fn();
+  } catch (err) {
+    try {
+      await reapplyBlobDeletes(db, store, since);
+    } catch (e) {
+      log.error("không áp lại được lệnh xoá blob sau khi xoay khoá lỗi — chạy lại lệnh", { err: e });
+    }
+    throw err;
+  }
+  return { result, redeleted: await reapplyBlobDeletes(db, store, since) };
 }

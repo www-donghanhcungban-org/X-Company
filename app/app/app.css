@@ -253,6 +253,22 @@ fieldset.field {
   letter-spacing: 0.05em;
   overflow-wrap: anywhere;
 }
+/* Mã QR luôn đen trên trắng (kể cả giao diện tối) và to hết cỡ màn hình đặt tại địa điểm. */
+.qr-code {
+  display: block;
+  width: min(100%, 75vh);
+  height: auto;
+  margin: 0 auto 1rem;
+}
+.qr-actions .btn {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+.data-table code {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 22.5rem) {
   .app-nav a {
     font-size: 0.75rem;

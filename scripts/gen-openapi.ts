@@ -10,6 +10,13 @@ import * as prettier from "prettier";
 import * as z from "zod";
 import { EventBody } from "../lib/attendance/routes.ts";
 import { DecisionBody } from "../lib/attendance/request-routes.ts";
+import { PERIOD_FLOW } from "../lib/attendance/period.ts";
+import {
+  LocationProofBody,
+  PeriodAdvanceBody,
+  PeriodCreateBody,
+  PeriodExplainBody,
+} from "../lib/attendance/period-routes.ts";
 import { AdjustmentInput, LeaveInput, OtInput } from "../lib/attendance/request-schema.pure.ts";
 import { ObjectRef } from "../lib/files/routes.ts";
 import { LoginBody, MfaBody } from "../lib/identity/routes.ts";
@@ -273,6 +280,48 @@ const SCHEMAS: Record<string, Json> = {
     ttl_sec: { type: "integer" },
     expires_at: dateTime,
   }),
+  LocationProofResult: obj({ valid_from: dateTime }),
+  PeriodItem: obj({
+    id: uuid,
+    code: { type: "string" },
+    start_date: { type: "string", format: "date" },
+    end_date: { type: "string", format: "date" },
+    status: { type: "string", enum: [...PERIOD_FLOW] },
+    current_version: { type: "integer", minimum: 0, description: "0 = chưa khoá." },
+    locked_at: nullable(dateTime),
+  }),
+  PeriodPage: pageOf("PeriodItem"),
+  PeriodExceptionItem: obj({
+    ref: { type: "string", description: "Khoá ổn định của ngoại lệ, gửi lại ở POST …/explain." },
+    kind: {
+      type: "string",
+      enum: ["MISSING_CHECKOUT", "MISSING_CHECKIN", "NEEDS_REVIEW", "PENDING_REQUEST"],
+    },
+    date: { type: "string", format: "date", description: "Ngày nghiệp vụ." },
+    employee_code: { type: "string" },
+    employee_name: { type: "string" },
+    note: nullable({ type: "string", description: "Giải trình; null = chưa có (còn chặn khoá kỳ)." }),
+    event: {
+      description: "Chỉ có với NEEDS_REVIEW.",
+      oneOf: [
+        obj({ kind: { type: "string" }, at: dateTime, reason: nullable({ type: "string" }) }),
+        { type: "null" },
+      ],
+    },
+  }),
+  PeriodExceptionPage: {
+    ...pageOf("PeriodExceptionItem"),
+    properties: {
+      ...(pageOf("PeriodExceptionItem").properties as Json),
+      total: { type: "integer", minimum: 0 },
+      open: { type: "integer", minimum: 0, description: "Số ngoại lệ chưa giải trình." },
+    },
+    required: ["items", "limit", "offset", "next_offset", "total", "open"],
+  },
+  PeriodLockResult: obj({
+    version: { type: "integer", minimum: 1 },
+    checksum: { type: "string", description: "SHA-256 của nội dung CSV." },
+  }),
   FileUploadResult: obj({
     document_id: uuid,
     version: { type: "integer" },
@@ -414,6 +463,10 @@ function requestSchemas(): Record<string, Json> {
     OtRequestInput: fromZod(OtInput),
     AdjustmentRequestInput: fromZod(AdjustmentInput),
     ApprovalDecisionRequest: fromZod(DecisionBody),
+    LocationProofRequest: fromZod(LocationProofBody),
+    PeriodCreateRequest: fromZod(PeriodCreateBody),
+    PeriodAdvanceRequest: fromZod(PeriodAdvanceBody),
+    PeriodExplainRequest: fromZod(PeriodExplainBody),
     TaskActionRequest: fromZod(TaskActionBody),
     NotificationReadRequest: fromZod(NotificationReadBody),
     CommentCreateRequest: {
@@ -551,6 +604,21 @@ export const REGISTRY: Registry = {
         201: { description: "Đã ghi sự kiện mới.", schema: "EventResult" },
       },
       errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/attendance/location-proof": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postLocationProof",
+      operationId: "setLocationProof",
+      tag: "Chấm công",
+      summary: "Bật/tắt yêu cầu bằng chứng vị trí từ một ngày",
+      description:
+        "Tạo phiên bản chính sách chấm công mới có hiệu lực từ đầu ngày `effective_on` (giờ Việt Nam; hôm nay = ngay lúc này). Khi bật, lần chấm không có mã QR hợp lệ và không có toạ độ được lưu vào `needs_review` với `NO_LOCATION_PROOF`. Mặc định tắt.",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "LocationProofRequest" },
+      ok: idemOk(200, "LocationProofResult", "Đã lưu chính sách"),
+      errors: [403, 422],
     },
   },
   "/api/app/attendance/qr/{worksiteId}": {
@@ -859,6 +927,127 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "OtRequestInput" },
       ok: created("IdResult", "Đã tạo đề nghị làm thêm giờ"),
       errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/periods": {
+    GET: {
+      source: "lib/attendance/period-routes.ts#getPeriods",
+      operationId: "listPeriods",
+      tag: "Kỳ công",
+      summary: "Danh sách kỳ công",
+      permission: "`period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
+      idempotency: "none",
+      paged: true,
+      ok: { 200: { description: "Một trang kỳ công, mới nhất trước.", schema: "PeriodPage" } },
+      errors: [403],
+    },
+    POST: {
+      source: "lib/attendance/period-routes.ts#postPeriod",
+      operationId: "createPeriod",
+      tag: "Kỳ công",
+      summary: "Mở kỳ công",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "PeriodCreateRequest" },
+      ok: created("IdResult", "Đã mở kỳ"),
+      errors: [403, 409],
+    },
+  },
+  "/api/app/periods/{id}/advance": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postAdvance",
+      operationId: "advancePeriod",
+      tag: "Kỳ công",
+      summary: "Chuyển kỳ sang bước kế tiếp",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id kỳ công.")],
+      body: { kind: "json", schema: "PeriodAdvanceRequest" },
+      ok: idemOk(200, "OkResult", "Đã chuyển bước"),
+      errors: [403, 404, 409],
+    },
+  },
+  "/api/app/periods/{id}/exceptions": {
+    GET: {
+      source: "lib/attendance/period-routes.ts#getExceptions",
+      operationId: "listPeriodExceptions",
+      tag: "Kỳ công",
+      summary: "Ngoại lệ của kỳ, tính lúc đọc (kỳ đã khoá: rỗng)",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "none",
+      paged: true,
+      params: [idParam("Id kỳ công.")],
+      ok: {
+        200: {
+          description: "Một trang ngoại lệ, theo mã nhân viên rồi ngày.",
+          schema: "PeriodExceptionPage",
+        },
+      },
+      errors: [403, 404],
+    },
+  },
+  "/api/app/periods/{id}/explain": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postExplain",
+      operationId: "explainPeriodException",
+      tag: "Kỳ công",
+      summary: "Ghi hoặc sửa giải trình của một ngoại lệ",
+      description: "`previous_note` khác giải trình hiện tại → 409 `VERSION_CONFLICT`.",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id kỳ công.")],
+      body: { kind: "json", schema: "PeriodExplainRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu giải trình"),
+      errors: [403, 404, 409],
+    },
+  },
+  "/api/app/periods/{id}/export": {
+    GET: {
+      source: "lib/attendance/period-routes.ts#getPeriodExport",
+      operationId: "downloadPeriodExport",
+      tag: "Kỳ công",
+      summary: "Tải bảng công đã chốt (CSV UTF-8 có BOM)",
+      description:
+        "Mỗi lần tải ghi audit `period.export`. Ô bắt đầu bằng ký tự công thức được thêm nháy đơn.",
+      permission: "Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+      idempotency: "none",
+      params: [
+        idParam("Id kỳ công."),
+        {
+          name: "version",
+          in: "query",
+          schema: { type: "integer", minimum: 1 },
+          description: "Phiên bản; bỏ trống = mới nhất.",
+        },
+      ],
+      ok: {
+        200: {
+          description: "Nội dung CSV.",
+          raw: { type: "text/csv", schema: { type: "string" } },
+          headers: {
+            "Content-Disposition": {
+              description: "attachment; filename*=UTF-8''…",
+              schema: { type: "string" },
+            },
+            ETag: { description: "SHA-256 của nội dung.", schema: { type: "string" } },
+          },
+        },
+      },
+      errors: [400, 403, 404, 409],
+    },
+  },
+  "/api/app/periods/{id}/lock": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postLock",
+      operationId: "lockPeriod",
+      tag: "Kỳ công",
+      summary: "Khoá kỳ, phát hành bảng công phiên bản 1",
+      description: "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`.",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id kỳ công.")],
+      ok: idemOk(200, "PeriodLockResult", "Đã khoá"),
+      errors: [403, 404, 409],
     },
   },
   "/api/app/privacy/requests": {

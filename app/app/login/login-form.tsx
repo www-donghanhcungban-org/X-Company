@@ -13,8 +13,14 @@ import {
   type MfaText,
 } from "./mfa-step";
 
-/** Vào app bằng điều hướng CỨNG: bỏ Router Cache trong bộ nhớ của phiên trước trên cùng tab (giao-dien-1). */
-const enterApp = () => window.location.replace("/app/today");
+/**
+ * Vào app bằng điều hướng CỨNG: bỏ Router Cache trong bộ nhớ của phiên trước trên cùng tab (giao-dien-1). Quét QR khi chưa đăng
+ * nhập: trình duyệt giữ fragment `#qr=…` qua chuyển hướng tới đây → trả về trang xác nhận chấm công.
+ */
+const enterApp = () => {
+  const { hash } = window.location;
+  window.location.replace(hash.startsWith("#qr=") ? `/app/cham-qr${hash}` : "/app/today");
+};
 
 /** Đăng nhập hai bước (AUD-SEC-002): mật khẩu → (nếu vai trò cần) mã TOTP / đăng ký lần đầu → /app/today. */
 export function LoginForm({ mfaText }: { mfaText: MfaText }) {

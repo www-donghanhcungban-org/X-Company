@@ -12,15 +12,15 @@ import {
 import { AppError } from "../nen/app-error.ts";
 import { recordEvent } from "./events.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
-import { policyAt } from "./policy.ts";
-import { issueQr } from "./qr.ts";
-import { kb, secondsToMs } from "../nen/units.ts";
+import { issueWorksiteQr } from "./qr-display.ts";
+import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
 
 /** Thân POST /api/app/attendance/events — xuất ra cho hợp đồng OpenAPI (scripts/gen-openapi.ts). */
 export const EventBody = z.object({
   kind: z.enum(["in", "out", "break_start", "break_end"]),
-  device_time: z.iso.datetime({ offset: true }),
+  /** Bỏ trống = giờ máy chủ lúc nhận (trang quét QR, chỉ gửi trực tuyến); bản ghi từ hàng chờ bắt buộc có. */
+  device_time: z.iso.datetime({ offset: true }).optional(),
   source: z.enum(["qr", "gps", "kiosk"]),
   queued: z.boolean().optional(),
   device: z.string().max(100).nullish(),
@@ -66,15 +66,19 @@ export async function handleEvent(
   if (!isValidIdempotencyKey(idempotencyKey, ATTENDANCE_KEY_MAX))
     throw new AppError("IDEMPOTENCY_KEY_REQUIRED", 400, t("err.attendance.thieuIdempotencyKeyHopLe"));
   const b = EventBody.parse(body);
+  const late = queued || !!b.queued;
+  if (b.device_time === undefined && late)
+    throw new AppError("VALIDATION", 400, t("err.attendance.hangChoThieuGio"));
   return recordEvent(
     getPool(),
     { userId: ctx.actor.userId, companyId: ctx.actor.companyId, employeeId, requestId: ctx.requestId },
     {
       idempotencyKey,
       kind: b.kind,
-      deviceTime: new Date(b.device_time),
+      deviceTime: b.device_time === undefined ? new Date() : new Date(b.device_time),
+      serverTimed: b.device_time === undefined,
       source: b.source,
-      queued: queued || !!b.queued,
+      queued: late,
       device: b.device ?? null,
       worksiteId: b.worksite_id ?? null,
       qr: b.qr ?? null,
@@ -116,23 +120,6 @@ export const getQr = withActor(async (ctx) => {
   const worksiteId = new URL(ctx.req.url).pathname.split("/").pop() ?? "";
   if (!z.uuid().safeParse(worksiteId).success)
     throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayDiaDiem"));
-  const { rows } = await getPool().query<{ branch_id: string | null }>(
-    "SELECT branch_id FROM worksite WHERE company_id = $1 AND id = $2 AND active",
-    [ctx.actor.companyId, worksiteId],
-  );
-  if (!rows[0]) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayDiaDiem"));
-  await authorize(
-    ctx,
-    "attendance.qr_display",
-    { companyId: ctx.actor.companyId, branchId: rows[0].branch_id },
-    { type: "worksite", id: worksiteId },
-  );
-  const now = new Date();
-  const policy = await policyAt(getPool(), ctx.actor.companyId, now);
-  const token = issueQr(ctx.actor.companyId, worksiteId, policy.qrTtlSec, now);
-  return json({
-    token,
-    ttl_sec: policy.qrTtlSec,
-    expires_at: new Date(now.getTime() + secondsToMs(policy.qrTtlSec)).toISOString(),
-  });
+  const qr = await issueWorksiteQr(getPool(), ctx.actor, worksiteId);
+  return json({ token: qr.token, ttl_sec: qr.ttlSec, expires_at: qr.expiresAt.toISOString() });
 });

@@ -38,12 +38,15 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET | /api/app/me | phiên |
 | GET/POST | /api/app/org/{branches,departments,worksites,employees} | `org.read` / `org.manage` |
 | POST | /api/app/grants · DELETE /api/app/grants/:id | `access.manage` (sysadmin) |
-| POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time, qr?, geo?, worksite_id?}` + `Idempotency-Key` |
+| POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time?, qr?, geo?, worksite_id?}` + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | `self` hoặc phạm vi |
 | POST | /api/app/leave-requests · /ot-requests · /adjustments | `self` |
 | POST | /api/app/approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
-| POST | /api/app/periods/:id/{advance,lock} · GET /export | `hr` phạm vi |
+| GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
+| POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích, `explain` kèm `previous_note` để chống ghi đè |
+| GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |
+| POST | /api/app/attendance/location-proof | `period.manage` — bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực |
 | GET/POST/PATCH | /api/app/projects · /tasks (PATCH kèm `version`) | thành viên/PM |
 | POST | /api/app/tasks/:id/{submit,accept,return,reopen,block,cancel} | theo SPEC-work |
 | GET | /api/app/projects/:id/progress | thành viên |

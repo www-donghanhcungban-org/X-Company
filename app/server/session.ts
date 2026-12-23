@@ -7,6 +7,7 @@ import { canSomewhere, type Action, type ActorContext } from "@/lib/authz";
 import { getPool } from "@/lib/db";
 import { cookieName, csrfTokenFor, resolveSession } from "@/lib/identity/session";
 import { mfaSatisfied } from "@/lib/identity/mfa";
+import { AppError } from "@/lib/nen/app-error";
 
 export interface PageSession {
   actor: ActorContext;
@@ -47,4 +48,15 @@ export async function requirePageAccess(
   const s = await requireSession();
   if (!(typeof need === "function" ? need(s.actor) : canSomewhere(s.actor, need))) notFound();
   return s;
+}
+
+/** Đọc một bản ghi theo id trên đường dẫn trang: id không phải UUID, không có, hoặc ngoài phạm vi → trang 404 của khu nội bộ. */
+export async function orNotFound<T>(id: string, read: () => Promise<T>): Promise<T> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) notFound();
+  try {
+    return await read();
+  } catch (e) {
+    if (e instanceof AppError && (e.status === 404 || e.status === 403)) notFound();
+    throw e;
+  }
 }

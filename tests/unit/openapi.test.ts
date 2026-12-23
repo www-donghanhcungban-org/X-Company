@@ -55,7 +55,7 @@ test("mọi route dưới app/api có mặt, không thừa (test đỏ khi thi�
     .filter((f) => f.startsWith("app/api/") && f.endsWith("route.ts"))
     .map((f) => urlOf(f).replace(/\[([^\]]+)\]/g, "{$1}"))
     .sort();
-  assert.equal(real.length, 32); // +/api/app/errors, /api/public/errors (T-122); +/api/app/me/delete (T-121)
+  assert.equal(real.length, 39); // +7 kỳ công, bằng chứng vị trí; +/api/app/errors, /api/public/errors (T-122); +/api/app/me/delete (T-121)
   assert.deepEqual(Object.keys(doc().paths).sort(), real);
   assert.deepEqual(registryErrors(ROOT), []);
 });
@@ -139,7 +139,7 @@ test("mọi POST ghi nghiệp vụ có Idempotency-Key bắt buộc + 400/409/42
     } else without.push(p);
   }
   assert.deepEqual(without.sort(), NO_GUARD_POST);
-  assert.equal(withKey.length, 11);
+  assert.equal(withKey.length, 16);
   // Phát lại: mã 2xx của POST guard có header Idempotent-Replayed; 422 = khoá dùng cho nội dung khác.
   const leave = d.paths["/api/app/leave-requests"].post;
   assert.notEqual(leave.responses["201"].headers["Idempotent-Replayed"], undefined);
@@ -184,7 +184,9 @@ test("lỗi RFC 9457, phân trang, bảo mật và mã trạng thái thật", ()
   // schema request lấy từ zod thật
   const ev = d.components.schemas.AttendanceEventRequest;
   assert.deepEqual(ev.properties.kind.enum, ["in", "out", "break_start", "break_end"]);
-  assert.equal(ev.required.includes("device_time"), true);
+  // Bỏ trống = giờ máy chủ (trang quét QR); hàng chờ thiếu giờ → 400 (S-AT-43).
+  assert.equal(ev.required.includes("device_time"), false);
+  assert.equal(ev.properties.device_time.format, "date-time");
   assert.equal(ev.properties.worksite_id.anyOf[0].format, "uuid");
 });
 
@@ -492,5 +494,5 @@ test("PR policy chạy check-api-breaking, action ghim SHA, quyền tối thiể
   assert.match(pkg.scripts["check:arch"]!, /check:openapi/);
   assert.equal(pkg.scripts["gen:openapi"], "tsx scripts/gen-openapi.ts");
   assert.equal(pkg.scripts["check:api-breaking"], "node scripts/check-api-breaking.mjs");
-  assert.ok(Object.keys(REGISTRY).length === 32);
+  assert.ok(Object.keys(REGISTRY).length === 39);
 });

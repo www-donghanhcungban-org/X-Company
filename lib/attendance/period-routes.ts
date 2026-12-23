@@ -1,0 +1,129 @@
+// Route kỳ công (F-006): GET/POST /api/app/periods, POST /periods/:id/{advance,lock,explain}, GET /periods/:id/{exceptions,export};
+// và POST /api/app/attendance/location-proof (cờ "cần bằng chứng vị trí" có ngày hiệu lực). Quyền kiểm trong hàm nghiệp vụ.
+import { z } from "zod";
+import { getPool, withTx } from "../db/index.ts";
+import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
+import { t } from "../i18n/index.ts";
+import { AppError } from "../nen/app-error.ts";
+import { parsePage } from "../nen/pagination.ts";
+import { addDays } from "./compute.ts";
+import { advancePeriod, createPeriod, explainException, lockPeriod } from "./period.ts";
+import { downloadExport, listExceptions, listPeriods } from "./period-view.ts";
+import { setLocationProof } from "./policy.ts";
+
+const IDEMPOTENT: GuardOptions = { idempotent: true };
+
+/** Trần độ dài kỳ: chốt kỳ tính lại mọi ca trong khoảng, gõ nhầm năm không được thành phép tính nhiều năm. */
+const MAX_PERIOD_DAYS = 62;
+
+const date = z.iso.date({ error: t("err.attendance.ngayKhongHopLe") });
+
+export const PeriodCreateBody = z
+  .object({
+    code: z
+      .string({ error: t("err.attendance.maKyBatBuoc") })
+      .trim()
+      .min(1, t("err.attendance.maKyBatBuoc"))
+      .max(50, t("err.attendance.maKyQuaDai")),
+    start_date: date,
+    end_date: date,
+  })
+  .refine((b) => b.end_date >= b.start_date, {
+    message: t("err.attendance.ngayCuoiTruocNgayDau"),
+    path: ["end_date"],
+  })
+  .refine((b) => b.end_date < b.start_date || b.end_date < addDays(b.start_date, MAX_PERIOD_DAYS), {
+    message: t("err.attendance.kyQuaDai", { days: MAX_PERIOD_DAYS }),
+    path: ["end_date"],
+  });
+
+/** `to` là bước người dùng đang thấy là kế tiếp; kỳ đã được người khác chuyển → 409. */
+export const PeriodAdvanceBody = z.object({
+  to: z.enum(["employee_review", "manager_confirmed", "hr_closed"], {
+    error: t("err.attendance.buocKhongHopLe"),
+  }),
+});
+
+export const PeriodExplainBody = z.object({
+  ref: z.string({ error: t("err.attendance.ngoaiLeKhongCon") }).max(100, t("err.attendance.ngoaiLeKhongCon")),
+  note: z
+    .string({ error: t("err.shared.canNoiDungGiaiTrinh") })
+    .trim()
+    .min(1, t("err.shared.canNoiDungGiaiTrinh"))
+    .max(1000, t("err.attendance.giaiTrinhQuaDai")),
+  /** Giải trình đang hiện trên màn hình (null = chưa có): khác bản hiện tại → 409. */
+  previous_note: z.string().max(1000).nullable(),
+});
+
+export const LocationProofBody = z.object({
+  require: z.boolean({ error: t("err.attendance.chonBatHoacTat") }),
+  effective_on: date,
+});
+
+/** Id kỳ ở đoạn áp cuối đường dẫn /api/app/periods/:id/<thao tác>. */
+function periodId(req: Request): string {
+  const id = new URL(req.url).pathname.split("/").at(-2) ?? "";
+  if (!z.uuid().safeParse(id).success)
+    throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayKyCong"));
+  return id;
+}
+
+export const getPeriods = withActor(async (ctx) =>
+  json(await listPeriods(getPool(), ctx.actor, parsePage(new URL(ctx.req.url).searchParams))),
+);
+
+export const postPeriod = withActor(async (ctx) => {
+  const b = PeriodCreateBody.parse(await readJson(ctx.req));
+  const id = await withTx((tx) =>
+    createPeriod(tx, ctx.actor, { code: b.code, startDate: b.start_date, endDate: b.end_date }),
+  );
+  return json({ id }, 201);
+}, IDEMPOTENT);
+
+export const postAdvance = withActor(async (ctx) => {
+  const id = periodId(ctx.req);
+  const b = PeriodAdvanceBody.parse(await readJson(ctx.req));
+  await withTx((tx) => advancePeriod(tx, ctx.actor, id, b.to));
+  return json({ ok: true });
+}, IDEMPOTENT);
+
+export const postLock = withActor(async (ctx) => {
+  const id = periodId(ctx.req);
+  return json(await withTx((tx) => lockPeriod(tx, ctx.actor, id)));
+}, IDEMPOTENT);
+
+export const postExplain = withActor(async (ctx) => {
+  const id = periodId(ctx.req);
+  const b = PeriodExplainBody.parse(await readJson(ctx.req));
+  await withTx((tx) => explainException(tx, ctx.actor, id, b.ref, b.note, b.previous_note));
+  return json({ ok: true });
+}, IDEMPOTENT);
+
+export const getExceptions = withActor(async (ctx) => {
+  const page = parsePage(new URL(ctx.req.url).searchParams);
+  return json(await listExceptions(getPool(), ctx.actor, periodId(ctx.req), page));
+});
+
+export const getPeriodExport = withActor(async (ctx) => {
+  const id = periodId(ctx.req);
+  const raw = new URL(ctx.req.url).searchParams.get("version");
+  if (raw !== null && !/^[1-9][0-9]{0,8}$/.test(raw))
+    throw new AppError("VALIDATION", 400, t("err.attendance.phienBanKhongHopLe"));
+  const f = await withTx((tx) => downloadExport(tx, ctx.actor, id, raw === null ? undefined : Number(raw)));
+  const name = encodeURIComponent(`bang-cong-${f.periodCode}-v${f.version}.csv`);
+  return new Response(f.content, {
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="bang-cong.csv"; filename*=UTF-8''${name}`,
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+      etag: `"${f.checksum}"`,
+    },
+  });
+});
+
+export const postLocationProof = withActor(async (ctx) => {
+  const b = LocationProofBody.parse(await readJson(ctx.req));
+  const validFrom = await withTx((tx) => setLocationProof(tx, ctx.actor, b.require, b.effective_on));
+  return json({ valid_from: validFrom.toISOString() });
+}, IDEMPOTENT);

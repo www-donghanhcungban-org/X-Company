@@ -12,6 +12,7 @@ import {
   createCompany,
   createDepartment,
   createEmployee,
+  createWorksite,
 } from "../lib/org/index.ts";
 import { grantRole } from "../lib/authz/grants.ts";
 import { hashPassword } from "../lib/identity/password.ts";
@@ -78,6 +79,13 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   await mk("nv4", "Bùi Thị Tư", [{ role: "employee", scopeType: "self" }]);
   // Riêng cho e2e thông báo (AUD-DOC-002): nhận hai việc được giao → worker thật ghi hai thông báo chưa đọc; không ai khác đăng nhập.
   await mk("nv5", "Mai Thị Năm", [{ role: "employee", scopeType: "self" }]);
+  // Riêng cho e2e quét QR và huỷ lần chấm (e2e/ky-cong.spec.ts): không ai khác chấm công bằng tài khoản này.
+  await mk("nv6", "Cao Văn Sáu", [{ role: "employee", scopeType: "self" }]);
+  await mk("kt", "Tạ Kế Toán", [
+    { role: "accountant", scopeType: "company" },
+    { role: "sensitive_exporter", scopeType: "company" },
+  ]);
+  await createWorksite(tx, sys, companyId, { code: "CT-E2E", name: "Công trường E2E", branchId });
   await mk("tl", "Trần Trưởng Nhóm", [{ role: "team_lead", scopeType: "department", scopeId: deptId }]);
   await mk("ed", "Phạm Biên Tập", [{ role: "editor", scopeType: "company" }]);
   await mk("ed2", "Hoàng Duyệt Bài", [{ role: "editor", scopeType: "company" }]);

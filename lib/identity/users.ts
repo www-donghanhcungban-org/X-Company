@@ -315,6 +315,12 @@ export async function disableAccount(
   await disableUser(tx, actor.userId, userId, reason);
 }
 
+/** Cho nghỉ việc cũng vô hiệu tài khoản: cùng luật chống leo quyền với disableAccount. Người gọi đã khoá dòng `app_user`. */
+export async function requireMayDisable(tx: Queryable, actor: UserActor, userId: string): Promise<void> {
+  if (!mayDisable(actor, await heldGrants(tx, actor.companyId, userId)))
+    throw tooPrivileged(t("err.identity.chiQuanTriChoNghiSysadmin"), { type: "app_user", id: userId });
+}
+
 /** Kiểm trước (không khoá lâu) để người không đủ quyền nhận 403 mà không phải nhập đúng mật khẩu của mình. */
 export async function requireReset(tx: Queryable, actor: UserActor, userId: string) {
   const u = await lockTarget(tx, actor, userId);
@@ -367,7 +373,7 @@ export async function addGrant(tx: Queryable, actor: UserActor, g: NewGrant): Pr
   const { companyId } = actor;
   await requireOn(tx, actor, "access.manage", { companyId }, { type: "app_user", id: g.userId });
   const u = await tx.query(
-    "SELECT 1 FROM app_user WHERE company_id = $1 AND id = $2 AND disabled_at IS NULL FOR UPDATE",
+    "SELECT 1 FROM app_user WHERE company_id = $1 AND id = $2 AND disabled_at IS NULL AND NOT employment_ended(employee_id, now()) FOR UPDATE",
     [companyId, g.userId],
   );
   if (u.rowCount === 0) throw new AppError("NOT_FOUND", 404, t("err.identity.khongTimThayTaiKhoanDang"));

@@ -128,12 +128,13 @@ export async function login(
       id: string;
       company_id: string;
       password_hash: string | null;
-      disabled_at: Date | null;
+      usable: boolean;
       totp_enabled: boolean;
       mfa_role: boolean;
     }>(
       // mfa_role: grant còn hiệu lực lúc $2 thuộc vai trò bắt buộc TOTP (cùng điều kiện hiệu lực với loadActor).
-      `SELECT u.id, u.company_id, u.password_hash, u.disabled_at, (u.totp_enabled_at IS NOT NULL) AS totp_enabled,
+      `SELECT u.id, u.company_id, u.password_hash, (u.disabled_at IS NULL AND NOT employment_ended(u.employee_id, $2)) AS usable,
+              (u.totp_enabled_at IS NOT NULL) AS totp_enabled,
               EXISTS (SELECT 1 FROM role_grant g WHERE g.user_id = u.id AND g.revoked_at IS NULL AND g.valid_from <= $2
                         AND (g.valid_to IS NULL OR g.valid_to > $2) AND g.role = ANY($3::text[])) AS mfa_role
          FROM app_user u WHERE u.email = $1`,
@@ -144,7 +145,7 @@ export async function login(
 
   // Bước 2: băm ngoài giao dịch (không giữ kết nối pool).
   const user = pre.user;
-  const ok = await verifyPassword(user && !user.disabled_at ? user.password_hash : null, input.password);
+  const ok = await verifyPassword(user?.usable ? user.password_hash : null, input.password);
   // Cần TOTP (vai trò bắt buộc hoặc đã bật): chuẩn bị thử thách ngoài giao dịch (mã hoá bí mật đăng ký có thể gọi KMS).
   const challenge =
     ok && user && (user.mfa_role || user.totp_enabled) ? await prepareChallenge(user.totp_enabled) : null;
@@ -156,8 +157,9 @@ export async function login(
     const still =
       ok && user
         ? await tx.query(
-            "SELECT 1 FROM app_user WHERE id = $1 AND password_hash = $2 AND disabled_at IS NULL FOR SHARE",
-            [user.id, user.password_hash],
+            `SELECT 1 FROM app_user u WHERE u.id = $1 AND u.password_hash = $2 AND u.disabled_at IS NULL
+                AND NOT employment_ended(u.employee_id, $3) FOR SHARE OF u`,
+            [user.id, user.password_hash, now],
           )
         : null;
     if (!user || !still || still.rowCount === 0) {

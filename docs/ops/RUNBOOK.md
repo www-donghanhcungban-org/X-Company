@@ -96,7 +96,7 @@ nhầm bản mới nhất. Kiểm trước khi lùi: `date --version | head -1` 
 hiện hành (chỉ là script vận hành, không phụ thuộc schema; có `EPOCHREALTIME`) cho cron sao lưu, hoặc đặt `BACKUP_KEEP` đủ lớn tới khi
 lên lại bản mới.
 
-**Lùi về bản trước migration 0036–0047 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
+**Lùi về bản trước migration 0036–0049 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
 1. Yêu cầu rút đồng ý theo mục đích: bản cũ bỏ qua `purposes` và sẽ rút MỌI đồng ý, dừng cả hồ sơ. HR hoàn tất hoặc từ chối hết các yêu cầu
    này trước: `select id from data_subject_request where purposes is not null and closed_at is null`.
 2. Trang website xuất bản lại sau khi gỡ: bản cũ coi `archived_at` là cờ ẩn nên trang đang hiện thành 404. Bỏ mốc gỡ của các trang đó:
@@ -109,6 +109,9 @@ lên lại bản mới.
 4. Outbox: bản cũ không biết `request.approved`, `request.rejected`, `inquiry.received`, `files.blob_delete`. Lùi worker khi còn những việc này
    thì người lao động mất thông báo duyệt đơn, liên hệ chưa có người phụ trách không được báo, và **tệp của người đã yêu cầu xoá còn nằm trong kho**.
    Làm đúng thứ tự ở khối lệnh Rollback: web, chờ hết việc, rồi worker.
+5. Nghỉ việc (0049): bản cũ không chặn đăng nhập theo ngày nghỉ việc và worker cũ không đóng tài khoản khi tới ngày. **Sau khi web và worker đã lùi**, khoá
+   mọi người đã tới ngày: `with u as (update app_user a set disabled_at = now(), auth_version = auth_version + 1 from employee e where e.id = a.employee_id and e.terminated_on <= (now() at time zone 'Asia/Ho_Chi_Minh')::date and a.disabled_at is null returning a.id) delete from session where user_id in (select id from u)`.
+   Còn người có `terminated_on` ở tương lai thì chạy lại câu này mỗi ngày tới khi lên lại bản mới.
 
 Hệ quả khi đang chạy bản cũ (không phải làm gì, cần báo người dùng):
 - Chấm công: thiết bị gửi lại một lần chấm mà bản mới đã ghi sẽ nhận 409 và hiện "Bị từ chối"; sự kiện gốc vẫn còn trên máy chủ, không cần nhập lại.
@@ -220,7 +223,8 @@ Xem [runbooks/restore-db.md](runbooks/restore-db.md) và [runbooks/restore-files
 
 ### Tài khoản: tạo, vô hiệu, đặt lại mật khẩu, thu hồi quyền (hiệu lực ngay ở request kế tiếp, R8)
 Làm trong ứng dụng, không dùng SQL tay: mọi thao tác đi qua kiểm quyền, chốt "quản trị hệ thống cuối cùng" (`LAST_SYSADMIN`) và nhật ký kiểm toán.
-- **Vô hiệu tài khoản** (nghỉ việc, nghi bị chiếm): Quản lý → Tài khoản → chọn người → *Vô hiệu tài khoản*, nhập lý do. Phiên và thử thách TOTP đang chờ bị xoá trong cùng giao dịch. HR làm được trong phạm vi của mình, trừ tài khoản có vai trò quản trị hệ thống. Màn hình chưa có chức năng mở lại.
+- **Nghỉ việc**: Quản lý → Nhân viên → chọn người → *Cho nghỉ việc*. Ô ngày là ngày đầu tiên không còn làm việc. Từ 0 giờ ngày đó (giờ Việt Nam) người này không vào được nữa kể cả khi worker đang dừng; worker vô hiệu tài khoản, thu hồi vai trò và bỏ ca trong vòng một phút. Kiểm người tới ngày mà chưa đóng (worker dừng hoặc lỗi): `select id, terminated_on from employee where offboarded_at is null and terminated_on <= (now() at time zone 'Asia/Ho_Chi_Minh')::date`; còn hàng thì xem log worker rồi khởi động lại worker. Huỷ được trước ngày đó; sau ngày đó chưa có chức năng mở lại.
+- **Vô hiệu tài khoản** (nghi bị chiếm, tạm khoá): Quản lý → Tài khoản → chọn người → *Vô hiệu tài khoản*, nhập lý do. Phiên và thử thách TOTP đang chờ bị xoá trong cùng giao dịch. HR làm được trong phạm vi của mình, trừ tài khoản có vai trò quản trị hệ thống. Màn hình chưa có chức năng mở lại.
 - **Thu hồi vai trò**: cùng trang, *Thu hồi* trên dòng vai trò (chỉ quản trị hệ thống).
 - **Quên hoặc lộ mật khẩu**: cùng trang, *Đặt lại mật khẩu*. Người thao tác nhập mật khẩu của chính mình (và mã TOTP khi đã bật); mật khẩu tạm chỉ hiện một lần, đưa trực tiếp cho đúng người; họ phải đổi ở lần đăng nhập kế. HR chỉ đặt lại được cho tài khoản mang vai trò Nhân viên/Trưởng nhóm trong phạm vi HR quản lý; trưởng nhóm của chi nhánh khác thì quản trị hệ thống làm. Người đang là quản lý của bất kỳ dự án nào, kể cả dự án đã đóng, HR cũng không đặt lại được (biểu mẫu không hiện): quản trị hệ thống làm, hoặc chuyển mọi dự án đó cho người khác trước. Người dùng tự đổi ở trang Cá nhân.
 - **Tài khoản mới**: Quản lý → Nhân viên → chọn hồ sơ → *Tạo tài khoản* (HR), hoặc Quản lý → Tài khoản (người không có hồ sơ nhân viên). Nhân viên đang quản lý dự án (kể cả đã đóng) thì quản trị hệ thống tạo. Người còn mật khẩu tạm chưa nhận được vai trò quản lý dự án (`PASSWORD_CHANGE_PENDING`): đăng nhập và đổi mật khẩu trước. Sau `admin:create`, quản trị hệ thống tạo chi nhánh, phòng ban, rồi tài khoản HR đầu tiên; HR đăng nhập và đổi mật khẩu tạm xong mới nhận được vai trò Nhân sự (`PASSWORD_CHANGE_PENDING`).

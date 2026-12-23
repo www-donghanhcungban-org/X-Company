@@ -59,7 +59,26 @@ Trạng thái: Approved for implementation (D-006)
 - **Sửa hồ sơ nhân viên** (`POST /api/app/org/employees/:id/update`, trang `/app/quan-ly/nhan-vien/:id`): họ tên, email công việc, điện thoại, ngày vào làm; mã nhân viên không đổi được. Quyền và phạm vi như phân công: `employee.manage` tại nơi hiện tại của nhân viên. `employee.version` do trigger tăng ở mọi đường đổi dữ liệu cá nhân (kể cả lưu giữ và xoá theo yêu cầu); bản cũ → 409 `VERSION_CONFLICT`. Audit `employee.update` nêu trường nào đổi, giá trị trước/sau bị che (chỉ ngày vào làm ghi rõ); không đổi gì thì không ghi.
 - **Hai email tách nhau:** `employee.work_email` chỉ để liên hệ; `app_user.email` là email đăng nhập. Sửa hồ sơ không bao giờ đổi email đăng nhập, mật khẩu, phiên hay vai trò, nên HR không chiếm được tài khoản qua đường này. Chưa có chỗ đổi email đăng nhập. Đổi họ tên thì `app_user.display_name` theo họ tên mới.
 - Giới hạn khi sửa hồ sơ: không tự sửa ngày vào làm của mình (409 `SELF_APPROVAL`); ngày vào làm không xoá trống, không sau ngày nghỉ việc, không sau ca hoặc lần chấm công đã có (422); hồ sơ đã ẩn danh → 409; liên hệ đã xoá theo yêu cầu của chủ thể không nhập lại được (409 `PROCESSING_RESTRICTED`).
-- **Chưa có:** cho nghỉ việc (`terminated_on`) qua route/màn hình.
+
+### Nghỉ việc
+- `employee.terminated_on` là **ngày đầu tiên không còn làm việc**, theo giờ Việt Nam; mọi nơi (chấm công, giao ca, giao việc, đăng nhập, lưu giữ) hiểu cùng một nghĩa. Đặt bằng `POST /api/app/org/employees/:id/terminate` kèm lý do (vào audit `employee.terminate`), quá khứ hoặc tương lai đều được.
+- **Quyền:** `employee.manage` trên nhân viên; không tự cho mình nghỉ (409 `SELF_ACCOUNT`). Người đang hoặc sắp có vai trò `sysadmin`: chỉ người có `access.manage` làm được (403), cùng luật với vô hiệu tài khoản; HR nhờ quản trị hệ thống thu hồi vai trò đó trước. Quản trị hệ thống cuối cùng: 409 `LAST_SYSADMIN`; người đã có ngày nghỉ (kể cả ở tương lai) hoặc grant hết hạn trước ngày đó không được tính là "còn lại".
+- **Chặn truy cập không phụ thuộc worker:** hàm SQL `employment_ended(employee, at)` đứng cạnh `disabled_at IS NULL` ở đăng nhập, bước TOTP, xác thực lại, tra phiên và `loadActor`, nên từ 00:00 ngày đó mọi request trả 401. Sau đó hệ thống **đóng**: vô hiệu tài khoản, xoá phiên và thử thách TOTP, thu hồi mọi vai trò (kể cả hẹn giờ), bỏ ca từ ngày đó, ghi `employee.offboarded_at` và audit `employee.offboard` (chỉ số đếm). Đóng ngay trong cùng giao dịch khi ngày đã tới; ngày ở tương lai thì worker đóng (mỗi phút, lũy đẳng, lỗi một người không chặn người khác).
+- **Từ chối ngày sai:** trước ngày vào làm; hoặc nhân viên đã **vào** ca từ ngày đó (422). Giờ ra của ca đêm hôm trước không tính. Muốn người làm ca đêm cuối bấm được Ra ca thì chọn muộn thêm một ngày.
+- **Huỷ:** `POST …/cancel-termination` chỉ trước ngày hiệu lực (sau đó 409 `INVALID_STATE`); trước ngày đó tài khoản, vai trò và ca chưa bị đụng nên huỷ là trở lại như cũ. Đổi ngày = huỷ rồi đặt lại. **Chưa có:** mở lại tài khoản hoặc nhận lại người đã nghỉ.
+- **Bàn giao** (trang hồ sơ, xem được cả trước khi đặt ngày; mỗi nhóm 20 mục đầu và tổng số; chỉ mã, tên, ngày): không nhóm nào chặn việc nghỉ, vì thu hồi quyền đúng ngày quan trọng hơn.
+
+| Loại | Quy tắc |
+|---|---|
+| Việc đang mở (chịu trách nhiệm, nghiệm thu), dự án đang quản lý | không tự chuyển; quản lý dự án giao lại, tên còn nguyên trong lịch sử |
+| Nhân viên trực tiếp | không tự chuyển; HR lưu phân công mới |
+| Đơn nghỉ, OT, sửa công, giờ dự án đang chờ | người duyệt quyết như thường (đơn chờ chặn khoá kỳ công) |
+| Đơn nghỉ đã duyệt kéo qua ngày nghỉ | không tự huỷ; HR điều chỉnh sổ phép |
+| Ca từ ngày nghỉ | hệ thống tự bỏ khi đóng, trừ ca đã có sự kiện công hoặc thuộc kỳ đã khoá |
+| Yêu cầu liên hệ, quy tắc phân công liên hệ | không tự chuyển; liên hệ mới khớp quy tắc của người đã nghỉ ở `new`, báo mọi người có `inquiry.manage` |
+
+- **Bảng công và lưu giữ:** sự kiện công, dòng công và đơn trước ngày nghỉ giữ nguyên, kỳ công vẫn chốt được mà không cần người đó xác nhận. Worker lưu giữ tính hạn xoá liên hệ và hạn 10 năm ẩn danh từ `terminated_on` này; huỷ ngày nghỉ thì hạn không chạy.
+
 - Phạm vi của nhân viên/tài khoản = phòng ban của phân công đang hiệu lực, chưa có thì phân công sắp tới gần nhất. Tài khoản không gắn nhân viên chỉ thuộc phạm vi toàn công ty. Chuyển người hoặc phòng ban cần quyền ở cả nơi đi và nơi đến, kể cả nơi của lịch chuyển tương lai bị đóng; phòng ban cha con luôn cùng chi nhánh.
 - Mật khẩu tạm: máy chủ sinh (20 ký tự ngẫu nhiên), chỉ có trong phản hồi lần đầu; bản lưu idempotency, log và audit không có. `app_user.must_change_password` bật khi người khác đặt mật khẩu; khi còn cờ mọi route trả 403 `PASSWORD_CHANGE_REQUIRED` (trừ đổi mật khẩu, đăng xuất) và mọi trang chuyển về `/app/doi-mat-khau`.
 - Đặt lại mật khẩu người khác đòi xác thực lại (`withReauth`: mật khẩu + TOTP của người thao tác). Đổi mật khẩu/vô hiệu xoá cả phiên lẫn `mfa_challenge` trong cùng giao dịch.
@@ -93,6 +112,13 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-30: Given HR và nhân viên có tài khoản trong phạm vi — When sửa họ tên, email công việc, điện thoại — Then hồ sơ và tên hiển thị đổi, email đăng nhập và phiên giữ nguyên, audit nêu trường đổi mà không có giá trị.
 - S-ID-31: Given HR ngoài phạm vi, nhân viên thường hoặc nhân viên công ty khác — When sửa hồ sơ — Then 403/404; Given biểu mẫu mở trước khi hồ sơ bị người khác sửa hoặc bị xoá dữ liệu — Then 409, không ghi đè.
 - S-ID-32: Given HR sửa hồ sơ của chính mình — When đổi điện thoại Then 200; When đổi ngày vào làm Then 409 `SELF_APPROVAL`; Given ngày vào làm trống hoặc sau ca đã có — Then 422.
+- S-ID-33: Given ngày nghỉ việc ở tương lai — When tới 00:00 giờ Việt Nam của ngày đó mà worker chưa chạy — Then phiên đang mở, đăng nhập mới, mã TOTP cho thử thách cũ đều 401; một giây trước đó vẫn dùng được.
+- S-ID-34: Given HR đặt ngày nghỉ là hôm nay hoặc đã qua — Then trong cùng giao dịch: tài khoản vô hiệu, phiên và vai trò bị thu hồi, ca từ ngày đó bị bỏ; giao ca cùng lúc không để lọt ca sau ngày nghỉ.
+- S-ID-35: Given quản trị hệ thống cuối cùng, hoặc người còn lại đã có ngày nghỉ hay grant hết hạn trước ngày đó — When cho nghỉ việc — Then 409 `LAST_SYSADMIN`; HR cho quản trị hệ thống nghỉ — Then 403; tự cho mình nghỉ — Then 409 `SELF_ACCOUNT`.
+- S-ID-36: Given người đã tới ngày nghỉ — When worker chạy (kể cả hai worker cùng lúc, hay chạy lại) — Then đóng đúng một lần; người chưa tới ngày không bị đụng.
+- S-ID-37: Given ngày nghỉ ở tương lai — When huỷ — Then dùng bình thường như trước; Given đã tới ngày — When huỷ — Then 409 `INVALID_STATE`; ngày trước ngày vào làm hoặc trước lần vào ca đã có — Then 422.
+- S-ID-38: Given nhân viên có việc mở, dự án, nhân viên trực tiếp, đơn chờ, ca tương lai, liên hệ — When mở hồ sơ — Then thấy đủ từng loại và số lượng; bàn giao xong loại nào thì loại đó biến mất.
+- S-ID-39: Given người đã nghỉ có công trong kỳ — When HR chốt và khoá kỳ — Then dòng công của người đó có trong kỳ; hạn lưu tính từ ngày nghỉ, đủ 10 năm mới ẩn danh.
 - Ca biên: grant hết hạn (`valid_to` quá khứ) = không có; cây phòng ban có chu trình bị chặn bằng ràng buộc khi ghi; email so sánh không phân biệt hoa thường.
 
 ## Tiêu chí chấp nhận
@@ -122,6 +148,13 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-ID-30 | chuẩn | Given HR trong phạm vi, When sửa họ tên/email công việc/điện thoại Then hồ sơ đổi, email đăng nhập giữ nguyên, audit không có giá trị | S-ID-30 |
 | AC-ID-31 | lỗi | Given ngoài phạm vi, khác công ty hoặc bản cũ, When sửa hồ sơ Then 403/404/409 và không đổi gì | S-ID-31 |
 | AC-ID-32 | biên | Given hồ sơ của chính mình, When đổi ngày vào làm Then 409; ngày trống hoặc sau ca đã có Then 422 | S-ID-32 |
+| AC-ID-33 | biên | Given ngày nghỉ tương lai, When tới 00:00 giờ VN mà worker chưa chạy Then phiên, đăng nhập, TOTP đều 401; một giây trước vẫn dùng được | S-ID-33 |
+| AC-ID-34 | chuẩn | Given ngày nghỉ đã tới, When HR lưu Then tài khoản, phiên, vai trò, ca từ ngày đó bị đóng ngay | S-ID-34 |
+| AC-ID-35 | lỗi | Given quản trị hệ thống cuối cùng Then 409; HR với quản trị hệ thống Then 403; chính mình Then 409 | S-ID-35 |
+| AC-ID-36 | biên | Given người tới ngày, When worker chạy nhiều lần/song song Then đóng đúng một lần | S-ID-36 |
+| AC-ID-37 | lỗi | Given ngày nghỉ tương lai, When huỷ Then như cũ; đã tới ngày Then 409; ngày sai Then 422 | S-ID-37 |
+| AC-ID-38 | chuẩn | Given việc còn gắn với nhân viên, When mở hồ sơ Then thấy đủ loại, số lượng và cách xử lý | S-ID-38 |
+| AC-ID-39 | chuẩn | Given người đã nghỉ có công trong kỳ, When khoá kỳ Then có dòng công; đủ 10 năm từ ngày nghỉ mới ẩn danh | S-ID-39 |
 
 ## Ca biên
 

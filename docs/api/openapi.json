@@ -2177,6 +2177,104 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/org/employees/{id}/cancel-termination": {
+      "post": {
+        "operationId": "cancelEmployeeTermination",
+        "tags": ["Tổ chức"],
+        "summary": "Huỷ ngày nghỉ việc trước khi tới ngày",
+        "description": "Đã tới ngày hoặc chưa đặt ngày → 409 `INVALID_STATE`.\n\nQuyền: `employee.manage` tại nơi hiện tại của nhân viên.",
+        "x-permission": "`employee.manage` tại nơi hiện tại của nhân viên.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id nhân viên.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/EmployeeTerminateCancelRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã huỷ ngày nghỉ việc (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/org/employees/{id}/terminate": {
+      "post": {
+        "operationId": "terminateEmployee",
+        "tags": ["Tổ chức"],
+        "summary": "Đặt ngày nghỉ việc",
+        "description": "`terminated_on` là ngày đầu tiên không còn làm việc (giờ Việt Nam). Ngày đã tới → đóng tài khoản ngay (`closed: true`). Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`; đã có ngày nghỉ → 409 `INVALID_STATE`.\n\nQuyền: `employee.manage` tại nơi hiện tại của nhân viên; người có vai trò quản trị hệ thống chỉ người có `access.manage` cho nghỉ được.",
+        "x-permission": "`employee.manage` tại nơi hiện tại của nhân viên; người có vai trò quản trị hệ thống chỉ người có `access.manage` cho nghỉ được.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id nhân viên.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/EmployeeTerminateRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu ngày nghỉ việc (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/EmployeeTerminateResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/org/employees/{id}/update": {
       "post": {
         "operationId": "updateEmployee",
@@ -5387,6 +5485,30 @@
         },
         "required": ["full_name", "hired_on", "version"],
         "additionalProperties": false
+      },
+      "EmployeeTerminateRequest": {
+        "type": "object",
+        "properties": {
+          "terminated_on": { "type": "string", "format": "date" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["terminated_on", "reason", "version"],
+        "additionalProperties": false
+      },
+      "EmployeeTerminateCancelRequest": {
+        "type": "object",
+        "properties": {
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["reason", "version"],
+        "additionalProperties": false
+      },
+      "EmployeeTerminateResult": {
+        "type": "object",
+        "properties": { "closed": { "type": "boolean" } },
+        "required": ["closed"]
       },
       "AssignmentRequest": {
         "type": "object",

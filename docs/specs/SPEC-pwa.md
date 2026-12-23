@@ -47,7 +47,7 @@ Trạng thái: Approved for implementation (D-006)
 ## Kịch bản
 - S-PWA-01 (AT05): mất mạng, bấm Vào ca → bản ghi `pending`, giao diện "Đã lưu trên thiết bị"; có mạng → `confirmed`, server có đúng 1 sự kiện dù client gửi 2 lần do timeout.
 - S-PWA-02 (AT12): người A đăng xuất, người B đăng nhập cùng trình duyệt → không thấy dữ liệu/hàng chờ của A.
-- S-PWA-03: server trả 403 cho bản chờ (quyền bị thu hồi) → `rejected`, hiển thị lý do, không thử lại.
+- S-PWA-03: server trả 403 cho bản chờ (quyền bị thu hồi) → `rejected`, hiển thị lý do, không thử lại. Tài khoản bị vô hiệu hoặc đã tới ngày nghỉ việc → 401 cả lô: không ghi gì, bản chờ ở lại thiết bị tới khi đăng xuất xoá.
 - S-PWA-04: manifest hợp lệ (Lighthouse installable), SW đăng ký thành công trên `/app`.
 - S-PWA-05: mở app khi mất mạng → trang ngoại tuyến nhận Vào/Ra ca cho người đang đăng nhập, mở lại vẫn còn; có mạng → tự gửi, kể cả khi thiết bị vẫn báo có mạng suốt lúc máy chủ không với tới được, và khi URL có mã QR (`/app/cham-qr#qr=…`: trang tải lại, giữ nguyên mã). Đã đăng xuất (kể cả ở tab khác) → không nhận.
 - S-PWA-06: báo tiến độ việc khi mất mạng → "đã lưu trên thiết bị", có mạng → tự gửi đúng một lần; việc đã bị đổi trong lúc đó → "Bị từ chối" kèm lý do, trạng thái mới giữ nguyên.

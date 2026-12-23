@@ -132,6 +132,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/org/worksites` | `app/api/app/org/worksites/route.ts` | động | Tạo địa điểm (quyền `org.manage`), `no-store` |
 | `/api/app/org/employees` | `app/api/app/org/employees/route.ts` | động | Tạo nhân viên kèm phân công đầu tiên (quyền `employee.manage`), `no-store` |
 | `/api/app/org/employees/[id]/update` | `app/api/app/org/employees/[id]/update/route.ts` | động | Sửa hồ sơ nhân viên (quyền `employee.manage`), `no-store` |
+| `/api/app/org/employees/[id]/terminate` | `app/api/app/org/employees/[id]/terminate/route.ts` | động | Đặt ngày nghỉ việc (quyền `employee.manage`), `no-store` |
+| `/api/app/org/employees/[id]/cancel-termination` | `app/api/app/org/employees/[id]/cancel-termination/route.ts` | động | Huỷ ngày nghỉ việc trước khi tới ngày (quyền `employee.manage`), `no-store` |
 | `/api/app/org/employees/[id]/assignments` | `app/api/app/org/employees/[id]/assignments/route.ts` | động | Phân công mới theo ngày hiệu lực (quyền `employee.manage`), `no-store` |
 | `/api/app/users` | `app/api/app/users/route.ts` | động | Tạo tài khoản với mật khẩu tạm hiện một lần (quyền `account.manage`), `no-store` |
 | `/api/app/users/[id]/disable` | `app/api/app/users/[id]/disable/route.ts` | động | Vô hiệu tài khoản (quyền `account.manage`), `no-store` |

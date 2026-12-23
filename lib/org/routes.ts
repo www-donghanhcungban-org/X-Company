@@ -331,7 +331,7 @@ export const postEmployeeUpdate = withActor(
     await withTx(async (tx) => {
       // Khoá trước khi xét phạm vi: phân công khoá cùng dòng nên phạm vi không đổi giữa lúc kiểm và lúc ghi.
       const { rows } = await tx.query<{ hired_on: string | null }>(
-        "SELECT hired_on FROM employee WHERE company_id = $1 AND id = $2 FOR UPDATE",
+        "SELECT hired_on FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE",
         [companyId, employeeId],
       );
       const scope = await employeeScope(tx, companyId, employeeId);

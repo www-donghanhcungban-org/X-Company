@@ -9,8 +9,9 @@ export async function loadActor(
   now: Date = new Date(),
 ): Promise<ActorContext | null> {
   const u = await db.query<{ id: string; company_id: string; employee_id: string | null }>(
-    "SELECT id, company_id, employee_id FROM app_user WHERE id = $1 AND disabled_at IS NULL",
-    [userId],
+    `SELECT u.id, u.company_id, u.employee_id FROM app_user u
+      WHERE u.id = $1 AND u.disabled_at IS NULL AND NOT employment_ended(u.employee_id, $2)`,
+    [userId, now],
   );
   const user = u.rows[0];
   if (!user) return null;

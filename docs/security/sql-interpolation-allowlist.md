@@ -18,6 +18,7 @@ thiếu comment hoặc tệp chưa có trong bảng. Thêm chỗ mới = thêm d
 | `lib/authz/grants.ts` | `table` | lấy từ `SCOPE_TABLE` (`branch`/`department`) |
 | `lib/org/directory.ts` | `PLACEMENT` | hằng module (JOIN phân công đang hiệu lực); mọi giá trị qua `$n` |
 | `lib/identity/users.ts` | `PLACEMENT` | hằng của `lib/org/directory.ts` |
+| `lib/identity/offboarding.ts` | `HANDOVER_SQL[kind]` | bảng hằng câu SELECT theo loại bàn giao trong tệp; `kind` chạy trên hằng `HANDOVER_KINDS`, giá trị qua `$n` |
 | `lib/cms/index.ts` | `VISIBLE_SQL`, `where` (` AND p.type = $${n}`) | hằng module; chỉ chèn số thứ tự tham số |
 | `lib/cms/admin.ts` | `PAGES_SQL`, `PAGE_COLS`, `REVISION_SQL` | hằng module; bộ lọc, id và phân trang qua `$n` |
 | `lib/errors/index.ts` | `GROUP_COLS` | hằng danh sách cột của `error_group`; bộ lọc và id qua `$n` |

@@ -542,7 +542,14 @@
       "chiQuanTriTaoChoQuanLyDuAn": "Nhân viên này đang quản lý dự án; chỉ quản trị hệ thống tạo tài khoản được",
       "tuDoiMatKhauOCaNhan": "Hãy đổi mật khẩu của chính bạn ở trang Cá nhân",
       "taiKhoanDaVoHieu": "Tài khoản đã bị vô hiệu",
-      "matKhauMoiTrungCu": "Mật khẩu mới phải khác mật khẩu hiện tại"
+      "matKhauMoiTrungCu": "Mật khẩu mới phải khác mật khẩu hiện tại",
+      "khongTuChoNghiViec": "Không tự cho mình nghỉ việc hay huỷ ngày nghỉ của mình, hãy nhờ người khác có quyền quản lý nhân viên",
+      "daCoNgayNghiViec": "Hồ sơ này đã có ngày nghỉ việc hoặc đã được ẩn danh",
+      "chuaCoNgayNghiViec": "Hồ sơ này chưa có ngày nghỉ việc",
+      "daToiNgayNghiViec": "Đã tới ngày nghỉ việc nên không huỷ được nữa",
+      "nghiTruocNgayVaoLam": "Ngày nghỉ việc không được trước ngày vào làm",
+      "daVaoCaSauNgayNghi": "Nhân viên đã vào ca từ ngày này trở đi, hãy chọn ngày muộn hơn",
+      "chiQuanTriChoNghiSysadmin": "Người này đang có vai trò quản trị hệ thống. Nhờ quản trị hệ thống khác thu hồi vai trò đó trước"
     },
     "inquiry": {
       "banGuiQuaNhieuLanVui": "Bạn gửi quá nhiều lần, vui lòng thử lại sau",
@@ -724,7 +731,8 @@
     "identity": {
       "bootstrapReason": "Tạo quản trị viên đầu tiên bằng lệnh vận hành",
       "mfaResetReason": "Đặt lại xác thực hai bước bằng lệnh vận hành (mất thiết bị)",
-      "erasedAccountName": "[tài khoản đã xoá]"
+      "erasedAccountName": "[tài khoản đã xoá]",
+      "offboardReason": "Nghỉ việc"
     },
     "inquiry": {
       "autoRouted": "định tuyến tự động",
@@ -911,7 +919,46 @@
     "edit": "Sửa hồ sơ",
     "editIntro": "Email công việc chỉ để liên hệ; đổi ở đây không đổi email đăng nhập. Đổi họ tên thì tên hiển thị của tài khoản đổi theo.",
     "save": "Lưu hồ sơ",
-    "saved": "Đã lưu hồ sơ."
+    "saved": "Đã lưu hồ sơ.",
+    "terminatePlanned": "Sẽ nghỉ việc từ {date}",
+    "terminate": "Cho nghỉ việc",
+    "terminateIntro": "Từ 0 giờ ngày này, người này không đăng nhập được nữa. Hệ thống đăng xuất mọi thiết bị, thu hồi vai trò và bỏ các ca từ ngày này. Bảng công các ngày trước giữ nguyên.",
+    "terminateDate": "Ngày đầu tiên không còn làm việc",
+    "terminateDateHint": "Nếu ngày làm cuối có ca đêm qua nửa đêm, chọn muộn thêm một ngày để còn bấm Ra ca được.",
+    "terminateTitle": "Cho người này nghỉ việc?",
+    "terminateConsequence": "Huỷ được trước ngày đã chọn. Nếu ngày đó là hôm nay hoặc đã qua, tài khoản đóng ngay và không mở lại được.",
+    "reason": "Lý do",
+    "reasonHint": "Lý do lưu vĩnh viễn trong nhật ký. Không ghi thông tin sức khoẻ hay chuyện riêng.",
+    "terminateDone": "Đã lưu ngày nghỉ việc.",
+    "cancelTermination": "Huỷ ngày nghỉ việc",
+    "cancelTerminationConsequence": "Người này tiếp tục làm việc như trước. Tài khoản, vai trò và ca chưa bị thay đổi.",
+    "cancelTerminationDone": "Đã huỷ ngày nghỉ việc.",
+    "handover": "Việc cần bàn giao",
+    "handoverEmpty": "Không còn việc nào cần bàn giao.",
+    "handoverMore": "Còn {count} mục khác.",
+    "handoverGroup": "{title}: {count}",
+    "handoverKind": {
+      "tasks": "Công việc đang mở",
+      "reviews": "Công việc chờ người này nghiệm thu",
+      "projects": "Dự án đang quản lý",
+      "reports": "Nhân viên trực tiếp",
+      "requests": "Đơn của người này đang chờ duyệt",
+      "leaves": "Đơn nghỉ đã duyệt sau ngày nghỉ việc",
+      "shifts": "Ca đã giao từ ngày nghỉ việc",
+      "inquiries": "Yêu cầu liên hệ đang phụ trách",
+      "routes": "Quy tắc phân công liên hệ"
+    },
+    "handoverRule": {
+      "tasks": "Hệ thống không tự chuyển. Quản lý dự án giao lại cho người khác.",
+      "reviews": "Hệ thống không tự chuyển. Quản lý dự án chọn người nghiệm thu khác.",
+      "projects": "Hệ thống không tự chuyển. Người có quyền sửa dự án chọn quản lý mới.",
+      "reports": "Lưu phân công mới cho từng người với quản lý trực tiếp khác.",
+      "requests": "Người duyệt vẫn duyệt hoặc từ chối như thường. Đơn còn chờ sẽ chặn khoá kỳ công.",
+      "leaves": "Hệ thống không tự huỷ. Điều chỉnh ở sổ phép trước khi chốt số phép còn lại.",
+      "shifts": "Hệ thống tự bỏ khi tới ngày nghỉ việc.",
+      "inquiries": "Hệ thống không tự chuyển. Người phụ trách kinh doanh giao lại.",
+      "routes": "Từ ngày nghỉ việc, liên hệ mới khớp quy tắc này sẽ không có người phụ trách. Đổi người nhận trước ngày đó."
+    }
   },
   "account": {
     "title": "Tài khoản",
@@ -1013,7 +1060,8 @@
       "totp": "Mã xác thực không hợp lệ",
       "newPassword": "Vui lòng nhập mật khẩu mới",
       "confirmPassword": "Mật khẩu nhập lại chưa khớp",
-      "version": "Thiếu phiên bản dữ liệu, hãy tải lại trang"
+      "version": "Thiếu phiên bản dữ liệu, hãy tải lại trang",
+      "terminatedOn": "Vui lòng chọn ngày nghỉ việc"
     }
   },
   "shifts": {

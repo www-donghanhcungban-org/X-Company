@@ -41,6 +41,8 @@ import {
   GrantBody,
   ReasonBody,
   ResetPasswordBody,
+  TerminateBody,
+  TerminateCancelBody,
 } from "../lib/identity/user-routes.ts";
 import {
   AssignmentBody,
@@ -755,6 +757,9 @@ function requestSchemas(): Record<string, Json> {
     WorksiteRequest: fromZod(WorksiteBody),
     EmployeeRequest: fromZod(EmployeeBody),
     EmployeeUpdateRequest: fromZod(EmployeeUpdateBody),
+    EmployeeTerminateRequest: fromZod(TerminateBody),
+    EmployeeTerminateCancelRequest: fromZod(TerminateCancelBody),
+    EmployeeTerminateResult: obj({ closed: { type: "boolean" } }),
     AssignmentRequest: fromZod(AssignmentBody),
     UserCreateRequest: fromZod(CreateUserBody),
     ReasonRequest: fromZod(ReasonBody),
@@ -1118,6 +1123,38 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "EmployeeUpdateRequest" },
       ok: idemOk(200, "OkResult", "Đã lưu hồ sơ"),
       errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/employees/{id}/terminate": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postEmployeeTerminate",
+      operationId: "terminateEmployee",
+      tag: "Tổ chức",
+      summary: "Đặt ngày nghỉ việc",
+      description:
+        "`terminated_on` là ngày đầu tiên không còn làm việc (giờ Việt Nam). Ngày đã tới → đóng tài khoản ngay (`closed: true`). Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`; đã có ngày nghỉ → 409 `INVALID_STATE`.",
+      permission:
+        "`employee.manage` tại nơi hiện tại của nhân viên; người có vai trò quản trị hệ thống chỉ người có `access.manage` cho nghỉ được.",
+      idempotency: "guard",
+      params: [idParam("Id nhân viên.")],
+      body: { kind: "json", schema: "EmployeeTerminateRequest" },
+      ok: idemOk(200, "EmployeeTerminateResult", "Đã lưu ngày nghỉ việc"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/employees/{id}/cancel-termination": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postEmployeeTerminateCancel",
+      operationId: "cancelEmployeeTermination",
+      tag: "Tổ chức",
+      summary: "Huỷ ngày nghỉ việc trước khi tới ngày",
+      description: "Đã tới ngày hoặc chưa đặt ngày → 409 `INVALID_STATE`.",
+      permission: "`employee.manage` tại nơi hiện tại của nhân viên.",
+      idempotency: "guard",
+      params: [idParam("Id nhân viên.")],
+      body: { kind: "json", schema: "EmployeeTerminateCancelRequest" },
+      ok: idemOk(200, "OkResult", "Đã huỷ ngày nghỉ việc"),
+      errors: [403, 404, 409],
     },
   },
   "/api/app/org/employees/{id}/assignments": {

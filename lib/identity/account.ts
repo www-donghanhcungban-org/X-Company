@@ -57,9 +57,9 @@ export async function withReauth<T>(
   // Bước 1: đọc tài khoản + ghi trước lượt thử là "sai" dưới bộ đếm của đăng nhập (vượt → 429), commit.
   const pre = await withTx(async (tx) => {
     const { rows } = await tx.query<Snapshot>(
-      `SELECT email, password_hash, totp_secret_enc FROM app_user
-        WHERE id = $1 AND company_id = $2 AND disabled_at IS NULL`,
-      [ctx.userId, ctx.companyId],
+      `SELECT email, password_hash, totp_secret_enc FROM app_user u
+        WHERE id = $1 AND company_id = $2 AND disabled_at IS NULL AND NOT employment_ended(u.employee_id, $3)`,
+      [ctx.userId, ctx.companyId, now],
     );
     const snap = rows[0];
     if (!snap) throw new AppError("UNAUTHENTICATED", 401, t("err.http.vuiLongDangNhap"));
@@ -104,9 +104,9 @@ export async function withReauth<T>(
         totp_enabled_at: Date | null;
         totp_last_step_seq: string | null;
       }>(
-        `SELECT password_hash, totp_secret_enc, totp_enabled_at, totp_last_step_seq FROM app_user
-          WHERE id = $1 AND disabled_at IS NULL FOR UPDATE`,
-        [ctx.userId],
+        `SELECT password_hash, totp_secret_enc, totp_enabled_at, totp_last_step_seq FROM app_user u
+          WHERE id = $1 AND disabled_at IS NULL AND NOT employment_ended(u.employee_id, $2) FOR UPDATE OF u`,
+        [ctx.userId, now],
       );
       const user = u.rows[0];
       // Tài khoản bị vô hiệu/đổi mật khẩu/đổi bí mật TOTP giữa hai bước → kết quả bước 2 hết giá trị.

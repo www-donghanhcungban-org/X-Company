@@ -92,7 +92,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-03 (AT04): gửi `in` 3 lần cùng khoá → 1 bản ghi, 3 phản hồi cùng `event_id`.
 - S-AT-04 (AT04): cùng khoá khác `kind` → 409.
 - S-AT-05 (AT05): sự kiện offline `device_time` 70 giờ trước → nhận `accepted`; 80 giờ → `needs_review` (`OFFLINE_TOO_OLD`).
-- S-AT-06 (AT05): nhân viên đã bị thu hồi quyền đồng bộ hàng chờ → 403, sự kiện không áp dụng.
+- S-AT-06 (AT05): nhân viên đã bị thu hồi quyền đồng bộ hàng chờ → 401 (tài khoản vô hiệu hoặc đã tới ngày nghỉ việc) hoặc 403 (không gắn hồ sơ), sự kiện không áp dụng.
 - S-AT-07 (AT06): kỳ đã khoá, sự kiện muộn → `needs_review`, xuất phiên bản 1 không đổi checksum.
 - S-AT-08 (AT07): đơn OT 5 giờ ngày thường → 422 `OT_LIMIT_DAY`; người tạo tự duyệt → 409 `SELF_APPROVAL`.
 - S-AT-10 (RK-001, D-031): trần OT theo luật — OT ≤ 50% giờ bình thường/ngày (4 giờ), tổng ≤ 12 giờ/ngày, ≤ 40 giờ/tháng, ≤ 200 giờ/năm (300 giờ chỉ khi cờ ngành); đúng trần ok, vượt 1 phút → vi phạm kèm mã; kiểm đồng thời, đã duyệt + đề nghị cộng dồn (`tests/unit/labor-rules.test.ts`).

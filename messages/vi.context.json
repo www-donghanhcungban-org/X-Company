@@ -488,7 +488,8 @@
       "totp": "Lỗi khi mã TOTP sai dạng.",
       "newPassword": "Lỗi khi thiếu mật khẩu mới.",
       "confirmPassword": "Lỗi khi hai lần nhập mật khẩu mới khác nhau.",
-      "version": "Thân yêu cầu không có số phiên bản để chống ghi đè."
+      "version": "Thân yêu cầu không có số phiên bản để chống ghi đè.",
+      "terminatedOn": "Thiếu hoặc sai ngày nghỉ việc."
     }
   },
   "err": {
@@ -730,7 +731,14 @@
       "chiQuanTriTaoChoQuanLyDuAn": "Lỗi khi HR tạo tài khoản cho nhân viên đang là quản lý dự án.",
       "tuDoiMatKhauOCaNhan": "Lỗi khi dùng chức năng đặt lại cho chính mình.",
       "taiKhoanDaVoHieu": "Lỗi khi đặt lại mật khẩu tài khoản đã vô hiệu.",
-      "matKhauMoiTrungCu": "Lỗi khi mật khẩu mới trùng mật khẩu hiện tại."
+      "matKhauMoiTrungCu": "Lỗi khi mật khẩu mới trùng mật khẩu hiện tại.",
+      "khongTuChoNghiViec": "Người quản lý nhân viên thao tác nghỉ việc trên hồ sơ của chính họ.",
+      "daCoNgayNghiViec": "Đặt ngày nghỉ việc lần hai; muốn đổi ngày thì huỷ lịch cũ trước.",
+      "chuaCoNgayNghiViec": "Huỷ ngày nghỉ việc khi chưa đặt.",
+      "daToiNgayNghiViec": "Huỷ ngày nghỉ việc khi ngày đó đã tới.",
+      "nghiTruocNgayVaoLam": "Ngày nghỉ việc sớm hơn ngày vào làm trong hồ sơ.",
+      "daVaoCaSauNgayNghi": "Ngày nghỉ việc nằm trước lần vào ca đã ghi nhận.",
+      "chiQuanTriChoNghiSysadmin": "Nhân sự cho nghỉ việc một người còn vai trò quản trị hệ thống."
     },
     "inquiry": {
       "banGuiQuaNhieuLanVui": "Thông báo lỗi nghiệp vụ trả client (AppError RATE_LIMITED 429); miền inquiry. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -912,7 +920,8 @@
     "identity": {
       "bootstrapReason": "Lý do ghi vào nhật ký kiểm toán khi tạo quản trị viên đầu tiên bằng lệnh vận hành.",
       "mfaResetReason": "Lý do ghi vào nhật ký kiểm toán khi vận hành đặt lại TOTP bằng lệnh mfa:reset.",
-      "erasedAccountName": "Tên hiển thị thay thế của tài khoản đã bị xoá theo yêu cầu chủ thể (hiện ở nơi còn nhắc tới tài khoản, vd lịch sử việc)."
+      "erasedAccountName": "Tên hiển thị thay thế của tài khoản đã bị xoá theo yêu cầu chủ thể (hiện ở nơi còn nhắc tới tài khoản, vd lịch sử việc).",
+      "offboardReason": "Lý do ghi vào nhật ký khi hệ thống vô hiệu tài khoản của người nghỉ việc."
     },
     "inquiry": {
       "autoRouted": "Ghi chú lịch sử yêu cầu khi hệ thống tự giao người phụ trách theo quy tắc.",
@@ -1174,7 +1183,46 @@
     "edit": "Tiêu đề và vùng của biểu mẫu sửa hồ sơ nhân viên.",
     "editIntro": "Giải thích quan hệ giữa hồ sơ nhân viên và tài khoản đăng nhập, trên biểu mẫu sửa hồ sơ.",
     "save": "Nút lưu biểu mẫu sửa hồ sơ nhân viên.",
-    "saved": "Thông báo sau khi lưu hồ sơ nhân viên."
+    "saved": "Thông báo sau khi lưu hồ sơ nhân viên.",
+    "terminatePlanned": "Nhãn trạng thái trên hồ sơ khi ngày nghỉ việc còn ở tương lai.",
+    "terminate": "Tiêu đề vùng và nút đặt ngày nghỉ việc.",
+    "terminateIntro": "Giải thích tác dụng của việc đặt ngày nghỉ việc.",
+    "terminateDate": "Nhãn ô ngày nghỉ việc; là ngày đầu tiên nghỉ, không phải ngày làm cuối.",
+    "terminateDateHint": "Gợi ý ô ngày nghỉ việc cho người làm ca đêm.",
+    "terminateTitle": "Tiêu đề hộp xác nhận nghỉ việc.",
+    "terminateConsequence": "Hậu quả trong hộp xác nhận nghỉ việc.",
+    "reason": "Nhãn ô lý do khi đặt hoặc huỷ ngày nghỉ việc.",
+    "reasonHint": "Gợi ý ô lý do nghỉ việc, vì nhật ký không xoá được.",
+    "terminateDone": "Thông báo sau khi đặt ngày nghỉ việc.",
+    "cancelTermination": "Nút và tiêu đề hộp xác nhận huỷ lịch nghỉ việc trước ngày hiệu lực.",
+    "cancelTerminationConsequence": "Hậu quả khi huỷ lịch nghỉ việc.",
+    "cancelTerminationDone": "Thông báo sau khi huỷ lịch nghỉ việc.",
+    "handover": "Tiêu đề danh sách việc còn gắn với nhân viên khi nghỉ việc.",
+    "handoverEmpty": "Trạng thái rỗng của danh sách bàn giao.",
+    "handoverMore": "Số mục bị cắt trong một nhóm bàn giao (chỉ hiện 20 mục đầu).",
+    "handoverGroup": "Dòng tiêu đề một nhóm bàn giao kèm số lượng.",
+    "handoverKind": {
+      "tasks": "Nhóm bàn giao: việc người này chịu trách nhiệm.",
+      "reviews": "Nhóm bàn giao: việc mở mà người này là người nghiệm thu.",
+      "projects": "Nhóm bàn giao: dự án chưa đóng do người này quản lý.",
+      "reports": "Nhóm bàn giao: nhân viên có quản lý trực tiếp là người này.",
+      "requests": "Nhóm bàn giao: đơn nghỉ, làm thêm, sửa công, giờ dự án chưa quyết định.",
+      "leaves": "Nhóm bàn giao: đơn nghỉ đã duyệt còn hiệu lực sau ngày nghỉ việc.",
+      "shifts": "Nhóm bàn giao: ca tương lai sẽ bị bỏ.",
+      "inquiries": "Nhóm bàn giao: khách liên hệ do người này xử lý.",
+      "routes": "Nhóm bàn giao: quy tắc giao liên hệ mới cho người này; dấu * là quy tắc mặc định."
+    },
+    "handoverRule": {
+      "tasks": "Cách xử lý nhóm công việc đang mở.",
+      "reviews": "Cách xử lý nhóm công việc chờ nghiệm thu.",
+      "projects": "Cách xử lý nhóm dự án.",
+      "reports": "Cách xử lý nhóm nhân viên trực tiếp.",
+      "requests": "Cách xử lý nhóm đơn chờ duyệt.",
+      "leaves": "Cách xử lý nhóm đơn nghỉ đã duyệt.",
+      "shifts": "Cách xử lý nhóm ca tương lai.",
+      "inquiries": "Cách xử lý nhóm yêu cầu liên hệ.",
+      "routes": "Cách xử lý nhóm quy tắc phân công liên hệ."
+    }
   },
   "account": {
     "title": "Tiêu đề trang danh sách tài khoản đăng nhập.",

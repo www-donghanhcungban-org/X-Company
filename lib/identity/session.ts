@@ -83,7 +83,7 @@ export async function resolveSession(
          WHEN s.absolute_expires_at - s.created_at <= make_interval(secs => $5) THEN make_interval(secs => $4)
          ELSE make_interval(secs => $3) END)
      FROM app_user u
-     WHERE s.token_hash = $1 AND u.id = s.user_id AND u.disabled_at IS NULL
+     WHERE s.token_hash = $1 AND u.id = s.user_id AND u.disabled_at IS NULL AND NOT employment_ended(u.employee_id, $2)
        AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2
      RETURNING s.id, s.user_id, s.mfa_at, s.absolute_expires_at,
        s.absolute_expires_at - s.created_at <= make_interval(secs => $5) AS shared, u.must_change_password`,

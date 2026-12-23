@@ -309,8 +309,9 @@ describe("ca, loại nghỉ, sổ phép, đơn của tôi", () => {
       await db.admin.query("UPDATE employee SET terminated_on = '2026-11-20' WHERE id = $1", [
         mover.employeeId,
       ]);
-      assert.equal(await send(range([mover], day, "2026-11-20", "2026-11-20")), 201);
-      assert.equal(await send(range([mover], day, "2026-11-21", "2026-11-21")), 422);
+      assert.equal(await send(range([mover], day, "2026-11-19", "2026-11-19")), 201);
+      // Ngày nghỉ việc là ngày đầu tiên không làm: giao ca đúng ngày đó thì không ai chấm được.
+      assert.equal(await send(range([mover], day, "2026-11-20", "2026-11-20")), 422);
     });
 
     test("S-AT-32 kỳ đã khoá: giao, bỏ ca → 409 PERIOD_LOCKED; ca đêm hôm trước chồng giờ ca sáng → 409 SHIFT_OVERLAP", async () => {

@@ -13,10 +13,12 @@ import {
   type ActorRequestContext,
 } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
+import { dateField } from "../nen/date-field.ts";
 import { logSecurityEvent } from "../nen/security-event.ts";
 import { kb, msToSeconds } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
 import { withReauth } from "./account.ts";
+import { cancelTermination, terminateEmployee } from "./offboarding.ts";
 import { ABSOLUTE_MS, csrfTokenFor } from "./session.ts";
 import {
   addGrant,
@@ -230,4 +232,42 @@ export const postOwnPassword = withActor(
   },
   // csrf_token gắn với phiên mới: không lưu vào bảng idempotency (bản phát lại cũng không có cookie phiên).
   { idempotent: true, allowPendingPassword: true, oneTimeFields: ["csrf_token"] },
+);
+
+const version = z.int({ error: t("validation.admin.version") }).positive(t("validation.admin.version"));
+export const TerminateBody = z.strictObject({
+  /** Ngày đầu tiên không còn làm việc (giờ Việt Nam). */
+  terminated_on: dateField(t("validation.admin.terminatedOn")),
+  reason,
+  version,
+});
+export const TerminateCancelBody = z.strictObject({ reason, version });
+
+/** Đặt ngày nghỉ việc. `closed`: ngày đã tới nên tài khoản đóng ngay; false = hẹn tới ngày. */
+export const postEmployeeTerminate = withActor(
+  async (ctx) => {
+    const id = idFromPath(ctx.req);
+    const b = TerminateBody.parse(await readJson(ctx.req, kb(4)));
+    const r = await withTx((tx) =>
+      terminateEmployee(tx, actorOf(ctx), id, {
+        date: b.terminated_on,
+        reason: b.reason,
+        version: b.version,
+      }),
+    );
+    logAccount(id, "terminate", "employee");
+    return json({ closed: r.closed });
+  },
+  { idempotent: true },
+);
+
+export const postEmployeeTerminateCancel = withActor(
+  async (ctx) => {
+    const id = idFromPath(ctx.req);
+    const b = TerminateCancelBody.parse(await readJson(ctx.req, kb(4)));
+    await withTx((tx) => cancelTermination(tx, actorOf(ctx), id, b));
+    logAccount(id, "terminate_cancel", "employee");
+    return json({ ok: true });
+  },
+  { idempotent: true },
 );

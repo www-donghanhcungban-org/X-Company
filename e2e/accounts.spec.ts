@@ -129,6 +129,55 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   await ctx.close();
 });
 
+test("HR ở 320 px: sửa hồ sơ, đặt rồi huỷ ngày nghỉ việc, cho nghỉ ngay", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const stamp = `${Date.now()}`;
+  await login(page, "hr");
+  await page.goto("/app/quan-ly/nhan-vien");
+  const emp = page.getByRole("form", { name: "Tạo nhân viên" });
+  await emp.getByLabel("Mã nhân viên (bắt buộc)", { exact: true }).fill(`N${stamp}`);
+  await emp.getByLabel("Họ tên").fill(`Nghi ${stamp}`);
+  await emp.getByLabel("Ngày vào làm").fill("2026-03-01");
+  await emp.getByLabel("Phòng ban").selectOption({ label: "KT · Kỹ thuật" });
+  await emp.getByRole("button", { name: "Tạo nhân viên" }).click();
+  await expect(emp.getByRole("status")).toContainText("Đã tạo nhân viên");
+  await page.getByRole("link", { name: `Nghi ${stamp}` }).click();
+
+  const edit = page.getByRole("form", { name: "Sửa hồ sơ" });
+  await edit.getByLabel("Họ tên").fill(`Nghỉ ${stamp}`);
+  await edit.getByLabel("Email công việc").fill(`nghi${stamp}@e2e.test`);
+  await edit.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  await expect(edit.getByRole("status")).toContainText("Đã lưu hồ sơ");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Nghỉ ${stamp}`);
+  await expect(page.getByText("Không còn việc nào cần bàn giao.")).toBeVisible();
+  await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
+
+  const leave = page.getByRole("form", { name: "Cho nghỉ việc" });
+  const send = async (date: string) => {
+    await leave.getByLabel("Ngày đầu tiên không còn làm việc").fill(date);
+    await leave.getByLabel("Lý do").fill("Hết hợp đồng");
+    await leave.getByRole("button", { name: "Cho nghỉ việc" }).click();
+    const dialog = page.getByRole("dialog", { name: "Cho người này nghỉ việc?" });
+    await expectAccessible(page);
+    await dialog.getByRole("button", { name: "Cho nghỉ việc" }).click();
+  };
+  await send("2099-01-01");
+  await expect(page.getByText(/^Sẽ nghỉ việc từ/)).toBeVisible();
+  await page.getByRole("button", { name: "Huỷ ngày nghỉ việc" }).click();
+  const undo = page.getByRole("dialog", { name: "Huỷ ngày nghỉ việc" });
+  await undo.getByLabel("Lý do").fill("Nhập nhầm ngày");
+  await undo.getByRole("button", { name: "Huỷ ngày nghỉ việc" }).click();
+  await expect(leave).toBeVisible();
+  await expect(page.getByText(/^Sẽ nghỉ việc từ/)).toHaveCount(0);
+  await send("2026-04-01");
+  await expect(page.getByText(/^Nghỉ việc từ/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Huỷ ngày nghỉ việc" })).toHaveCount(0);
+  await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
+});
+
 test("HR: tạo phòng ban, nhân viên, chuyển phòng ban", async ({ page }) => {
   test.slow();
   const stamp = `${Date.now()}`;

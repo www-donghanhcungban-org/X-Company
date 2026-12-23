@@ -156,7 +156,7 @@ describe("đồng bộ hàng chờ /api/app/sync (T-021, AT05)", () => {
     );
   });
 
-  test("S-PWA-03: nhân viên nghỉ việc → bản chờ bị từ chối 403, client đánh dấu rejected, không thử lại", async () => {
+  test("S-PWA-03: mất quyền chấm công → bản chờ bị từ chối 403, client đánh dấu rejected; nghỉ việc → 401 cả lô, không ghi gì", async () => {
     const v = await seedUser(companyId, { grants: [{ role: "employee", scopeType: "self" }] });
     const sv = await login(v.email);
     const store = memoryStore();
@@ -171,10 +171,15 @@ describe("đồng bộ hàng chờ /api/app/sync (T-021, AT05)", () => {
     await db.admin.query("UPDATE employee SET terminated_on = current_date - 1 WHERE id = $1", [
       v.employeeId,
     ]);
+    const gone = await flush(store, sender(sv), Date.now(), true);
+    assert.deepEqual([gone.networkError, gone.rejected], [true, 0]);
+    assert.equal((await store.all())[0]!.state, "pending");
+    await db.admin.query("UPDATE employee SET terminated_on = NULL WHERE id = $1", [v.employeeId]);
+    await db.admin.query("UPDATE app_user SET employee_id = NULL WHERE id = $1", [v.userId]);
     const rep = await flush(store, sender(sv), Date.now(), true);
     assert.equal(rep.rejected, 1);
     const it = (await store.all())[0]!;
-    assert.deepEqual([it.state, it.lastError], ["rejected", "Hồ sơ nhân viên không còn hiệu lực"]);
+    assert.deepEqual([it.state, it.lastError], ["rejected", "Tài khoản không gắn hồ sơ nhân viên"]);
     assert.equal(
       (
         await db.admin.query("SELECT count(*)::int AS n FROM attendance_event WHERE employee_id = $1", [

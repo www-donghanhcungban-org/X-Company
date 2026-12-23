@@ -219,6 +219,8 @@ export interface EmployeeDetail {
   /** Phiên bản cho biểu mẫu sửa hồ sơ, cho nghỉ việc (chống ghi đè). */
   version: number;
   anonymized: boolean;
+  /** Đã tới ngày nghỉ việc và hệ thống đã đóng tài khoản, bỏ ca. */
+  offboarded: boolean;
   user: { id: string; disabled: boolean } | null;
   /** Mới nhất trước; bản ghi đang mở (valid_to null) là bản sẽ đóng khi phân công tiếp. */
   history: {
@@ -248,11 +250,12 @@ export async function getEmployee(
     terminated_on: string | null;
     version: number;
     anonymized: boolean;
+    offboarded: boolean;
     user_id: string | null;
     disabled: boolean;
   }>(
     `SELECT e.id, e.code, e.full_name, e.work_email, e.phone, e.phone_enc, e.hired_on, e.terminated_on, e.version,
-            (e.anonymized_at IS NOT NULL) AS anonymized, u.id AS user_id, (u.disabled_at IS NOT NULL) AS disabled
+            (e.anonymized_at IS NOT NULL) AS anonymized, (e.offboarded_at IS NOT NULL) AS offboarded, u.id AS user_id, (u.disabled_at IS NOT NULL) AS disabled
        FROM employee e LEFT JOIN app_user u ON u.employee_id = e.id WHERE e.company_id = $1 AND e.id = $2`,
     [actor.companyId, id],
   );
@@ -275,6 +278,7 @@ export async function getEmployee(
     terminatedOn: e.terminated_on,
     version: e.version,
     anonymized: e.anonymized,
+    offboarded: e.offboarded,
     user: e.user_id === null ? null : { id: e.user_id, disabled: e.disabled },
     history: history.rows,
   };

@@ -245,7 +245,7 @@ export async function updateEmployee(
     `SELECT e.version, e.full_name, e.work_email, e.phone, e.phone_enc, e.hired_on, e.terminated_on, e.anonymized_at IS NOT NULL AS anonymized,
             EXISTS (SELECT 1 FROM processing_restriction r WHERE r.subject_type = 'employee' AND r.subject_id = e.id
                       AND r.kind = 'retained_by_law' AND r.released_at IS NULL) AS erased
-       FROM employee e WHERE e.company_id = $1 AND e.id = $2 FOR UPDATE OF e`,
+       FROM employee e WHERE e.company_id = $1 AND e.id = $2 FOR NO KEY UPDATE OF e`,
     [companyId, employeeId],
   );
   const cur = rows[0];

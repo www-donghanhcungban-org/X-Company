@@ -10,7 +10,7 @@ Cột "Công khai" liệt kê tệp (tương đối `lib/<miền>/`) mà miền 
 
 | Miền         | Công khai             | Ghi chú                                                          |
 | ------------ | --------------------- | ---------------------------------------------------------------- |
-| `identity` | `index.ts`, `password.ts`, `routes.ts`, `session.ts`, `bootstrap.ts`, `mfa.ts`, `totp.pure.ts`, `account.ts`, `users.ts`, `user-routes.ts` | tài khoản, phiên, đăng nhập; xác thực hai bước TOTP (`mfa.ts`; `totp.pure.ts` = lõi thuần RFC 6238 dùng chung server/seed/e2e); `account.ts` = xác thực lại trước thao tác không đảo ngược + xoá tài khoản đăng nhập (T-121); `users.ts`/`user-routes.ts` = quản trị tài khoản (tự kiểm `account.manage`/`access.manage`) và tự đổi mật khẩu |
+| `identity` | `index.ts`, `password.ts`, `routes.ts`, `session.ts`, `bootstrap.ts`, `mfa.ts`, `totp.pure.ts`, `account.ts`, `users.ts`, `user-routes.ts`, `offboarding.ts` | tài khoản, phiên, đăng nhập; xác thực hai bước TOTP (`mfa.ts`; `totp.pure.ts` = lõi thuần RFC 6238 dùng chung server/seed/e2e); `account.ts` = xác thực lại trước thao tác không đảo ngược + xoá tài khoản đăng nhập (T-121); `users.ts`/`user-routes.ts` = quản trị tài khoản (tự kiểm `account.manage`/`access.manage`) và tự đổi mật khẩu |
 | `org`        | `index.ts`, `directory.ts`, `routes.ts` | công ty, chi nhánh, phòng ban, nhân viên; `directory.ts` = đọc danh bạ đã lọc phạm vi |
 | `authz` | `index.ts`, `grants.ts`, `load.ts` | `can()` — mô-đun thuần                                           |
 | `audit`      | `index.ts`            | chuỗi băm kiểm toán                                              |

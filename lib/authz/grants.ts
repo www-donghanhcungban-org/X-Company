@@ -117,7 +117,16 @@ export async function grantRole(
  */
 const EFFECTIVE_SYSADMIN = `g.role = 'sysadmin' AND g.scope_type = 'company' AND g.revoked_at IS NULL
   AND g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now())
-  AND EXISTS (SELECT 1 FROM app_user u WHERE u.id = g.user_id AND u.disabled_at IS NULL)`;
+  AND EXISTS (SELECT 1 FROM app_user u WHERE u.id = g.user_id AND u.disabled_at IS NULL AND NOT employment_ended(u.employee_id, now()))`;
+
+/**
+ * Sysadmin còn lại sau thao tác: chưa có lịch nghỉ việc (kể cả ngày ở tương lai) và grant còn hạn tới lúc thao tác có hiệu lực ($3).
+ * Thiếu hai điều này thì công ty mất người quản trị khi ngày đó tới dù hôm nay còn hai người (S-ID-35).
+ */
+// sql-interp-allow: EFFECTIVE_SYSADMIN là hằng SQL ngay phía trên, không chứa đầu vào.
+const REMAINING_SYSADMIN = `${EFFECTIVE_SYSADMIN} AND (g.valid_to IS NULL OR g.valid_to > $3::timestamptz)
+  AND NOT EXISTS (SELECT 1 FROM app_user u JOIN employee e ON e.id = u.employee_id
+                   WHERE u.id = g.user_id AND e.terminated_on IS NOT NULL)`;
 
 /**
  * Khoá tuần tự hoá mọi thao tác có thể làm công ty mất sysadmin cuối. THỨ TỰ KHOÁ: khoá này TRƯỚC, dòng `app_user` SAU — giao dịch
@@ -137,16 +146,17 @@ export async function assertSysadminRemains(
   tx: Queryable,
   companyId: string,
   target: { grantId: string } | { userId: string },
+  effectiveAt: Date = new Date(),
 ): Promise<void> {
   await lockSysadminChanges(tx, companyId);
   const byGrant = "grantId" in target;
   const id = byGrant ? target.grantId : target.userId;
   const col = byGrant ? "g.id" : "g.user_id";
   const { rows } = await tx.query<{ is_sysadmin: boolean; others: number }>(
-    // sql-interp-allow: EFFECTIVE_SYSADMIN và `col` là hằng SQL trong tệp này, không chứa đầu vào.
+    // sql-interp-allow: EFFECTIVE_SYSADMIN, REMAINING_SYSADMIN và `col` là hằng SQL trong tệp này, không chứa đầu vào.
     `SELECT EXISTS (SELECT 1 FROM role_grant g WHERE g.company_id = $1 AND ${col} = $2 AND ${EFFECTIVE_SYSADMIN}) AS is_sysadmin,
-            (SELECT count(*)::int FROM role_grant g WHERE g.company_id = $1 AND ${col} <> $2 AND ${EFFECTIVE_SYSADMIN}) AS others`,
-    [companyId, id],
+            (SELECT count(*)::int FROM role_grant g WHERE g.company_id = $1 AND ${col} <> $2 AND ${REMAINING_SYSADMIN}) AS others`,
+    [companyId, id, effectiveAt],
   );
   const r = rows[0]!;
   if (r.is_sysadmin && r.others === 0)

@@ -203,12 +203,12 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
       reviewerEmployeeId: users.tl!.employeeId,
       acceptanceCriteria: "Biên bản đo",
     });
-  await addMember(tx, execAsPm, projectId, users.nv7!.employeeId);
+  await addMember(tx, execAsPm, projectId, users.nv8!.employeeId);
   for (const title of ["Kéo cáp trục đứng", "Đấu nối tủ phân phối"])
     await createTask(tx, execAsPm, {
       projectId,
       title,
-      responsibleEmployeeId: users.nv7!.employeeId,
+      responsibleEmployeeId: users.nv8!.employeeId,
       reviewerEmployeeId: users.tl!.employeeId,
       acceptanceCriteria: "Biên bản kiểm tra",
     });

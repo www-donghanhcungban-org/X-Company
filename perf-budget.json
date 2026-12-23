@@ -123,6 +123,26 @@
     "/app/quan-ly/so-phep/[id]": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
+    },
+    "/app/cham-qr": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/diem-qr": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/diem-qr/[worksiteId]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/ky-cong": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/ky-cong/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
     }
   }
 }

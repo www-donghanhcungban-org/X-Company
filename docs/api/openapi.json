@@ -10,6 +10,7 @@
     { "name": "Chấm công" },
     { "name": "Công khai" },
     { "name": "Công việc" },
+    { "name": "Kỳ công" },
     { "name": "Liên hệ" },
     { "name": "Nghỉ phép" },
     { "name": "Ngoại tuyến" },
@@ -205,6 +206,45 @@
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
           "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/attendance/location-proof": {
+      "post": {
+        "operationId": "setLocationProof",
+        "tags": ["Chấm công"],
+        "summary": "Bật/tắt yêu cầu bằng chứng vị trí từ một ngày",
+        "description": "Tạo phiên bản chính sách chấm công mới có hiệu lực từ đầu ngày `effective_on` (giờ Việt Nam; hôm nay = ngay lúc này). Khi bật, lần chấm không có mã QR hợp lệ và không có toạ độ được lưu vào `needs_review` với `NO_LOCATION_PROOF`. Mặc định tắt.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/LocationProofRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu chính sách (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LocationProofResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -1542,6 +1582,283 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/periods": {
+      "get": {
+        "operationId": "listPeriods",
+        "tags": ["Kỳ công"],
+        "summary": "Danh sách kỳ công",
+        "description": "Quyền: `period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
+        "x-permission": "`period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang kỳ công, mới nhất trước.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PeriodPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "createPeriod",
+        "tags": ["Kỳ công"],
+        "summary": "Mở kỳ công",
+        "description": "Quyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PeriodCreateRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã mở kỳ (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/periods/{id}/advance": {
+      "post": {
+        "operationId": "advancePeriod",
+        "tags": ["Kỳ công"],
+        "summary": "Chuyển kỳ sang bước kế tiếp",
+        "description": "Quyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PeriodAdvanceRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã chuyển bước (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/periods/{id}/exceptions": {
+      "get": {
+        "operationId": "listPeriodExceptions",
+        "tags": ["Kỳ công"],
+        "summary": "Ngoại lệ của kỳ, tính lúc đọc (kỳ đã khoá: rỗng)",
+        "description": "Quyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang ngoại lệ, theo mã nhân viên rồi ngày.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PeriodExceptionPage" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/periods/{id}/explain": {
+      "post": {
+        "operationId": "explainPeriodException",
+        "tags": ["Kỳ công"],
+        "summary": "Ghi hoặc sửa giải trình của một ngoại lệ",
+        "description": "`previous_note` khác giải trình hiện tại → 409 `VERSION_CONFLICT`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PeriodExplainRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu giải trình (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/periods/{id}/export": {
+      "get": {
+        "operationId": "downloadPeriodExport",
+        "tags": ["Kỳ công"],
+        "summary": "Tải bảng công đã chốt (CSV UTF-8 có BOM)",
+        "description": "Mỗi lần tải ghi audit `period.export`. Ô bắt đầu bằng ký tự công thức được thêm nháy đơn.\n\nQuyền: Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+        "x-permission": "Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "description": "Phiên bản; bỏ trống = mới nhất.",
+            "schema": { "type": "integer", "minimum": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nội dung CSV.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "attachment; filename*=UTF-8''…",
+                "schema": { "type": "string" }
+              },
+              "ETag": { "description": "SHA-256 của nội dung.", "schema": { "type": "string" } }
+            },
+            "content": { "text/csv": { "schema": { "type": "string" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/periods/{id}/lock": {
+      "post": {
+        "operationId": "lockPeriod",
+        "tags": ["Kỳ công"],
+        "summary": "Khoá kỳ, phát hành bảng công phiên bản 1",
+        "description": "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã khoá (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PeriodLockResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/privacy/requests": {
       "get": {
         "operationId": "listPrivacyRequests",
@@ -2700,9 +3017,107 @@
         "properties": {
           "token": { "type": "string" },
           "ttl_sec": { "type": "integer" },
-          "expires_at": { "type": "string", "format": "date-time" }
+          "expires_at": { "type": "string", "format": "date-time" },
+          "svg": {
+            "type": "object",
+            "properties": {
+              "size": { "type": "integer", "description": "Cạnh viewBox." },
+              "d": { "type": "string", "description": "Path SVG của mã QR mở trang xác nhận chấm công." }
+            },
+            "required": ["size", "d"]
+          }
         },
-        "required": ["token", "ttl_sec", "expires_at"]
+        "required": ["token", "ttl_sec", "expires_at", "svg"]
+      },
+      "LocationProofResult": {
+        "type": "object",
+        "properties": { "valid_from": { "type": "string", "format": "date-time" } },
+        "required": ["valid_from"]
+      },
+      "PeriodItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "code": { "type": "string" },
+          "start_date": { "type": "string", "format": "date" },
+          "end_date": { "type": "string", "format": "date" },
+          "status": {
+            "type": "string",
+            "enum": ["open", "employee_review", "manager_confirmed", "hr_closed", "locked"]
+          },
+          "current_version": { "type": "integer", "minimum": 0, "description": "0 = chưa khoá." },
+          "locked_at": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "required": ["id", "code", "start_date", "end_date", "status", "current_version", "locked_at"]
+      },
+      "PeriodPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PeriodItem" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          }
+        },
+        "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "PeriodExceptionItem": {
+        "type": "object",
+        "properties": {
+          "ref": { "type": "string", "description": "Khoá ổn định của ngoại lệ, gửi lại ở POST …/explain." },
+          "kind": {
+            "type": "string",
+            "enum": ["MISSING_CHECKOUT", "MISSING_CHECKIN", "NEEDS_REVIEW", "PENDING_REQUEST"]
+          },
+          "date": { "type": "string", "format": "date", "description": "Ngày nghiệp vụ." },
+          "employee_code": { "type": "string" },
+          "employee_name": { "type": "string" },
+          "note": {
+            "type": ["string", "null"],
+            "description": "Giải trình; null = chưa có (còn chặn khoá kỳ)."
+          },
+          "event": {
+            "description": "Chỉ có với NEEDS_REVIEW.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string" },
+                  "at": { "type": "string", "format": "date-time" },
+                  "reason": { "type": ["string", "null"] }
+                },
+                "required": ["kind", "at", "reason"]
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["ref", "kind", "date", "employee_code", "employee_name", "note", "event"]
+      },
+      "PeriodExceptionPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PeriodExceptionItem" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          },
+          "total": { "type": "integer", "minimum": 0 },
+          "open": { "type": "integer", "minimum": 0, "description": "Số ngoại lệ chưa giải trình." }
+        },
+        "required": ["items", "limit", "offset", "next_offset", "total", "open"]
+      },
+      "PeriodLockResult": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "checksum": { "type": "string", "description": "SHA-256 của nội dung CSV." }
+        },
+        "required": ["version", "checksum"]
       },
       "FileUploadResult": {
         "type": "object",
@@ -3101,7 +3516,7 @@
             ]
           }
         },
-        "required": ["kind", "device_time", "source"]
+        "required": ["kind", "source"]
       },
       "LeaveRequestInput": {
         "type": "object",
@@ -3261,6 +3676,39 @@
           "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
         },
         "required": ["employee_ids", "leave_type_id", "entry_type", "minutes", "reason"]
+      },
+      "LocationProofRequest": {
+        "type": "object",
+        "properties": {
+          "require": { "type": "boolean" },
+          "effective_on": { "type": "string", "format": "date" }
+        },
+        "required": ["require", "effective_on"]
+      },
+      "PeriodCreateRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "start_date": { "type": "string", "format": "date" },
+          "end_date": { "type": "string", "format": "date" }
+        },
+        "required": ["code", "start_date", "end_date"]
+      },
+      "PeriodAdvanceRequest": {
+        "type": "object",
+        "properties": {
+          "to": { "type": "string", "enum": ["employee_review", "manager_confirmed", "hr_closed"] }
+        },
+        "required": ["to"]
+      },
+      "PeriodExplainRequest": {
+        "type": "object",
+        "properties": {
+          "ref": { "type": "string", "maxLength": 100 },
+          "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "previous_note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
+        },
+        "required": ["ref", "note", "previous_note"]
       },
       "TaskActionRequest": {
         "type": "object",

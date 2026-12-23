@@ -31,6 +31,22 @@ export const TODAY_EVENTS_SQL = `SELECT kind, device_time, status, review_reason
        WHERE employee_id = $1 AND device_time >= now() - interval '20 hours' AND voided_by_adjustment_id IS NULL
        ORDER BY device_time`;
 
+/** Lần chấm 20 giờ gần nhất, cũ trước — dùng chung cho màn Hôm nay và trang xác nhận sau khi quét QR. */
+export async function recentEvents(db: Queryable, employeeId: string): Promise<TodayView["events"]> {
+  const { rows } = await db.query<{
+    kind: string;
+    device_time: Date;
+    status: string;
+    review_reason: string | null;
+  }>(TODAY_EVENTS_SQL, [employeeId]);
+  return rows.map((r) => ({
+    kind: r.kind,
+    at: r.device_time.toISOString(),
+    status: r.status,
+    reviewReason: r.review_reason,
+  }));
+}
+
 export async function todayView(
   db: Queryable,
   actor: ActorContext,
@@ -87,18 +103,7 @@ export async function todayView(
         endsAt: b!.end.toISOString(),
       };
     });
-    const e = await db.query<{
-      kind: string;
-      device_time: Date;
-      status: string;
-      review_reason: string | null;
-    }>(TODAY_EVENTS_SQL, [actor.employeeId]);
-    view.events = e.rows.map((r) => ({
-      kind: r.kind,
-      at: r.device_time.toISOString(),
-      status: r.status,
-      reviewReason: r.review_reason,
-    }));
+    view.events = await recentEvents(db, actor.employeeId);
     view.tasks = (await myTasks(db, actor.companyId, actor.employeeId)).slice(0, 5);
     const p = await db.query<{ n: number }>(
       `SELECT (SELECT count(*) FROM leave_request WHERE employee_id = $1 AND status = 'pending')

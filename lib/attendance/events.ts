@@ -31,6 +31,8 @@ export interface EventInput {
   idempotencyKey: string;
   kind: Kind;
   deviceTime: Date;
+  /** true = client không gửi giờ, `deviceTime` là giờ máy chủ lúc nhận (trang quét QR). Vân tay bỏ giờ để gửi lại vẫn là một. */
+  serverTimed?: boolean;
   source: Source;
   queued?: boolean;
   device?: string | null;
@@ -72,7 +74,7 @@ export interface EventActor {
 const fingerprint = (i: EventInput): string =>
   canonicalJson({
     kind: i.kind,
-    deviceTime: i.deviceTime.toISOString(),
+    deviceTime: i.serverTimed ? null : i.deviceTime.toISOString(),
     source: i.source,
     queued: !!i.queued,
     device: i.device ?? null,
@@ -317,8 +319,6 @@ export async function recordEvent(
       if (open.rows.some((r) => (r.device ?? "") !== (input.device ?? ""))) reasons.push("DUPLICATE_OPEN");
     }
 
-    const status = reasons.length > 0 ? "needs_review" : "accepted";
-    const reviewReason = reasons.length > 0 ? reasons.join(",") : null;
     // Cổng GPS: toạ độ chỉ được lưu khi cờ bật + có đồng ý riêng còn hiệu lực; lưu thì MÃ HOÁ (id dòng sinh trước vì AAD gắn id).
     const eventId = randomUUID();
     const geoDrop = input.geo ? await geoGate(tx, actor.employeeId) : null;
@@ -331,6 +331,10 @@ export async function recordEvent(
             captured_at: input.geo.capturedAt.toISOString(),
           })
         : null;
+    // Bằng chứng vị trí = mã QR đã kiểm chữ ký, hoặc toạ độ được LƯU (cổng GPS bỏ thì không tính). Nguồn do client tự khai không tính.
+    if (policy.requireLocationProof && qrNonce === null && geoEnc === null) reasons.push("NO_LOCATION_PROOF");
+    const status = reasons.length > 0 ? "needs_review" : "accepted";
+    const reviewReason = reasons.length > 0 ? reasons.join(",") : null;
     const { rows } = await tx.query<{ id: string; server_received_at: Date }>(
       `INSERT INTO attendance_event (id, company_id, employee_id, idempotency_key, request_hash, kind, device_time,
          server_received_at, source, queued, device, worksite_id, shift_assignment_id, policy_id, geo_enc, qr_nonce,

@@ -42,6 +42,8 @@ Trạng thái: Approved for implementation (D-006)
 ## QR động (§6)
 - Máy chủ phát token `qr = base64url(payload).sig`, payload `{worksite_id, issued_at, ttl⚙=60s, nonce}`, chữ ký HMAC-SHA256 khoá riêng QR (xoay vòng có `kid`).
 - Quét: kiểm chữ ký, hạn (cho phép lệch 10 s), worksite có trong ca được giao. QR dùng chung: **không** vô hiệu sau lần quét đầu; chống lặp gắn (nhân viên, hành động, idempotency_key).
+- Màn hình QR ở địa điểm (`/app/quan-ly/diem-qr/:worksiteId`, quyền `attendance.qr_display` phạm vi công ty/chi nhánh): hình SVG dựng ở server, tự đổi mã ở nửa thời hạn. Mất mạng/máy chủ lỗi: trang giữ nguyên, ẩn mã đã hết hạn, báo lỗi và thử lại 5 giây một lần tới khi có mã mới. Nội dung mã là URL mở thẳng ứng dụng, token ở **fragment** (`/app/cham-qr#qr=…`) nên không vào log máy chủ/proxy. Nhân viên quét bằng camera điện thoại → trang xác nhận Vào ca/Ra ca gửi `source=qr`, giờ chấm là giờ máy chủ; gửi thẳng, không qua hàng chờ (mã hết hạn → báo quét lại). Chưa đăng nhập thì đăng nhập xong quay lại trang xác nhận với cùng mã.
+- Cờ chính sách `require_location_proof` (có ngày hiệu lực, **mặc định tắt**): khi bật, sự kiện không có mã QR hợp lệ và không có toạ độ được lưu → `needs_review` (`NO_LOCATION_PROOF`). `source` do client tự khai không phải bằng chứng; toạ độ bị cổng GPS bỏ (D-032) cũng không. Xét theo chính sách lúc máy chủ nhận.
 - Không khẳng định chống chấm hộ tuyệt đối (W3C Geolocation không bảo đảm vị trí thật) — tín hiệu QR/vị trí/ca chỉ hỗ trợ đối soát.
 
 ## Chống trùng (AT04)
@@ -63,14 +65,16 @@ Trạng thái: Approved for implementation (D-006)
 - Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception`.
 
 ## Sửa công (AT06)
-- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1).
+- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1). Mỗi sự kiện chỉ có một đề nghị huỷ đang chờ.
 
 ## Kỳ công (F-006)
 - Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới**.
 - Khoá chỉ khi không còn ngoại lệ trọng yếu (`MISSING_CHECKOUT`, `MISSING_CHECKIN`, `needs_review`, đơn chờ) hoặc từng ngoại lệ có giải trình. Sự kiện cần xác minh và đơn sửa công chờ thuộc kỳ theo **ngày nghiệp vụ**, tính lúc kiểm (không theo kỳ lưu lúc gửi).
+- Giải trình chỉ ghi được cho ngoại lệ đang có của kỳ chưa khoá, kèm nội dung đang thấy để không ghi đè bản của người khác (409 `VERSION_CONFLICT`). Kỳ dài tối đa 62 ngày.
 - Sự kiện đến muộn thuộc kỳ đã khoá → lưu `needs_review` (`LATE_FOR_LOCKED_PERIOD`), **không** đổi tổng chính thức (AT06).
 - Dòng bảng công: mỗi ca được giao một dòng; ngày có phép mà không ca → `leave_only`; ngày có OT đã duyệt mà không ca, không phép → `ot_only` (không mất OT ngày nghỉ). Phút phép của một đơn tính vào ngày (giờ VN) bắt đầu đơn và kỳ chứa ngày đó (D-012).
 - Mọi thao tác duyệt làm đổi số liệu (điều chỉnh, OT, nghỉ, huỷ nghỉ) xác định kỳ **lúc duyệt** theo ngày nghiệp vụ của ca (ca qua đêm thuộc ngày bắt đầu), dưới khoá kỳ; kỳ đã khoá → chỉ `period.manage` và phát hành phiên bản số liệu + xuất mới; phiên bản mới chỉ thay dòng ở ngày của chính thay đổi (luôn thay, kể cả khi số tính trước và sau giống nhau) và ngày mà thay đổi đó làm đổi kết quả của nhân viên đó, ngày khác giữ nguyên số đã chốt. Điều chỉnh làm đổi số của kỳ bên cạnh đã khoá (cặp vào–ra vắt hai ca qua ranh kỳ) → cũng cần `period.manage` và phát hành lại kỳ đó. Log đến muộn cũng xét kỳ theo ngày nghiệp vụ.
+- Tải bản xuất cần đọc được kỳ (`period.manage` hoặc `period.read_locked`) **và** `export.sensitive` (R6), mỗi lần tải ghi audit. Kế toán chỉ thấy kỳ đã khoá.
 - Xuất: CSV UTF-8 có BOM, cột cố định; tệp kèm `period_code`, `version`, `generated_at`, `generated_by`, `row_count`, `checksum` (SHA-256 nội dung). Cấu hình mới không tính lại kỳ đã khoá (tổng lưu theo `policy_version_id` đã dùng).
 
 ## Kịch bản
@@ -109,6 +113,11 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-34: HR cộng 960', trừ 1.000' → 422; loại nghỉ có quản số dư sau khi cộng thì duyệt được; HR tự cộng cho mình → 409.
 - S-AT-35: nhân viên huỷ đơn chờ → `cancelled`, không còn trong hộp duyệt; đơn của người khác → 404; đơn đã duyệt → 409.
 - S-AT-36: duyệt/từ chối đơn → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.
+- S-AT-40: HR mở kỳ → ngoại lệ phân trang → khoá bị chặn → giải trình → khoá → kế toán có `export.sensitive` tải CSV đúng checksum, ô bắt đầu bằng `=` bị vô hiệu công thức.
+- S-AT-41: hai đề nghị huỷ cùng một sự kiện gửi đồng thời → một đơn chờ, đơn kia 409; sự kiện của người khác → 404.
+- S-AT-42: mã QR sinh ở server khớp véc-tơ ISO/IEC 18004 và bộ sinh độc lập.
+- S-AT-43: chấm từ trang quét QR không gửi giờ → giờ máy chủ; gửi lại cùng khoá → cùng sự kiện; bản ghi hàng chờ thiếu giờ → 400.
+- S-AT-44: cờ bằng chứng vị trí tắt → `accepted`; bật từ ngày hiệu lực → chỉ QR hợp lệ được nhận ngay, nguồn khác `needs_review` (`NO_LOCATION_PROOF`).
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -154,6 +163,11 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-34 | chuẩn | Given loại nghỉ có quản số dư, When HR cộng phép, Then đơn nghỉ duyệt được; trừ quá số dư Then 422; tự ghi cho mình Then 409 | S-AT-34 |
 | AC-AT-35 | chuẩn | Given đơn còn chờ của mình, When huỷ, Then `cancelled`; đơn người khác Then 404; đơn đã xử lý Then 409 | S-AT-35 |
 | AC-AT-36 | chuẩn | Given đơn được duyệt hoặc từ chối, Then nhân viên nhận một thông báo và xem được ghi chú của người duyệt | S-AT-36 |
+| AC-AT-40 | chuẩn | Given kỳ có ngoại lệ, When HR giải trình đủ rồi khoá và kế toán tải bản xuất, Then CSV đúng checksum, có audit; sửa giải trình từ trang cũ Then 409 | S-AT-40 |
+| AC-AT-41 | biên | Given một lần chấm, When gửi hai đề nghị huỷ cùng lúc, Then chỉ một đơn chờ | S-AT-41 |
+| AC-AT-42 | chuẩn | Given URL chứa token, When dựng mã QR, Then ma trận khớp chuẩn ISO/IEC 18004 | S-AT-42 |
+| AC-AT-43 | biên | Given trang quét QR, When chấm, Then giờ chấm là giờ máy chủ và gửi lại không tạo thêm sự kiện | S-AT-43 |
+| AC-AT-44 | lỗi | Given cờ bằng chứng vị trí đã hiệu lực, When chấm không QR và không toạ độ được lưu, Then `needs_review` (`NO_LOCATION_PROOF`) | S-AT-44 |
 
 ## Ca biên
 

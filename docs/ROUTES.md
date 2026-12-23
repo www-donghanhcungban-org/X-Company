@@ -39,6 +39,11 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/quan-ly/phong-ban/[id]` | `app/app/(secure)/quan-ly/phong-ban/[id]/page.tsx` | động | Chuyển một phòng ban (`org.manage`) |
 | `/app/quan-ly/tai-khoan` | `app/app/(secure)/quan-ly/tai-khoan/page.tsx` | động | Tài khoản theo phạm vi quyền `account.manage` |
 | `/app/quan-ly/tai-khoan/[id]` | `app/app/(secure)/quan-ly/tai-khoan/[id]/page.tsx` | động | Vai trò, đặt lại mật khẩu, vô hiệu một tài khoản |
+| `/app/cham-qr` | `app/app/(secure)/cham-qr/page.tsx` | động | Trang xác nhận Vào ca/Ra ca sau khi quét QR; token ở fragment, không tới máy chủ khi mở trang |
+| `/app/quan-ly/diem-qr/[worksiteId]` | `app/app/(secure)/quan-ly/diem-qr/[worksiteId]/page.tsx` | động | Màn hình QR của địa điểm, tự làm mới theo hạn mã (`attendance.qr_display`) |
+| `/app/quan-ly/diem-qr` | `app/app/(secure)/quan-ly/diem-qr/page.tsx` | động | Địa điểm được hiển thị QR; HR đặt yêu cầu bằng chứng vị trí |
+| `/app/quan-ly/ky-cong/[id]` | `app/app/(secure)/quan-ly/ky-cong/[id]/page.tsx` | động | Chi tiết kỳ: chuyển bước, ngoại lệ, khoá, phiên bản xuất |
+| `/app/quan-ly/ky-cong` | `app/app/(secure)/quan-ly/ky-cong/page.tsx` | động | Danh sách kỳ công (HR; kế toán chỉ thấy kỳ đã khoá) |
 | `/app/tasks`                           | `app/app/(secure)/tasks/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
 | `/app/thong-bao`                        | `app/app/(secure)/thong-bao/page.tsx`                | động   | Dữ liệu theo người dùng                                    |
 | `/app/today`                           | `app/app/(secure)/today/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
@@ -66,6 +71,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/approvals/[type]/[id]/[decision]` | `app/api/app/approvals/[type]/[id]/[decision]/route.ts` | động | API có xác thực, `no-store`                              |
 | `/api/app/approvals`                   | `app/api/app/approvals/route.ts`                     | động   | API có xác thực, `no-store`                                |
 | `/api/app/attendance/events`           | `app/api/app/attendance/events/route.ts`             | động   | API có xác thực, `no-store`                                |
+| `/api/app/attendance/location-proof` | `app/api/app/attendance/location-proof/route.ts` | động | Bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực (quyền `period.manage`), `no-store` |
 | `/api/app/attendance/qr/[worksiteId]`  | `app/api/app/attendance/qr/[worksiteId]/route.ts`    | động   | Mã QR theo thời điểm, `no-store`                           |
 | `/api/app/auth/login`                  | `app/api/app/auth/login/route.ts`                    | động   | Đặt phiên hoặc trả thử thách TOTP, `no-store`              |
 | `/api/app/auth/mfa`                    | `app/api/app/auth/mfa/route.ts`                      | động   | Bước TOTP → đặt phiên đã xác thực hai bước, `no-store`     |
@@ -81,6 +87,12 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/notifications/read` | `app/api/app/notifications/read/route.ts` | động | Đánh dấu đã đọc thông báo của chính mình, `no-store` |
 | `/api/app/notifications` | `app/api/app/notifications/route.ts` | động | Thông báo trong ứng dụng của chính mình, `no-store` |
 | `/api/app/ot-requests`                 | `app/api/app/ot-requests/route.ts`                   | động   | API có xác thực, `no-store`                                |
+| `/api/app/periods/[id]/advance` | `app/api/app/periods/[id]/advance/route.ts` | động | Chuyển kỳ sang bước kế tiếp (quyền `period.manage`), `no-store` |
+| `/api/app/periods/[id]/exceptions` | `app/api/app/periods/[id]/exceptions/route.ts` | động | Ngoại lệ của kỳ (quyền `period.manage`), `no-store` |
+| `/api/app/periods/[id]/explain` | `app/api/app/periods/[id]/explain/route.ts` | động | Giải trình ngoại lệ (quyền `period.manage`), `no-store` |
+| `/api/app/periods/[id]/export` | `app/api/app/periods/[id]/export/route.ts` | động | Tải CSV bảng công theo phiên bản (đọc được kỳ + `export.sensitive`), `private, no-store` |
+| `/api/app/periods/[id]/lock` | `app/api/app/periods/[id]/lock/route.ts` | động | Khoá kỳ, phát hành phiên bản 1 (quyền `period.manage`), `no-store` |
+| `/api/app/periods` | `app/api/app/periods/route.ts` | động | Danh sách/mở kỳ công (`period.manage`; `period.read_locked` chỉ thấy kỳ đã khoá), `no-store` |
 | `/api/app/privacy/requests/[id]/[action]` | `app/api/app/privacy/requests/[id]/[action]/route.ts` | động | Xử lý/xuất dữ liệu yêu cầu chủ thể (quyền `privacy.manage`), `no-store` |
 | `/api/app/privacy/requests` | `app/api/app/privacy/requests/route.ts` | động | Danh sách/tạo yêu cầu chủ thể (quyền `privacy.manage`), `no-store` |
 | `/api/app/sync`                        | `app/api/app/sync/route.ts`                          | động   | Đồng bộ hàng chờ offline, `no-store`                       |

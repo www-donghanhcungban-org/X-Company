@@ -37,13 +37,30 @@ for (const vp of [NARROW, WIDE]) {
       const byRole: [string, string[]][] = [
         [
           "nv",
-          ["/app/today", "/app/tasks", "/app/attendance", "/app/me", "/app/ca-cua-toi", "/app/don-cua-toi"],
+          [
+            "/app/today",
+            "/app/tasks",
+            "/app/attendance",
+            "/app/me",
+            "/app/ca-cua-toi",
+            "/app/don-cua-toi",
+            "/app/cham-qr",
+          ],
         ],
         [
           "tl",
           ["/app/approvals", "/app/quan-ly", "/app/quan-ly/ca", "/app/quan-ly/ca/giao", "/app/quan-ly/ca/bo"],
         ],
-        ["hr", ["/app/quan-ly/mau-ca", "/app/quan-ly/loai-nghi", "/app/quan-ly/so-phep"]],
+        [
+          "hr",
+          [
+            "/app/quan-ly/mau-ca",
+            "/app/quan-ly/loai-nghi",
+            "/app/quan-ly/so-phep",
+            "/app/quan-ly/ky-cong",
+            "/app/quan-ly/diem-qr",
+          ],
+        ],
         ["exec", ["/app/dashboard"]],
         ["hr", ["/app/quan-ly/nhan-vien", `/app/quan-ly/nhan-vien/${seed().users.nv!.employeeId}`]],
         [

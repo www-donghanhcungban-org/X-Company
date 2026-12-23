@@ -41,7 +41,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/users · /users/:id/{disable,reset-password} | `account.manage` trong phạm vi; HR bị chặn với vai trò cao hơn (SPEC-identity-org) |
 | POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
 | POST | /api/app/me/password | chính chủ, xác thực lại; dùng được khi còn mật khẩu tạm |
-| POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time, qr?, geo?, worksite_id?}` + `Idempotency-Key` |
+| POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time?, qr?, geo?, worksite_id?}` + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
 | POST | /api/app/attendance/shifts · /shifts/remove · /shifts/:id/remove | `shift.manage` theo phòng ban của nhân viên ở ngày của ca; kỳ đã khoá → 409 `PERIOD_LOCKED`, ca có sự kiện công → 409 `SHIFT_HAS_EVENTS`, chồng giờ → 409 `SHIFT_OVERLAP`, ca của chính mình từ hôm nay về trước → 409 `SELF_APPROVAL` |
@@ -51,7 +51,10 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET | /api/app/me/requests · POST /api/app/me/requests/:type/:id/cancel | chính chủ; huỷ được khi còn chờ duyệt |
 | POST | /api/app/leave-requests · /ot-requests · /adjustments | `self` |
 | POST | /api/app/approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
-| POST | /api/app/periods/:id/{advance,lock} · GET /export | `hr` phạm vi |
+| GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
+| POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích, `explain` kèm `previous_note` để chống ghi đè |
+| GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |
+| POST | /api/app/attendance/location-proof | `period.manage` — bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực |
 | GET/POST/PATCH | /api/app/projects · /tasks (PATCH kèm `version`) | thành viên/PM |
 | POST | /api/app/tasks/:id/{submit,accept,return,reopen,block,cancel} | theo SPEC-work |
 | GET | /api/app/projects/:id/progress | thành viên |

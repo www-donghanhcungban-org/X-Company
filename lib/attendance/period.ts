@@ -820,7 +820,8 @@ export async function decideAdjustment(
       actor,
       adj.employee_id,
       asg?.business_date ?? localDate(at!),
-      tr("msg.attendance.adjustmentPeriodRef", { id, reason: adj.reason }),
+      // Chỉ mã đề nghị: period_export không sửa được nên không chép lý do (văn bản tự do của nhân viên) vào đó.
+      tr("msg.attendance.adjustmentPeriodRef", { id }),
       asg?.groupDates,
     );
     if (adj.action === "add_event") {

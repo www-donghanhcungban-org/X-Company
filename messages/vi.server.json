@@ -677,7 +677,7 @@
       "leavePeriodRef": "nghỉ {id}",
       "leaveCancelPeriodRef": "huỷ nghỉ {id}",
       "leaveTakenLedger": "đơn nghỉ được duyệt",
-      "adjustmentPeriodRef": "điều chỉnh {id}: {reason}"
+      "adjustmentPeriodRef": "điều chỉnh {id}"
     },
     "approvals": {
       "summaryLeave": "{name} · {from} – {to} · {minutes} phút",
@@ -735,6 +735,10 @@
         "timesheet": {
           "category": "bảng công và nghỉ phép",
           "reason": "Chứng từ chấm công/tiền lương phải lưu theo pháp luật lao động và kế toán (pháp chế xác minh số năm)"
+        },
+        "projectWork": {
+          "category": "bình luận, bằng chứng và tệp công việc",
+          "reason": "Tài liệu nghiệp vụ của dự án; tên hiển thị của người viết đã được thay, nhưng vẫn liên kết với hồ sơ lao động được giữ tới hết thời hạn (pháp chế xác nhận căn cứ)"
         },
         "consentEvidence": {
           "category": "bằng chứng đồng ý và rút đồng ý",
@@ -1755,6 +1759,7 @@
     "completeDone": "Đã hoàn tất yêu cầu",
     "completeTitle": "Hoàn tất yêu cầu?",
     "exportLink": "Tải dữ liệu của chủ thể",
+    "exportEmployeeHint": "Đọc lại ghi chú duyệt và giải trình trong tệp trước khi gửi, vì có thể nhắc tới người khác. Lượt chấm công chỉ có tổng số theo tháng; tệp không gồm vị trí GPS, việc được giao và nhật ký đăng nhập.",
     "effect": {
       "access": "Chỉ hoàn tất sau khi đã gửi bản dữ liệu cho người yêu cầu.",
       "rectify": "Hệ thống chưa có chỗ sửa hồ sơ nhân viên. Trước khi hoàn tất, hãy chuyển yêu cầu cho người quản trị hệ thống sửa dữ liệu, rồi mở hồ sơ kiểm lại đã đúng.",

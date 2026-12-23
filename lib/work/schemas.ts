@@ -2,13 +2,14 @@
 // (docs/design/ADMIN-UI.md). Ô bỏ trống gửi null nên trường không bắt buộc là `nullish`.
 import { z } from "zod";
 import { t } from "../i18n/index.ts";
+import { dateField } from "../nen/date-field.ts";
 
 const need = { error: t("err.work.field.required") };
 const tooLong = (max: number) => ({ error: t("err.work.field.tooLong", { max }) });
 const text = (max: number) => z.string(need).trim().min(1, need).max(max, tooLong(max));
 const longText = (max: number) => z.string(need).max(max, tooLong(max)).nullish();
 const pick = z.uuid({ error: t("err.work.field.pick") });
-const date = z.iso.date({ error: t("err.work.field.date") });
+const date = dateField(t("err.work.field.date"));
 const int = (min: number, max: number) => {
   const range = { error: t("err.work.field.int", { min, max }) };
   return z.number(range).int(range).min(min, range).max(max, range);

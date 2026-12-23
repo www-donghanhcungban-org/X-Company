@@ -36,6 +36,7 @@ import {
   type RequestKind,
 } from "./deadlines.ts";
 import { t } from "../i18n/index.ts";
+import { exportEmployeeRecords } from "./employee-records.ts";
 import { eraseEmployee, lockErasedEmployee } from "./erase-employee.ts";
 
 export { type SubjectType } from "./consent.ts";
@@ -683,6 +684,7 @@ export async function exportSubject(
            FROM attendance_event WHERE company_id = $1 AND employee_id = $2 GROUP BY 1 ORDER BY 1`,
         [c, sid, BUSINESS_TZ],
       ),
+      ...(await exportEmployeeRecords(tx, c, sid)),
       // Thông báo trong ứng dụng của tài khoản gắn nhân viên (AUD-DATA-007): chỉ chủ đề/loại/id đối tượng/mã tra cứu.
       notifications: await many(
         `SELECT n.topic, n.ref_type, n.ref_id, n.code, n.created_at, n.read_at

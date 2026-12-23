@@ -864,7 +864,7 @@
       "leavePeriodRef": "Lý do ghi vào nhật ký khi duyệt đơn nghỉ đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveCancelPeriodRef": "Lý do ghi vào nhật ký khi huỷ đơn nghỉ đã duyệt đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveTakenLedger": "Lý do dòng sổ phép (trừ phép) tạo khi duyệt đơn nghỉ.",
-      "adjustmentPeriodRef": "Lý do ghi vào nhật ký khi duyệt đề nghị sửa công; {id} = mã đề nghị, {reason} = lý do do nhân viên nhập."
+      "adjustmentPeriodRef": "Lý do phát hành lại bảng công đã khoá khi duyệt đề nghị sửa công; {id} = mã đề nghị. Không kèm lý do của nhân viên vì bản xuất không sửa được."
     },
     "approvals": {
       "summaryLeave": "Tóm tắt một đơn nghỉ trong hộp phê duyệt; {name} = loại nghỉ, {from}/{to} = ngày bắt đầu/kết thúc dd/mm/yyyy, {minutes} = số phút.",
@@ -922,6 +922,10 @@
         "timesheet": {
           "category": "Tên danh mục bảng công và nghỉ phép được giữ lại theo luật khi xử lý yêu cầu xoá.",
           "reason": "Căn cứ pháp lý hiển thị cho chủ thể vì sao bảng công và nghỉ phép được giữ lại."
+        },
+        "projectWork": {
+          "category": "Tên danh mục nội dung công việc do nhân viên viết hoặc tải lên, được giữ lại khi xử lý yêu cầu xoá.",
+          "reason": "Căn cứ hiển thị cho chủ thể vì sao nội dung công việc được giữ lại."
         },
         "consentEvidence": {
           "category": "Tên danh mục bằng chứng đồng ý được giữ lại khi xử lý yêu cầu xoá.",
@@ -1951,6 +1955,7 @@
     "completeDone": "Thông báo khi hoàn tất.",
     "completeTitle": "Tiêu đề hộp xác nhận hoàn tất.",
     "exportLink": "Liên kết tải bản xuất dữ liệu.",
+    "exportEmployeeHint": "Nhắc HR dưới liên kết tải, chỉ với chủ thể là nhân viên: đọc lại văn bản tự do trước khi gửi và bản xuất không gồm những gì.",
     "effect": {
       "access": "Hậu quả khi hoàn tất yêu cầu truy cập/cung cấp bản sao.",
       "rectify": "Hậu quả khi hoàn tất yêu cầu chỉnh sửa của nhân viên: nêu rõ hệ thống chưa có chỗ sửa và ai xử lý.",

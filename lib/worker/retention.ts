@@ -1,7 +1,7 @@
 // Retention (D-016, D-030, STD-PRIV-005, XC-GREEN-007): thời hạn là CẤU HÌNH (lib/nen/env.ts, kèm nguồn luật + mức tin cậy).
 // Liên hệ quá 24 tháng → ẩn danh PII (giữ bản ghi + mã để thống kê). Ứng viên KHÔNG trúng tuyển → ẩn danh sau 30 ngày kể từ
 // khi chốt kết quả, trừ khi có đồng ý riêng "kho nhân tài" còn hiệu lực (khi đó 12 tháng); ứng viên chưa chốt quá lâu → lưới an
-// toàn. Nhân viên đã chấm dứt hợp đồng → xoá liên hệ không phải giữ; hết 10 năm → ẩn danh họ tên (chấm công/lương giữ 10 năm).
+// toàn. Nhân viên đã chấm dứt hợp đồng → xoá liên hệ không phải giữ; hết 10 năm → ẩn danh họ tên, xoá văn bản tự do (chấm công/lương giữ 10 năm).
 // Session hết hạn, login_attempt, outbox done cũ, idempotency_record cũ, rum_sample quá hạn (T-056), public_rate_event và api_rate_window quá 1 ngày → xoá.
 // Nhóm lỗi của kho lỗi tự host (error_group, T-122) không gặp lại quá RETENTION_ERROR_DAYS → xoá theo lô.
 // Thông báo trong ứng dụng (T-080): đã đọc quá NOTIFICATION_READ_DAYS, chưa đọc quá NOTIFICATION_UNREAD_DAYS → xoá theo lô.
@@ -17,6 +17,7 @@ import { localDate } from "../nen/time.ts";
 import { MS_PER_DAY } from "../nen/units.ts";
 import { MFA_WINDOW_MS } from "../identity/mfa.ts";
 import { PURPOSE_TALENT_POOL } from "../privacy/consent.ts";
+import { eraseEmployeeFreeText } from "../privacy/employee-records.ts";
 
 export interface RetentionConfig {
   enabled: boolean;
@@ -285,7 +286,7 @@ async function clearEmployeeContacts(pool: pg.Pool, cutoff: string, before: Date
   });
 }
 
-/** Hết thời hạn giữ hồ sơ lao động: ẩn danh họ tên (mã nhân viên + dòng công/lương giữ nguyên, không còn gắn tên). */
+/** Hết thời hạn giữ hồ sơ lao động: ẩn danh họ tên + xoá văn bản tự do (mã nhân viên + dòng công/lương giữ nguyên, không còn gắn tên). */
 async function anonymizeEmployees(pool: pg.Pool, cutoff: string, now: Date, before: Date): Promise<number> {
   return inTx(pool, async (tx) => {
     const r = await tx.query<{ id: string; company_id: string }>(
@@ -293,6 +294,12 @@ async function anonymizeEmployees(pool: pg.Pool, cutoff: string, now: Date, befo
         WHERE terminated_on IS NOT NULL AND terminated_on < $1::date AND anonymized_at IS NULL
         RETURNING id, company_id`,
       [cutoff, now, ANON_NAME],
+    );
+    // Lý do, ghi chú duyệt, giải trình, tên tệp có thể tự chứa tên/sức khoẻ: ẩn tên ở hồ sơ là chưa đủ.
+    await eraseEmployeeFreeText(
+      tx,
+      r.rows.map((x) => x.id),
+      ANON_NAME,
     );
     // Tài khoản liên kết còn tên hiển thị/email (thường là họ tên) → ẩn danh cùng lúc; email duy nhất theo id (app_user_email_key).
     if (r.rows.length > 0)

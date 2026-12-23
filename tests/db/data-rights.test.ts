@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { verifyAuditChain } from "../../lib/audit/index.ts";
+import { sealText, textColumn } from "../../lib/crypto/columns.ts";
 import { withTx } from "../../lib/db/index.ts";
 import { s3Transport } from "../../adapters/s3-http.ts";
 import {
@@ -44,6 +45,7 @@ import {
   type SubjectType,
 } from "../../lib/privacy/index.ts";
 import { listConsents, PURPOSE_GEO_ATTENDANCE, recordConsent } from "../../lib/privacy/consent.ts";
+import { RETAINED_BY_SUBJECT } from "../../lib/privacy/retained.ts";
 import { deleteOwnAccount } from "../../lib/privacy/self-service.ts";
 import { eraseAccount, withReauth } from "../../lib/identity/account.ts";
 import { createSession } from "../../lib/identity/session.ts";
@@ -511,6 +513,197 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       assert.match(text, new RegExp(code1.full_name));
       assert.ok(!text.includes(name2), "không lộ nhân viên khác");
       assert.deepEqual(out.data.attendance_summary, [{ month: "2026-10", events: 2, accepted: 2 }]);
+    });
+
+    test("nhân viên: bản xuất đủ đơn từ, sổ phép, giờ dự án, giải trình, bình luận, bằng chứng, tệp; lý do nghỉ đã giải mã; không lẫn người khác", async () => {
+      const [me, other] = [await seedUser(companyId), await seedUser(companyId)];
+      const [lt] = await q(
+        "INSERT INTO leave_type (company_id, code, name) VALUES ($1, 'PN-XUAT', 'Phép năm') RETURNING id",
+        [companyId],
+      );
+      const [period] = await q(
+        "INSERT INTO attendance_period (company_id, code, start_date, end_date) VALUES ($1, 'XUAT', '2026-09-01', '2026-09-30') RETURNING id",
+        [companyId],
+      );
+      // Mỗi người một bộ dữ liệu đủ loại; mọi văn bản tự do mang nhãn của chủ để phát hiện lẫn.
+      const seed = async (who: { employeeId: string | null; userId: string }, tag: string) => {
+        const emp = who.employeeId!;
+        const leaveId = randomUUID();
+        const { enc } = sealText(textColumn("leave_request", "reason"), leaveId, `${tag} khám bệnh`);
+        await q(
+          `INSERT INTO leave_request (id, company_id, employee_id, leave_type_id, start_at, end_at, minutes, reason_enc, status,
+             created_by_user_id, decided_by_user_id, decided_at, decision_note)
+           VALUES ($1, $2, $3, $4, '2026-09-07T01:00Z', '2026-09-07T10:00Z', 480, $5, 'rejected', $6, $7, now(), $8)`,
+          [leaveId, companyId, emp, lt.id, enc, who.userId, hr.userId, `${tag} ghi chú duyệt nghỉ`],
+        );
+        await q(
+          `INSERT INTO leave_ledger (company_id, employee_id, leave_type_id, entry_type, minutes, reason, created_by_user_id)
+           VALUES ($1, $2, $3, 'adjustment', 480, $4, $5)`,
+          [companyId, emp, lt.id, `${tag} sổ phép`, hr.userId],
+        );
+        await q(
+          `INSERT INTO ot_request (company_id, employee_id, business_date, minutes, reason, created_by_user_id)
+           VALUES ($1, $2, '2026-09-08', 60, $3, $4)`,
+          [companyId, emp, `${tag} làm thêm`, who.userId],
+        );
+        const [adj] = await q(
+          `INSERT INTO attendance_adjustment (company_id, employee_id, action, new_kind, new_at, reason, created_by_user_id)
+           VALUES ($1, $2, 'add_event', 'in', '2026-09-09T01:00Z', $3, $4) RETURNING id`,
+          [companyId, emp, `${tag} sửa công`, who.userId],
+        );
+        const [project] = await q(
+          "INSERT INTO project (company_id, code, name, manager_employee_id) VALUES ($1, $2, $3, $4) RETURNING id",
+          [companyId, `DA-${tag}`, `Dự án ${tag}`, emp],
+        );
+        const [task] = await q(
+          `INSERT INTO task (company_id, project_id, title, responsible_employee_id, requires_acceptance, created_by_user_id)
+           VALUES ($1, $2, $3, $4, false, $5) RETURNING id`,
+          [companyId, project.id, `Việc ${tag}`, emp, who.userId],
+        );
+        await q(
+          `INSERT INTO timesheet_entry (company_id, employee_id, project_id, task_id, business_date, minutes, note, created_by_user_id)
+           VALUES ($1, $2, $3, $4, '2026-09-10', 90, $5, $6)`,
+          [companyId, emp, project.id, task.id, `${tag} giờ dự án`, who.userId],
+        );
+        await q(
+          `INSERT INTO reconciliation_note (company_id, employee_id, business_date, note, created_by_user_id)
+           VALUES ($1, $2, '2026-09-10', $3, $4)`,
+          [companyId, emp, `${tag} đối chiếu`, hr.userId],
+        );
+        for (const ref of [`line:${emp}:2026-09-11:in`, `adjustment:${adj.id}`])
+          await q(
+            "INSERT INTO period_exception_note (period_id, ref, note, created_by_user_id) VALUES ($1, $2, $3, $4)",
+            [period.id, ref, `${tag} ngoại lệ ${ref.split(":")[0]}`, hr.userId],
+          );
+        await q(
+          "INSERT INTO comment (company_id, object_type, object_id, author_user_id, body) VALUES ($1, 'task', $2, $3, $4)",
+          [companyId, task.id, who.userId, `${tag} bình luận`],
+        );
+        await q(
+          "INSERT INTO task_evidence (company_id, task_id, kind, ref, added_by_user_id) VALUES ($1, $2, 'note', $3, $4)",
+          [companyId, task.id, `${tag} bằng chứng`, who.userId],
+        );
+        const [file] = await q(
+          `INSERT INTO file_object (company_id, storage_key, sha256, mime, size_bytes, original_name, uploaded_by_user_id)
+           VALUES ($1, $2, repeat('a', 64), 'application/pdf', 10, $3, $4) RETURNING id`,
+          [companyId, randomUUID(), `${tag}.pdf`, who.userId],
+        );
+        const [doc] = await q(
+          "INSERT INTO document (company_id, object_type, object_id, title) VALUES ($1, 'task', $2, $3) RETURNING id",
+          [companyId, task.id, `${tag} tiêu đề`],
+        );
+        await q(
+          "INSERT INTO document_version (document_id, company_id, version, file_id, uploaded_by_user_id) VALUES ($1, $2, 1, $3, $4)",
+          [doc.id, companyId, file.id, who.userId],
+        );
+        const [shift] = await q(
+          `INSERT INTO shift_template (company_id, code, name, start_time, end_time) VALUES ($1, $2, $3, '08:00', '17:00') RETURNING id`,
+          [companyId, `CA-${tag}`, `Ca ${tag}`],
+        );
+        await q(
+          "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, '2026-09-01', $3)",
+          [companyId, emp, shift.id],
+        );
+        // Hai phiên bản bảng công: chỉ phiên bản hiện hành (current_version = 2) vào bản xuất.
+        for (const [version, minutes] of [
+          [1, 400],
+          [2, 480],
+        ])
+          await q(
+            `INSERT INTO period_line (period_id, version, employee_id, business_date, status, present_minutes)
+             VALUES ($1, $2, $3, '2026-09-01', 'ok', $4)`,
+            [period.id, version, emp, minutes],
+          );
+        await q("UPDATE app_user SET display_name = $2 WHERE id = $1", [who.userId, `${tag} hiển thị`]);
+      };
+      await q("UPDATE attendance_period SET current_version = 2 WHERE id = $1", [period.id]);
+      await seed(me, "MINH");
+      await seed(other, "KHAC");
+      const [{ code }] = await q("SELECT code FROM employee WHERE id = $1", [me.employeeId]);
+      const req = await handle(code, "employee", "export");
+      const { data } = await withTx((tx) => exportSubject(tx, hr, req.id));
+      const rows = (k: string) => (data[k] ?? []) as Record<string, unknown>[];
+      const pick = (k: string, ...cols: string[]) => rows(k).map((r) => cols.map((c) => r[c]));
+      assert.deepEqual(pick("leave_requests", "leave_type", "reason", "decision_note"), [
+        ["Phép năm", "MINH khám bệnh", "MINH ghi chú duyệt nghỉ"],
+      ]);
+      assert.deepEqual(pick("leave_ledger", "leave_type", "minutes", "reason"), [
+        ["Phép năm", 480, "MINH sổ phép"],
+      ]);
+      assert.deepEqual(pick("ot_requests", "business_date", "reason"), [["2026-09-08", "MINH làm thêm"]]);
+      assert.deepEqual(pick("attendance_adjustments", "action", "reason"), [["add_event", "MINH sửa công"]]);
+      assert.deepEqual(pick("timesheet_entries", "project", "task", "minutes", "note"), [
+        ["Dự án MINH", "Việc MINH", 90, "MINH giờ dự án"],
+      ]);
+      assert.deepEqual(pick("reconciliation_notes", "business_date", "note"), [
+        ["2026-09-10", "MINH đối chiếu"],
+      ]);
+      assert.deepEqual(pick("period_exception_notes", "period", "note").sort(), [
+        ["XUAT", "MINH ngoại lệ adjustment"],
+        ["XUAT", "MINH ngoại lệ line"],
+      ]);
+      assert.deepEqual(pick("comments", "object_type", "body"), [["task", "MINH bình luận"]]);
+      assert.deepEqual(pick("task_evidence", "task", "kind", "ref"), [
+        ["Việc MINH", "note", "MINH bằng chứng"],
+      ]);
+      assert.deepEqual(pick("files_uploaded", "original_name", "title"), [["MINH.pdf", "MINH tiêu đề"]]);
+      const [login] = await q("SELECT email FROM app_user WHERE id = $1", [me.userId]);
+      assert.deepEqual(pick("accounts", "email", "display_name"), [[login.email, "MINH hiển thị"]]);
+      assert.deepEqual(pick("shift_assignments", "business_date", "shift"), [["2026-09-01", "Ca MINH"]]);
+      assert.deepEqual(pick("period_lines", "period", "business_date", "status", "present_minutes"), [
+        ["XUAT", "2026-09-01", "ok", 480],
+      ]);
+      const text = JSON.stringify(data);
+      assert.doesNotMatch(text, /KHAC/, "không lẫn dữ liệu người khác");
+      assert.doesNotMatch(text, /reason_enc|"v1:/, "không lộ bản mã");
+      for (const id of [hr.userId, other.userId, other.employeeId!])
+        assert.ok(!text.includes(id), "không lộ id người khác");
+    });
+
+    test("nhân viên không có đơn từ/giờ/bình luận: mỗi nhóm là danh sách rỗng, không thiếu khoá", async () => {
+      const u = await seedUser(companyId);
+      const [{ code }] = await q("SELECT code FROM employee WHERE id = $1", [u.employeeId]);
+      const req = await handle(code, "employee", "access");
+      const { data } = await withTx((tx) => exportSubject(tx, hr, req.id));
+      for (const k of [
+        "leave_requests",
+        "leave_ledger",
+        "ot_requests",
+        "attendance_adjustments",
+        "timesheet_entries",
+        "reconciliation_notes",
+        "period_exception_notes",
+        "comments",
+        "task_evidence",
+        "files_uploaded",
+        "shift_assignments",
+        "period_lines",
+      ])
+        assert.deepEqual(data[k], [], k);
+    });
+
+    test("danh mục giữ lại của nhân viên kể đủ các bảng bản xuất có", () => {
+      const tables = new Set(RETAINED_BY_SUBJECT.employee.flatMap((c) => c.tables));
+      for (const table of [
+        "leave_request",
+        "leave_ledger",
+        "ot_request",
+        "attendance_adjustment",
+        "timesheet_entry",
+        "reconciliation_note",
+        "period_exception_note",
+        "comment",
+        "task_evidence",
+        "file_object",
+        "document",
+        "shift_assignment",
+        "period_line",
+      ])
+        assert.ok(tables.has(table), table);
+      // Xoá tài khoản chỉ thay tên hiển thị; app_user.employee_id còn trỏ hồ sơ lao động (giữ họ tên) nên không được hứa "bỏ định danh".
+      const work = RETAINED_BY_SUBJECT.employee.find((c) => c.tables.includes("comment"))!;
+      assert.doesNotMatch(work.reason, /bỏ định danh/);
+      assert.match(work.reason, /hồ sơ lao động/);
     });
 
     test("chỉ yêu cầu access mới xuất; yêu cầu bị từ chối thì không", async () => {

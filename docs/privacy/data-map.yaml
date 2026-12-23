@@ -3,7 +3,7 @@
 # Cơ sở pháp lý và thời hạn lưu là ĐỀ XUẤT (D-016 cho phần mặc định) — pháp chế/HR xác nhận. status: planned = cột chưa có migration.
 # class: thuong | nhay_cam | bi_mat. Đồng bộ với docs/compliance/data-inventory.csv (script kiểm hai chiều).
 version: 1
-updated: 2026-11-06
+updated: 2026-12-23
 # CMP-VN-004: nơi lưu dữ liệu cá nhân = id bên xử lý trong docs/compliance/vendors.yaml (quốc gia lấy từ `country` của
 # bên đó; ngoài VN phải có `transfer_assessment`). Dòng `pii` ghi đè bằng `storage: a, b` khi khác mặc định.
 storage_default: hosting, offsite-backup
@@ -363,6 +363,26 @@ pii:
     copies: "sao lưu DB"
     recipients: "người duyệt theo phạm vi"
     status: implemented
+  - table: reconciliation_note
+    column: note
+    class: thuong
+    subject: nhan_vien
+    purpose: "giải trình chênh lệch giờ có mặt và giờ dự án của nhân viên theo ngày (văn bản tự do, có thể chứa dữ liệu cá nhân)"
+    legal_basis: "thực hiện hợp đồng lao động / nghĩa vụ pháp lý (pháp chế xác nhận)"
+    retention: "hồ sơ lao động/chấm công: 10 năm kể từ chấm dứt hợp đồng, rồi xoá nội dung cùng lúc ẩn danh họ tên (D-030; nguồn luật mức B, chờ xác nhận pháp chế)"
+    copies: "audit_event.reason (chỉ thêm, giữ theo thời hạn nhật ký kiểm toán); sao lưu DB"
+    recipients: "chính chủ, người xem công theo phạm vi"
+    status: implemented
+  - table: period_exception_note
+    column: note
+    class: thuong
+    subject: nhan_vien
+    purpose: "giải trình của HR cho ngoại lệ kỳ công của nhân viên (văn bản tự do, có thể chứa dữ liệu cá nhân)"
+    legal_basis: "thực hiện hợp đồng lao động / nghĩa vụ pháp lý (pháp chế xác nhận)"
+    retention: "hồ sơ lao động/chấm công: 10 năm kể từ chấm dứt hợp đồng, rồi xoá nội dung cùng lúc ẩn danh họ tên (D-030; nguồn luật mức B, chờ xác nhận pháp chế)"
+    copies: "audit_event.reason (chỉ thêm, giữ theo thời hạn nhật ký kiểm toán); sao lưu DB"
+    recipients: "HR"
+    status: implemented
   - table: file_object
     column: original_name
     class: thuong
@@ -370,6 +390,16 @@ pii:
     purpose: "tên tệp do người dùng đặt (có thể chứa tên người)"
     legal_basis: "thực hiện hợp đồng lao động / nghĩa vụ pháp lý (pháp chế xác nhận)"
     retention: "hồ sơ lao động/chấm công: 10 năm kể từ chấm dứt hợp đồng, liên hệ xoá ngay sau ngày chấm dứt (D-030; nguồn luật mức B, chờ xác nhận pháp chế)"
+    copies: "document.title (khi tải lên không kèm tiêu đề); sao lưu DB"
+    recipients: "người có quyền đọc đối tượng chứa tệp"
+    status: implemented
+  - table: document
+    column: title
+    class: thuong
+    subject: nhan_vien
+    purpose: "tiêu đề tài liệu; mặc định là bản sao tên tệp người tải lên đặt (có thể chứa tên người)"
+    legal_basis: "thực hiện hợp đồng lao động / nghĩa vụ pháp lý (pháp chế xác nhận)"
+    retention: "hồ sơ lao động/chấm công: 10 năm kể từ chấm dứt hợp đồng của người tạo tài liệu rồi xoá nội dung (D-030; nguồn luật mức B, chờ xác nhận pháp chế)"
     copies: "sao lưu DB"
     recipients: "người có quyền đọc đối tượng chứa tệp"
     status: implemented
@@ -536,16 +566,20 @@ linked_tables:
   - table: attendance_event
     note: "giờ vào/ra theo nhân viên"
   - table: leave_ledger
-    note: "sổ phép theo nhân viên"
+    note: "sổ phép theo nhân viên; sổ chỉ thêm nên lý do điều chỉnh không xoá được (DPIA §4)"
   - table: ot_request
-    note: "đề nghị làm thêm giờ theo nhân viên"
+    note: "đề nghị làm thêm giờ theo nhân viên; lý do, căn cứ vượt hạn mức, ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên"
   - table: period_line
     note: "dòng bảng công theo nhân viên"
   - table: timesheet_entry
-    note: "giờ dự án theo nhân viên"
+    note: "giờ dự án theo nhân viên; ghi chú và ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên"
+  - table: attendance_adjustment
+    note: "đề nghị sửa công theo nhân viên; lý do và ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên; bản sao lý do không xoá được: audit_event, và period_export.reason ở các bản xuất phát hành trước 2026-12-23 (DPIA §4; từ đó chỉ ghi mã đề nghị)"
+  - table: task_evidence
+    note: "bằng chứng công việc theo người thêm; ghi chú/liên kết là văn bản tự do, giữ như tài liệu nghiệp vụ của dự án"
   - table: notification
     note: "thông báo trong ứng dụng theo tài khoản (user_id, T-080): chỉ chủ đề + loại/id đối tượng + mã tra cứu, không tên/email/nội dung; đã đọc xoá sau 90 ngày, chưa đọc sau 365 ngày; xoá theo tài khoản (CASCADE)"
   - table: task_history
     note: "lịch sử việc có actor/người liên quan"
   - table: comment
-    note: "bình luận (văn bản tự do) theo tác giả"
+    note: "bình luận (văn bản tự do) theo tác giả, giữ như tài liệu nghiệp vụ của dự án"

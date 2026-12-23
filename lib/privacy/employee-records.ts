@@ -96,6 +96,16 @@ export async function exportEmployeeRecords(
          FROM task_evidence v JOIN app_user u ON u.id = v.added_by_user_id JOIN task k ON k.id = v.task_id
         WHERE v.company_id = $1 AND u.employee_id = $2 ORDER BY v.added_at, v.id`,
     ),
+    task_checklist_items: await many(
+      `SELECT k.title AS task, i.text, i.done, i.created_at
+         FROM task_checklist_item i JOIN app_user u ON u.id = i.created_by_user_id JOIN task k ON k.id = i.task_id
+        WHERE i.company_id = $1 AND u.employee_id = $2 ORDER BY i.created_at, i.id`,
+    ),
+    task_feedback: await many(
+      `SELECT k.title AS task, h.changes->>'kind' AS kind, h.reason, h.at
+         FROM task_history h JOIN app_user u ON u.id = h.actor_user_id JOIN task k ON k.id = h.task_id
+        WHERE h.company_id = $1 AND u.employee_id = $2 AND h.action = 'feedback' ORDER BY h.id`,
+    ),
     files_uploaded: await many(
       `SELECT f.original_name, d.title, f.mime, f.size_bytes, f.created_at
          FROM file_object f JOIN app_user u ON u.id = f.uploaded_by_user_id

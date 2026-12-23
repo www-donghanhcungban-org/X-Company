@@ -347,7 +347,8 @@ export async function createTask(tx: Queryable, actor: ActorContext, t: TaskInpu
   return id;
 }
 
-async function history(
+/** Một dòng lịch sử việc kèm audit. Gọi SAU khi đã khoá dòng việc và ghi xong dữ liệu nghiệp vụ. */
+export async function history(
   tx: Queryable,
   actor: ActorContext,
   taskId: string,
@@ -374,7 +375,7 @@ async function history(
   await audit(tx, actor, `task.${action}`, "task", taskId, { after: { from, to, changes }, reason });
 }
 
-async function notify(
+export async function notify(
   tx: Queryable,
   actor: ActorContext,
   taskId: string,
@@ -386,7 +387,7 @@ async function notify(
     await enqueue(tx, actor.companyId, topic, { taskId, employeeIds: to, byUserId: actor.userId });
 }
 
-interface TaskRow {
+export interface TaskRow {
   id: string;
   project_id: string;
   status: TaskStatus;
@@ -404,7 +405,8 @@ interface TaskRow {
   estimate_minutes: number | null;
 }
 
-async function loadTask(tx: Queryable, actor: ActorContext, taskId: string): Promise<TaskRow> {
+/** Khoá dòng việc (FOR UPDATE); chưa kiểm quyền đọc. */
+export async function loadTask(tx: Queryable, actor: ActorContext, taskId: string): Promise<TaskRow> {
   const { rows } = await tx.query<TaskRow>(
     "SELECT * FROM task WHERE company_id = $1 AND id = $2 FOR UPDATE",
     [actor.companyId, taskId],
@@ -682,6 +684,8 @@ export async function updateTask(
     );
   }
   await history(tx, actor, taskId, "update", t.status, status, { before, after }, reason ?? null);
+  // Đổi hạn/người/phạm vi chạm cả người phối hợp (cũ lẫn mới); chỉ báo % thì không báo họ.
+  const affected = Object.keys(before).length > 0 || after.descriptionChanged === true;
   await notify(
     tx,
     actor,
@@ -692,11 +696,40 @@ export async function updateTask(
       t.reviewer_employee_id,
       next.reviewer,
       a.managerEmployeeId,
-      ...nextCollaborators.filter((c) => !collaborators.includes(c)),
+      ...(affected ? [...collaborators, ...nextCollaborators] : []),
     ],
     "task.updated",
   );
   return u.rows[0].version;
+}
+
+/**
+ * Người đang làm việc đó (thực hiện hoặc phối hợp; `orManager`: cả quản lý dự án), khi việc còn mở. Không đọc được dự án → 404,
+ * không làm việc đó → 403, việc đã đóng → 409. Trả dòng việc đã khoá.
+ */
+export async function requireTaskWorker(
+  tx: Queryable,
+  actor: ActorContext,
+  taskId: string,
+  action: string,
+  opts: { orManager?: boolean } = {},
+): Promise<{ task: TaskRow; access: ProjectAccess }> {
+  const t = await loadTask(tx, actor, taskId);
+  const access = await projectAccess(tx, actor, t.project_id);
+  if (!access.canRead) throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayCongViec"));
+  const collab = await tx.query("SELECT 1 FROM task_collaborator WHERE task_id = $1 AND employee_id = $2", [
+    taskId,
+    actor.employeeId,
+  ]);
+  const ok =
+    (!!actor.employeeId && actor.employeeId === t.responsible_employee_id) ||
+    (collab.rowCount ?? 0) > 0 ||
+    (opts.orManager === true && access.canManage);
+  if (!ok) throw forbidden(action, "task", taskId);
+  // Hồ sơ nghiệm thu của việc đã đóng không thêm được nữa — mở lại việc trước.
+  if (["done", "cancelled"].includes(t.status))
+    throw new AppError("INVALID_STATE", 409, tr("err.work.khongSuaViecDaHoanTat"));
+  return { task: t, access };
 }
 
 /** Người được thêm bằng chứng: người thực hiện hoặc người phối hợp, khi việc còn mở. Trả dòng việc đã khoá. */
@@ -705,20 +738,7 @@ export async function requireEvidenceWriter(
   actor: ActorContext,
   taskId: string,
 ): Promise<TaskRow> {
-  const t = await loadTask(tx, actor, taskId);
-  if (!(await projectAccess(tx, actor, t.project_id)).canRead)
-    throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayCongViec"));
-  const collab = await tx.query("SELECT 1 FROM task_collaborator WHERE task_id = $1 AND employee_id = $2", [
-    taskId,
-    actor.employeeId,
-  ]);
-  const ok =
-    (!!actor.employeeId && actor.employeeId === t.responsible_employee_id) || (collab.rowCount ?? 0) > 0;
-  if (!ok) throw forbidden("task.evidence", "task", taskId);
-  // Hồ sơ nghiệm thu của việc đã đóng không thêm được nữa — mở lại việc trước.
-  if (["done", "cancelled"].includes(t.status))
-    throw new AppError("INVALID_STATE", 409, tr("err.work.khongSuaViecDaHoanTat"));
-  return t;
+  return (await requireTaskWorker(tx, actor, taskId, "task.evidence")).task;
 }
 
 export async function addEvidence(

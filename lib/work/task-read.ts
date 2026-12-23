@@ -46,11 +46,15 @@ export interface TaskDetail {
   canManage: boolean;
   canReport: boolean;
   canAddEvidence: boolean;
+  /** Sửa checklist: người thực hiện, người phối hợp, quản lý dự án — khi việc còn mở. */
+  canEditChecklist: boolean;
+  /** Tải tài liệu lên việc: thêm cả người nghiệm thu (cùng luật với `objectAccess().canWrite`). */
+  canAttach: boolean;
   /** Người thực hiện đang nghỉ vào ngày hạn — chỉ trả cho người quản lý dự án. */
   warnings: AssignWarning[];
 }
 
-async function requireTaskRead(db: Queryable, actor: ActorContext, taskId: string) {
+export async function requireTaskRead(db: Queryable, actor: ActorContext, taskId: string) {
   const { rows } = await db.query<{ project_id: string }>(
     "SELECT project_id FROM task WHERE company_id = $1 AND id = $2",
     [actor.companyId, taskId],
@@ -116,6 +120,8 @@ export async function taskDetail(db: Queryable, actor: ActorContext, taskId: str
   );
   const open = x.status !== "done" && x.status !== "cancelled";
   const isResponsible = !!actor.employeeId && actor.employeeId === x.responsible_employee_id;
+  const works = isResponsible || collaborators.some((c) => c.id === actor.employeeId);
+  const isReviewer = !!actor.employeeId && actor.employeeId === x.reviewer_employee_id;
   return {
     id: taskId,
     projectId: access.projectId,
@@ -147,7 +153,9 @@ export async function taskDetail(db: Queryable, actor: ActorContext, taskId: str
     actions: availableActions(actor, x, access.canManage),
     canManage: access.canManage,
     canReport: open && (isResponsible || access.canManage),
-    canAddEvidence: open && (isResponsible || collaborators.some((c) => c.id === actor.employeeId)),
+    canAddEvidence: open && works,
+    canEditChecklist: open && (works || access.canManage),
+    canAttach: open && (works || access.canManage || isReviewer),
     warnings:
       open && access.canManage ? await assignmentWarnings(db, x.responsible_employee_id, x.due_date) : [],
   };
@@ -194,7 +202,13 @@ export interface HistoryRow {
   from_status: string | null;
   to_status: string | null;
   reason: string | null;
-  changes: { before?: Record<string, unknown>; after?: Record<string, unknown> } | null;
+  changes: {
+    before?: Record<string, unknown>;
+    after?: Record<string, unknown>;
+    /** `action = "feedback"`: loại phản hồi; `action = "checklist"`: thao tác trên mục. */
+    kind?: string;
+    op?: string;
+  } | null;
 }
 
 /** Lịch sử việc, mới nhất trước (W3); id người trong `changes` đổi thành tên để đọc được. */

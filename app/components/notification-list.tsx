@@ -49,6 +49,7 @@ export function notificationText(topic: string, code: string | null, refType = "
   if (topic === "application.received")
     return code ? t("notifications.text.applicationReceived", { code }) : t("notifications.text.other");
   if (topic === "task.assigned") return t("notifications.text.taskAssigned");
+  if (topic === "task.feedback") return t("notifications.text.taskFeedback");
   if (topic.startsWith("task.")) return t("notifications.text.taskUpdated");
   return t("notifications.text.other");
 }

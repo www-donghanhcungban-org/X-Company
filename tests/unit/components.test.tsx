@@ -631,6 +631,7 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.equal(notificationText("inquiry.received", "YC-2"), "Liên hệ mới YC-2 chưa có người phụ trách");
     assert.equal(notificationText("task.assigned", null), "Bạn được giao một việc mới");
     assert.equal(notificationText("task.submit", null), "Việc của bạn có cập nhật");
+    assert.equal(notificationText("task.feedback", null), "Người làm phản hồi về kế hoạch của một việc");
     assert.equal(notificationText("khac.la", null), "Có thông báo mới");
     assert.equal(
       notificationText("request.approved", null, "leave_request"),

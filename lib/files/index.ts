@@ -8,7 +8,7 @@ import { withTx, type Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { log } from "../nen/log.ts";
 import { fetchLimit, MAX_PAGE, toPage, type PageRequest } from "../nen/pagination.ts";
-import { projectAccess } from "../work/tasks.ts";
+import { loadTask, projectAccess, requireEvidenceWriter } from "../work/tasks.ts";
 import { checkedFileName } from "./names.ts";
 import { sniff } from "./sniff.ts";
 import { getStorage } from "./storage.ts";
@@ -118,6 +118,27 @@ async function discardOrphanBlob(pool: pg.Pool, storageKey: string): Promise<voi
   }
 }
 
+/**
+ * Việc đã đóng không nhận tệp mới: trang nghiệm thu hiện bản mới nhất của tài liệu, thêm bản sau khi nghiệm thu là đổi hồ sơ. Tài liệu
+ * đang là bằng chứng: chỉ người thêm được bằng chứng mới thay được bản mới nhất.
+ */
+async function requireOpenTask(
+  tx: Queryable,
+  actor: ActorContext,
+  taskId: string,
+  documentId: string | null,
+): Promise<void> {
+  const task = await loadTask(tx, actor, taskId);
+  if (["done", "cancelled"].includes(task.status))
+    throw new AppError("INVALID_STATE", 409, tr("err.work.khongSuaViecDaHoanTat"));
+  if (documentId === null) return;
+  const evidence = await tx.query(
+    "SELECT 1 FROM task_evidence WHERE task_id = $1 AND kind = 'file' AND ref = $2 LIMIT 1",
+    [taskId, documentId],
+  );
+  if ((evidence.rowCount ?? 0) > 0) await requireEvidenceWriter(tx, actor, taskId);
+}
+
 async function recordUpload(
   pool: pg.Pool,
   actor: ActorContext,
@@ -127,6 +148,8 @@ async function recordUpload(
 ): Promise<UploadResult> {
   const { storageKey, sha256, name, mime } = blob;
   return withTx(async (tx) => {
+    // Khoá dòng việc trước tài liệu và audit, đúng thứ tự của mọi thao tác khác trên việc.
+    if (u.objectType === "task") await requireOpenTask(tx, actor, u.objectId, u.documentId ?? null);
     const f = await tx.query<{ id: string }>(
       `INSERT INTO file_object (company_id, storage_key, sha256, mime, size_bytes, original_name, uploaded_by_user_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
@@ -144,7 +167,7 @@ async function recordUpload(
     } else {
       const d = await tx.query<{ id: string }>(
         "INSERT INTO document (company_id, object_type, object_id, title) VALUES ($1, $2, $3, $4) RETURNING id",
-        [actor.companyId, u.objectType, u.objectId, (u.title ?? name).slice(0, 200)],
+        [actor.companyId, u.objectType, u.objectId, (u.title?.trim() ? u.title.trim() : name).slice(0, 200)],
       );
       documentId = d.rows[0]!.id;
     }

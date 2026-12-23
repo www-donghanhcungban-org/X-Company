@@ -96,7 +96,7 @@ export async function listShiftTemplates(
 const minutesOf = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** Thời lượng ca theo phút; kết thúc ≤ bắt đầu = ca qua ngày. */
-function shiftMinutes(start: string, end: string): number {
+export function shiftMinutes(start: string, end: string): number {
   const d = minutesOf(end) - minutesOf(start);
   return d > 0 ? d : d + 24 * 60;
 }

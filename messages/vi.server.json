@@ -267,7 +267,83 @@
       "descriptionChanged": "Mô tả đã đổi",
       "reason": "Lý do: {reason}",
       "yes": "Có",
-      "no": "Không"
+      "no": "Không",
+      "feedback": "Phản hồi kế hoạch",
+      "checklist": "Checklist"
+    },
+    "view": {
+      "label": "Kiểu xem",
+      "list": "Danh sách",
+      "board": "Bảng",
+      "calendar": "Lịch"
+    },
+    "board": {
+      "column": "{status} ({count})",
+      "empty": "Không có việc.",
+      "cut": "Đang hiện {shown} trên {total} việc, ưu tiên cao và hạn gần trước.",
+      "mineHint": "Việc đã hoàn tất hoặc đã huỷ không có trong bảng này."
+    },
+    "calendar": {
+      "week": "Theo tuần",
+      "month": "Theo tháng",
+      "span": "Khoảng thời gian",
+      "monthTitle": "Tháng {month}/{year}",
+      "prev": "Trước",
+      "today": "Hiện tại",
+      "next": "Sau",
+      "empty": "Không có việc nào đến hạn trong khoảng này.",
+      "undated": "Có {count} việc chưa có hạn nên không nằm trên lịch.",
+      "cut": "Quá nhiều việc: chỉ hiện {shown} việc có hạn sớm nhất. Xem theo tuần để thấy đủ hơn."
+    },
+    "checklist": {
+      "heading": "Checklist",
+      "hint": "Ghi nhớ của người làm. Không thay tiêu chí hoàn thành và không tính vào tiến độ.",
+      "empty": "Chưa có mục nào.",
+      "progress": "Đã xong {done} trên {total} mục.",
+      "done": "Đã xong",
+      "todo": "Chưa xong",
+      "check": "Đánh dấu xong",
+      "uncheck": "Bỏ đánh dấu",
+      "up": "Lên",
+      "down": "Xuống",
+      "remove": "Bỏ mục",
+      "removeTitle": "Bỏ mục checklist?",
+      "removeConsequence": "Mục bị xoá khỏi checklist và không lấy lại được.",
+      "saved": "Đã cập nhật checklist.",
+      "text": "Mục mới",
+      "add": "Thêm mục",
+      "added": "Đã thêm mục.",
+      "full": "Checklist đã đủ {max} mục."
+    },
+    "docs": {
+      "heading": "Tài liệu",
+      "empty": "Chưa có tài liệu.",
+      "pager": "Phân trang tài liệu",
+      "version": "Phiên bản {version}: {name}",
+      "meta": "{size} KB · {name}, {time}",
+      "latest": "Mới nhất",
+      "evidence": "Bằng chứng",
+      "all": "Xem đủ {count} phiên bản",
+      "historyOf": "Mọi phiên bản: {title}",
+      "versionPager": "Phân trang phiên bản",
+      "back": "Về danh sách tài liệu",
+      "replace": "Tải phiên bản mới",
+      "replaceHint": "Bản cũ vẫn giữ trong lịch sử. PDF, ảnh hoặc tệp văn phòng, tối đa 20 MB.",
+      "replaced": "Đã thêm phiên bản mới.",
+      "add": "Thêm tài liệu",
+      "titleField": "Tên tài liệu",
+      "titleHint": "Bỏ trống thì dùng tên tệp.",
+      "added": "Đã thêm tài liệu."
+    },
+    "feedback": {
+      "heading": "Phản hồi kế hoạch",
+      "kind": "Vấn đề",
+      "overload": "Quá tải",
+      "missing": "Thiếu điều kiện",
+      "reasonHint": "Người xem được dự án đều đọc được lý do. Đừng ghi chuyện sức khoẻ hay riêng tư.",
+      "submit": "Gửi phản hồi",
+      "done": "Đã gửi phản hồi cho quản lý dự án.",
+      "pending": "{kind}, chờ xử lý: {reason}"
     }
   },
   "approvals": {
@@ -682,7 +758,9 @@
         "int": "Nhập số nguyên từ {min} đến {max}.",
         "version": "Thiếu phiên bản dữ liệu. Hãy tải lại trang.",
         "weights": "Nhập trọng số cho ít nhất một hạng mục."
-      }
+      },
+      "khongTimThayMucChecklist": "Không tìm thấy mục checklist",
+      "checklistDay": "Mỗi việc có tối đa {max} mục checklist"
     },
     "audit": {
       "chainBroken": "đứt chuỗi (prev_hash không khớp)",
@@ -822,7 +900,8 @@
       "errors": "Lỗi của trình duyệt và máy chủ, gom theo nhóm.",
       "attendancePolicy": "Đặt ngưỡng lệch giờ, hạn ngoại tuyến, hạn mã QR và cửa sổ trùng theo ngày hiệu lực.",
       "otPolicy": "Đặt hạn mức làm thêm theo ngày, tháng, năm và nguồn căn cứ.",
-      "approvedLeave": "Xem và huỷ đơn nghỉ đã duyệt, phép được hoàn lại."
+      "approvedLeave": "Xem và huỷ đơn nghỉ đã duyệt, phép được hoàn lại.",
+      "weekPlan": "Mốc, việc tồn, ca, nghỉ và việc trong tuần của từng người."
     },
     "field": {
       "required": "{label} (bắt buộc)",
@@ -1268,7 +1347,8 @@
       "applicationReceived": "Hồ sơ ứng tuyển mới {code}",
       "taskAssigned": "Bạn được giao một việc mới",
       "taskUpdated": "Việc của bạn có cập nhật",
-      "other": "Có thông báo mới"
+      "other": "Có thông báo mới",
+      "taskFeedback": "Người làm phản hồi về kế hoạch của một việc"
     },
     "title": "Thông báo",
     "empty": "Chưa có thông báo nào.",
@@ -2040,5 +2120,47 @@
     "sent": "Đã gửi đơn.",
     "noEmployee": "Tài khoản của bạn chưa gắn hồ sơ nhân viên nên không gửi đơn được.",
     "back": "Về Đơn của tôi"
+  },
+  "weekPlan": {
+    "title": "Kế hoạch tuần",
+    "teamTitle": "Kế hoạch tuần của nhóm",
+    "noEmployee": "Tài khoản này không gắn với hồ sơ nhân viên nên không có kế hoạch tuần.",
+    "days": "Lịch trong tuần",
+    "nothing": "Không có ca, nghỉ hay việc đến hạn.",
+    "shift": "Ca: {name} ({hours})",
+    "leaveDay": "Nghỉ đã duyệt",
+    "leaveAllDay": "Nghỉ đã duyệt, cả ngày",
+    "leaveHours": "Nghỉ đã duyệt, {from}–{to}",
+    "dueOn": "Đến hạn: ",
+    "backlog": "Việc tồn",
+    "backlogEmpty": "Không có việc tồn.",
+    "backlogHint": "Việc đang mở có hạn trước tuần này hoặc chưa có hạn.",
+    "backlogPager": "Phân trang việc tồn",
+    "tasksHeading": "Việc đến hạn trong tuần",
+    "tasksEmpty": "Không có việc đến hạn trong tuần này.",
+    "load": "Ước lượng việc: {estimate} giờ. Giờ ca: {shift} giờ.",
+    "loadNoShift": "Ước lượng việc: {estimate} giờ.",
+    "overload": "Quá tải: ước lượng nhiều hơn giờ ca",
+    "cut": "Danh sách dài quá nên chỉ hiện {shown} mục đầu.",
+    "tasksCut": "Quá nhiều việc trong tuần: danh sách và tổng ước lượng dưới đây chưa đủ. Lọc theo dự án để xem hết.",
+    "milestones": "Mốc cần đạt",
+    "milestonesEmpty": "Không có mốc nào đến hạn.",
+    "late": "Trễ hạn",
+    "feedback": "Phản hồi chờ xử lý",
+    "feedbackEmpty": "Không có phản hồi nào chờ xử lý.",
+    "feedbackHint": "Phản hồi rời danh sách khi bạn sửa việc (hạn, người, đầu ra) hoặc khi việc đóng.",
+    "people": "Từng người",
+    "peopleHint": "Chỉ tính việc ở dự án bạn xem được. Ca chỉ hiện với người bạn có quyền xem công.",
+    "peopleEmpty": "Không có ai trong phạm vi của bạn.",
+    "peoplePager": "Phân trang nhân viên trong kế hoạch",
+    "personFree": "Không có ca, nghỉ hay việc trong tuần.",
+    "assign": "Giao lại hoặc đặt hạn",
+    "assignSubmit": "Lưu kế hoạch",
+    "assignDone": "Đã lưu và báo người liên quan.",
+    "output": "Đầu ra cần đạt",
+    "projects": "Giao việc mới theo dự án",
+    "projectsHint": "Chọn dự án để lọc kế hoạch và giao việc cho thành viên. Dự án khác mở từ trang dự án.",
+    "filtered": "Đang lọc theo dự án {project}.",
+    "clearFilter": "Xem mọi dự án"
   }
 }

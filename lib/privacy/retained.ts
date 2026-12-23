@@ -42,7 +42,7 @@ const EMPLOYEE_RETAINED: readonly RetainedCategory[] = [
   },
   {
     category: t("msg.privacy.retained.projectWork.category"),
-    tables: ["comment", "task_evidence", "file_object", "document"],
+    tables: ["comment", "task_evidence", "task_checklist_item", "task_history", "file_object", "document"],
     reason: t("msg.privacy.retained.projectWork.reason"),
   },
 ];

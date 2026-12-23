@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm, type ApiFormProps } from "@/app/components/api-form";
+import {
+  CHECKLIST_OP,
+  FEEDBACK_KIND,
+  TaskChecklist,
+  TaskDocuments,
+  TaskFeedbackForm,
+} from "@/app/components/task-parts";
 import { EmptyState, Field, Pager, StatusBadge } from "@/app/components/ui";
 import {
   Facts,
@@ -12,12 +19,14 @@ import {
   TaskStatusBadge,
 } from "@/app/components/work-ui";
 import { idParam, orNotFound } from "@/app/server/load";
-import { offsetOf, type SearchParams } from "@/app/server/page-params";
+import { isUuid, offsetOf, textParam, type SearchParams } from "@/app/server/page-params";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { listComments } from "@/lib/files";
+import { documentVersions, listDocuments } from "@/lib/files/documents";
 import { t } from "@/lib/i18n";
 import { EMPTY, formatDate, formatDateTime, formatList, formatNumber } from "@/lib/i18n/format";
+import { listChecklist } from "@/lib/work/checklist";
 import { listMembers, listProjectTasks, listWorkPackages } from "@/lib/work/project-read";
 import {
   listEvidence,
@@ -46,7 +55,11 @@ const HISTORY: Record<string, string> = {
   update: t("tasks.history.update"),
   evidence: t("tasks.history.evidence"),
   dependency: t("tasks.history.dependency"),
+  feedback: t("tasks.history.feedback"),
+  checklist: t("tasks.history.checklist"),
 };
+/** Loại phản hồi, thao tác checklist trong lịch sử → chữ đọc được. */
+const DETAIL: Record<string, string> = { ...FEEDBACK_KIND, ...CHECKLIST_OP, add: t("tasks.checklist.add") };
 const CHANGE: Record<string, string> = {
   title: t("tasks.field.title"),
   dueDate: t("projects.due"),
@@ -111,7 +124,8 @@ function show(key: string, v: unknown): string {
 }
 
 function changesOf(h: HistoryRow): string[] {
-  if (h.action !== "update") return [];
+  const detail = DETAIL[h.changes?.kind ?? h.changes?.op ?? ""];
+  if (h.action !== "update") return detail === undefined ? [] : [detail];
   const { before = {}, after = {} } = h.changes ?? {};
   return Object.keys(after).flatMap((k) =>
     k === "descriptionChanged"
@@ -287,10 +301,18 @@ export default async function TaskPage({
   const query = await searchParams;
   const pool = getPool();
   const task = await orNotFound(taskDetail(pool, actor, id));
-  const [evidence, comments, history] = await Promise.all([
+  const docId = textParam(query["tai-lieu"]);
+  const [evidence, comments, history, checklist, docs, versions] = await Promise.all([
     listEvidence(pool, actor, id, { limit: 20, offset: offsetOf(query.evidence) }),
     listComments(pool, actor, "task", id, { limit: 50, offset: offsetOf(query.comments) }),
     listHistory(pool, actor, id, { limit: 20, offset: offsetOf(query.history) }),
+    listChecklist(pool, actor, id),
+    listDocuments(pool, actor, "task", id, { limit: 10, offset: offsetOf(query.documents) }),
+    isUuid(docId)
+      ? orNotFound(
+          documentVersions(pool, actor, "task", id, docId, { limit: 20, offset: offsetOf(query.versions) }),
+        )
+      : null,
   ]);
   const base = `/app/tasks/${id}`;
   const open = task.status !== "done" && task.status !== "cancelled";
@@ -372,6 +394,13 @@ export default async function TaskPage({
           </ApiForm>
         </section>
       )}
+      {task.canAddEvidence && (
+        <section className="card" aria-labelledby="phan-hoi">
+          <h2 id="phan-hoi">{t("tasks.feedback.heading")}</h2>
+          <TaskFeedbackForm taskId={id} version={task.version} labelledBy="phan-hoi" />
+        </section>
+      )}
+      <TaskChecklist taskId={id} items={checklist} canEdit={task.canEditChecklist} />
       <section className="card" aria-labelledby="bang-chung">
         <h2 id="bang-chung">{t("tasks.evidence.heading")}</h2>
         {evidence.items.length === 0 ? (
@@ -441,6 +470,14 @@ export default async function TaskPage({
           </>
         )}
       </section>
+      <TaskDocuments
+        taskId={id}
+        params={query}
+        docs={docs}
+        history={versions}
+        canAttach={task.canAttach}
+        canAddEvidence={task.canAddEvidence}
+      />
       {task.predecessors.length > 0 && (
         <section className="card" aria-labelledby="viec-truoc">
           <h2 id="viec-truoc">{t("tasks.dependency.heading")}</h2>

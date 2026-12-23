@@ -580,6 +580,8 @@ linked_tables:
   - table: notification
     note: "thông báo trong ứng dụng theo tài khoản (user_id, T-080): chỉ chủ đề + loại/id đối tượng + mã tra cứu, không tên/email/nội dung; đã đọc xoá sau 90 ngày, chưa đọc sau 365 ngày; xoá theo tài khoản (CASCADE)"
   - table: task_history
-    note: "lịch sử việc có actor/người liên quan"
+    note: "lịch sử việc có actor/người liên quan; phản hồi kế hoạch (quá tải, thiếu điều kiện) kèm lý do là văn bản tự do, có trong bản xuất theo người gửi; bảng chỉ thêm, giữ như tài liệu nghiệp vụ của dự án"
+  - table: task_checklist_item
+    note: "mục checklist của việc theo người thêm; nội dung là văn bản tự do, có trong bản xuất, giữ như tài liệu nghiệp vụ của dự án"
   - table: comment
     note: "bình luận (văn bản tự do) theo tác giả, giữ như tài liệu nghiệp vụ của dự án"

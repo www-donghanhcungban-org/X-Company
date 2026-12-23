@@ -70,6 +70,7 @@ import {
   STATUSES,
 } from "../lib/privacy/routes.ts";
 import { ACTIONS as TASK_ACTIONS, Body as TaskActionBody } from "../lib/work/routes.ts";
+import { CHECKLIST_OPS } from "../lib/work/checklist.ts";
 import * as work from "../lib/work/schemas.ts";
 import { REF_TYPES as NOTIFICATION_REF_TYPES } from "../lib/notify/index.ts";
 import { ReadBody as NotificationReadBody } from "../lib/notify/routes.ts";
@@ -800,6 +801,9 @@ function requestSchemas(): Record<string, Json> {
     TaskCreateRequest: fromZod(work.TaskCreateBody),
     TaskUpdateRequest: fromZod(work.TaskUpdateBody),
     TaskDependencyRequest: fromZod(work.DependencyBody),
+    TaskFeedbackRequest: fromZod(work.FeedbackBody),
+    ChecklistItemCreateRequest: fromZod(work.ChecklistAddBody),
+    ChecklistItemChangeRequest: fromZod(work.ChecklistOpBody),
     EvidenceRequest: fromZod(work.EvidenceBody),
     EvidenceFileRequest: {
       type: "object",
@@ -2472,6 +2476,63 @@ export const REGISTRY: Registry = {
       body: { kind: "multipart", schema: "EvidenceFileRequest" },
       ok: created("IdResult", "Đã lưu tệp và bằng chứng"),
       errors: [403, 404, 409, 413, 415, 422],
+    },
+  },
+  "/api/app/tasks/{id}/checklist": {
+    POST: {
+      source: "lib/work/routes.ts#postChecklistItem",
+      operationId: "addChecklistItem",
+      tag: "Công việc",
+      summary: "Thêm mục checklist",
+      description:
+        "Checklist là ghi nhớ của người làm: không đổi `version`, trạng thái hay tiến độ của việc. Quá 50 mục → 422 `CHECKLIST_FULL`.",
+      permission: "Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
+      idempotency: "guard",
+      params: [idParam("Id công việc.")],
+      body: { kind: "json", schema: "ChecklistItemCreateRequest" },
+      ok: created("IdResult", "Đã thêm mục"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/tasks/{id}/checklist/{itemId}/{op}": {
+    POST: {
+      source: "lib/work/routes.ts#postChecklistOp",
+      operationId: "changeChecklistItem",
+      tag: "Công việc",
+      summary: "Tích, bỏ tích, đổi chỗ, bỏ một mục checklist",
+      description: "`version` là phiên bản của MỤC, lệch → 409 `VERSION_CONFLICT`.",
+      permission: "Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
+      idempotency: "guard",
+      params: [
+        idParam("Id công việc."),
+        { name: "itemId", in: "path", required: true, schema: uuid, description: "Id mục checklist." },
+        {
+          name: "op",
+          in: "path",
+          required: true,
+          schema: { type: "string", enum: [...CHECKLIST_OPS] },
+          description: "Thao tác trên mục.",
+        },
+      ],
+      body: { kind: "json", schema: "ChecklistItemChangeRequest" },
+      ok: idemOk(200, "TaskTransitionResult", "Đã cập nhật mục"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/tasks/{id}/feedback": {
+    POST: {
+      source: "lib/work/routes.ts#postFeedback",
+      operationId: "sendTaskFeedback",
+      tag: "Công việc",
+      summary: "Phản hồi kế hoạch: quá tải hoặc thiếu điều kiện",
+      description:
+        "Ghi lịch sử việc và báo quản lý dự án; không đổi việc nên không tăng `version`. Lệch `version` → 409 `VERSION_CONFLICT`.",
+      permission: "Người thực hiện hoặc người phối hợp, khi việc còn mở.",
+      idempotency: "guard",
+      params: [idParam("Id công việc.")],
+      body: { kind: "json", schema: "TaskFeedbackRequest" },
+      ok: idemOk(201, "OkResult", "Đã gửi phản hồi"),
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/tasks/{id}/update": {

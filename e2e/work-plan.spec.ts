@@ -1,0 +1,97 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+
+failOnCspViolation();
+
+// Checklist, tài liệu có phiên bản, bảng/lịch và kế hoạch tuần (F-007, F-010) ở 320 px. Dự án tạo mới mỗi lần chạy, người làm là
+// Bùi Thị Tư nên không đụng dữ liệu của tệp khác.
+test.use({ viewport: { width: 320, height: 800 } });
+
+const WORKER = "Bùi Thị Tư";
+const card = (page: Page, heading: string): Locator =>
+  page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { level: 2, name: heading, exact: true }) });
+const check = async (page: Page) => {
+  await expectNoHorizontalScroll(page);
+  await expectAccessible(page);
+};
+const pdf = (name: string) => ({
+  name,
+  mimeType: "application/pdf",
+  buffer: Buffer.from("%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+});
+
+/** Quản lý (exec) tạo dự án có Bùi Thị Tư, giao một việc; trả đường dẫn dự án và việc. Kết thúc khi exec còn đăng nhập. */
+async function setUp(page: Page, code: string, task: string) {
+  await login(page, "exec");
+  await page.goto("/app/du-an");
+  const create = card(page, "Tạo dự án");
+  await create.getByLabel("Mã dự án").fill(code);
+  await create.getByLabel("Tên dự án").fill(`Dự án ${code}`);
+  await create.getByLabel("Quản lý dự án").selectOption({ label: "Vũ Giám Đốc (EXEC)" });
+  await create.getByRole("button", { name: "Tạo dự án" }).click();
+  await page.getByRole("link", { name: `Dự án ${code}` }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Dự án ${code}` })).toBeVisible();
+  const projectUrl = page.url();
+  await page.goto(`${projectUrl}/thanh-vien`);
+  const add = card(page, "Thêm thành viên");
+  await add.getByLabel("Nhân viên (bắt buộc)").selectOption({ label: `${WORKER} (NV4)` });
+  await add.getByRole("button", { name: "Thêm vào dự án" }).click();
+  await expect(page.getByRole("table").getByText(WORKER)).toBeVisible();
+  await page.goto(projectUrl);
+  const assign = card(page, "Giao việc mới");
+  await assign.getByLabel("Tên việc").fill(task);
+  await assign.getByLabel("Người thực hiện").selectOption({ label: `${WORKER} (NV4)` });
+  await assign.getByLabel("Người nghiệm thu").selectOption({ label: "Vũ Giám Đốc (EXEC)" });
+  await assign.getByLabel("Tiêu chí hoàn thành").fill("Biên bản có chữ ký");
+  await assign.getByRole("button", { name: "Giao việc" }).click();
+  await expect(assign.getByRole("status")).toHaveText("Đã giao việc.");
+  const link = page.getByRole("link", { name: task });
+  await expect(link).toBeVisible();
+  return { projectUrl, taskPath: (await link.getAttribute("href"))! };
+}
+
+test("checklist và tài liệu có phiên bản ở trang việc (S-WK-58, S-WK-61)", async ({ page }) => {
+  test.setTimeout(180_000);
+  const code = `CL-${Date.now()}`;
+  const { taskPath } = await setUp(page, code, `Đấu tủ ${code}`);
+  await logout(page);
+
+  await login(page, "nv4");
+  await page.goto(taskPath);
+  const list = card(page, "Checklist");
+  const items = list.getByRole("listitem");
+  for (const [i, text] of ["Mua dây", "Đo điện trở"].entries()) {
+    await list.getByLabel("Mục mới (bắt buộc)").fill(text);
+    await list.getByRole("button", { name: "Thêm mục" }).press("Enter"); // dùng được bằng bàn phím
+    await expect(items).toHaveCount(i + 1);
+  }
+  await items.filter({ hasText: "Đo điện trở" }).getByRole("button", { name: "Lên" }).press("Enter");
+  await expect(items.first()).toContainText("Đo điện trở");
+  await items.first().getByRole("button", { name: "Đánh dấu xong" }).press("Enter");
+  await expect(list.getByText("Đã xong 1 trên 2 mục.")).toBeVisible();
+  await items.last().getByRole("button", { name: "Bỏ mục" }).click();
+  await page
+    .getByRole("dialog", { name: "Bỏ mục checklist?" })
+    .getByRole("button", { name: "Bỏ mục" })
+    .click();
+  await expect(items).toHaveCount(1);
+
+  const docs = card(page, "Tài liệu");
+  const add = docs.getByRole("form", { name: "Thêm tài liệu" });
+  await add.getByLabel("Tên tài liệu").fill("Bản vẽ tủ");
+  await add.getByLabel("Tệp (bắt buộc)").setInputFiles(pdf("ban-ve-1.pdf"));
+  await add.getByRole("button", { name: "Thêm tài liệu" }).click();
+  await expect(docs.getByRole("heading", { name: "Bản vẽ tủ" })).toBeVisible();
+  const next = docs.getByRole("form", { name: "Bản vẽ tủ" });
+  await next.getByLabel("Tệp (bắt buộc)").setInputFiles(pdf("ban-ve-2.pdf"));
+  await next.getByRole("button", { name: "Tải phiên bản mới" }).click();
+  await expect(next.getByRole("status")).toHaveText("Đã thêm phiên bản mới.");
+  for (const v of ["Phiên bản 2: ban-ve-2.pdf", "Phiên bản 1: ban-ve-1.pdf"]) {
+    const href = await docs.getByRole("link", { name: v }).getAttribute("href");
+    expect((await page.request.get(href!)).status()).toBe(200);
+  }
+  await check(page);
+  await logout(page);
+});

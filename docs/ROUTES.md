@@ -163,5 +163,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/tasks/[id]/evidence` | `app/api/app/tasks/[id]/evidence/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/tasks/[id]/evidence-file` | `app/api/app/tasks/[id]/evidence-file/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/tasks/[id]/dependencies` | `app/api/app/tasks/[id]/dependencies/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/tasks/[id]/feedback` | `app/api/app/tasks/[id]/feedback/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/tasks/[id]/checklist` | `app/api/app/tasks/[id]/checklist/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/tasks/[id]/checklist/[itemId]/[op]` | `app/api/app/tasks/[id]/checklist/[itemId]/[op]/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/timesheets` | `app/api/app/timesheets/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/reconcile` | `app/api/app/reconcile/route.ts` | động | API có xác thực, `no-store` |

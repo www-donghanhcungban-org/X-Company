@@ -35,7 +35,7 @@ Mọi lỗi nghiệp vụ là `AppError(code, http)`; không lộ stack ra clien
 | Tổ chức & danh tính | company, branch, department, worksite, employee, employment_history, app_user, session, role_grant, login_attempt, mfa_challenge, mfa_failure |
 | Kiểm toán & nền | audit_event (chuỗi băm), outbox_event, processed_message, idempotency_record, api_rate_window, daily_counter, error_group, rum_sample |
 | Chấm công | shift_template, shift_assignment, attendance_policy, attendance_event, attendance_adjustment, leave_type, leave_ledger, leave_request, ot_policy, ot_request, attendance_period, period_line, period_exception_note, period_export |
-| Công việc | project, project_member, work_package, task, task_collaborator, task_evidence, task_history, task_dependency, milestone, plan_baseline, timesheet_entry, reconciliation_note |
+| Công việc | project, project_member, work_package, task, task_collaborator, task_evidence, task_checklist_item, task_history, task_dependency, milestone, plan_baseline, timesheet_entry, reconciliation_note |
 | Tệp & trao đổi | file_object, document, document_version, comment, notification |
 | Website & liên hệ | cms_page, cms_revision, cms_redirect (tin tuyển dụng là trang CMS), inquiry, inquiry_history, inquiry_route, job_application, public_rate_event |
 | Riêng tư | consent_record, data_subject_request, processing_restriction, subject_file |

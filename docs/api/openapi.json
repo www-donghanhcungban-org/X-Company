@@ -3470,6 +3470,116 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/tasks/{id}/checklist": {
+      "post": {
+        "operationId": "addChecklistItem",
+        "tags": ["Công việc"],
+        "summary": "Thêm mục checklist",
+        "description": "Checklist là ghi nhớ của người làm: không đổi `version`, trạng thái hay tiến độ của việc. Quá 50 mục → 422 `CHECKLIST_FULL`.\n\nQuyền: Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
+        "x-permission": "Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ChecklistItemCreateRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã thêm mục (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/tasks/{id}/checklist/{itemId}/{op}": {
+      "post": {
+        "operationId": "changeChecklistItem",
+        "tags": ["Công việc"],
+        "summary": "Tích, bỏ tích, đổi chỗ, bỏ một mục checklist",
+        "description": "`version` là phiên bản của MỤC, lệch → 409 `VERSION_CONFLICT`.\n\nQuyền: Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
+        "x-permission": "Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "description": "Id mục checklist.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "op",
+            "in": "path",
+            "required": true,
+            "description": "Thao tác trên mục.",
+            "schema": { "type": "string", "enum": ["check", "uncheck", "up", "down", "remove"] }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ChecklistItemChangeRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã cập nhật mục (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TaskTransitionResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/tasks/{id}/dependencies": {
       "post": {
         "operationId": "addTaskDependency",
@@ -3635,6 +3745,53 @@
           "415": { "$ref": "#/components/responses/Problem415" },
           "422": { "$ref": "#/components/responses/Problem422" },
           "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/tasks/{id}/feedback": {
+      "post": {
+        "operationId": "sendTaskFeedback",
+        "tags": ["Công việc"],
+        "summary": "Phản hồi kế hoạch: quá tải hoặc thiếu điều kiện",
+        "description": "Ghi lịch sử việc và báo quản lý dự án; không đổi việc nên không tăng `version`. Lệch `version` → 409 `VERSION_CONFLICT`.\n\nQuyền: Người thực hiện hoặc người phối hợp, khi việc còn mở.",
+        "x-permission": "Người thực hiện hoặc người phối hợp, khi việc còn mở.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TaskFeedbackRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã gửi phản hồi (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -6064,6 +6221,30 @@
         "type": "object",
         "properties": { "predecessor_id": { "type": "string", "format": "uuid" } },
         "required": ["predecessor_id"]
+      },
+      "TaskFeedbackRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "kind": { "type": "string", "enum": ["overload", "missing_condition"] },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["version", "kind", "reason"],
+        "additionalProperties": false
+      },
+      "ChecklistItemCreateRequest": {
+        "type": "object",
+        "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 300 } },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "ChecklistItemChangeRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 }
+        },
+        "required": ["version"],
+        "additionalProperties": false
       },
       "EvidenceRequest": {
         "type": "object",

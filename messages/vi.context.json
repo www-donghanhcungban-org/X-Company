@@ -238,9 +238,85 @@
       "descriptionChanged": "Lịch sử chỉ ghi mô tả đã đổi, không chép nội dung.",
       "reason": "Lý do của một dòng lịch sử.",
       "yes": "Giá trị đúng của trường có/không trong lịch sử.",
-      "no": "Giá trị sai của trường có/không trong lịch sử."
+      "no": "Giá trị sai của trường có/không trong lịch sử.",
+      "feedback": "Dòng lịch sử: người làm phản hồi kế hoạch.",
+      "checklist": "Dòng lịch sử: thay đổi checklist của việc."
     },
-    "queued": "Thay cho các nút của một việc khi thao tác đã vào hàng chờ vì mất mạng; {action} là nhãn nút vừa bấm."
+    "queued": "Thay cho các nút của một việc khi thao tác đã vào hàng chờ vì mất mạng; {action} là nhãn nút vừa bấm.",
+    "view": {
+      "label": "Tên vùng điều hướng chọn kiểu xem công việc.",
+      "list": "Liên kết xem việc dạng danh sách.",
+      "board": "Liên kết xem việc dạng bảng theo trạng thái (Kanban).",
+      "calendar": "Liên kết xem việc dạng lịch theo hạn."
+    },
+    "board": {
+      "column": "Tiêu đề cột của bảng: trạng thái và số việc.",
+      "empty": "Cột của bảng không có việc nào.",
+      "cut": "Báo cột của bảng bị cắt bớt.",
+      "mineHint": "Ghi chú dưới bảng việc của tôi."
+    },
+    "calendar": {
+      "week": "Liên kết xem lịch theo tuần.",
+      "month": "Liên kết xem lịch theo tháng.",
+      "span": "Tên vùng điều hướng của lịch công việc.",
+      "monthTitle": "Tháng đang xem trên lịch công việc.",
+      "prev": "Liên kết sang tuần hoặc tháng trước.",
+      "today": "Liên kết về tuần hoặc tháng hiện tại.",
+      "next": "Liên kết sang tuần hoặc tháng sau.",
+      "empty": "Lịch không có việc.",
+      "undated": "Báo số việc không có hạn.",
+      "cut": "Báo lịch bị cắt bớt."
+    },
+    "checklist": {
+      "heading": "Tiêu đề mục checklist của việc.",
+      "hint": "Giải thích checklist không phải tiêu chí nghiệm thu.",
+      "empty": "Checklist rỗng.",
+      "progress": "Số mục checklist đã tích.",
+      "done": "Nhãn mục checklist đã tích.",
+      "todo": "Nhãn mục checklist chưa tích.",
+      "check": "Nút tích mục checklist.",
+      "uncheck": "Nút bỏ tích mục checklist.",
+      "up": "Nút chuyển mục checklist lên trên.",
+      "down": "Nút chuyển mục checklist xuống dưới.",
+      "remove": "Nút xoá mục checklist.",
+      "removeTitle": "Tiêu đề hộp xác nhận bỏ mục checklist.",
+      "removeConsequence": "Hậu quả khi bỏ mục checklist.",
+      "saved": "Thông báo sau khi đổi checklist.",
+      "text": "Nhãn ô nhập mục checklist.",
+      "add": "Nút thêm mục checklist.",
+      "added": "Thông báo sau khi thêm mục checklist.",
+      "full": "Báo không thêm được mục nữa."
+    },
+    "docs": {
+      "heading": "Tiêu đề danh sách tài liệu của việc.",
+      "empty": "Việc chưa có tài liệu.",
+      "pager": "Tên vùng phân trang tài liệu.",
+      "version": "Liên kết tải một phiên bản của tài liệu.",
+      "meta": "Dung lượng, người tải lên và giờ của một phiên bản.",
+      "latest": "Nhãn phiên bản mới nhất.",
+      "evidence": "Nhãn tài liệu đang là bằng chứng của việc.",
+      "all": "Liên kết xem hết lịch sử phiên bản của tài liệu.",
+      "historyOf": "Tiêu đề lịch sử phiên bản của một tài liệu.",
+      "versionPager": "Tên vùng phân trang phiên bản.",
+      "back": "Liên kết về danh sách tài liệu của việc.",
+      "replace": "Tiêu đề và nút tải phiên bản mới của tài liệu.",
+      "replaceHint": "Gợi ý ô chọn tệp cho phiên bản mới.",
+      "replaced": "Thông báo sau khi tải phiên bản mới.",
+      "add": "Tiêu đề và nút thêm tài liệu mới.",
+      "titleField": "Nhãn ô tên tài liệu.",
+      "titleHint": "Gợi ý ô tên tài liệu.",
+      "added": "Thông báo sau khi thêm tài liệu."
+    },
+    "feedback": {
+      "heading": "Tiêu đề biểu mẫu phản hồi kế hoạch của người làm.",
+      "kind": "Nhãn ô chọn loại phản hồi.",
+      "overload": "Loại phản hồi: quá nhiều việc.",
+      "missing": "Loại phản hồi: thiếu vật tư, thông tin, người… để làm.",
+      "reasonHint": "Nhắc lý do phản hồi hiện trong lịch sử việc.",
+      "submit": "Nút gửi phản hồi kế hoạch.",
+      "done": "Thông báo sau khi gửi phản hồi.",
+      "pending": "Phản hồi của mình chưa được xử lý."
+    }
   },
   "approvals": {
     "title": "Tiêu đề màn hình và tab danh sách đơn chờ người dùng phê duyệt.",
@@ -871,7 +947,9 @@
         "int": "Lỗi dưới ô số.",
         "version": "Lỗi khi yêu cầu sửa không kèm phiên bản.",
         "weights": "Lỗi khi đề xuất baseline không có trọng số."
-      }
+      },
+      "khongTimThayMucChecklist": "Lỗi 404 khi mục checklist không còn hoặc không thuộc việc này.",
+      "checklistDay": "Lỗi 422 khi thêm quá số mục checklist."
     },
     "audit": {
       "chainBroken": "Mô tả sự cố khi kiểm tra chuỗi băm nhật ký: liên kết với bản ghi trước bị đứt (báo cho quản trị).",
@@ -1008,7 +1086,8 @@
       "taskAssigned": "Câu thông báo được giao việc mới.",
       "taskUpdated": "Câu thông báo việc liên quan có cập nhật (đổi trạng thái, sửa).",
       "other": "Câu thông báo dự phòng cho chủ đề chưa biết.",
-      "inquiryReceived": "Thông báo khi yêu cầu mới không khớp quy tắc phân công; {code} là mã yêu cầu."
+      "inquiryReceived": "Thông báo khi yêu cầu mới không khớp quy tắc phân công; {code} là mã yêu cầu.",
+      "taskFeedback": "Câu thông báo cho quản lý dự án khi người làm báo quá tải hoặc thiếu điều kiện."
     },
     "request": {
       "leaveApproved": "Câu thông báo: đơn nghỉ được duyệt.",
@@ -1086,7 +1165,8 @@
       "errors": "Mô tả phân hệ Kho lỗi ở trang Quản lý.",
       "attendancePolicy": "Mô tả phân hệ Chính sách chấm công ở trang Quản lý.",
       "otPolicy": "Mô tả phân hệ Hạn mức làm thêm ở trang Quản lý.",
-      "approvedLeave": "Mô tả phân hệ Đơn nghỉ đã duyệt ở trang Quản lý."
+      "approvedLeave": "Mô tả phân hệ Đơn nghỉ đã duyệt ở trang Quản lý.",
+      "weekPlan": "Mô tả phân hệ kế hoạch tuần của nhóm."
     },
     "field": {
       "required": "Nhãn ô bắt buộc; {label} là tên ô.",
@@ -2263,5 +2343,47 @@
     "sent": "Thông báo sau khi gửi đơn làm thêm vượt hạn mức.",
     "noEmployee": "Hiện thay biểu mẫu khi tài khoản không gắn hồ sơ nhân viên.",
     "back": "Liên kết quay lại trang Đơn của tôi."
+  },
+  "weekPlan": {
+    "title": "Tiêu đề trang kế hoạch tuần của tôi và nhãn liên kết tới trang.",
+    "teamTitle": "Tiêu đề trang kế hoạch tuần cho quản lý.",
+    "noEmployee": "Tài khoản không phải nhân viên mở trang kế hoạch tuần.",
+    "days": "Tiêu đề danh sách ngày trong tuần.",
+    "nothing": "Ngày trống trong kế hoạch tuần.",
+    "shift": "Một ca làm trong ngày.",
+    "leaveDay": "Ngày có đơn nghỉ đã duyệt, không nêu giờ.",
+    "leaveAllDay": "Nghỉ đã duyệt trọn ngày.",
+    "leaveHours": "Nghỉ đã duyệt theo giờ.",
+    "dueOn": "Đứng trước tên việc đến hạn trong ngày.",
+    "backlog": "Tiêu đề danh sách việc trễ hạn hoặc chưa có hạn.",
+    "backlogEmpty": "Không có việc trễ hạn hoặc thiếu hạn.",
+    "backlogHint": "Giải thích việc tồn.",
+    "backlogPager": "Tên vùng phân trang việc tồn.",
+    "tasksHeading": "Tiêu đề danh sách việc trong tuần của tôi.",
+    "tasksEmpty": "Tuần không có việc đến hạn.",
+    "load": "So sánh ước lượng công sức với giờ ca trong tuần.",
+    "loadNoShift": "Ước lượng công sức khi không có hoặc không được xem ca.",
+    "overload": "Cảnh báo ước lượng vượt giờ ca trong tuần.",
+    "cut": "Báo danh sách bị cắt bớt.",
+    "tasksCut": "Báo việc trong tuần của nhóm bị cắt bớt.",
+    "milestones": "Tiêu đề danh sách mốc chưa đạt tới hết tuần.",
+    "milestonesEmpty": "Không có mốc.",
+    "late": "Nhãn mốc hoặc việc đã quá hạn.",
+    "feedback": "Tiêu đề danh sách phản hồi của người làm.",
+    "feedbackEmpty": "Không có phản hồi.",
+    "feedbackHint": "Giải thích khi nào phản hồi hết chờ.",
+    "people": "Tiêu đề phần ca, nghỉ và việc của từng người.",
+    "peopleHint": "Giải thích giới hạn dữ liệu trong phần từng người.",
+    "peopleEmpty": "Không có nhân viên nào để hiện.",
+    "peoplePager": "Tên vùng phân trang nhân viên.",
+    "personFree": "Một người không có gì trong tuần.",
+    "assign": "Tiêu đề mở biểu mẫu giao việc tồn.",
+    "assignSubmit": "Nút lưu người, hạn, đầu ra của việc tồn.",
+    "assignDone": "Thông báo sau khi giao việc tồn.",
+    "output": "Nhãn ô tiêu chí hoàn thành trong kế hoạch tuần.",
+    "projects": "Tiêu đề danh sách dự án mình quản lý để giao việc.",
+    "projectsHint": "Hướng dẫn chọn dự án trong kế hoạch tuần.",
+    "filtered": "Báo đang lọc kế hoạch theo một dự án.",
+    "clearFilter": "Liên kết bỏ lọc dự án."
   }
 }

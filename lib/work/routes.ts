@@ -1,5 +1,6 @@
 // Route công việc: GET /api/app/tasks (việc của tôi), POST /api/app/tasks (tạo), POST /api/app/tasks/:id/:action (chuyển trạng
-// thái, kèm version), POST /tasks/:id/{update,evidence,evidence-file,dependencies}, GET /tasks/:id/evidence.
+// thái, kèm version), POST /tasks/:id/{update,evidence,evidence-file,dependencies,feedback,checklist}, GET /tasks/:id/evidence,
+// POST /tasks/:id/checklist/:itemId/:op.
 import { z } from "zod";
 import { getPool, withTx, type Queryable } from "../db/index.ts";
 import {
@@ -17,7 +18,16 @@ import { fetchLimit, MAX_PAGE, parsePage, toPage, type Page, type PageRequest } 
 import { kb } from "../nen/units.ts";
 import { pathId } from "./path.ts";
 import { assignmentWarnings } from "./progress.ts";
-import { DependencyBody, EvidenceBody, TaskCreateBody, TaskUpdateBody } from "./schemas.ts";
+import { addChecklistItem, changeChecklistItem, CHECKLIST_OPS, type ChecklistOp } from "./checklist.ts";
+import {
+  ChecklistAddBody,
+  ChecklistOpBody,
+  DependencyBody,
+  EvidenceBody,
+  FeedbackBody,
+  TaskCreateBody,
+  TaskUpdateBody,
+} from "./schemas.ts";
 import { listEvidence, taskDetail } from "./task-read.ts";
 import {
   addDependency,
@@ -29,6 +39,7 @@ import {
   type TaskAction,
   type TaskChanges,
 } from "./tasks.ts";
+import { sendFeedback } from "./week-plan.ts";
 import { t } from "../i18n/index.ts";
 
 export const ACTIONS: readonly TaskAction[] = [
@@ -252,4 +263,27 @@ export const postDependency = withActor(async (ctx) => {
   const b = DependencyBody.parse(await readJson(ctx.req));
   await withTx((tx) => addDependency(tx, ctx.actor, b.predecessor_id, taskId));
   return json({ ok: true });
+}, IDEMPOTENT);
+
+export const postFeedback = withActor(async (ctx) => {
+  const taskId = pathId(ctx.req, 1);
+  const b = FeedbackBody.parse(await readJson(ctx.req));
+  await withTx((tx) => sendFeedback(tx, ctx.actor, taskId, b));
+  return json({ ok: true }, 201);
+}, IDEMPOTENT);
+
+export const postChecklistItem = withActor(async (ctx) => {
+  const taskId = pathId(ctx.req, 1);
+  const b = ChecklistAddBody.parse(await readJson(ctx.req));
+  const id = await withTx((tx) => addChecklistItem(tx, ctx.actor, taskId, b.text));
+  return json({ id }, 201);
+}, IDEMPOTENT);
+
+export const postChecklistOp = withActor(async (ctx) => {
+  const op = new URL(ctx.req.url).pathname.split("/").pop() as ChecklistOp;
+  if (!CHECKLIST_OPS.includes(op)) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  const [taskId, itemId] = [pathId(ctx.req, 3), pathId(ctx.req, 1)];
+  const b = ChecklistOpBody.parse(await readJson(ctx.req));
+  const version = await withTx((tx) => changeChecklistItem(tx, ctx.actor, taskId, itemId, op, b.version));
+  return json({ id: itemId, version });
 }, IDEMPOTENT);

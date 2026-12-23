@@ -101,6 +101,10 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "POST /api/app/tasks/[id]/evidence": { bola: true },
   "POST /api/app/tasks/[id]/evidence-file": { bola: true },
   "POST /api/app/tasks/[id]/dependencies": { bola: true, bfla: true },
+  // Kế hoạch tuần, checklist: tests/http/work-plan.test.ts.
+  "POST /api/app/tasks/[id]/feedback": { bola: true, bfla: true },
+  "POST /api/app/tasks/[id]/checklist": { bola: true, bfla: true },
+  "POST /api/app/tasks/[id]/checklist/[itemId]/[op]": { bola: true, bfla: true },
   "GET /api/app/projects": { bola: true },
   "POST /api/app/projects": { bfla: true },
   "POST /api/app/projects/[id]/update": { bola: true, bfla: true },

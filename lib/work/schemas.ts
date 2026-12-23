@@ -106,6 +106,21 @@ export const EvidenceBody = z.object({
   ref: text(2000),
 });
 
+export const FEEDBACK_KINDS = ["overload", "missing_condition"] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+
+/** Phản hồi kế hoạch của người làm: đúng `version` đang xem, lý do bắt buộc. */
+export const FeedbackBody = z.strictObject({
+  version,
+  kind: z.enum(FEEDBACK_KINDS, { error: t("err.work.field.pick") }),
+  reason,
+});
+
+export const CHECKLIST_TEXT_MAX = 300;
+export const ChecklistAddBody = z.strictObject({ text: text(CHECKLIST_TEXT_MAX) });
+/** `version` là phiên bản của MỤC checklist, không phải của việc. */
+export const ChecklistOpBody = z.strictObject({ version });
+
 export const DependencyBody = z.object({ predecessor_id: pick });
 
 export const TimesheetBody = z.object({

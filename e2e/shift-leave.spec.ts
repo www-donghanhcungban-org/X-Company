@@ -35,7 +35,9 @@ test("trưởng nhóm giao ca cả tuần → nhân viên thấy ở Ca của t�
   await login(page, "tl");
   await page.goto("/app/quan-ly/ca");
   await page.getByRole("link", { name: "Tuần sau" }).click();
-  const rows = page.getByRole("row").filter({ hasText: NAME });
+  // Bảng ca, không tính bảng cảnh báo nghỉ bên dưới (Ca ngày của dữ liệu mẫu không có nghỉ giữa ca).
+  const shifts = page.getByRole("region", { name: "Ca làm việc" });
+  const rows = shifts.getByRole("row").filter({ hasText: NAME });
   await expect(rows).toHaveCount(5);
   await expectNoHorizontalScroll(page);
   await rows.first().getByRole("button", { name: "Bỏ ca" }).click();

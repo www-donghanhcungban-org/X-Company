@@ -43,7 +43,7 @@ export const PENDING_APPROVALS_SQL = `SELECT 'leave' AS type, r.id, r.employee_i
        WHERE r.company_id = $1 AND r.status = 'pending' AND ($2::timestamptz IS NULL OR (r.created_at, r.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
      SELECT 'ot', o.id, o.employee_id, e.full_name, o.business_date::text, o.minutes, o.employee_consent_at IS NULL,
-         NULL::timestamptz, NULL::timestamptz, NULL::text, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id
+         NULL::timestamptz, NULL::timestamptz, o.exception_basis, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id
        FROM ot_request o JOIN employee e ON e.id = o.employee_id
        WHERE o.company_id = $1 AND o.status = 'pending' AND ($2::timestamptz IS NULL OR (o.created_at, o.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
@@ -69,6 +69,7 @@ interface PendingRow {
   awaiting_consent: boolean;
   at_from: Date | null;
   at_to: Date | null;
+  /** Loại lần chấm (sửa công) · ghi chú (giờ dự án) · căn cứ vượt hạn mức (làm thêm). */
   kind: string | null;
   /** Sửa công: thêm hay huỷ lần chấm. */
   action: "add_event" | "void_event" | null;
@@ -94,10 +95,12 @@ function summarize(r: PendingRow): string {
       to: r.at_to ? formatDate(r.at_to) : "",
       minutes,
     });
-  if (r.type === "ot")
-    return r.awaiting_consent
+  if (r.type === "ot") {
+    const text = r.awaiting_consent
       ? t("msg.approvals.summaryOtAwaitingConsent", { date: r.label, minutes })
       : t("msg.approvals.summaryOt", { date: r.label, minutes });
+    return r.kind ? t("msg.approvals.summaryOtException", { text, basis: r.kind }) : text;
+  }
   if (r.kind !== null && r.at_from !== null) {
     const p = {
       kind: CLOCK_KIND_LABEL[r.kind] ?? r.kind,

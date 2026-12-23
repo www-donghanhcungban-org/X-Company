@@ -14,8 +14,7 @@ Trạng thái: Approved for implementation (D-006)
 > Nguồn: kế hoạch §6, §10. Nghiệm thu: AT03, AT04, AT05, AT06, AT07, AT08. Cập nhật 2026-12-23.
 > Quyết định làm rõ (tự duyệt, ghi ở đây và `docs/autopilot/DECISIONS.md`): các giá trị mặc định đánh dấu ⚙ là **cấu
 > hình có ngày hiệu lực** — HR chốt ở F02 trước pilot; mã không hard-code chúng.
-> **Chưa có đường sửa qua ứng dụng:** các ngưỡng `attendance_policy` (lệch giờ, hạn ngoại tuyến, hạn mã QR, cửa sổ trùng) và
-> `ot_policy` — chỉ cờ `require_location_proof` sửa được (màn QR). Đồng ý `geo_attendance` cũng chưa có route/màn hình để cấp.
+> **Chưa có đường cấp qua ứng dụng:** đồng ý `geo_attendance` (chờ DPIA và pháp chế).
 
 ## Ba lớp dữ liệu (§6)
 1. **Sự kiện gốc** `attendance_event` (chỉ thêm): `id`, `idempotency_key` (duy nhất theo `employee_id`), `employee_id`, `company_id`, `kind` (`in|out|break_start|break_end`), `device_time`, `server_received_at`, `source` (`qr|gps|kiosk|manual_request`), `queued` (gửi từ hàng chờ ngoại tuyến), `worksite_id`, `shift_assignment_id` (null = chưa gán), `policy_id`, `geo_enc` (bản mã của lat, lng, accuracy_m, captured_at — chỉ lưu khi cờ GPS bật + có đồng ý riêng, xem S-AT-14..17; cột `geo_*` bản rõ chỉ còn dữ liệu cũ), `qr_nonce`, `status` (`accepted|needs_review|rejected`), `review_reason`.
@@ -54,19 +53,24 @@ Trạng thái: Approved for implementation (D-006)
 - I3. Lần `in` từ **thiết bị khác** trong cửa sổ trùng ⚙(2 phút) sau một `in` đã nhận còn mở → `needs_review` (`DUPLICATE_OPEN`), vẫn lưu để điều tra. Ngoài cửa sổ (đổi địa điểm, kiosk) → `accepted`; hợp khoảng (C1) bảo đảm không cộng trùng thời gian (D-011).
 - I4. Ràng buộc DB: `UNIQUE(employee_id, idempotency_key)`.
 
+## Chính sách có ngày hiệu lực
+- Ngưỡng chấm công (`attendance_policy`) và hạn mức làm thêm (`ot_policy`) đặt bằng `period.manage` cấp công ty, ở `/app/quan-ly/chinh-sach-cong` và `/app/quan-ly/han-muc-lam-them`. Chỉ thêm phiên bản: bản đã có hiệu lực không sửa, không xoá được (trigger ở cơ sở dữ liệu); bản hẹn cho tương lai được thay bằng cách đặt lại đúng ngày đó.
+- Ngưỡng chấm công có hiệu lực sớm nhất từ lúc lưu; hạn mức làm thêm xét theo ngày nghiệp vụ nên sớm nhất từ ngày mai. Ngày hiệu lực chạm kỳ đã khoá → 409 `PERIOD_LOCKED`. Biểu mẫu gửi lại dấu (`tag`) của lịch đã thấy; lịch đã đổi → 409 `VERSION_CONFLICT`.
+- Mỗi phiên bản ngưỡng chấm công mang đủ bộ. Đặt ngưỡng từ ngày D thì các bản hẹn sau D chưa tự đổi ngưỡng đó cũng nhận giá trị mới; nếu không, bản hẹn bật bằng chứng vị trí sẽ âm thầm trả ngưỡng về mức cũ. Hạn mức làm thêm không lan: mỗi bản hẹn là một bộ do HR nhập kèm nguồn.
+- Hạn mức làm thêm không được cao hơn trần luật ở ngày hiệu lực (`rulesAt`; năm 300 giờ chỉ khi cờ ngành bật), tổng ngày không dưới một ngày làm bình thường, nguồn căn cứ bắt buộc.
+
 ## Nghỉ phép (F-005)
 - `leave_ledger` sổ biến động: `+accrual`, `−taken`, `±adjustment` (lý do bắt buộc); số dư = tổng; **không có cột số dư sửa tay**.
 - Đơn nghỉ trùng ca đã có đơn nghỉ được duyệt → 409 `LEAVE_OVERLAP` trước khi duyệt. Duyệt → ghi `−taken` trong cùng giao dịch.
 - Loại nghỉ (`leave.type_manage`): không xoá, chỉ ngừng dùng; loại ngừng dùng không xin mới được, đơn đang chờ và sổ cũ giữ nguyên.
 - Ghi sổ (`leave.adjust`): lý do bắt buộc, một lần tối đa 200 nhân viên, không tự ghi cho mình (409 `SELF_APPROVAL`), điều chỉnh không được làm số dư âm (422 `INSUFFICIENT_BALANCE`).
-- Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt huỷ (hoàn phép) — mới có hàm `cancelApprovedLeave`, chưa có route/màn hình. Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
-- Duyệt/từ chối đơn nghỉ, OT, sửa công, giờ dự án → sự kiện outbox `request.approved|request.rejected` cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
+- Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt trong phạm vi huỷ ở `/app/quan-ly/don-nghi`: lý do bắt buộc, hoàn phép bằng bút toán `reversal`, không huỷ đơn của mình hoặc do mình tạo, kỳ đã khoá thì chỉ `period.manage` và phát hành lại bảng công. Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
+- Duyệt/từ chối đơn nghỉ, OT, sửa công, giờ dự án → sự kiện outbox `request.approved|request.rejected` (huỷ đơn nghỉ đã duyệt: `request.cancelled`) cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
 
 ## OT
 - Đơn OT: `minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.
-- Đơn đã tạo mà chưa có đồng ý thì không duyệt được. Biểu mẫu web bắt buộc tích đồng ý khi gửi; đồng ý sau khi tạo (`giveOtConsent`) chưa có route/màn hình.
-- `ot_policy` chưa có route/màn hình: chưa sửa được hạn mức qua ứng dụng, mặc định theo luật.
-- Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception` (route gửi đơn chưa nhận `exception_basis`).
+- Đơn đã tạo mà chưa có đồng ý thì không duyệt được. Biểu mẫu web bắt buộc tích đồng ý khi gửi; đơn gửi qua API chưa có đồng ý thì chính chủ đồng ý sau ở Đơn của tôi, người khác không đồng ý thay được.
+- Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception` lúc duyệt. Nhân viên nêu căn cứ ở `/app/don-cua-toi/vuot-han-muc`; người duyệt thấy căn cứ ở hộp Phê duyệt; audit chỉ ghi có căn cứ hay không.
 
 ## Sửa công (AT06)
 - `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1). Mỗi sự kiện chỉ có một đề nghị huỷ đang chờ. Hộp Phê duyệt và Đơn của tôi nói rõ đề nghị là thêm hay huỷ, loại và giờ của lần chấm.
@@ -92,8 +96,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-08 (AT07): đơn OT 5 giờ ngày thường → 422 `OT_LIMIT_DAY`; người tạo tự duyệt → 409 `SELF_APPROVAL`.
 - S-AT-10 (RK-001, D-031): trần OT theo luật — OT ≤ 50% giờ bình thường/ngày (4 giờ), tổng ≤ 12 giờ/ngày, ≤ 40 giờ/tháng, ≤ 200 giờ/năm (300 giờ chỉ khi cờ ngành); đúng trần ok, vượt 1 phút → vi phạm kèm mã; kiểm đồng thời, đã duyệt + đề nghị cộng dồn (`tests/unit/labor-rules.test.ts`).
 - S-AT-11 (D-031): hệ số trả lương số nguyên %: thường 100, đêm 130, OT 150/200/300, OT đêm = OT + 30 + 20.
-- S-AT-12 (D-031): cảnh báo (không chặn) nghỉ giữa ca 30' (ca đêm 45', chỉ ca ≥ 6 giờ), nghỉ ≥ 12 giờ giữa hai ca, nghỉ tuần ≥ 24 giờ liên tục. Mới có hàm `restViolations` (`lib/attendance/labor-rules.ts`) và test; chưa nơi nào gọi, người dùng
-  chưa thấy cảnh báo.
+- S-AT-12 (D-031): cảnh báo (không chặn) nghỉ giữa ca 30' (ca đêm 45', chỉ ca ≥ 6 giờ), nghỉ ≥ 12 giờ giữa hai ca, nghỉ tuần ≥ 24 giờ liên tục. Hiện khi giao ca, ở màn Ca làm việc và chi tiết kỳ công (S-AT-58); tính lúc đọc, không lưu.
 - S-AT-13 (D-007, D-031): quy tắc có ngày hiệu lực, tra theo ngày nghiệp vụ; kỳ cũ giữ bản cũ.
 - S-AT-14 (T-051, D-032): cờ `GEO_CAPTURE_ENABLED` tắt (mặc định) → toạ độ gửi lên bị bỏ (không lưu, không lỗi), phản hồi `geo_stored: false`, audit `geoDropped=flag_off` không có toạ độ.
 - S-AT-15 (T-051): cờ bật nhưng nhân viên không có đồng ý riêng `geo_attendance` còn hiệu lực → bỏ toạ độ, audit `geoDropped=no_consent`.
@@ -123,6 +126,15 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-42: mã QR sinh ở server khớp véc-tơ ISO/IEC 18004 và bộ sinh độc lập.
 - S-AT-43: chấm từ trang quét QR không gửi giờ → giờ máy chủ; gửi lại cùng khoá → cùng sự kiện; bản ghi hàng chờ thiếu giờ → 400.
 - S-AT-44: cờ bằng chứng vị trí tắt → `accepted`; bật từ ngày hiệu lực → chỉ QR hợp lệ được nhận ngay, nguồn khác `needs_review` (`NO_LOCATION_PROOF`).
+- S-AT-50: HR đặt hạn mã QR 45 giây từ hôm nay, rồi hẹn ngày mai 90 giây → thêm phiên bản, bản cũ giữ nguyên, sự kiện đã chấm vẫn trỏ bản cũ; đặt lại đúng ngày đã hẹn thì thay bản hẹn; bản hẹn muộn hơn chưa tự đổi ngưỡng nào thì nhận giá trị mới của ngưỡng đó.
+- S-AT-51: ngày hiệu lực đã qua, hoặc ngưỡng ngoài khoảng → 422/400; ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`; dấu lịch cũ hoặc hai HR lưu cùng lúc → một bên 409 `VERSION_CONFLICT`; sửa, xoá tay phiên bản đã có hiệu lực → cơ sở dữ liệu từ chối.
+- S-AT-52: HR đặt hạn mức làm thêm 120 phút/ngày từ ngày mai, có nguồn căn cứ → đơn 150 phút ngày mai bị từ chối, đơn hôm nay vẫn theo mức cũ.
+- S-AT-53: hạn mức cao hơn trần luật 1 phút (ngày, tổng ngày, tháng hoặc năm) → 422 `OT_POLICY_OVER_LAW`; tổng ngày dưới 480 phút, hiệu lực hôm nay → 422; thiếu nguồn → 400; đúng trần thì được.
+- S-AT-54: trưởng nhóm huỷ đơn nghỉ đã duyệt của nhân viên phòng mình, có lý do → `cancelled`, phép hoàn đủ một lần, nhân viên có thông báo và thấy lý do.
+- S-AT-55: huỷ đơn đã duyệt: thiếu lý do → 400; đơn của mình → 409 `SELF_APPROVAL`; phòng khác → 403, công ty khác → 404; huỷ hai lần cùng lúc → một bên 409; kỳ đã khoá → trưởng nhóm 403, HR huỷ được và phát hành phiên bản mới.
+- S-AT-56: đơn làm thêm gửi chưa có đồng ý → chưa duyệt được; chính chủ bấm đồng ý ở Đơn của tôi → duyệt được; người khác, bấm lần hai hoặc đơn đã xử lý → 404.
+- S-AT-57: đơn 300 phút: thiếu căn cứ → 422 `OT_LIMIT_DAY`; có căn cứ → nhận đơn, căn cứ hiện ở hộp Phê duyệt và không vào audit; trưởng nhóm duyệt → 403, HR (`attendance.ot_exception`) duyệt được.
+- S-AT-58: giao ca 22:00–06:00 rồi ca 08:00 cùng ngày kết thúc → vẫn giao, phản hồi nêu cảnh báo nghỉ giữa hai ca; màn Ca làm việc và kỳ công liệt kê cùng cảnh báo, chỉ với nhân viên trong phạm vi, kể cả khi ca kia nằm ngoài tuần đang xem.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -173,6 +185,15 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-42 | chuẩn | Given URL chứa token, When dựng mã QR, Then ma trận khớp chuẩn ISO/IEC 18004 | S-AT-42 |
 | AC-AT-43 | biên | Given trang quét QR, When chấm, Then giờ chấm là giờ máy chủ và gửi lại không tạo thêm sự kiện | S-AT-43 |
 | AC-AT-44 | lỗi | Given cờ bằng chứng vị trí đã hiệu lực, When chấm không QR và không toạ độ được lưu, Then `needs_review` (`NO_LOCATION_PROOF`) | S-AT-44 |
+| AC-AT-50 | chuẩn | Given lịch ngưỡng chấm công, When HR đặt mức mới từ hôm nay hoặc ngày sau, Then thêm phiên bản, bản đã có hiệu lực không đổi, cờ bằng chứng vị trí giữ nguyên | S-AT-50 |
+| AC-AT-51 | lỗi | Given ngày đã qua, kỳ đã khoá, dấu lịch cũ hoặc bản đã có hiệu lực, When đặt hoặc sửa chính sách, Then bị từ chối và không đổi gì | S-AT-51 |
+| AC-AT-52 | chuẩn | Given hạn mức mới có ngày hiệu lực và nguồn, When gửi đơn làm thêm, Then xét theo hạn mức của ngày làm thêm | S-AT-52 |
+| AC-AT-53 | lỗi | Given hạn mức vượt trần luật, hiệu lực hôm nay hoặc thiếu nguồn, When lưu, Then bị từ chối; đúng trần Then được nhận | S-AT-53 |
+| AC-AT-54 | chuẩn | Given đơn nghỉ đã duyệt, When người duyệt trong phạm vi huỷ có lý do, Then hoàn phép đúng một lần và báo nhân viên | S-AT-54 |
+| AC-AT-55 | lỗi | Given thiếu lý do, ngoài phạm vi, đơn của mình, đơn đã huỷ hoặc kỳ đã khoá, When huỷ đơn đã duyệt, Then bị từ chối và sổ phép không đổi | S-AT-55 |
+| AC-AT-56 | chuẩn | Given đơn làm thêm chờ đồng ý, When chính chủ đồng ý, Then ghi thời điểm và đơn duyệt được; người khác Then 404 | S-AT-56 |
+| AC-AT-57 | chuẩn | Given đơn vượt hạn mức có căn cứ, When duyệt, Then chỉ người có quyền ngoại lệ duyệt được; thiếu căn cứ Then không nhận đơn | S-AT-57 |
+| AC-AT-58 | biên | Given ca giao không đủ thời gian nghỉ theo luật, When giao ca hoặc xem màn ca, kỳ công, Then có cảnh báo trong phạm vi quản lý và ca vẫn được giao | S-AT-58 |
 
 ## Ca biên
 

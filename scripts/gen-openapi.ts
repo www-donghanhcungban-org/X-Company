@@ -10,7 +10,8 @@ import * as prettier from "prettier";
 import * as z from "zod";
 import { EventBody } from "../lib/attendance/routes.ts";
 import { APPROVAL_TYPES } from "../lib/attendance/approvals.ts";
-import { DecisionBody } from "../lib/attendance/request-routes.ts";
+import { AttendancePolicyBody, OtPolicyBody } from "../lib/attendance/policy-routes.ts";
+import { DecisionBody, OtRequestBody } from "../lib/attendance/request-routes.ts";
 import { PERIOD_FLOW } from "../lib/attendance/period.ts";
 import {
   LocationProofBody,
@@ -18,8 +19,13 @@ import {
   PeriodCreateBody,
   PeriodExplainBody,
 } from "../lib/attendance/period-routes.ts";
-import { AdjustmentInput, LeaveInput, OtInput } from "../lib/attendance/request-schema.pure.ts";
-import { LeaveLedgerBody, LeaveTypeBody, LeaveTypeUpdateBody } from "../lib/attendance/leave-routes.ts";
+import { AdjustmentInput, LeaveInput } from "../lib/attendance/request-schema.pure.ts";
+import {
+  LeaveCancelBody,
+  LeaveLedgerBody,
+  LeaveTypeBody,
+  LeaveTypeUpdateBody,
+} from "../lib/attendance/leave-routes.ts";
 import { REQUEST_STATUSES, REQUEST_TYPES } from "../lib/attendance/my-requests.ts";
 import {
   AssignShiftsBody,
@@ -141,6 +147,33 @@ const pageOf = (item: string): Json =>
     offset: { type: "integer", minimum: 0, maximum: PAGE_MAX_OFFSET },
     next_offset: { type: ["integer", "null"], description: "Offset của trang kế; null khi đã hết." },
   });
+
+const ref = (name: string): Json => ({ $ref: `#/components/schemas/${name}` });
+/** Một trang phiên bản chính sách, kèm dấu của lịch để gửi lại khi đổi. */
+const withTag = (item: string, extra: Record<string, Json>): Json => {
+  const page = pageOf(item);
+  const props = { tag: { type: "string", description: "Dấu của lịch; gửi lại ở POST." }, ...extra };
+  return obj({ ...(page.properties as Record<string, Json>), ...props });
+};
+const policyState = { type: "string", enum: ["upcoming", "current", "past"] };
+const intProps = (names: readonly string[], unit: string): Record<string, Json> =>
+  Object.fromEntries(names.map((n) => [n, { type: "integer", minimum: 0, description: unit }]));
+const THRESHOLD_PROPS = intProps(
+  [
+    "clock_skew_max_sec",
+    "offline_max_age_sec",
+    "future_tolerance_sec",
+    "qr_ttl_sec",
+    "qr_clock_leeway_sec",
+    "duplicate_window_sec",
+    "qr_offline_review_sec",
+  ],
+  "Giây.",
+);
+const OT_LIMIT_PROPS = intProps(
+  ["max_ot_day_minutes", "max_total_day_minutes", "max_month_minutes", "max_year_minutes"],
+  "Phút.",
+);
 
 const SCHEMAS: Record<string, Json> = {
   Problem: {
@@ -427,6 +460,26 @@ const SCHEMAS: Record<string, Json> = {
   ShiftAssignResult: obj({
     created: { type: "integer", minimum: 0 },
     skipped: { type: "integer", minimum: 0, description: "Ca y hệt đã có sẵn." },
+    rest_note: {
+      type: "string",
+      description: "Câu tóm tắt cảnh báo nghỉ theo luật, để hiện cho người giao ca.",
+    },
+    rest_warning_count: { type: "integer", minimum: 0, description: "Tổng số cảnh báo nghỉ." },
+    rest_warnings: {
+      type: "array",
+      maxItems: 50,
+      items: ref("RestWarning"),
+      description: "Tối đa 50 cảnh báo đầu; chỉ cảnh báo, ca vẫn được giao.",
+    },
+  }),
+  RestWarning: obj({
+    shift_assignment_id: uuid,
+    employee_id: uuid,
+    employee_code: { type: "string" },
+    business_date: { type: "string", format: "date" },
+    code: { type: "string", enum: ["BREAK_TOO_SHORT", "REST_BETWEEN_SHIFTS", "WEEKLY_REST"] },
+    actual_minutes: { type: "integer", description: "Thời gian nghỉ thực tế." },
+    required_minutes: { type: "integer", minimum: 0, description: "Mức tối thiểu theo luật." },
   }),
   ShiftRemoveResult: obj({ removed: { type: "integer", minimum: 1 } }),
   LedgerResult: obj({ posted: { type: "integer", minimum: 1, description: "Số bút toán đã ghi." } }),
@@ -443,6 +496,7 @@ const SCHEMAS: Record<string, Json> = {
       description: "Sửa công: add_event (thêm lần chấm) hoặc void_event (huỷ lần chấm).",
     }),
     minutes: nullable({ type: "integer" }),
+    awaiting_consent: { type: "boolean", description: "Đơn làm thêm còn chờ người lao động đồng ý." },
     status: { type: "string", enum: [...REQUEST_STATUSES] },
     decision_note: nullable({ type: "string", description: "Ghi chú của người duyệt." }),
     created_at: dateTime,
@@ -482,6 +536,29 @@ const SCHEMAS: Record<string, Json> = {
     }),
   }),
   LocationProofResult: obj({ valid_from: dateTime }),
+  AttendancePolicyLevels: obj({ ...THRESHOLD_PROPS, require_location_proof: { type: "boolean" } }),
+  AttendancePolicyItem: obj({
+    id: uuid,
+    valid_from: dateTime,
+    state: policyState,
+    ...THRESHOLD_PROPS,
+    require_location_proof: { type: "boolean" },
+    source_note: nullable({ type: "string" }),
+  }),
+  AttendancePolicyPage: withTag("AttendancePolicyItem", { current: ref("AttendancePolicyLevels") }),
+  OtLimits: obj(OT_LIMIT_PROPS),
+  OtPolicyItem: obj({
+    id: uuid,
+    valid_from: { type: "string", format: "date" },
+    state: policyState,
+    ...OT_LIMIT_PROPS,
+    source_note: { type: "string" },
+  }),
+  OtPolicyPage: withTag("OtPolicyItem", {
+    current: ref("OtLimits"),
+    ceiling: ref("OtLimits"),
+    earliest_on: { type: "string", format: "date", description: "Ngày hiệu lực sớm nhất đặt được." },
+  }),
   PeriodItem: obj({
     id: uuid,
     code: { type: "string" },
@@ -678,7 +755,7 @@ function requestSchemas(): Record<string, Json> {
     ChangePasswordRequest: fromZod(ChangePasswordBody),
     AttendanceEventRequest: fromZod(EventBody),
     LeaveRequestInput: fromZod(LeaveInput),
-    OtRequestInput: fromZod(OtInput),
+    OtRequestInput: fromZod(OtRequestBody),
     AdjustmentRequestInput: fromZod(AdjustmentInput),
     ApprovalDecisionRequest: fromZod(DecisionBody),
     ShiftAssignRequest: fromZod(AssignShiftsBody),
@@ -688,7 +765,10 @@ function requestSchemas(): Record<string, Json> {
     LeaveTypeRequest: fromZod(LeaveTypeBody),
     LeaveTypeUpdateRequest: fromZod(LeaveTypeUpdateBody),
     LeaveLedgerRequest: fromZod(LeaveLedgerBody),
+    LeaveCancelRequest: fromZod(LeaveCancelBody),
     LocationProofRequest: fromZod(LocationProofBody),
+    AttendancePolicyRequest: fromZod(AttendancePolicyBody),
+    OtPolicyRequest: fromZod(OtPolicyBody),
     PeriodCreateRequest: fromZod(PeriodCreateBody),
     PeriodAdvanceRequest: fromZod(PeriodAdvanceBody),
     PeriodExplainRequest: fromZod(PeriodExplainBody),
@@ -1172,6 +1252,60 @@ export const REGISTRY: Registry = {
       errors: [403, 422],
     },
   },
+  "/api/app/attendance/policy": {
+    GET: {
+      source: "lib/attendance/policy-routes.ts#getAttendancePolicy",
+      operationId: "listAttendancePolicies",
+      tag: "Chấm công",
+      summary: "Lịch ngưỡng chấm công theo ngày hiệu lực",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "none",
+      paged: true,
+      ok: { 200: { description: "Mức đang áp dụng và các phiên bản.", schema: "AttendancePolicyPage" } },
+      errors: [403],
+    },
+    POST: {
+      source: "lib/attendance/policy-routes.ts#postAttendancePolicy",
+      operationId: "setAttendancePolicy",
+      tag: "Chấm công",
+      summary: "Đặt ngưỡng chấm công từ một ngày",
+      description:
+        "Thêm phiên bản có hiệu lực từ đầu ngày `effective_on` (giờ Việt Nam; hôm nay = ngay lúc này); đã hẹn đúng ngày đó thì thay bản hẹn. Bản đã có hiệu lực không đổi. Ngưỡng mới cũng áp vào các bản hẹn muộn hơn chưa tự đổi ngưỡng đó. 409: `VERSION_CONFLICT` (`tag` cũ), `PERIOD_LOCKED` (chạm kỳ đã khoá).",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "AttendancePolicyRequest" },
+      ok: idemOk(200, "LocationProofResult", "Đã lưu chính sách"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/attendance/ot-policy": {
+    GET: {
+      source: "lib/attendance/policy-routes.ts#getOtPolicy",
+      operationId: "listOtPolicies",
+      tag: "Chấm công",
+      summary: "Lịch hạn mức làm thêm theo ngày hiệu lực",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "none",
+      paged: true,
+      ok: {
+        200: { description: "Hạn mức đang áp dụng, trần luật và các phiên bản.", schema: "OtPolicyPage" },
+      },
+      errors: [403],
+    },
+    POST: {
+      source: "lib/attendance/policy-routes.ts#postOtPolicy",
+      operationId: "setOtPolicy",
+      tag: "Chấm công",
+      summary: "Đặt hạn mức làm thêm từ một ngày",
+      description:
+        "Hiệu lực sớm nhất là ngày mai, nguồn căn cứ bắt buộc. Cao hơn trần luật → 422 `OT_POLICY_OVER_LAW`. 409: `VERSION_CONFLICT` (`tag` cũ), `PERIOD_LOCKED` (chạm kỳ đã khoá).",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "OtPolicyRequest" },
+      ok: created("IdResult", "Đã lưu hạn mức"),
+      errors: [403, 409, 422],
+    },
+  },
   "/api/app/attendance/qr/{worksiteId}": {
     GET: {
       source: "lib/attendance/routes.ts#getQr",
@@ -1229,7 +1363,7 @@ export const REGISTRY: Registry = {
       tag: "Chấm công",
       summary: "Giao ca hàng loạt (nhân viên × ngày)",
       description:
-        "Tất cả hoặc không gì. Ca y hệt đã có thì bỏ qua (`skipped`). 409: `PERIOD_LOCKED` (kỳ công đã khoá), `SHIFT_OVERLAP` (chồng giờ với ca khác).",
+        "Tất cả hoặc không gì. Ca y hệt đã có thì bỏ qua (`skipped`). Nghỉ giữa ca, giữa hai ca hoặc nghỉ tuần dưới mức luật chỉ được cảnh báo, không chặn. 409: `PERIOD_LOCKED` (kỳ công đã khoá), `SHIFT_OVERLAP` (chồng giờ với ca khác).",
       permission:
         "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
       idempotency: "guard",
@@ -1658,6 +1792,22 @@ export const REGISTRY: Registry = {
       errors: [403, 404, 409, 422],
     },
   },
+  "/api/app/leave-requests/{id}/cancel": {
+    POST: {
+      source: "lib/attendance/leave-routes.ts#postCancelApprovedLeave",
+      operationId: "cancelApprovedLeave",
+      tag: "Chấm công",
+      summary: "Huỷ đơn nghỉ đã duyệt, hoàn phép",
+      description:
+        "Lý do bắt buộc. Ghi bút toán hoàn phép và báo nhân viên. 409: `INVALID_STATE` (đơn không ở trạng thái đã duyệt), `SELF_APPROVAL` (đơn của mình hoặc do mình tạo). Đơn thuộc kỳ công đã khoá cần `period.manage` và phát hành phiên bản bảng công mới.",
+      permission: "`attendance.approve` với phòng ban của nhân viên.",
+      idempotency: "guard",
+      params: [idParam("Id đơn nghỉ.")],
+      body: { kind: "json", schema: "LeaveCancelRequest" },
+      ok: idemOk(200, "OkResult", "Đã huỷ đơn"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/me": {
     GET: {
       source: "lib/identity/routes.ts#meHandler",
@@ -1744,11 +1894,26 @@ export const REGISTRY: Registry = {
       operationId: "createOtRequest",
       tag: "Chấm công",
       summary: "Gửi đề nghị làm thêm giờ",
+      description:
+        "Vượt hạn mức mà thiếu `exception_basis` → 422 `OT_LIMIT_*`. Có căn cứ thì nhận đơn, nhưng chỉ người có `attendance.ot_exception` duyệt được.",
       permission: "Nhân viên gửi cho chính mình (`self`).",
       idempotency: "guard",
       body: { kind: "json", schema: "OtRequestInput" },
       ok: created("IdResult", "Đã tạo đề nghị làm thêm giờ"),
       errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/ot-requests/{id}/consent": {
+    POST: {
+      source: "lib/attendance/request-routes.ts#postOtConsent",
+      operationId: "consentOtRequest",
+      tag: "Chấm công",
+      summary: "Đồng ý làm thêm sau khi đơn đã tạo",
+      permission: "Chỉ người lao động của đơn; đơn người khác, đã đồng ý hoặc đã xử lý → 404.",
+      idempotency: "guard",
+      params: [idParam("Id đơn làm thêm.")],
+      ok: idemOk(200, "OkResult", "Đã ghi nhận đồng ý"),
+      errors: [403, 404],
     },
   },
   "/api/app/periods": {

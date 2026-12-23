@@ -66,7 +66,7 @@ export const TaskNotice = z.object({
   byUserId: z.uuid(),
 });
 
-/** Đơn nghỉ/OT/sửa công/giờ dự án đã được quyết định → báo người lao động (lib/attendance/scope.ts notifyDecision). */
+/** Đơn nghỉ/OT/sửa công/giờ dự án đã được quyết định, hoặc đơn đã duyệt bị huỷ → báo người lao động (lib/attendance/scope.ts notifyDecision). */
 export const RequestDecided = z.object({
   requestType: z.enum(["leave", "ot", "adjustment", "timesheet"]),
   requestId: z.uuid(),
@@ -197,7 +197,7 @@ export function defaultRegistry(
     .register({ ...deliverTo("notify.inquiry_received", "inquiry.received"), schema: InquiryReceived })
     .register({ ...deliverTo("notify.application", "application.received"), schema: ApplicationReceived })
     .register({
-      ...deliverTo("notify.request", /^request\.(approved|rejected)$/),
+      ...deliverTo("notify.request", /^request\.(approved|rejected|cancelled)$/),
       schema: RequestDecided,
     })
     .register({ ...deliverTo("notify.task", /^task\.[a-z_]+$/), schema: TaskNotice })

@@ -15,10 +15,11 @@ export interface NotificationRow {
 }
 
 // Trang thông báo là server component: chuỗi của đơn từ lấy ở vi.server.json để không vào JS trình duyệt.
-const REQUEST_TEXT: Record<string, { approved: string; rejected: string }> = {
+const REQUEST_TEXT: Record<string, { approved: string; rejected: string; cancelled?: string }> = {
   leave_request: {
     approved: t("notifications.request.leaveApproved"),
     rejected: t("notifications.request.leaveRejected"),
+    cancelled: t("notifications.request.leaveCancelled"),
   },
   ot_request: {
     approved: t("notifications.request.otApproved"),
@@ -39,6 +40,7 @@ export function notificationText(topic: string, code: string | null, refType = "
   const request = REQUEST_TEXT[refType];
   if (request && topic === "request.approved") return request.approved;
   if (request && topic === "request.rejected") return request.rejected;
+  if (request?.cancelled && topic === "request.cancelled") return request.cancelled;
   if (topic === "inquiry.assigned")
     return code
       ? t("notifications.text.inquiryAssigned", { code })

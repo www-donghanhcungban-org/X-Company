@@ -395,7 +395,15 @@
       "buocKhongHopLe": "Bước chuyển kỳ không hợp lệ",
       "phienBanKhongHopLe": "Phiên bản phải là số nguyên từ 1",
       "chonBatHoacTat": "Chọn bật hoặc tắt",
-      "ngayHieuLucDaQua": "Ngày hiệu lực phải từ hôm nay trở đi"
+      "ngayHieuLucDaQua": "Ngày hiệu lực phải từ hôm nay trở đi",
+      "otHieuLucTuNgayMai": "Hạn mức làm thêm có hiệu lực sớm nhất từ ngày mai",
+      "otVuotTranLuat": "Hạn mức không được cao hơn trần luật: {day} phút mỗi ngày, tổng ngày {total} phút, {month} phút mỗi tháng, {year} phút mỗi năm",
+      "otTongNgayQuaThap": "Tổng giờ làm trong ngày không được dưới {min} phút, là một ngày làm việc bình thường",
+      "vuotHanMucGuiCanCu": "Vượt hạn mức làm thêm giờ. Giảm số phút, hoặc gửi kèm căn cứ ở trang Đơn của tôi, mục Làm thêm vượt hạn mức",
+      "soTrongKhoang": "Nhập số nguyên từ {min} đến {max}",
+      "canNguonCanCu": "Nêu nguồn căn cứ, ví dụ số quyết định hoặc nội quy",
+      "nguonQuaDai": "Nguồn căn cứ tối đa {max} ký tự",
+      "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -687,7 +695,8 @@
       "summaryAdjustmentAdd": "Sửa công: thêm {kind} lúc {at} · {reason}",
       "summaryAdjustmentVoid": "Sửa công: huỷ {kind} lúc {at} · {reason}",
       "summaryTimesheet": "{work} · {date} · {minutes} phút",
-      "summaryTimesheetNote": "{work} · {date} · {minutes} phút · {note}"
+      "summaryTimesheetNote": "{work} · {date} · {minutes} phút · {note}",
+      "summaryOtException": "{text} · Vượt hạn mức, căn cứ: {basis}"
     },
     "cms": {
       "imageMissingAlt": "Ảnh {src} thiếu văn bản thay thế"
@@ -792,7 +801,10 @@
       "inquiries": "Tiếp nhận và xử lý yêu cầu khách gửi từ website.",
       "applications": "Xem hồ sơ ứng tuyển, thư và tệp đính kèm, cập nhật kết quả.",
       "dsar": "Tiếp nhận và xử lý yêu cầu về dữ liệu cá nhân đúng hạn.",
-      "errors": "Lỗi của trình duyệt và máy chủ, gom theo nhóm."
+      "errors": "Lỗi của trình duyệt và máy chủ, gom theo nhóm.",
+      "attendancePolicy": "Đặt ngưỡng lệch giờ, hạn ngoại tuyến, hạn mã QR và cửa sổ trùng theo ngày hiệu lực.",
+      "otPolicy": "Đặt hạn mức làm thêm theo ngày, tháng, năm và nguồn căn cứ.",
+      "approvedLeave": "Xem và huỷ đơn nghỉ đã duyệt, phép được hoàn lại."
     },
     "field": {
       "required": "{label} (bắt buộc)",
@@ -1158,7 +1170,13 @@
     "cancelTitle": "Huỷ đơn này?",
     "cancelConsequence": "Người duyệt không còn thấy đơn. Muốn xin lại thì gửi đơn mới.",
     "cancelConfirm": "Huỷ đơn đã gửi",
-    "cancelKeep": "Giữ đơn"
+    "cancelKeep": "Giữ đơn",
+    "awaitingConsent": "Đơn này chờ bạn đồng ý làm thêm. Chưa đồng ý thì chưa duyệt được.",
+    "consent": "Đồng ý làm thêm",
+    "consented": "Đã ghi nhận đồng ý.",
+    "consentTitle": "Đồng ý làm thêm giờ?",
+    "consentConsequence": "Hệ thống ghi lại thời điểm bạn đồng ý. Nếu đổi ý trước khi đơn được duyệt, hãy huỷ đơn.",
+    "consentCancel": "Để sau"
   },
   "notifications": {
     "request": {
@@ -1171,7 +1189,8 @@
       "timesheetApproved": "Giờ dự án của bạn đã được duyệt",
       "timesheetRejected": "Giờ dự án của bạn bị từ chối",
       "openTimesheets": "Xem giờ dự án",
-      "open": "Xem đơn của tôi"
+      "open": "Xem đơn của tôi",
+      "leaveCancelled": "Đơn nghỉ đã duyệt của bạn đã bị huỷ, phép được hoàn lại"
     },
     "openInquiry": "Xem yêu cầu",
     "openApplication": "Xem hồ sơ",
@@ -1831,5 +1850,104 @@
     "title": "Không tìm thấy trang",
     "body": "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
     "home": "Về trang chủ"
+  },
+  "rest": {
+    "heading": "Cảnh báo thời gian nghỉ",
+    "intro": "Ca đã giao chưa đủ thời gian nghỉ theo luật. Đây là cảnh báo, không chặn giao ca hay chốt công.",
+    "empty": "Không có cảnh báo nghỉ trong khoảng này.",
+    "summary": "{count} cảnh báo.",
+    "problem": "Vấn đề",
+    "pager": "Phân trang cảnh báo nghỉ",
+    "hours": "{hours} giờ",
+    "minutes": "{minutes} phút",
+    "hoursMinutes": "{hours} giờ {minutes} phút",
+    "break": "nghỉ giữa ca {actual}, cần ít nhất {required}",
+    "between": "cách ca trước {actual}, cần ít nhất {required}",
+    "weekly": "bảy ngày từ ca này chỉ nghỉ liền {actual}, cần ít nhất {required}",
+    "none": "Không có cảnh báo nghỉ.",
+    "example": "{code} ngày {date}: {text}",
+    "note": "Có {count} cảnh báo nghỉ, ví dụ {examples}. Xem đủ ở trang Ca làm việc."
+  },
+  "policy": {
+    "effectiveOn": "Có hiệu lực từ ngày",
+    "from": "Hiệu lực từ",
+    "source": "Nguồn căn cứ",
+    "sourceHint": "Ví dụ số quyết định, nội quy, ngày HR chốt.",
+    "state": "Trạng thái",
+    "stateUpcoming": "Đã hẹn",
+    "stateCurrent": "Đang áp dụng",
+    "statePast": "Đã thay",
+    "history": "Lịch thay đổi",
+    "empty": "Chưa đặt lần nào, đang dùng mức mặc định.",
+    "now": "Đang áp dụng",
+    "change": "Đặt mức mới",
+    "save": "Lưu chính sách",
+    "saved": "Đã lưu chính sách.",
+    "confirmTitle": "Đặt chính sách mới?",
+    "confirmCancel": "Xem lại",
+    "values": "Các mức",
+    "pair": "{label}: {value}",
+    "seconds": "{n} giây",
+    "minutes": "{n} phút",
+    "secondsRange": "Tính bằng giây, từ {min} đến {max}."
+  },
+  "attendancePolicy": {
+    "title": "Chính sách chấm công",
+    "intro": "Lần chấm vượt ngưỡng vẫn được lưu và vào diện cần xác minh. Chính sách mới chỉ áp dụng từ ngày hiệu lực; các lần chấm và kỳ công đã khoá giữ nguyên.",
+    "clockSkew": "Lệch giờ thiết bị tối đa",
+    "offlineAge": "Hạn gửi khi ngoại tuyến",
+    "future": "Giờ chấm ở tương lai tối đa",
+    "qrTtl": "Hạn mã QR",
+    "qrLeeway": "Thời gian thêm khi mã QR hết hạn",
+    "duplicate": "Cửa sổ chấm trùng",
+    "qrOffline": "Hạn mã QR gửi từ hàng chờ",
+    "effectiveHint": "Chọn hôm nay thì áp dụng ngay.",
+    "consequence": "Lần chấm từ ngày hiệu lực được xét theo mức mới. Phiên bản đã có hiệu lực không sửa hay xoá được; sai thì đặt lại bằng phiên bản mới.",
+    "proofLink": "Đặt yêu cầu bằng chứng vị trí ở trang Mã QR chấm công"
+  },
+  "otPolicy": {
+    "title": "Hạn mức làm thêm",
+    "intro": "Hạn mức công ty chỉ được bằng hoặc thấp hơn trần luật. Đơn đã duyệt không xét lại; đơn đang chờ xét theo hạn mức của ngày làm thêm, vào lúc duyệt.",
+    "day": "Làm thêm mỗi ngày",
+    "totalDay": "Tổng giờ làm mỗi ngày",
+    "month": "Làm thêm mỗi tháng",
+    "year": "Làm thêm mỗi năm",
+    "maxHint": "Tính bằng phút, tối đa {max} theo luật.",
+    "rangeHint": "Tính bằng phút, từ {min} đến {max} theo luật.",
+    "effectiveHint": "Sớm nhất là ngày mai.",
+    "consequence": "Đơn làm thêm từ ngày hiệu lực được xét theo hạn mức mới, tới khi có bản hẹn sau đó. Phiên bản đã có hiệu lực không sửa hay xoá được."
+  },
+  "approvedLeave": {
+    "title": "Đơn nghỉ đã duyệt",
+    "intro": "Huỷ đơn thì phép đã trừ được hoàn lại và nhân viên nhận thông báo. Đơn của bạn hoặc do bạn tạo phải nhờ người duyệt khác huỷ.",
+    "empty": "Không có đơn nghỉ đã duyệt trong phạm vi của bạn.",
+    "listLabel": "Danh sách đơn nghỉ đã duyệt",
+    "employee": "{code} · {name}",
+    "detail": "{type}: {from} – {to}, {minutes} phút",
+    "locked": "Thuộc kỳ công {code} đã khoá: chỉ nhân sự huỷ được, bảng công sẽ được phát hành lại.",
+    "lockedNoRight": "Thuộc kỳ công {code} đã khoá. Hãy nhờ nhân sự huỷ.",
+    "cancel": "Huỷ đơn",
+    "cancelled": "Đã huỷ đơn và hoàn phép.",
+    "confirmTitle": "Huỷ đơn nghỉ đã duyệt?",
+    "confirmObject": "{name}: {detail}",
+    "consequence": "Phép đã trừ được hoàn lại. Nhân viên nhận thông báo và thấy lý do. Muốn nghỉ lại thì phải gửi đơn mới.",
+    "confirm": "Huỷ đơn nghỉ",
+    "keep": "Giữ đơn",
+    "reason": "Lý do huỷ"
+  },
+  "otException": {
+    "title": "Làm thêm vượt hạn mức",
+    "intro": "Dùng khi đơn làm thêm vượt hạn mức ngày, tháng hoặc năm và có căn cứ. Chỉ người có quyền duyệt ngoại lệ mới duyệt được đơn này.",
+    "limits": "Hạn mức hôm nay: {day} phút mỗi ngày, tổng ngày {total} phút, {month} phút mỗi tháng, {year} phút mỗi năm.",
+    "date": "Ngày làm thêm",
+    "minutes": "Số phút",
+    "reason": "Lý do",
+    "basis": "Căn cứ vượt hạn mức",
+    "basisHint": "Ví dụ quyết định huy động làm thêm, sự cố phải xử lý ngay.",
+    "consent": "Tôi đồng ý làm thêm giờ",
+    "submit": "Gửi đơn vượt hạn mức",
+    "sent": "Đã gửi đơn.",
+    "noEmployee": "Tài khoản của bạn chưa gắn hồ sơ nhân viên nên không gửi đơn được.",
+    "back": "Về Đơn của tôi"
   }
 }

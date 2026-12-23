@@ -5,6 +5,7 @@ import { KIND_LABEL } from "@/app/components/labels";
 import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { EXCEPTION_KIND, PERIOD_STATUS } from "@/app/server/period-labels";
+import { RestWarningList } from "@/app/server/rest-warning-list";
 import { reviewReasonText } from "@/lib/attendance/labels";
 import { orNotFound, requirePageAccess } from "@/app/server/session";
 import { PERIOD_FLOW } from "@/lib/attendance/period";
@@ -197,6 +198,14 @@ export default async function PeriodPage(props: {
             <Step p={p} open={exceptions.open} />
           </section>
           <Exceptions p={p} page={exceptions} params={params} />
+          <RestWarningList
+            actor={actor}
+            from={p.start_date}
+            to={p.end_date}
+            action="period.manage"
+            base={`${BASE}/${p.id}`}
+            params={params}
+          />
         </>
       ) : (
         <Exports actor={actor} p={p} params={params} />

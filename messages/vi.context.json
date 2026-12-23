@@ -582,7 +582,15 @@
       "buocKhongHopLe": "Lỗi khi yêu cầu chuyển kỳ công sang bước không tồn tại.",
       "phienBanKhongHopLe": "Lỗi khi đường dẫn tải bảng công có số phiên bản sai.",
       "chonBatHoacTat": "Lỗi dưới ô chọn trạng thái yêu cầu bằng chứng vị trí.",
-      "ngayHieuLucDaQua": "Lỗi khi đặt ngày hiệu lực của chính sách chấm công ở quá khứ."
+      "ngayHieuLucDaQua": "Lỗi khi đặt ngày hiệu lực của chính sách chấm công ở quá khứ.",
+      "otHieuLucTuNgayMai": "Lỗi khi đặt hạn mức làm thêm từ hôm nay hoặc ngày đã qua.",
+      "otVuotTranLuat": "Lỗi khi đặt hạn mức làm thêm cao hơn luật. {day}, {total}, {month}, {year}: trần luật tính bằng phút.",
+      "otTongNgayQuaThap": "Lỗi khi đặt tổng giờ ngày thấp hơn một ngày làm bình thường. {min}: số phút.",
+      "vuotHanMucGuiCanCu": "Lỗi khi nhân viên gửi đơn làm thêm vượt hạn mức mà chưa nêu căn cứ.",
+      "soTrongKhoang": "Lỗi dưới ô số của biểu mẫu chính sách. {min}, {max}: khoảng cho phép.",
+      "canNguonCanCu": "Lỗi khi bỏ trống nguồn căn cứ của chính sách.",
+      "nguonQuaDai": "Lỗi khi nguồn căn cứ quá dài. {max}: số ký tự tối đa.",
+      "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -874,7 +882,8 @@
       "summaryAdjustmentAdd": "Tóm tắt đề nghị sửa công THÊM lần chấm; {kind} = loại lần chấm (Vào ca/Ra ca…), {at} = ngày giờ, {reason} = lý do do nhân viên nhập.",
       "summaryAdjustmentVoid": "Tóm tắt đề nghị HUỶ hiệu lực một lần chấm; {kind} = loại lần chấm (Vào ca/Ra ca…), {at} = ngày giờ, {reason} = lý do do nhân viên nhập.",
       "summaryTimesheet": "Tóm tắt dòng giờ dự án chờ duyệt: dự án và việc, ngày, số phút.",
-      "summaryTimesheetNote": "Tóm tắt dòng giờ dự án chờ duyệt kèm ghi chú của người khai."
+      "summaryTimesheetNote": "Tóm tắt dòng giờ dự án chờ duyệt kèm ghi chú của người khai.",
+      "summaryOtException": "Dòng tóm tắt đơn làm thêm vượt hạn mức trong hộp Phê duyệt. {text}: tóm tắt đơn; {basis}: căn cứ người gửi nêu."
     },
     "cms": {
       "imageMissingAlt": "Cảnh báo khi duyệt nội dung (WCAG 1.1.1): ảnh Markdown không có văn bản thay thế; {src} = địa chỉ ảnh."
@@ -991,7 +1000,8 @@
       "timesheetApproved": "Câu thông báo: giờ dự án đã khai được duyệt.",
       "timesheetRejected": "Câu thông báo: giờ dự án đã khai bị từ chối.",
       "openTimesheets": "Liên kết tới trang Giờ dự án từ thông báo kết quả duyệt giờ.",
-      "open": "Nút mở trang Đơn của tôi từ thông báo."
+      "open": "Nút mở trang Đơn của tôi từ thông báo.",
+      "leaveCancelled": "Thông báo cho nhân viên khi người duyệt huỷ đơn nghỉ đã duyệt."
     },
     "openInquiry": "Nút mở yêu cầu liên hệ từ thông báo.",
     "openApplication": "Nút mở hồ sơ ứng viên từ thông báo."
@@ -1053,7 +1063,10 @@
       "inquiries": "Mô tả phân hệ Yêu cầu liên hệ ở trang Quản lý.",
       "applications": "Mô tả phân hệ Hồ sơ ứng viên ở trang Quản lý.",
       "dsar": "Mô tả phân hệ Quyền dữ liệu ở trang Quản lý.",
-      "errors": "Mô tả phân hệ Kho lỗi ở trang Quản lý."
+      "errors": "Mô tả phân hệ Kho lỗi ở trang Quản lý.",
+      "attendancePolicy": "Mô tả phân hệ Chính sách chấm công ở trang Quản lý.",
+      "otPolicy": "Mô tả phân hệ Hạn mức làm thêm ở trang Quản lý.",
+      "approvedLeave": "Mô tả phân hệ Đơn nghỉ đã duyệt ở trang Quản lý."
     },
     "field": {
       "required": "Nhãn ô bắt buộc; {label} là tên ô.",
@@ -1390,7 +1403,13 @@
     "cancelTitle": "Tiêu đề hộp thoại huỷ đơn (dạng câu hỏi).",
     "cancelConsequence": "Hậu quả nêu trong hộp thoại huỷ đơn.",
     "cancelConfirm": "Nút xác nhận huỷ đơn; ghi đúng động từ.",
-    "cancelKeep": "Nút không huỷ trong hộp thoại."
+    "cancelKeep": "Nút không huỷ trong hộp thoại.",
+    "awaitingConsent": "Ghi chú dưới đơn làm thêm mà nhân viên chưa đồng ý.",
+    "consent": "Nút nhân viên đồng ý đơn làm thêm của chính mình.",
+    "consented": "Thông báo sau khi nhân viên đồng ý làm thêm.",
+    "consentTitle": "Tiêu đề hộp xác nhận đồng ý làm thêm.",
+    "consentConsequence": "Hậu quả nêu trong hộp xác nhận đồng ý làm thêm.",
+    "consentCancel": "Nút đóng hộp xác nhận mà chưa đồng ý."
   },
   "period": {
     "title": "Tiêu đề trang danh sách kỳ công (kỳ chốt bảng chấm công).",
@@ -2054,5 +2073,104 @@
     "offlineTask": "Cập nhật công việc khi mất mạng từ trang đang mở, và cách báo xung đột.",
     "offlineOther": "Việc không làm được khi mất mạng.",
     "back": "Liên kết quay lại trang Cá nhân."
+  },
+  "rest": {
+    "heading": "Tiêu đề khối cảnh báo nghỉ theo luật trên màn ca và kỳ công.",
+    "intro": "Giải thích dưới tiêu đề khối cảnh báo nghỉ.",
+    "empty": "Trạng thái rỗng của khối cảnh báo nghỉ.",
+    "summary": "Tổng số cảnh báo nghỉ. {count}: số lượng.",
+    "problem": "Cột nêu vấn đề của cảnh báo nghỉ.",
+    "pager": "Tên vùng phân trang của bảng cảnh báo nghỉ (trình đọc màn hình).",
+    "hours": "Khoảng thời gian tròn giờ.",
+    "minutes": "Khoảng thời gian dưới một giờ.",
+    "hoursMinutes": "Khoảng thời gian gồm giờ và phút.",
+    "break": "Cảnh báo nghỉ giữa ca quá ngắn. {actual}: thời gian nghỉ thực; {required}: tối thiểu theo luật.",
+    "between": "Cảnh báo hai ca quá gần nhau. {actual}: khoảng cách; {required}: tối thiểu theo luật.",
+    "weekly": "Cảnh báo thiếu nghỉ tuần. {actual}: khoảng nghỉ liên tục dài nhất; {required}: tối thiểu theo luật.",
+    "none": "Nối sau câu Đã giao ca khi mọi ca đủ thời gian nghỉ.",
+    "example": "Một ví dụ trong câu cảnh báo sau khi giao ca. {code}: mã nhân viên; {date}: ngày; {text}: vấn đề.",
+    "note": "Nối sau câu Đã giao ca. {count}: số cảnh báo; {examples}: vài ví dụ."
+  },
+  "policy": {
+    "effectiveOn": "Nhãn ô ngày hiệu lực của biểu mẫu chính sách.",
+    "from": "Cột ngày hiệu lực trong bảng lịch chính sách.",
+    "source": "Nhãn ô và cột nguồn căn cứ (quyết định, nội quy) của chính sách.",
+    "sourceHint": "Gợi ý dưới ô nguồn căn cứ.",
+    "state": "Cột trạng thái của một phiên bản chính sách.",
+    "stateUpcoming": "Phiên bản chính sách chưa tới ngày hiệu lực.",
+    "stateCurrent": "Phiên bản chính sách đang có hiệu lực.",
+    "statePast": "Phiên bản chính sách cũ, đã có bản mới hơn.",
+    "history": "Tiêu đề bảng các phiên bản chính sách.",
+    "empty": "Trạng thái rỗng của bảng lịch chính sách.",
+    "now": "Tiêu đề khối các mức đang có hiệu lực.",
+    "change": "Tiêu đề biểu mẫu đặt chính sách mới.",
+    "save": "Nút lưu biểu mẫu chính sách.",
+    "saved": "Thông báo sau khi lưu chính sách.",
+    "confirmTitle": "Tiêu đề hộp xác nhận trước khi lưu chính sách.",
+    "confirmCancel": "Nút đóng hộp xác nhận chính sách mà không lưu.",
+    "values": "Cột các mức của một phiên bản chính sách.",
+    "pair": "Một mức trong danh sách. {label}: tên mức; {value}: giá trị.",
+    "seconds": "Giá trị tính bằng giây.",
+    "minutes": "Giá trị tính bằng phút.",
+    "secondsRange": "Gợi ý dưới ô ngưỡng. {min}, {max}: khoảng cho phép."
+  },
+  "attendancePolicy": {
+    "title": "Tiêu đề trang đặt ngưỡng chấm công.",
+    "intro": "Giải thích đầu trang chính sách chấm công.",
+    "clockSkew": "Ngưỡng lệch giờ giữa thiết bị và máy chủ.",
+    "offlineAge": "Tuổi tối đa của lần chấm gửi từ hàng chờ ngoại tuyến.",
+    "future": "Mức cho phép giờ thiết bị đi trước giờ máy chủ.",
+    "qrTtl": "Thời gian sống của một mã QR chấm công.",
+    "qrLeeway": "Khoảng nới sau hạn mã QR để người dùng kịp gửi.",
+    "duplicate": "Khoảng thời gian coi lần vào ca từ thiết bị khác là trùng.",
+    "qrOffline": "Tuổi tối đa của mã QR gửi muộn từ hàng chờ trước khi cần xác minh.",
+    "effectiveHint": "Gợi ý dưới ô ngày hiệu lực của chính sách chấm công.",
+    "consequence": "Hậu quả nêu trong hộp xác nhận khi đặt chính sách chấm công.",
+    "proofLink": "Liên kết sang trang mã QR, nơi bật yêu cầu bằng chứng vị trí."
+  },
+  "otPolicy": {
+    "title": "Tiêu đề trang đặt hạn mức làm thêm giờ.",
+    "intro": "Giải thích đầu trang hạn mức làm thêm.",
+    "day": "Hạn mức làm thêm trong một ngày.",
+    "totalDay": "Hạn mức giờ theo ca cộng làm thêm trong một ngày.",
+    "month": "Hạn mức làm thêm trong một tháng.",
+    "year": "Hạn mức làm thêm trong một năm.",
+    "maxHint": "Gợi ý dưới ô hạn mức. {max}: trần luật tính bằng phút.",
+    "rangeHint": "Gợi ý dưới ô tổng giờ ngày. {min}: một ngày làm bình thường; {max}: trần luật.",
+    "effectiveHint": "Gợi ý dưới ô ngày hiệu lực của hạn mức làm thêm.",
+    "consequence": "Hậu quả nêu trong hộp xác nhận khi đặt hạn mức làm thêm."
+  },
+  "approvedLeave": {
+    "title": "Tiêu đề trang danh sách đơn nghỉ đã duyệt.",
+    "intro": "Giải thích đầu trang đơn nghỉ đã duyệt.",
+    "empty": "Trạng thái rỗng của danh sách đơn nghỉ đã duyệt.",
+    "listLabel": "Tên danh sách cho trình đọc màn hình.",
+    "employee": "Nhân viên của đơn. {code}: mã; {name}: họ tên.",
+    "detail": "Nội dung đơn nghỉ. {type}: loại nghỉ; {from}, {to}: thời điểm; {minutes}: số phút.",
+    "locked": "Ghi chú dưới đơn thuộc kỳ đã khoá, khi người xem quản lý được kỳ công. {code}: mã kỳ.",
+    "lockedNoRight": "Thay cho nút huỷ khi đơn thuộc kỳ đã khoá mà người xem không quản lý kỳ công. {code}: mã kỳ.",
+    "cancel": "Nút huỷ một đơn nghỉ đã duyệt.",
+    "cancelled": "Thông báo sau khi huỷ đơn nghỉ đã duyệt.",
+    "confirmTitle": "Tiêu đề hộp xác nhận huỷ đơn nghỉ đã duyệt.",
+    "confirmObject": "Đối tượng trong hộp xác nhận. {name}: họ tên; {detail}: nội dung đơn.",
+    "consequence": "Hậu quả nêu trong hộp xác nhận huỷ đơn nghỉ đã duyệt.",
+    "confirm": "Nút đồng ý trong hộp xác nhận.",
+    "keep": "Nút đóng hộp xác nhận mà không huỷ.",
+    "reason": "Nhãn ô lý do bắt buộc trong hộp xác nhận."
+  },
+  "otException": {
+    "title": "Tiêu đề trang gửi đơn làm thêm kèm căn cứ vượt hạn mức.",
+    "intro": "Giải thích đầu trang làm thêm vượt hạn mức.",
+    "limits": "Hạn mức làm thêm đang áp dụng, tính bằng phút.",
+    "date": "Nhãn ô ngày của đơn làm thêm vượt hạn mức.",
+    "minutes": "Nhãn ô số phút làm thêm.",
+    "reason": "Nhãn ô lý do làm thêm.",
+    "basis": "Nhãn ô căn cứ cho phép vượt hạn mức.",
+    "basisHint": "Gợi ý dưới ô căn cứ vượt hạn mức.",
+    "consent": "Nhãn ô tích đồng ý làm thêm của người lao động.",
+    "submit": "Nút gửi đơn làm thêm vượt hạn mức.",
+    "sent": "Thông báo sau khi gửi đơn làm thêm vượt hạn mức.",
+    "noEmployee": "Hiện thay biểu mẫu khi tài khoản không gắn hồ sơ nhân viên.",
+    "back": "Liên kết quay lại trang Đơn của tôi."
   }
 }

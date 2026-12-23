@@ -1,15 +1,17 @@
 // Route đơn từ + phê duyệt: GET /api/app/approvals, POST /api/app/approvals/:type/:id/:decision,
-// POST /api/app/leave-requests, POST /api/app/ot-requests, POST /api/app/adjustments.
+// POST /api/app/leave-requests, POST /api/app/ot-requests[/:id/consent], POST /api/app/adjustments.
 import { z } from "zod";
+import * as mini from "zod/mini";
 import { getPool, withTx } from "../db/index.ts";
 import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { APPROVAL_TYPES, decide, pendingApprovalsPage, type ApprovalType } from "./approvals.ts";
 import { requestLeave } from "./leave.ts";
-import { requestOt } from "./ot.ts";
+import { giveOtConsent, requestOt } from "./ot.ts";
 import { requestAdjustment } from "./period.ts";
 import { AdjustmentInput, LeaveInput, OtInput } from "./request-schema.pure.ts";
+import { pathId } from "./shift-routes.ts";
 import { t } from "../i18n/index.ts";
 
 /** POST ghi nghiệp vụ: bắt buộc Idempotency-Key (ARC-INT-001, BE-API-008). */
@@ -17,6 +19,16 @@ const IDEMPOTENT: GuardOptions = { idempotent: true };
 
 /** Thân POST /api/app/approvals/:type/:id/:decision — xuất ra cho hợp đồng OpenAPI. */
 export const DecisionBody = z.object({ note: z.string().max(1000).nullish() });
+
+/**
+ * Thân POST /api/app/ot-requests: thêm căn cứ vượt hạn mức vào OtInput. Khai ở đây, không ở request-schema.pure.ts, để phần chỉ
+ * server dùng không vào JS trình duyệt.
+ */
+export const OtRequestBody = mini.extend(OtInput, {
+  exception_basis: mini.nullish(
+    mini.string().check(mini.trim(), mini.maxLength(1000, t("err.attendance.lyDoQuaDai", { max: 1000 }))),
+  ),
+});
 
 export const getApprovals = withActor(async (ctx) =>
   json(await pendingApprovalsPage(getPool(), ctx.actor, parsePage(new URL(ctx.req.url).searchParams))),
@@ -53,16 +65,23 @@ export const postLeave = withActor(async (ctx) => {
 }, IDEMPOTENT);
 
 export const postOt = withActor(async (ctx) => {
-  const b = OtInput.parse(await readJson(ctx.req));
+  const b = OtRequestBody.parse(await readJson(ctx.req));
   const id = await withTx((tx) =>
     requestOt(tx, ctx.actor, {
       businessDate: b.business_date,
       minutes: b.minutes,
       reason: b.reason,
       consent: b.consent,
+      exceptionBasis: b.exception_basis,
     }),
   );
   return json({ id }, 201);
+}, IDEMPOTENT);
+
+export const postOtConsent = withActor(async (ctx) => {
+  const id = pathId(ctx.req, 2);
+  await withTx((tx) => giveOtConsent(tx, ctx.actor, id));
+  return json({ ok: true });
 }, IDEMPOTENT);
 
 export const postAdjustment = withActor(async (ctx) => {

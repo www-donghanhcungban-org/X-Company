@@ -99,20 +99,27 @@ export function actionScope(
   };
 }
 
-/** Báo người lao động kết quả duyệt đơn (thông báo trong ứng dụng qua outbox, cùng giao dịch). Chỉ id, không lý do/PII. */
+const DECISION_TOPIC = {
+  approve: "request.approved",
+  reject: "request.rejected",
+  cancel: "request.cancelled",
+} as const;
+
+/** Báo người lao động kết quả duyệt đơn hoặc đơn đã duyệt bị huỷ (thông báo trong ứng dụng qua outbox, cùng giao dịch). Chỉ id, không lý do/PII. */
 export async function notifyDecision(
   tx: Queryable,
   actor: ActorContext,
   requestType: "leave" | "ot" | "adjustment" | "timesheet",
   requestId: string,
   employeeId: string,
-  decision: "approve" | "reject",
+  decision: keyof typeof DECISION_TOPIC,
 ): Promise<void> {
   await enqueue(
     tx,
     actor.companyId,
-    decision === "approve" ? "request.approved" : "request.rejected",
+    DECISION_TOPIC[decision],
     { requestType, requestId, employeeId, byUserId: actor.userId },
-    `request-decided:${requestType}:${requestId}`,
+    // Huỷ là lần báo thứ hai của cùng một đơn: khoá riêng, nếu không bị coi là trùng với lần duyệt.
+    `request-${decision === "cancel" ? "cancelled" : "decided"}:${requestType}:${requestId}`,
   );
 }

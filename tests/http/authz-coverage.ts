@@ -31,6 +31,13 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "GET /api/app/me/requests": { bola: true },
   "POST /api/app/me/requests/[type]/[id]/cancel": { bola: true },
   "POST /api/app/attendance/location-proof": { bfla: true },
+  // Chính sách của công ty, không theo người dùng → chỉ BFLA.
+  "GET /api/app/attendance/policy": { bfla: true },
+  "POST /api/app/attendance/policy": { bfla: true },
+  "GET /api/app/attendance/ot-policy": { bfla: true },
+  "POST /api/app/attendance/ot-policy": { bfla: true },
+  "POST /api/app/leave-requests/[id]/cancel": { bola: true, bfla: true },
+  "POST /api/app/ot-requests/[id]/consent": { bola: true },
   "GET /api/app/periods": { bola: true, bfla: true },
   "POST /api/app/periods": { bfla: true },
   "POST /api/app/periods/[id]/advance": { bola: true, bfla: true },

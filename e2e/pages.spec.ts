@@ -34,12 +34,23 @@ const BY_ROLE: [string, string[]][] = [
       "/app/cai-dat",
       "/app/ca-cua-toi",
       "/app/don-cua-toi",
+      "/app/don-cua-toi/vuot-han-muc",
       "/app/cham-qr",
       "/app/du-an",
       "/app/gio-du-an",
     ],
   ],
-  ["tl", ["/app/approvals", "/app/quan-ly", "/app/quan-ly/ca", "/app/quan-ly/ca/giao", "/app/quan-ly/ca/bo"]],
+  [
+    "tl",
+    [
+      "/app/approvals",
+      "/app/quan-ly",
+      "/app/quan-ly/ca",
+      "/app/quan-ly/ca/giao",
+      "/app/quan-ly/ca/bo",
+      "/app/quan-ly/don-nghi",
+    ],
+  ],
   [
     "hr",
     [
@@ -47,6 +58,8 @@ const BY_ROLE: [string, string[]][] = [
       "/app/quan-ly/loai-nghi",
       "/app/quan-ly/so-phep",
       "/app/quan-ly/ky-cong",
+      "/app/quan-ly/chinh-sach-cong",
+      "/app/quan-ly/han-muc-lam-them",
       "/app/quan-ly/diem-qr",
       "/app/quan-ly/nhan-vien",
       "/app/quan-ly/nhan-vien/{employeeId}",

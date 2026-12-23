@@ -67,6 +67,8 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: P
       <h2 id="don">{t("myRequests.list")}</h2>
       <p>
         <Link href="/app/attendance">{t("myRequests.new")}</Link>
+        <br />
+        <Link href="/app/don-cua-toi/vuot-han-muc">{t("otException.title")}</Link>
       </p>
       {page.items.length === 0 ? (
         <EmptyState>{t("myRequests.empty")}</EmptyState>
@@ -82,8 +84,23 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: P
                   {t("myRequests.sentAt", { time: formatDateTime(r.created_at) })}
                 </span>
                 {r.decision_note && <p>{t("myRequests.note", { note: r.decision_note })}</p>}
+                {r.awaiting_consent && <p className="warn">{t("myRequests.awaitingConsent")}</p>}
                 {r.status === "pending" && (
                   <div className="row row-actions">
+                    {r.awaiting_consent && (
+                      <ApiForm
+                        action={["/api/app/ot-requests", r.id, "consent"].join("/")}
+                        submit={t("myRequests.consent")}
+                        success={t("myRequests.consented")}
+                        confirm={{
+                          title: t("myRequests.consentTitle"),
+                          object: text,
+                          consequence: t("myRequests.consentConsequence"),
+                          confirmLabel: t("myRequests.consent"),
+                          cancelLabel: t("myRequests.consentCancel"),
+                        }}
+                      />
+                    )}
                     <ApiForm
                       action={["/api/app/me/requests", r.type, r.id, "cancel"].join("/")}
                       submit={t("myRequests.cancel")}

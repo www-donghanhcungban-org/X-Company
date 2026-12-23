@@ -215,6 +215,22 @@
     "/app/cai-dat": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
+    },
+    "/app/quan-ly/don-nghi": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/chinh-sach-cong": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/quan-ly/han-muc-lam-them": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/don-cua-toi/vuot-han-muc": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
     }
   }
 }

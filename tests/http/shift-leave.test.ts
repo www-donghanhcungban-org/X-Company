@@ -263,10 +263,10 @@ describe("ca, loại nghỉ, sổ phép, đơn của tôi", () => {
         weekdays: ["1", "2", "3", "4", "5"],
       });
       const r = await post(postShifts, SHIFTS, lead, body);
-      assert.deepEqual([r.status, r.body], [201, { created: 10, skipped: 0 }]);
+      assert.deepEqual([r.status, r.body.created, r.body.skipped], [201, 10, 0]);
       assert.equal(await countShifts(emp.employeeId, "2026-11-07", "2026-11-08"), 0, "không giao cuối tuần");
       const again = await post(postShifts, SHIFTS, lead, body);
-      assert.deepEqual(again.body, { created: 0, skipped: 10 });
+      assert.deepEqual([again.body.created, again.body.skipped], [0, 10]);
     });
 
     test("S-AT-31 api1-bola api5-bfla POST /api/app/attendance/shifts — nhân viên → 403; người ngoài phòng, chuyển phòng giữa khoảng → 403 và không tạo ca nào; công ty khác → 404", async () => {

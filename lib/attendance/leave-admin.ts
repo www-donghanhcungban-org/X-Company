@@ -5,6 +5,7 @@ import type { Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
+import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { lockLeave, postLedger } from "./leave.ts";
 import { actionScope, auditDecision, employeeResource } from "./scope.ts";
 
@@ -251,4 +252,74 @@ export async function listLedger(
     createdAt: r.created_at,
   }));
   return { ...toPage(items, page), employeeName: name };
+}
+
+export interface ApprovedLeave {
+  id: string;
+  employeeCode: string;
+  employeeName: string;
+  leaveType: string;
+  startAt: Date;
+  endAt: Date;
+  minutes: number;
+  /** Kỳ công đã khoá chứa ngày bắt đầu đơn (D-012); huỷ cần `period.manage` và phát hành lại bảng công. null = chưa khoá. */
+  lockedPeriod: string | null;
+}
+
+/**
+ * Đơn nghỉ đã duyệt mà actor huỷ được: nhân viên trong phạm vi `attendance.approve` theo phòng ban HÔM NAY (cùng ngày xét với
+ * `cancelApprovedLeave`), trừ đơn của chính mình và đơn mình tạo hộ. Ngày nghỉ muộn nhất trước. Không trả lý do nghỉ (nhạy cảm).
+ */
+export async function listApprovedLeave(
+  db: Queryable,
+  actor: ActorContext,
+  page: PageRequest,
+): Promise<Page<ApprovedLeave>> {
+  const s = actionScope(actor, "attendance.approve");
+  const { rows } = await db.query<{
+    id: string;
+    code: string;
+    full_name: string;
+    leave_type: string;
+    start_at: Date;
+    end_at: Date;
+    minutes: number;
+    locked: string | null;
+  }>(
+    `SELECT r.id, e.code, e.full_name, lt.name AS leave_type, r.start_at, r.end_at, r.minutes, p.code AS locked
+     FROM leave_request r JOIN employee e ON e.id = r.employee_id JOIN leave_type lt ON lt.id = r.leave_type_id
+     LEFT JOIN employment_history h ON h.employee_id = r.employee_id AND h.valid_from <= $2::date
+       AND (h.valid_to IS NULL OR h.valid_to > $2::date)
+     LEFT JOIN department d ON d.id = h.department_id
+     LEFT JOIN attendance_period p ON p.company_id = r.company_id AND p.status = 'locked'
+       AND (r.start_at AT TIME ZONE $3)::date BETWEEN p.start_date AND p.end_date
+     WHERE r.company_id = $1 AND r.status = 'approved' AND r.created_by_user_id <> $4 AND r.employee_id IS DISTINCT FROM $5::uuid
+       AND ($6 OR d.id = ANY($7::uuid[]) OR d.branch_id = ANY($8::uuid[]))
+     ORDER BY r.start_at DESC, r.id LIMIT $9 OFFSET $10`,
+    [
+      actor.companyId,
+      localDate(new Date()),
+      BUSINESS_TZ,
+      actor.userId,
+      actor.employeeId,
+      s.company,
+      s.departmentIds,
+      s.branchIds,
+      fetchLimit(page),
+      page.offset,
+    ],
+  );
+  return toPage(
+    rows.map((r) => ({
+      id: r.id,
+      employeeCode: r.code,
+      employeeName: r.full_name,
+      leaveType: r.leave_type,
+      startAt: r.start_at,
+      endAt: r.end_at,
+      minutes: r.minutes,
+      lockedPeriod: r.locked,
+    })),
+    page,
+  );
 }

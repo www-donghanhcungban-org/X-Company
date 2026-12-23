@@ -31,6 +31,7 @@ export default async function AssignShiftsPage({ searchParams }: { searchParams:
           action="/api/app/attendance/shifts"
           submit={t("shifts.assign")}
           success={t("shifts.assigned")}
+          reveal="rest_note"
           labelledBy="giao"
         >
           <RangeFields templates={templates} employees={employees.items} />

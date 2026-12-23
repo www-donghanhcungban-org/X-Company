@@ -43,6 +43,10 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/cham-qr` | `app/app/(secure)/cham-qr/page.tsx` | động | Trang xác nhận Vào ca/Ra ca sau khi quét QR; token ở fragment, không tới máy chủ khi mở trang |
 | `/app/quan-ly/diem-qr/[worksiteId]` | `app/app/(secure)/quan-ly/diem-qr/[worksiteId]/page.tsx` | động | Màn hình QR của địa điểm, tự làm mới theo hạn mã (`attendance.qr_display`) |
 | `/app/quan-ly/diem-qr` | `app/app/(secure)/quan-ly/diem-qr/page.tsx` | động | Địa điểm được hiển thị QR; HR đặt yêu cầu bằng chứng vị trí |
+| `/app/quan-ly/don-nghi` | `app/app/(secure)/quan-ly/don-nghi/page.tsx` | động | Đơn nghỉ đã duyệt trong phạm vi, huỷ và hoàn phép (`attendance.approve`) |
+| `/app/quan-ly/chinh-sach-cong` | `app/app/(secure)/quan-ly/chinh-sach-cong/page.tsx` | động | Ngưỡng chấm công theo ngày hiệu lực (`period.manage`) |
+| `/app/quan-ly/han-muc-lam-them` | `app/app/(secure)/quan-ly/han-muc-lam-them/page.tsx` | động | Hạn mức làm thêm theo ngày hiệu lực (`period.manage`) |
+| `/app/don-cua-toi/vuot-han-muc` | `app/app/(secure)/don-cua-toi/vuot-han-muc/page.tsx` | động | Gửi đơn làm thêm vượt hạn mức kèm căn cứ |
 | `/app/quan-ly/ky-cong/[id]` | `app/app/(secure)/quan-ly/ky-cong/[id]/page.tsx` | động | Chi tiết kỳ: chuyển bước, ngoại lệ, khoá, phiên bản xuất |
 | `/app/quan-ly/ky-cong` | `app/app/(secure)/quan-ly/ky-cong/page.tsx` | động | Danh sách kỳ công (HR; kế toán chỉ thấy kỳ đã khoá) |
 | `/app/quan-ly/lien-he/phan-cong` | `app/app/(secure)/quan-ly/lien-he/phan-cong/page.tsx` | động | Quy tắc phân công liên hệ, quyền `inquiry.manage` |
@@ -68,6 +72,10 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/quan-ly/mau-ca` | `app/app/(secure)/quan-ly/mau-ca/page.tsx` | động | Mẫu ca (`shift.manage` cấp công ty) |
 | `/app/quan-ly/so-phep` | `app/app/(secure)/quan-ly/so-phep/page.tsx` | động | Số dư và ghi sổ phép (`leave.adjust`) |
 | `/app/quan-ly/so-phep/[id]` | `app/app/(secure)/quan-ly/so-phep/[id]/page.tsx` | động | Biến động phép của một nhân viên (`leave.adjust`) |
+| `/api/app/attendance/policy` | `app/api/app/attendance/policy/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/attendance/ot-policy` | `app/api/app/attendance/ot-policy/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/leave-requests/[id]/cancel` | `app/api/app/leave-requests/[id]/cancel/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/ot-requests/[id]/consent` | `app/api/app/ot-requests/[id]/consent/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/shifts` | `app/api/app/attendance/shifts/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/shifts/remove` | `app/api/app/attendance/shifts/remove/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/shifts/[id]/remove` | `app/api/app/attendance/shifts/[id]/remove/route.ts` | động | API có xác thực, `no-store` |

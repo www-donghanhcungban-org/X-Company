@@ -98,8 +98,8 @@ export async function checkOtLimits(
   return out;
 }
 
-function limitError(v: LimitCheck[]): AppError {
-  return new AppError(v[0]!.code, 422, t("err.attendance.vuotHanMucLamThemGio"), { violations: v });
+function limitError(v: LimitCheck[], message = t("err.attendance.vuotHanMucLamThemGio")): AppError {
+  return new AppError(v[0]!.code, 422, message, { violations: v });
 }
 
 export async function requestOt(
@@ -123,9 +123,12 @@ export async function requestOt(
     id: employeeId,
   });
   if (r.reason.trim() === "") throw new AppError("VALIDATION", 422, t("err.attendance.canLyDoLamThem"));
+  // Căn cứ là văn bản tự do, nằm ở đơn (xoá được theo yêu cầu dữ liệu); audit chỉ ghi có hay không.
+  const { exceptionBasis, ...audited } = r;
+  const basis = exceptionBasis?.trim() ?? "";
   const policy = await otPolicyAt(tx, actor.companyId, r.businessDate);
   const v = await checkOtLimits(tx, employeeId, r.businessDate, r.minutes, policy);
-  if (v.length > 0 && !r.exceptionBasis?.trim()) throw limitError(v);
+  if (v.length > 0 && basis === "") throw limitError(v, t("err.attendance.vuotHanMucGuiCanCu"));
   // Đồng ý chỉ do chính người lao động đưa ra; người khác tạo hộ thì chờ đồng ý.
   const consentAt = self && r.consent ? new Date() : null;
   const { rows } = await tx.query<{ id: string }>(
@@ -138,19 +141,25 @@ export async function requestOt(
       r.minutes,
       r.reason,
       consentAt,
-      r.exceptionBasis ?? null,
+      basis === "" ? null : basis,
       policy.id,
       actor.userId,
     ],
   );
   const id = rows[0]!.id;
   await auditDecision(tx, actor, "ot.request", "ot_request", id, {
-    after: { ...r, employeeId, violations: v },
+    after: { ...audited, employeeId, violations: v, hasExceptionBasis: basis !== "" },
   });
   return id;
 }
 
+/** Người lao động đồng ý cho đơn làm thêm của CHÍNH MÌNH còn chờ duyệt; đơn người khác, đã đồng ý hoặc đã xử lý → 404. */
 export async function giveOtConsent(tx: Queryable, actor: ActorContext, requestId: string): Promise<void> {
+  if (
+    !actor.employeeId ||
+    !can(actor, "ot.request", { companyId: actor.companyId, ownerEmployeeId: actor.employeeId })
+  )
+    throw new AppError("NO_EMPLOYEE", 403, t("err.shared.taiKhoanKhongGanHoSo"));
   const r = await tx.query(
     `UPDATE ot_request SET employee_consent_at = now()
      WHERE company_id = $1 AND id = $2 AND employee_id = $3 AND status = 'pending' AND employee_consent_at IS NULL`,

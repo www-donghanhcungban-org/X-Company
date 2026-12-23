@@ -220,7 +220,7 @@ export async function cancelApprovedLeave(
   actor: ActorContext,
   requestId: string,
   reason: string,
-) {
+): Promise<void> {
   const { rows } = await tx.query<LeaveRow>(
     `SELECT r.*, true AS requires_balance FROM leave_request r WHERE r.company_id = $1 AND r.id = $2 FOR UPDATE`,
     [actor.companyId, requestId],
@@ -265,5 +265,6 @@ export async function cancelApprovedLeave(
     reason,
   ]);
   await guard.finish();
+  await notifyDecision(tx, actor, "leave", requestId, req.employee_id, "cancel");
   await auditDecision(tx, actor, "leave.cancel", "leave_request", requestId, { reason });
 }

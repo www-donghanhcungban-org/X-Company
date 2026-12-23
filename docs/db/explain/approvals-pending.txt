@@ -7,7 +7,7 @@
 --          WHERE r.company_id = $1 AND r.status = 'pending' AND ($2::timestamptz IS NULL OR (r.created_at, r.id) > ($2::timestamptz, $3::uuid))
 --        UNION ALL
 --        SELECT 'ot', o.id, o.employee_id, e.full_name, o.business_date::text, o.minutes, o.employee_consent_at IS NULL,
---            NULL::timestamptz, NULL::timestamptz, NULL::text, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id
+--            NULL::timestamptz, NULL::timestamptz, o.exception_basis, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id
 --          FROM ot_request o JOIN employee e ON e.id = o.employee_id
 --          WHERE o.company_id = $1 AND o.status = 'pending' AND ($2::timestamptz IS NULL OR (o.created_at, o.id) > ($2::timestamptz, $3::uuid))
 --        UNION ALL
@@ -22,116 +22,116 @@
 --          WHERE s.company_id = $1 AND s.status = 'submitted' AND ($4::boolean OR p.id = ANY($5::uuid[]) OR p.manager_employee_id = $6::uuid)
 --            AND ($2::timestamptz IS NULL OR (s.created_at, s.id) > ($2::timestamptz, $3::uuid))
 --        ORDER BY created_at, id LIMIT 500
--- Tham số: ["f3b6c212-abf0-4022-b297-4e702533f61d",null,null,true,[],"1f66aa4c-32e8-42ba-8e17-818d4346ccb6"]
+-- Tham số: ["657c282f-7222-4fc2-bac1-4306772fcb18",null,null,true,[],"dc7ae1de-3d7d-423d-976e-f71acaa55264"]
 -- Lệnh: EXPLAIN (ANALYZE, BUFFERS) <truy vấn> — sinh lại bằng XT_WRITE_EXPLAIN=1 npm run test:file -- tests/db/reliability.test.ts
 
-Limit  (cost=1886.77..1888.02 rows=500 width=265) (actual time=4.216..4.298 rows=500 loops=1)
+Limit  (cost=1893.80..1895.05 rows=500 width=265) (actual time=2.910..3.015 rows=500 loops=1)
   Buffers: shared hit=193
-  ->  Sort  (cost=1886.77..1888.18 rows=566 width=265) (actual time=4.215..4.264 rows=500 loops=1)
+  ->  Sort  (cost=1893.80..1895.22 rows=566 width=265) (actual time=2.909..2.959 rows=500 loops=1)
         Sort Key: r.created_at, r.id
         Sort Method: top-N heapsort  Memory: 243kB
         Buffers: shared hit=193
-        ->  Append  (cost=44.14..1860.89 rows=566 width=265) (actual time=0.322..3.520 rows=1625 loops=1)
+        ->  Append  (cost=44.14..1867.92 rows=566 width=265) (actual time=0.243..2.423 rows=1625 loops=1)
               Buffers: shared hit=193
-              ->  Nested Loop  (cost=44.14..464.13 rows=174 width=269) (actual time=0.322..0.939 rows=500 loops=1)
+              ->  Nested Loop  (cost=44.14..464.13 rows=174 width=269) (actual time=0.243..0.647 rows=500 loops=1)
                     Buffers: shared hit=51
-                    ->  Hash Join  (cost=43.98..458.39 rows=174 width=124) (actual time=0.309..0.583 rows=500 loops=1)
+                    ->  Hash Join  (cost=43.98..458.39 rows=174 width=124) (actual time=0.232..0.418 rows=500 loops=1)
                           Hash Cond: (r.employee_id = e.id)
                           Buffers: shared hit=49
-                          ->  Bitmap Heap Scan on leave_request r  (cost=24.15..437.24 rows=500 width=92) (actual time=0.044..0.163 rows=500 loops=1)
-                                Recheck Cond: ((company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid) AND (status = 'pending'::text))
+                          ->  Bitmap Heap Scan on leave_request r  (cost=24.15..437.24 rows=500 width=92) (actual time=0.033..0.123 rows=500 loops=1)
+                                Recheck Cond: ((company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid) AND (status = 'pending'::text))
                                 Heap Blocks: exact=33
                                 Buffers: shared hit=37
-                                ->  Bitmap Index Scan on leave_request_pending_idx  (cost=0.00..24.02 rows=500 width=0) (actual time=0.036..0.036 rows=500 loops=1)
-                                      Index Cond: (company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid)
+                                ->  Bitmap Index Scan on leave_request_pending_idx  (cost=0.00..24.02 rows=500 width=0) (actual time=0.025..0.025 rows=500 loops=1)
+                                      Index Cond: (company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid)
                                       Buffers: shared hit=4
-                          ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.257..0.258 rows=1000 loops=1)
+                          ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.195..0.196 rows=1000 loops=1)
                                 Buckets: 1024  Batches: 1  Memory Usage: 62kB
                                 Buffers: shared hit=12
-                                ->  Seq Scan on employee e  (cost=0.00..15.48 rows=348 width=48) (actual time=0.007..0.128 rows=1000 loops=1)
+                                ->  Seq Scan on employee e  (cost=0.00..15.48 rows=348 width=48) (actual time=0.005..0.097 rows=1000 loops=1)
                                       Buffers: shared hit=12
                     ->  Memoize  (cost=0.16..0.27 rows=1 width=48) (actual time=0.000..0.000 rows=1 loops=500)
                           Cache Key: r.leave_type_id
                           Cache Mode: logical
                           Hits: 499  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
                           Buffers: shared hit=2
-                          ->  Index Scan using leave_type_pkey on leave_type t  (cost=0.15..0.26 rows=1 width=48) (actual time=0.004..0.004 rows=1 loops=1)
+                          ->  Index Scan using leave_type_pkey on leave_type t  (cost=0.15..0.26 rows=1 width=48) (actual time=0.003..0.004 rows=1 loops=1)
                                 Index Cond: (id = r.leave_type_id)
                                 Buffers: shared hit=2
-              ->  Hash Join  (cost=43.98..437.70 rows=174 width=269) (actual time=0.330..0.781 rows=500 loops=1)
+              ->  Hash Join  (cost=43.98..437.70 rows=174 width=269) (actual time=0.221..0.493 rows=500 loops=1)
                     Hash Cond: (o.employee_id = e_1.id)
                     Buffers: shared hit=47
-                    ->  Bitmap Heap Scan on ot_request o  (cost=24.15..414.82 rows=500 width=72) (actual time=0.048..0.172 rows=500 loops=1)
-                          Recheck Cond: ((company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid) AND (status = 'pending'::text))
+                    ->  Bitmap Heap Scan on ot_request o  (cost=24.15..414.82 rows=500 width=104) (actual time=0.026..0.109 rows=500 loops=1)
+                          Recheck Cond: ((company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid) AND (status = 'pending'::text))
                           Heap Blocks: exact=31
                           Buffers: shared hit=35
-                          ->  Bitmap Index Scan on ot_request_pending_idx  (cost=0.00..24.02 rows=500 width=0) (actual time=0.039..0.039 rows=500 loops=1)
-                                Index Cond: (company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid)
+                          ->  Bitmap Index Scan on ot_request_pending_idx  (cost=0.00..24.02 rows=500 width=0) (actual time=0.021..0.021 rows=500 loops=1)
+                                Index Cond: (company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid)
                                 Buffers: shared hit=4
-                    ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.271..0.272 rows=1000 loops=1)
+                    ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.190..0.191 rows=1000 loops=1)
                           Buckets: 1024  Batches: 1  Memory Usage: 62kB
                           Buffers: shared hit=12
-                          ->  Seq Scan on employee e_1  (cost=0.00..15.48 rows=348 width=48) (actual time=0.006..0.123 rows=1000 loops=1)
+                          ->  Seq Scan on employee e_1  (cost=0.00..15.48 rows=348 width=48) (actual time=0.002..0.076 rows=1000 loops=1)
                                 Buffers: shared hit=12
-              ->  Nested Loop Left Join  (cost=29.24..452.89 rows=44 width=217) (actual time=0.406..0.579 rows=125 loops=1)
+              ->  Nested Loop Left Join  (cost=29.37..459.80 rows=44 width=217) (actual time=0.185..0.301 rows=125 loops=1)
                     Buffers: shared hit=38
-                    ->  Hash Join  (cost=28.94..126.88 rows=44 width=127) (actual time=0.392..0.494 rows=125 loops=1)
+                    ->  Hash Join  (cost=28.94..126.88 rows=44 width=127) (actual time=0.180..0.248 rows=125 loops=1)
                           Hash Cond: (a.employee_id = e_2.id)
                           Buffers: shared hit=38
-                          ->  Bitmap Heap Scan on attendance_adjustment a  (cost=9.11..106.72 rows=125 width=95) (actual time=0.063..0.118 rows=125 loops=1)
-                                Recheck Cond: ((company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid) AND (status = 'pending'::text))
+                          ->  Bitmap Heap Scan on attendance_adjustment a  (cost=9.11..106.72 rows=125 width=95) (actual time=0.011..0.050 rows=125 loops=1)
+                                Recheck Cond: ((company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid) AND (status = 'pending'::text))
                                 Heap Blocks: exact=25
                                 Buffers: shared hit=26
-                                ->  Bitmap Index Scan on attendance_adjustment_pending_idx  (cost=0.00..9.08 rows=125 width=0) (actual time=0.055..0.055 rows=125 loops=1)
-                                      Index Cond: (company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid)
+                                ->  Bitmap Index Scan on attendance_adjustment_pending_idx  (cost=0.00..9.08 rows=125 width=0) (actual time=0.007..0.007 rows=125 loops=1)
+                                      Index Cond: (company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid)
                                       Buffers: shared hit=1
-                          ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.316..0.317 rows=1000 loops=1)
+                          ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.166..0.167 rows=1000 loops=1)
                                 Buckets: 1024  Batches: 1  Memory Usage: 62kB
                                 Buffers: shared hit=12
-                                ->  Seq Scan on employee e_2  (cost=0.00..15.48 rows=348 width=48) (actual time=0.008..0.134 rows=1000 loops=1)
+                                ->  Seq Scan on employee e_2  (cost=0.00..15.48 rows=348 width=48) (actual time=0.002..0.074 rows=1000 loops=1)
                                       Buffers: shared hit=12
-                    ->  Memoize  (cost=0.30..7.39 rows=1 width=27) (actual time=0.000..0.000 rows=0 loops=125)
+                    ->  Memoize  (cost=0.42..7.55 rows=1 width=27) (actual time=0.000..0.000 rows=0 loops=125)
                           Cache Key: a.target_event_id
                           Cache Mode: logical
                           Hits: 124  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
-                          ->  Index Scan using attendance_event_pkey on attendance_event v  (cost=0.29..7.38 rows=1 width=27) (actual time=0.006..0.006 rows=0 loops=1)
+                          ->  Index Scan using attendance_event_pkey on attendance_event v  (cost=0.41..7.54 rows=1 width=27) (actual time=0.002..0.002 rows=0 loops=1)
                                 Index Cond: (id = a.target_event_id)
-              ->  Nested Loop  (cost=44.43..503.34 rows=174 width=269) (actual time=0.326..1.018 rows=500 loops=1)
+              ->  Nested Loop  (cost=44.43..503.47 rows=174 width=269) (actual time=0.234..0.865 rows=500 loops=1)
                     Buffers: shared hit=57
-                    ->  Nested Loop  (cost=44.13..488.08 rows=174 width=176) (actual time=0.313..0.746 rows=500 loops=1)
+                    ->  Nested Loop  (cost=44.13..488.08 rows=174 width=176) (actual time=0.225..0.610 rows=500 loops=1)
                           Buffers: shared hit=54
-                          ->  Hash Join  (cost=43.98..483.21 rows=174 width=160) (actual time=0.303..0.566 rows=500 loops=1)
+                          ->  Hash Join  (cost=43.98..483.21 rows=174 width=160) (actual time=0.218..0.460 rows=500 loops=1)
                                 Hash Cond: (s.employee_id = e_3.id)
                                 Buffers: shared hit=52
-                                ->  Bitmap Heap Scan on timesheet_entry s  (cost=24.15..462.07 rows=500 width=128) (actual time=0.042..0.178 rows=500 loops=1)
-                                      Recheck Cond: ((company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid) AND (status = 'submitted'::text))
+                                ->  Bitmap Heap Scan on timesheet_entry s  (cost=24.15..462.07 rows=500 width=128) (actual time=0.029..0.154 rows=500 loops=1)
+                                      Recheck Cond: ((company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid) AND (status = 'submitted'::text))
                                       Heap Blocks: exact=36
                                       Buffers: shared hit=40
-                                      ->  Bitmap Index Scan on timesheet_entry_pending_idx  (cost=0.00..24.02 rows=500 width=0) (actual time=0.033..0.033 rows=500 loops=1)
-                                            Index Cond: (company_id = 'f3b6c212-abf0-4022-b297-4e702533f61d'::uuid)
+                                      ->  Bitmap Index Scan on timesheet_entry_pending_idx  (cost=0.00..24.02 rows=500 width=0) (actual time=0.023..0.023 rows=500 loops=1)
+                                            Index Cond: (company_id = '657c282f-7222-4fc2-bac1-4306772fcb18'::uuid)
                                             Buffers: shared hit=4
-                                ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.248..0.248 rows=1000 loops=1)
+                                ->  Hash  (cost=15.48..15.48 rows=348 width=48) (actual time=0.187..0.187 rows=1000 loops=1)
                                       Buckets: 1024  Batches: 1  Memory Usage: 62kB
                                       Buffers: shared hit=12
-                                      ->  Seq Scan on employee e_3  (cost=0.00..15.48 rows=348 width=48) (actual time=0.004..0.117 rows=1000 loops=1)
+                                      ->  Seq Scan on employee e_3  (cost=0.00..15.48 rows=348 width=48) (actual time=0.001..0.097 rows=1000 loops=1)
                                             Buffers: shared hit=12
                           ->  Memoize  (cost=0.16..0.27 rows=1 width=48) (actual time=0.000..0.000 rows=1 loops=500)
                                 Cache Key: s.project_id
                                 Cache Mode: logical
                                 Hits: 499  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
                                 Buffers: shared hit=2
-                                ->  Index Scan using project_pkey on project p  (cost=0.15..0.26 rows=1 width=48) (actual time=0.005..0.005 rows=1 loops=1)
+                                ->  Index Scan using project_pkey on project p  (cost=0.15..0.26 rows=1 width=48) (actual time=0.004..0.004 rows=1 loops=1)
                                       Index Cond: (id = s.project_id)
                                       Buffers: shared hit=2
-                    ->  Memoize  (cost=0.30..4.39 rows=1 width=22) (actual time=0.000..0.000 rows=1 loops=500)
+                    ->  Memoize  (cost=0.30..4.46 rows=1 width=22) (actual time=0.000..0.000 rows=1 loops=500)
                           Cache Key: s.task_id
                           Cache Mode: logical
                           Hits: 499  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
                           Buffers: shared hit=3
-                          ->  Index Scan using task_pkey on task k  (cost=0.29..4.38 rows=1 width=22) (actual time=0.007..0.007 rows=1 loops=1)
+                          ->  Index Scan using task_pkey on task k  (cost=0.29..4.45 rows=1 width=22) (actual time=0.005..0.005 rows=1 loops=1)
                                 Index Cond: (id = s.task_id)
                                 Buffers: shared hit=3
 Planning:
   Buffers: shared hit=11
-Planning Time: 1.055 ms
-Execution Time: 4.436 ms
+Planning Time: 0.861 ms
+Execution Time: 3.170 ms

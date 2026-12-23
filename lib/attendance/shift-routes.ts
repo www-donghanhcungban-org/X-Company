@@ -7,6 +7,7 @@ import { t } from "../i18n/index.ts";
 import { dateField } from "../nen/date-field.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
+import { restNote, restWarnings } from "./rest-warnings.ts";
 import {
   assignShifts,
   createShiftTemplate,
@@ -92,6 +93,9 @@ export function pathId(req: Request, fromEnd: number): string {
   return id;
 }
 
+/** Số cảnh báo nghỉ tối đa trong phản hồi giao ca; đủ danh sách ở màn Ca làm việc. */
+const REST_WARNINGS_MAX = 50;
+
 const ShiftQuery = z.object({
   from: date,
   to: date,
@@ -129,8 +133,29 @@ export const getShifts = withActor(async (ctx) => {
 
 export const postShifts = withActor(async (ctx) => {
   const b = AssignShiftsBody.parse(await readJson(ctx.req));
+  const done = await withTx((tx) => assignShifts(tx, ctx.actor, { ...range(b), worksiteId: b.worksite_id }));
+  // Ngoài giao dịch: chỉ cảnh báo, không giữ khoá nhân viên và khoá audit trong lúc tính.
+  const warnings = await restWarnings(getPool(), ctx.actor, {
+    from: b.from,
+    to: b.to,
+    action: "shift.manage",
+    employeeIds: b.employee_ids,
+  });
   return json(
-    await withTx((tx) => assignShifts(tx, ctx.actor, { ...range(b), worksiteId: b.worksite_id })),
+    {
+      ...done,
+      rest_note: restNote(warnings),
+      rest_warning_count: warnings.length,
+      rest_warnings: warnings.slice(0, REST_WARNINGS_MAX).map((w) => ({
+        shift_assignment_id: w.shiftAssignmentId,
+        employee_id: w.employeeId,
+        employee_code: w.employeeCode,
+        business_date: w.businessDate,
+        code: w.code,
+        actual_minutes: w.actualMinutes,
+        required_minutes: w.requiredMinutes,
+      })),
+    },
     201,
   );
 }, IDEMPOTENT);

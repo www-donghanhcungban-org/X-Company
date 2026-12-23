@@ -1,5 +1,5 @@
 // Route nghỉ phép: POST /api/app/leave-types[/:id], POST /api/app/leave-ledger, GET /api/app/me/requests,
-// POST /api/app/me/requests/:type/:id/cancel.
+// POST /api/app/me/requests/:type/:id/cancel, POST /api/app/leave-requests/:id/cancel (huỷ đơn đã duyệt).
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
 import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
@@ -7,6 +7,7 @@ import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { createLeaveType, LEDGER_MAX_EMPLOYEES, postLedgerBatch, updateLeaveType } from "./leave-admin.ts";
+import { cancelApprovedLeave } from "./leave.ts";
 import { cancelMyRequest, listMyRequests, myBalances, REQUEST_TYPES } from "./my-requests.ts";
 import { CodeField, NameField, pathId, VersionField } from "./shift-routes.ts";
 
@@ -51,6 +52,14 @@ export const LeaveLedgerBody = z.object({
     .max(500, t("err.attendance.lyDoQuaDai", { max: 500 })),
 });
 
+export const LeaveCancelBody = z.strictObject({
+  reason: z
+    .string({ error: t("err.attendance.huyCanLyDo") })
+    .trim()
+    .min(1, t("err.attendance.huyCanLyDo"))
+    .max(500, t("err.attendance.lyDoQuaDai", { max: 500 })),
+});
+
 export const postLeaveType = withActor(async (ctx) => {
   const b = LeaveTypeBody.parse(await readJson(ctx.req));
   const id = await withTx((tx) =>
@@ -90,6 +99,13 @@ export const postLeaveLedger = withActor(async (ctx) => {
     }),
   );
   return json({ posted }, 201);
+}, IDEMPOTENT);
+
+export const postCancelApprovedLeave = withActor(async (ctx) => {
+  const id = pathId(ctx.req, 2);
+  const b = LeaveCancelBody.parse(await readJson(ctx.req));
+  await withTx((tx) => cancelApprovedLeave(tx, ctx.actor, id, b.reason));
+  return json({ ok: true });
 }, IDEMPOTENT);
 
 export const getMyRequests = withActor(async (ctx) => {

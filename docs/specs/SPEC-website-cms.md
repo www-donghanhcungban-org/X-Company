@@ -35,6 +35,7 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - Chống spam nhiều lớp: trường bẫy ẩn (honeypot) có giá trị → trả 200 giả nhưng không lưu; thời gian điền < 3 s → đánh dấu `suspected_spam`; giới hạn 5 lần/10 phút/IP → 429. Thử thách bổ sung (captcha) chỉ khi bật cấu hình.
 - Hồ sơ ứng viên (`job_application`) tách quyền: chỉ vai trò `hr` (và grant tuyển dụng) đọc; `sales`/`editor` không thấy.
 - Hộp tiếp nhận: `/app/quan-ly/lien-he` (`sales`: trạng thái, người phụ trách, ghi chú, quy tắc phân công) và `/app/quan-ly/ung-vien` (`hr`: thư, tệp, trạng thái `new → screening → interview → offer → hired`, hoặc `rejected`/`withdrawn`; kết quả cuối không mở lại). Không khớp quy tắc phân công, hoặc người nhận đã mất quyền → yêu cầu ở `new` và mọi người có `inquiry.manage` được báo.
+- **Chưa có:** sửa dữ liệu khách liên hệ/ứng viên (kể cả để đáp ứng yêu cầu chỉnh sửa của chủ thể: màn Quyền dữ liệu chỉ xuất được dữ liệu).
 - Phản hồi cho khách không lộ thông tin nội bộ (chỉ mã hồ sơ + thông điệp).
 
 ## Kịch bản

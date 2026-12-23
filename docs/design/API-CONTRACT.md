@@ -1,6 +1,6 @@
 # API-CONTRACT — X-Company (G4)
 
-> Cập nhật 2026-10-18. Phiên bản API nội bộ: `v1` ngầm định theo đường dẫn `/api/app/*` (cùng triển khai với web).
+> Cập nhật 2026-12-23. Phiên bản API nội bộ: `v1` ngầm định theo đường dẫn `/api/app/*` (cùng triển khai với web).
 
 ## Nguồn sự thật: `docs/api/openapi.json`
 Hợp đồng HTTP máy đọc được (OpenAPI 3.1) là **nguồn duy nhất** cho endpoint, kiểu dữ liệu, tham số, mã trạng thái và lỗi (BE-API-001, BASE-DOC-007). Tệp được SINH, không sửa tay: `npm run -s gen:openapi` (`scripts/gen-openapi.ts`) dựng từ registry route↔hàm xử lý và schema zod thật của các route (`z.toJSONSchema`). Văn xuôi dưới đây chỉ **bổ sung** ý đồ, lý do và các điểm OpenAPI không nói được; chỗ nào lệch thì openapi đúng.
@@ -13,57 +13,68 @@ Hợp đồng HTTP máy đọc được (OpenAPI 3.1) là **nguồn duy nhất**
 - Lỗi: `{"error": {"code": "SNAKE_UPPER", "message": "<tiếng Việt cho người dùng>", "details"?: {...}}, "request_id": "..."}`.
   HTTP (mã trong ngoặc là ví dụ; danh sách đủ theo route ở `docs/api/openapi.json`): 400 sai định dạng (đầu vào không qua được Zod, tham số phân trang; mã `VALIDATION`, hoặc `IDEMPOTENCY_KEY_REQUIRED` khi thiếu header — các mã `*_REQUIRED` khác như `QR_REQUIRED`, `OT_CONSENT_REQUIRED`, `EVIDENCE_REQUIRED` là 422 nghiệp vụ) · 401 chưa đăng nhập · 403 không có quyền · 404 không thấy (cả khi không có quyền đọc) · 409 xung đột (`VERSION_CONFLICT`, `INVALID_STATE`, `IDEMPOTENCY_CONFLICT`, `IDEMPOTENCY_IN_PROGRESS`, `SELF_APPROVAL`) · 422 vi phạm nghiệp vụ (`VALIDATION` do `lib/` ném khi đầu vào đúng định dạng nhưng sai luật nghiệp vụ, các mã nghiệp vụ riêng như `*_REQUIRED`, `QR_INVALID`, `INVALID_REFERENCE`, `WEAK_PASSWORD`; và `IDEMPOTENCY_KEY_REUSED`) · 429 giới hạn (`RATE_LIMITED`, kèm `Retry-After`).
 - Ghi: header `x-csrf-token` (route nội bộ); `Idempotency-Key` bắt buộc với lệnh có thể gửi lại (xem mục Idempotency).
-- Phân trang (XC-PERF-006, `lib/nen/pagination.ts`): mọi GET danh sách nhận `?limit=&offset=`. `limit` mặc định **50**, tối đa **200**; `offset` mặc định 0, tối đa **10.000**. Giá trị ngoài khoảng hoặc không phải số nguyên thập phân (`0`, âm, `abc`, `1e3`, `1.5`, rỗng) → **400 `VALIDATION`** (không kẹp ngầm, để client biết mình xin quá mức). Phản hồi: `{ items, limit, offset, next_offset }` (`next_offset` = `null` khi hết). Sắp xếp luôn có khoá phụ duy nhất (`id`) để trang không trùng/sót. Áp dụng: `/api/app/tasks`, `/api/app/approvals` (lọc quyền sau SQL, trần 500 ứng viên), `/api/app/inquiries`, `/api/app/applications`, `/api/app/privacy/requests`, `/api/app/comments`. Route danh sách mới bắt buộc dùng `parsePage` + `toPage`. Chưa chọn keyset: dữ liệu mỗi công ty ở mức M, offset có trần đủ; đổi sang keyset khi một danh sách vượt ~10.000 dòng.
+- Phân trang (XC-PERF-006, `lib/nen/pagination.ts`): mọi GET danh sách nhận `?limit=&offset=`. `limit` mặc định **50**, tối đa **200**; `offset` mặc định 0, tối đa **10.000**. Giá trị ngoài khoảng hoặc không phải số nguyên thập phân (`0`, âm, `abc`, `1e3`, `1.5`, rỗng) → **400 `VALIDATION`** (không kẹp ngầm, để client biết mình xin quá mức). Phản hồi: `{ items, limit, offset, next_offset }` (`next_offset` = `null` khi hết). Sắp xếp luôn có khoá phụ duy nhất (`id`) để trang không trùng/sót. Áp dụng: `/api/app/tasks`, `/tasks/:id/evidence`, `/projects`, `/timesheets`, `/approvals` (lọc quyền sau SQL, trần 500 ứng viên), `/attendance/shifts`, `/periods`, `/periods/:id/exceptions`, `/me/requests`, `/cms/pages`, `/inquiries`, `/applications`, `/privacy/requests`, `/comments`, `/notifications`, `/errors`. Route danh sách mới bắt buộc dùng `parsePage` + `toPage`. Chưa chọn keyset: dữ liệu mỗi công ty ở mức M, offset có trần đủ; đổi sang keyset khi một danh sách vượt ~10.000 dòng.
 
 ## Idempotency và giới hạn tần suất (ARC-INT-001, BE-API-008, BE-REL-006)
 Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: true, rateLimit })`; bảng `idempotency_record`, `api_rate_window` (migration 0020).
-- **Áp dụng** (header `Idempotency-Key` BẮT BUỘC): POST `/api/app/leave-requests`, `/ot-requests`, `/adjustments`, `/approvals/:type/:id/:decision`, `/tasks/:id/:action`, `/comments`, `/files`. Khoá 8–255 ký tự in được (không khoảng trắng), nên là UUID v4 mới cho mỗi thao tác.
-- **Không áp** (đã idempotent theo bản ghi, giữ cơ chế riêng): `/attendance/events` (header `Idempotency-Key` bắt buộc, cùng luật ký tự với guard chung nhưng trần 100 theo CHECK của bảng, UNIQUE trong DB), `/sync` (khoá = `id` từng bản ghi hàng chờ), form công khai (`submission_id`), `/auth/*`.
+- **Áp dụng** (header `Idempotency-Key` BẮT BUỘC): mọi POST `/api/app/*` trừ các route ở dòng "Không áp" (route nào khai header này: xem openapi). Khoá 8–255 ký tự in được (không khoảng trắng), nên là UUID v4 mới cho mỗi thao tác.
+- **Không áp** (đã idempotent theo bản ghi, giữ cơ chế riêng): `/attendance/events` (header `Idempotency-Key` bắt buộc, cùng luật ký tự với guard chung nhưng trần 100 theo CHECK của bảng, UNIQUE trong DB), `/sync` (khoá = `id` từng bản ghi hàng chờ), form công khai (`submission_id`), `/auth/*`, `/notifications/read` (đánh dấu lại không đổi gì).
 - **Phạm vi khoá**: `(company_id, user_id, key)` — khoá của người này vô nghĩa với người khác. `request_hash` = HMAC-SHA256(khoá dẫn từ `SESSION_SECRET`; method + route + body chuẩn hoá: khoá JSON sắp xếp; multipart băm trường + nội dung tệp) — có khoá vì body có thể chứa mật khẩu (xác thực lại).
 - **Kết quả**: thiếu/sai định dạng → 400 `IDEMPOTENCY_KEY_REQUIRED` · cùng khoá + cùng hash → phát lại đúng status/body đã lưu (header `Idempotent-Replayed: true`), không ghi lần hai · cùng khoá khác hash (payload hoặc route) → 422 `IDEMPOTENCY_KEY_REUSED` · đang xử lý → 409 `IDEMPOTENCY_IN_PROGRESS` (`Retry-After: 1`). Chỉ phản hồi 2xx được lưu; lỗi nhả khoá để sửa payload rồi gửi lại. Lưu 24 giờ (`expires_at`; hàng hết hạn coi như không có, job dọn: T-029). `processing` quá 120 giây (tiến trình chết) cho chạy lại.
 - **Giới hạn**: phản hồi lưu ở giao dịch riêng ngay sau commit nghiệp vụ (handler tự mở giao dịch); tiến trình chết đúng giữa hai commit có thể ghi trùng một lần sau khi hết 120 giây.
-- **Giới hạn tần suất** theo `user_id`, cửa sổ cố định 60 giây, đếm ở DB (đúng khi nhiều instance): `/files` 60, `/comments` 60, `/sync` 60, `/attendance/events` 60 lượt/phút (bucket riêng; lượt bị từ chối vì body sai vẫn được đếm) → 429 `RATE_LIMITED` + `Retry-After` (giây tới hết cửa sổ).
+- **Giới hạn tần suất** theo `user_id`, cửa sổ cố định 60 giây, đếm ở DB (đúng khi nhiều instance): `/files` và `/tasks/:id/evidence-file` (chung nhóm đếm) 60, `/comments` 60, `/sync` 60, `/attendance/events` 60 lượt/phút (bucket riêng; lượt bị từ chối vì body sai vẫn được đếm) → 429 `RATE_LIMITED` + `Retry-After` (giây tới hết cửa sổ).
 - **Client** (`app/components/api.ts`): mỗi POST tự sinh khoá; lỗi mạng/timeout/5xx/409/429 giữ khoá cho lần gửi lại cùng route + cùng nội dung; thành công hoặc 4xx rõ ràng thì bỏ khoá. Nút gửi vô hiệu + `aria-busy` khi đang gửi.
 
 ## Công khai (không xác thực)
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|
-| POST | /api/public/inquiries | Gửi liên hệ → 201 `{code}` (S-WEB-01); `source` dài quá 300 ký tự được cắt, không từ chối |
+| POST | /api/public/inquiries | Gửi liên hệ → 201 `{code}` (S-WEB-01), gửi lại cùng `submission_id` → 200; `source` dài quá 300 ký tự được cắt, không từ chối |
 | POST | /api/public/applications | Nộp hồ sơ tuyển dụng → 201 `{code}`; `job_slug` không phải tin đang công khai (lạ, nháp, hẹn giờ, đã gỡ) → 404 |
+| POST | /api/public/errors | Beacon lỗi phía trình duyệt vào kho lỗi tự host |
+| POST | /api/public/rum | Beacon web-vitals; `RUM_ENABLED` tắt → 404 |
+
+## Vận hành
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | /api/healthz · /api/readyz | liveness (không chạm DB) · readiness (kiểm DB, 503 khi lỗi) |
+| GET | /api/metrics | Prometheus; bearer `METRICS_TOKEN`, không đặt → 404 |
 
 ## Nội bộ
 | Phương thức | Đường dẫn | Quyền |
 |---|---|---|
-| POST | /api/app/auth/login · /logout | — |
+| POST | /api/app/auth/login · /auth/mfa | — (chưa có phiên; `mfa` là bước TOTP) |
+| POST | /api/app/auth/logout | phiên |
 | GET | /api/app/me | phiên |
+| POST | /api/app/me/password · /me/delete | chính chủ, xác thực lại; `password` dùng được khi còn mật khẩu tạm |
+| GET · POST | /api/app/me/requests · /me/requests/:type/:id/cancel | chính chủ; huỷ được khi còn chờ duyệt |
+| GET · POST | /api/app/notifications · /notifications/read | thông báo của chính mình |
 | POST | /api/app/org/{branches,departments,worksites} · /org/departments/:id/move (kèm `expected_parent_id`) | `org.manage` tại chi nhánh/phòng ban |
 | POST | /api/app/org/employees · /org/employees/:id/assignments (kèm `current_id`) | `employee.manage` tại phòng ban (cả nơi đi và nơi đến) |
 | POST | /api/app/users · /users/:id/{disable,reset-password} | `account.manage` trong phạm vi; HR bị chặn với vai trò cao hơn (SPEC-identity-org) |
 | POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
-| POST | /api/app/me/password | chính chủ, xác thực lại; dùng được khi còn mật khẩu tạm |
 | POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time?, qr?, geo?, worksite_id?}` + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
 | POST | /api/app/attendance/shifts · /shifts/remove · /shifts/:id/remove | `shift.manage` theo phòng ban của nhân viên ở ngày của ca; kỳ đã khoá → 409 `PERIOD_LOCKED`, ca có sự kiện công → 409 `SHIFT_HAS_EVENTS`, chồng giờ → 409 `SHIFT_OVERLAP`, ca của chính mình từ hôm nay về trước → 409 `SELF_APPROVAL` |
 | POST | /api/app/attendance/shift-templates · /:id (kèm `version`) | `shift.manage` cấp công ty |
+| POST | /api/app/attendance/location-proof | `period.manage` — bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực |
 | POST | /api/app/leave-types · /:id (kèm `version`) | `leave.type_manage` (hr) |
 | POST | /api/app/leave-ledger | `leave.adjust` (hr), lý do bắt buộc, không tự ghi cho mình |
-| GET | /api/app/me/requests · POST /api/app/me/requests/:type/:id/cancel | chính chủ; huỷ được khi còn chờ duyệt |
 | POST | /api/app/leave-requests · /ot-requests · /adjustments | `self` |
-| POST | /api/app/approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
+| GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
 | GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
 | POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích, `explain` kèm `previous_note` để chống ghi đè |
 | GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |
-| POST | /api/app/attendance/location-proof | `period.manage` — bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực |
 | GET/POST | /api/app/projects · POST /projects/:id/{update,members,work-packages,milestones,baselines} · /projects/:id/members/:employeeId/remove · /milestones/:id/update | đọc: thành viên hoặc `project.read`; tạo: `project.create`; ghi: quản lý dự án (`update` kèm `version` + lý do) |
+| GET | /api/app/projects/:id/progress | ai đọc được dự án |
 | POST | /api/app/baselines/:id/{approve,reject} | `project.approve_baseline`, khác người đề xuất |
 | GET/POST | /api/app/tasks (việc của tôi · tạo) · POST /tasks/:id/{update,dependencies} | tạo/sửa: quản lý dự án; `update` kèm `version`, chỉ khoá có trong thân được đổi; người thực hiện chỉ gửi `reported_pct` |
+| POST | /api/app/tasks/:id/{start,submit,block,unblock,accept,return,reopen,cancel} | theo SPEC-work |
 | GET/POST | /api/app/tasks/:id/evidence · POST /tasks/:id/evidence-file (multipart) | đọc: ai đọc được dự án; ghi: người thực hiện/phối hợp |
 | GET/POST | /api/app/timesheets | giờ của chính mình; duyệt qua `/approvals/timesheet/:id/:decision` (quản lý dự án) |
 | GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |
-| POST | /api/app/tasks/:id/{submit,accept,return,reopen,block,cancel} | theo SPEC-work |
-| GET | /api/app/projects/:id/progress | thành viên |
-| POST | /api/app/files · GET /api/app/files/:id | quyền đối tượng chứa |
+| POST · GET | /api/app/files · /api/app/files/:id | quyền đối tượng chứa |
+| GET/POST | /api/app/comments | quyền đọc đối tượng |
 | GET/POST | /api/app/cms/pages (`?state=`) | `cms.edit` / `cms.approve` |
 | POST | /api/app/cms/pages/:id/{draft,slug,archive,restore} (thân kèm `tag`) | `cms.edit` cho `draft`, còn lại `cms.approve` |
 | POST | /api/app/cms/revisions/:id/{save,submit,approve,return,publish,unschedule} (thân kèm `tag`) | tác giả / người duyệt khác tác giả |
@@ -71,6 +82,15 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/inquiries/:id/update (kèm `version`) · /api/app/inquiry-routes · /api/app/inquiry-routes/:id/delete | `inquiry.manage` (`sales`) |
 | GET | /api/app/applications · /api/app/applications/:id/files/:fileId | `application.read` (`hr`) |
 | POST | /api/app/applications/:id/status (kèm `from`) | `application.manage` (`hr`) |
+| GET/POST | /api/app/privacy/requests · POST /privacy/requests/:id/{start,respond,extend,complete,reject} · GET /privacy/requests/:id/export | `privacy.manage` |
+| GET | /api/app/errors | `errors.read` |
 | POST | /api/app/sync | đồng bộ lô hàng chờ (`kind`: `attendance`, `task` — chỉ start/submit/block/unblock kèm `version`): `[{id, kind, payload, created_at}]` → `[{id, status, result|error}]` |
 
-Mọi route nội bộ có test: 401 khi không phiên, 403 khi ngoài phạm vi, 2xx đường đúng.
+Phân loại kiểm quyền của mọi route nội bộ ở `tests/http/authz-coverage.ts`; `npm run -s check:authz` đỏ khi route chưa khai hoặc thiếu test BOLA/BFLA tương ứng.
+
+## Chưa có route (không gọi được qua HTTP)
+- Huỷ đơn nghỉ **đã duyệt** (`cancelApprovedLeave` ở `lib/attendance/leave.ts`).
+- Đồng ý làm thêm giờ **sau khi đơn đã tạo** (`giveOtConsent` ở `lib/attendance/ot.ts`).
+- Đọc/sửa chính sách OT (`ot_policy`); gửi căn cứ vượt hạn mức OT (`exception_basis`).
+- Sửa hồ sơ nhân viên (tên, email, điện thoại, cho nghỉ việc) — chỉ có tạo và phân công.
+- Sửa nội dung yêu cầu liên hệ, hồ sơ ứng viên — chỉ đổi trạng thái, người phụ trách, ghi chú.

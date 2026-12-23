@@ -57,12 +57,14 @@ Trạng thái: Approved for implementation (D-006)
 - Đơn nghỉ trùng ca đã có đơn nghỉ được duyệt → 409 `LEAVE_OVERLAP` trước khi duyệt. Duyệt → ghi `−taken` trong cùng giao dịch.
 - Loại nghỉ (`leave.type_manage`): không xoá, chỉ ngừng dùng; loại ngừng dùng không xin mới được, đơn đang chờ và sổ cũ giữ nguyên.
 - Ghi sổ (`leave.adjust`): lý do bắt buộc, một lần tối đa 200 nhân viên, không tự ghi cho mình (409 `SELF_APPROVAL`), điều chỉnh không được làm số dư âm (422 `INSUFFICIENT_BALANCE`).
-- Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt huỷ (hoàn phép). Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
+- Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt huỷ (hoàn phép) — mới có hàm `cancelApprovedLeave`, chưa có route/màn hình. Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
 - Duyệt/từ chối đơn nghỉ, OT, sửa công → sự kiện outbox `request.approved|request.rejected` cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi).
 
 ## OT
 - Đơn OT: `requested_minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.
-- Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception`.
+- Đơn đã tạo mà chưa có đồng ý thì không duyệt được. Biểu mẫu web bắt buộc tích đồng ý khi gửi; đồng ý sau khi tạo (`giveOtConsent`) chưa có route/màn hình.
+- `ot_policy` chưa có route/màn hình: chưa sửa được hạn mức qua ứng dụng, mặc định theo luật.
+- Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception` (route gửi đơn chưa nhận `exception_basis`).
 
 ## Sửa công (AT06)
 - `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1). Mỗi sự kiện chỉ có một đề nghị huỷ đang chờ.

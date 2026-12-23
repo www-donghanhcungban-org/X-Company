@@ -15,7 +15,7 @@ Trạng thái: Approved for implementation (D-006)
 
 ## Cài đặt & điều hướng
 - `app/manifest.ts` (tên, `start_url=/app/today`, `scope=/app/`, `display=standalone`, biểu tượng 192/512 + maskable), HTTPS. Trang hướng dẫn cài `/app/cai-dat` (liên kết từ Cá nhân): Android, iPhone/iPad (Chia sẻ → Thêm vào MH chính), máy tính; phần của thiết bị đang dùng xếp đầu theo User-Agent.
-- Điều hướng di động 4 mục: Hôm nay, Công việc, Chấm công, Cá nhân. Vùng bấm ≥ 44×44 px; màu luôn kèm nhãn.
+- Điều hướng: Hôm nay, Công việc, Chấm công, Thông báo, Cá nhân; thêm Duyệt cho người duyệt và Quản lý khi có phân hệ. Vùng bấm ≥ 44×44 px; màu luôn kèm nhãn.
 - Màn hình Hôm nay: ca hôm nay (giờ, địa điểm), nút Vào/Ra ca, việc ưu tiên (≤ 5), trở ngại, yêu cầu đang chờ, trạng thái đồng bộ (số bản chờ, lần đồng bộ cuối).
 
 ## Service worker

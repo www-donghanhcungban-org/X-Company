@@ -4,14 +4,14 @@ features: [F-001, F-002]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-10-24
+updated: 2026-12-23
 ---
 
 # SPEC — Danh tính, tổ chức, phân quyền, nhật ký kiểm toán (F-001, F-002)
 
 Trạng thái: Approved for implementation (D-006)
 
-> Nguồn: kế hoạch §5, §11 (dữ liệu cốt lõi), §12. Nghiệm thu: AT02, AT12. Cập nhật 2026-10-18.
+> Nguồn: kế hoạch §5, §11 (dữ liệu cốt lõi), §12. Nghiệm thu: AT02, AT12. Cập nhật 2026-12-23.
 
 ## Mô hình
 - `company` (pháp nhân/công ty) → `branch` → `department` (cây, `parent_id`) ; `worksite` (địa điểm làm việc, toạ độ + bán kính tuỳ chọn).
@@ -56,6 +56,7 @@ Trạng thái: Approved for implementation (D-006)
 ## Quản trị tài khoản và tổ chức
 
 - Quyền: `org.manage` (hr, sysadmin) cho chi nhánh, phòng ban, địa điểm; `employee.manage` (hr) cho hồ sơ và phân công; `account.manage` (hr, sysadmin) để tạo, vô hiệu, đặt lại mật khẩu; `access.manage` (sysadmin phạm vi công ty) là quyền DUY NHẤT cấp/thu hồi vai trò. Tài khoản mới không có vai trò nào.
+- **Chưa có:** sửa hồ sơ nhân viên (tên, email, điện thoại) và cho nghỉ việc (`terminated_on`) qua route/màn hình; hiện chỉ tạo, phân công và vô hiệu tài khoản.
 - Phạm vi của nhân viên/tài khoản = phòng ban của phân công đang hiệu lực, chưa có thì phân công sắp tới gần nhất. Tài khoản không gắn nhân viên chỉ thuộc phạm vi toàn công ty. Chuyển người hoặc phòng ban cần quyền ở cả nơi đi và nơi đến, kể cả nơi của lịch chuyển tương lai bị đóng; phòng ban cha con luôn cùng chi nhánh.
 - Mật khẩu tạm: máy chủ sinh (20 ký tự ngẫu nhiên), chỉ có trong phản hồi lần đầu; bản lưu idempotency, log và audit không có. `app_user.must_change_password` bật khi người khác đặt mật khẩu; khi còn cờ mọi route trả 403 `PASSWORD_CHANGE_REQUIRED` (trừ đổi mật khẩu, đăng xuất) và mọi trang chuyển về `/app/doi-mat-khau`.
 - Đặt lại mật khẩu người khác đòi xác thực lại (`withReauth`: mật khẩu + TOTP của người thao tác). Đổi mật khẩu/vô hiệu xoá cả phiên lẫn `mfa_challenge` trong cùng giao dịch.

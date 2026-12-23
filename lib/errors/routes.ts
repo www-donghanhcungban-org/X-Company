@@ -40,7 +40,8 @@ export const postClientError = publicRoute(async ({ req }) => {
       throw new AppError("RATE_LIMITED", 429, t("err.errors.guiQuaNhieu"), err.details);
     throw err;
   }
-  const input = ClientErrorInput.parse(await readJson(req, ERROR_BODY_MAX_BYTES));
+  // Thông điệp lỗi JS có thể chứa U+0000; recordError tự lọc ký tự điều khiển nên không từ chối báo cáo.
+  const input = ClientErrorInput.parse(await readJson(req, ERROR_BODY_MAX_BYTES, { allowNul: true }));
   const page = pageLabel(input.page);
   if (page === null) throw new AppError("VALIDATION", 400, t("err.errors.trangKhongHopLe"));
   await recordError(getPool(), {

@@ -4,6 +4,7 @@
     "reasonRequired": "Vui lòng nhập lý do.",
     "checkMarkedFields": "Vui lòng kiểm tra các ô được đánh dấu.",
     "actionFailed": "Không thực hiện được",
+    "reloadData": "Tải lại dữ liệu",
     "sendFailed": "Gửi không thành công"
   },
   "errorView": {

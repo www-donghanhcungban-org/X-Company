@@ -170,10 +170,14 @@ describe("s3Transport: yêu cầu gửi đi (fetch giả)", () => {
     assert.doesNotMatch(JSON.stringify(h), /secret-secret-secret/);
   });
 
-  test("GET 404 → null; DELETE 204/404 → xong (idempotent); lỗi khác → S3Error nêu mã, không lộ khoá bí mật", async () => {
+  test("GET 404 → null; DELETE 204/404 NoSuchKey → xong (idempotent); lỗi khác → S3Error nêu mã, không lộ khoá bí mật", async () => {
     assert.equal(await s3Transport(() => cfg, reply(404), now).getObject("ab/x"), null);
     await s3Transport(() => cfg, reply(204), now).deleteObject("ab/x");
-    await s3Transport(() => cfg, reply(404), now).deleteObject("ab/x");
+    // AUD-DATA-013d: DELETE 404 không có mã (proxy/endpoint sai) không chứng minh blob đã xoá → ném để thử lại/DLQ.
+    await assert.rejects(s3Transport(() => cfg, reply(404), now).deleteObject("ab/x"), {
+      name: "S3Error",
+      status: 404,
+    });
     const noKey = "<Error><Code>NoSuchKey</Code></Error>";
     assert.equal(await s3Transport(() => cfg, reply(404, noKey), now).getObject("ab/x"), null);
     await s3Transport(() => cfg, reply(404, noKey), now).deleteObject("ab/x");

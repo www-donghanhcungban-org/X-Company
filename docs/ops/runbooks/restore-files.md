@@ -36,21 +36,51 @@ W="$(mktemp -d)"
 restic restore latest --tag xc-files --target "$W"          # hoặc snapshot theo thời điểm T: restic snapshots --tag xc-files
 SNAP="$(dirname "$(find "$W" -name files-manifest.json)")"
 npx --no-install tsx scripts/files-s3.ts verify "$SNAP"      # sha256 bản mã + giải mã thử, trước khi chạm bucket
-# S3_* trỏ vào bucket ĐÍCH (bucket mới, hoặc bucket cũ khi chỉ mất một phần đối tượng)
+# S3_* trỏ vào bucket ĐÍCH (bucket mới, hoặc bucket cũ khi chỉ mất một phần đối tượng); khoá S3 cần Get/Put/DeleteObject + ListBucket
+# DATABASE_URL trỏ vào DB sẽ dùng cùng kho này (đã khôi phục xong nếu DB cũng mất) — restore đọc outbox để xoá lại blob đã xoá theo quyền
 npx --no-install tsx scripts/files-s3.ts restore "$SNAP"     # ghi đối tượng còn thiếu, rồi đọc lại MỌI mục qua objectStorage.get, so sha256
-rm -rf "$W"
 ```
+Giữ `$W` tới khi đối chiếu xong mục "Blob không còn chủ" (cần manifest), rồi mới `rm -rf "$W"`.
 - `restore` KHÔNG ghi đè đối tượng đã có ở đích (bản trên đích có thể đã được xoay khoá; ghi đè bằng bản cũ gắn lại khoá cũ). Chỉ dùng `--overwrite` khi chắc bản trên đích hỏng.
 - Bản chụp hỏng (sha256 bản mã lệch) → từ chối, không ghi gì. Chạy lại an toàn (đối tượng đã ghi → `skipped_existing`).
+- **Blob đã xoá theo yêu cầu chủ thể không được sống lại** (AUD-DATA-013): `restore` không ghi lại khoá có sự kiện `files.blob_delete` trong outbox (`skipped_erased` ở JSON) và xoá lại các khoá đó sau khi ghi, kể cả khi lỗi giữa chừng (`redeleted`). Không đọc được DB → exit 1, không ghi gì. Hai trường hợp lệnh KHÔNG tự biết, phải đối chiếu tay bằng truy vấn ở mục "Blob không còn chủ" bên dưới: bản chụp cũ hơn `RETENTION_OUTBOX_DONE_DAYS` (mặc định 30 ngày — sự kiện `done` đã bị dọn), và DB cũng được khôi phục về thời điểm trước lần xoá (sự kiện mất cùng DB — làm lại các yêu cầu xoá theo sổ DSAR trước, rồi chạy lại `restore`).
 - Exit: 0 đạt · 1 lệch/không đọc được/S3 lỗi · 2 cấu hình. Đổi bucket → cập nhật `S3_BUCKET` của web VÀ worker rồi restart.
 
 ### Kho đĩa
 ```bash
 set -euo pipefail
-pm2 stop x-company
+pm2 stop x-company x-company-worker      # worker xoá blob theo outbox
 rsync -a "<nơi-lưu-sao-lưu>/files-<thời-điểm>/" "$FILE_STORAGE_DIR"/
 chmod -R go-rwx "$FILE_STORAGE_DIR"
-pm2 start x-company
+pm2 start x-company x-company-worker
+```
+Kho đĩa không có bước tự xoá lại: sau `rsync`, trước khi `pm2 start`, xoá các blob có sự kiện xoá rồi đối chiếu mục dưới:
+```bash
+psql "$DATABASE_URL" -At -c "select distinct payload->>'storageKey' from outbox_event where topic = 'files.blob_delete' and payload->>'storageKey' ~ '^[0-9a-f]{2}/[0-9a-f]{40}$'" \
+  | while read -r key; do rm -f -- "$FILE_STORAGE_DIR/$key"; done
+```
+
+### Blob không còn chủ (sau khôi phục từ bản chụp cũ)
+Khoá có trong DB: `select storage_key from file_object union select storage_key from subject_file`. Đối tượng nằm trong bản chụp mà không có trong danh sách này là blob của hồ sơ đã xoá/ẩn danh sau lúc chụp (hoặc tệp mồ côi do ghi DB lỗi) — xoá khỏi kho sau khi người phụ trách dữ liệu xác nhận:
+```bash
+set -euo pipefail                                             # thiếu manifest/thư mục phải dừng, không bị đọc nhầm thành "không có blob mồ côi"
+psql "$DATABASE_URL" -At -c "select storage_key from file_object union select storage_key from subject_file" | LC_ALL=C sort >trong-db.txt
+```
+Rồi chạy đúng MỘT khối theo loại kho đang dùng; số khoá in ra ở dòng `wc` phải khớp số tệp của kho (0 là đang trỏ sai chỗ).
+
+Kho S3 (khoá lấy từ manifest của bản chụp):
+```bash
+set -euo pipefail
+jq -er '.entries[].key' "$SNAP/files-manifest.json" | LC_ALL=C sort >trong-kho-s3.txt
+wc -l trong-kho-s3.txt
+LC_ALL=C comm -23 trong-kho-s3.txt trong-db.txt               # khoá cần rà
+```
+Kho đĩa (không có manifest, khoá lấy từ thư mục):
+```bash
+set -euo pipefail
+(cd "$FILE_STORAGE_DIR" && find . -type f | sed 's|^\./||') | LC_ALL=C sort >trong-kho-dia.txt
+wc -l trong-kho-dia.txt
+LC_ALL=C comm -23 trong-kho-dia.txt trong-db.txt              # khoá cần rà
 ```
 
 ## Xác minh (so với DB)

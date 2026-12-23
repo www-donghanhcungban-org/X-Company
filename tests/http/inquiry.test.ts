@@ -5,7 +5,7 @@ import { withTx } from "../../lib/db/index.ts";
 import { listApplications, listInquiries, postApplication, postInquiry } from "../../lib/inquiry/routes.ts";
 import { submitInquiry, updateInquiry, InquiryInput } from "../../lib/inquiry/index.ts";
 import { addBusinessDays, localDate } from "../../lib/nen/time.ts";
-import { approve, createPage, publish, submitForReview } from "../../lib/cms/index.ts";
+import { approve, archivePage, createPage, publish, submitForReview } from "../../lib/cms/index.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { cookieFrom, req, seedCompany, seedUser, setTestEnv, loginThrough } from "../helpers/fixtures.ts";
@@ -152,6 +152,68 @@ describe("liên hệ & tuyển dụng (T-010)", () => {
       form({ email: null, phone: "+84 912 345 678" }),
     );
     assert.equal(phoneOnly.status, 201);
+  });
+
+  test("source dài (client cũ gửi cả query quảng cáo) → vẫn 201, cắt còn 300 ký tự (bao-mat-1)", async () => {
+    const source = "/lien-he?fbclid=" + "x".repeat(400);
+    const body = form({ source });
+    assert.equal((await post(postInquiry, "/api/public/inquiries", body)).status, 201);
+    const { rows } = await db.admin.query("SELECT source FROM inquiry WHERE submission_id = $1", [
+      body.submission_id,
+    ]);
+    assert.equal(rows[0].source, source.slice(0, 300));
+  });
+
+  test("ký tự NUL trong chuỗi hoặc khoá JSON → 400 VALIDATION, không 500 (bao-mat-3)", async () => {
+    const bad: [typeof postInquiry, string, unknown][] = [
+      [postInquiry, "/api/public/inquiries", form({ message: "x\0y" })],
+      [postInquiry, "/api/public/inquiries", { ...form(), "a\0": 1 }],
+      [
+        postApplication as typeof postInquiry,
+        "/api/public/applications",
+        { submission_id: randomUUID(), name: "A\0", email: "uv@example.test", consent: true },
+      ],
+    ];
+    for (const [handler, path, body] of bad) {
+      const r = await post(handler, path, body);
+      assert.equal(r.status, 400);
+      assert.equal((await r.json()).code, "VALIDATION");
+    }
+  });
+
+  test("ứng tuyển vào tin nháp / hẹn giờ / đã gỡ → 404 như vị trí không tồn tại, không tạo hồ sơ (bao-mat-6)", async () => {
+    const a = { userId: (await seedUser(companyId)).userId, companyId };
+    const b = { userId: (await seedUser(companyId)).userId, companyId };
+    const job = (slug: string) =>
+      withTx((tx) => createPage(tx, a, { type: "job", slug }, { title: slug, bodyMarkdown: "" }));
+    await job("nhap-mat");
+    const scheduled = await job("hen-gio");
+    const gone = await job("da-go");
+    await withTx(async (tx) => {
+      for (const r of [scheduled, gone]) {
+        await submitForReview(tx, a, r.id);
+        await approve(tx, b, r.id);
+      }
+      await publish(tx, b, scheduled.id, new Date(Date.now() + 86_400_000));
+      await publish(tx, b, gone.id);
+    });
+    await withTx((tx) => archivePage(tx, a, gone.pageId, "đã tuyển đủ"));
+    const send = async (slug: string) => {
+      const r = await post(postApplication as typeof postInquiry, "/api/public/applications", {
+        submission_id: randomUUID(),
+        job_slug: slug,
+        name: "Ứng viên dò",
+        email: "do@example.test",
+        consent: true,
+      });
+      const j = await r.json();
+      return [r.status, j.code, j.message];
+    };
+    const unknown = await send("khong-ton-tai");
+    assert.equal(unknown[0], 404);
+    for (const slug of ["nhap-mat", "hen-gio", "da-go"]) assert.deepEqual(await send(slug), unknown, slug);
+    const { rows } = await db.admin.query("SELECT 1 FROM job_application WHERE name = 'Ứng viên dò'");
+    assert.equal(rows.length, 0);
   });
 
   test("ứng tuyển: theo vị trí đã đăng; vị trí lạ → 404", async () => {

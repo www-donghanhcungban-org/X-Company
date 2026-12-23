@@ -6,6 +6,8 @@ import { t } from "../i18n/client-site.ts";
 
 export const phoneRe = /^\+?[0-9][0-9 .-]{6,18}[0-9]$/;
 
+export const INQUIRY_SOURCE_MAX = 300;
+
 export const InquiryInput = z
   .object({
     submission_id: z.uuid(),
@@ -17,7 +19,8 @@ export const InquiryInput = z
     consent: z.literal(true, { error: t("validation.inquiry.consent") }),
     website: z._default(z.optional(z.string().check(z.maxLength(200))), ""),
     elapsed_ms: z.optional(z.number().check(z.int(), z.nonnegative())),
-    source: z.nullish(z.string().check(z.maxLength(300))),
+    // Siêu dữ liệu do trang tự gắn, không có ô nhập: quá dài thì cắt, không từ chối cả yêu cầu của khách.
+    source: z.nullish(z.string().check(z.overwrite((s) => s.slice(0, INQUIRY_SOURCE_MAX)))),
   })
   .check(
     z.refine((v) => !!v.email || !!v.phone, {

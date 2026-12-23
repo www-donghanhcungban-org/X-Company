@@ -205,6 +205,88 @@ describe("worker outbox", () => {
     assert.equal((await runOnce({ registry: reg, now: () => clock })).claimed, 0);
   });
 
+  test("hết hạn thuê rồi worker khác lấy lại: worker cũ không ghi đè trạng thái (không DLQ giả)", async () => {
+    await reset();
+    const id = await add("inquiry.assigned", inquiryPayload());
+    const base = {
+      consumer: "lease",
+      match: "inquiry.assigned",
+      schema: z.object({ inquiryId: z.uuid() }).loose(),
+    };
+    let clock = T0;
+    let reclaimed = 0;
+    const regA = new Registry().register({
+      ...base,
+      effect: async () => {
+        // A treo quá hạn thuê; B lấy lại việc. attempts bị đưa về đúng giá trị của A (kênh tắt/redrive làm được) → không dùng
+        // attempts làm dấu chủ sở hữu.
+        clock = new Date(T0.getTime() + 61_000);
+        reclaimed = (await claimEvents(db.app, 10, 60_000, clock)).length;
+        await db.admin.query("UPDATE outbox_event SET attempts = 1 WHERE id = $1", [id]);
+        throw new Error("A timeout");
+      },
+      handle: () => Promise.resolve(),
+    });
+    const a = await runOnce({ registry: regA, now: () => clock, maxAttempts: 1 });
+    assert.equal(reclaimed, 1);
+    const mid = await row(id);
+    assert.equal(mid.status, "processing", "việc vẫn thuộc worker B");
+    assert.equal(mid.last_error, null);
+    assert.deepEqual([a.claimed, a.dead, a.lost], [1, 0, 1]);
+    const regB = new Registry().register({ ...base, handle: () => Promise.resolve() });
+    const b = await runOnce({ registry: regB, now: () => new Date(clock.getTime() + 61_000) });
+    assert.equal(b.done, 1);
+    assert.equal((await row(id)).status, "done");
+  });
+
+  test("mất quyền thuê khi effect vẫn thành công → tác động DB rollback; việc xếp sau đã mất quyền thuê → không chạy effect", async () => {
+    await reset();
+    const ids = [
+      await add("inquiry.assigned", inquiryPayload()),
+      await add("inquiry.assigned", inquiryPayload()),
+    ];
+    let effects = 0;
+    const reg = new Registry().register({
+      consumer: "slow",
+      match: "inquiry.assigned",
+      schema: z.object({ inquiryId: z.uuid() }).loose(),
+      effect: async () => {
+        effects++;
+        await claimEvents(db.app, 10, 60_000, new Date(T0.getTime() + 61_000)); // worker khác lấy lại cả hai việc
+      },
+      handle: async (tx) => {
+        await tx.query("INSERT INTO outbox_event (topic, payload) VALUES ('side.effect', '{}')");
+      },
+    });
+    const s = await runOnce({ registry: reg, now: () => T0 });
+    assert.deepEqual([s.claimed, s.done, s.lost, effects], [2, 0, 2, 1]);
+    const n = await db.admin.query("SELECT count(*)::int AS n FROM outbox_event WHERE topic = 'side.effect'");
+    assert.equal(n.rows[0].n, 0);
+    assert.equal((await db.admin.query("SELECT 1 FROM processed_message")).rowCount, 0);
+    for (const id of ids) assert.equal((await row(id)).status, "processing");
+  });
+
+  test("lô chậm: việc xếp sau được gia hạn thuê ngay trước khi xử lý → không bị lấy chồng", async () => {
+    await reset();
+    await add("inquiry.assigned", inquiryPayload());
+    await add("inquiry.assigned", inquiryPayload());
+    let clock = T0;
+    let stolen = 0;
+    const reg = new Registry().register({
+      consumer: "batch",
+      match: "inquiry.assigned",
+      schema: z.object({ inquiryId: z.uuid() }).loose(),
+      effect: async () => {
+        clock = new Date(clock.getTime() + 40_000); // hai việc: 80 s > 60 s thuê ban đầu
+        stolen += (await claimEvents(db.app, 10, 60_000, clock)).length;
+      },
+      handle: () => Promise.resolve(),
+    });
+    const s = await runOnce({ registry: reg, now: () => clock });
+    assert.equal(stolen, 0);
+    assert.deepEqual([s.done, s.lost], [2, 0]);
+  });
+
   test("payload sai schema → dead ngay, không gọi handler, lỗi không lộ giá trị", async () => {
     await reset();
     let calls = 0;

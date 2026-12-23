@@ -28,12 +28,12 @@ describe("dữ liệu thiết bị theo người dùng (T-022, S-PWA-02, AT12)",
   });
 
   test("đăng xuất còn bản chưa gửi → phải hỏi (đồng bộ rồi thoát / xoá và thoát); không còn → thoát ngay", () => {
-    assert.deepEqual(logoutPlan({ pending: 0, needsReview: 2, rejected: 1, lastConfirmedAt: null }), {
+    assert.deepEqual(logoutPlan({ pending: 0, needsReview: 2, rejected: 1, lastSentAt: null }), {
       needsConfirmation: false,
       pending: 0,
       options: [],
     });
-    assert.deepEqual(logoutPlan({ pending: 3, needsReview: 0, rejected: 0, lastConfirmedAt: null }), {
+    assert.deepEqual(logoutPlan({ pending: 3, needsReview: 0, rejected: 0, lastSentAt: null }), {
       needsConfirmation: true,
       pending: 3,
       options: ["sync_then_logout", "discard_and_logout"],
@@ -48,21 +48,23 @@ describe("dữ liệu thiết bị theo người dùng (T-022, S-PWA-02, AT12)",
     assert.deepEqual(migrateItem(2, v2), v2);
   });
 
-  test("service worker nhận lệnh logout → xoá mọi Cache Storage", async () => {
+  test("giao-dien-5: lệnh logout của SW chỉ xoá trang đã lưu, giữ phần tĩnh (Clear-Site-Data của máy chủ kiểm ở e2e)", async () => {
     const deleted: string[] = [];
     const listeners: Record<string, (e: unknown) => void> = {};
     const self = {
       location: { origin: "https://xc.example" },
       addEventListener: (t: string, f: (e: unknown) => void) => (listeners[t] = f),
     };
+    const src = readFileSync("public/sw.js", "utf8");
+    const version = /const VERSION = "([^"]+)"/.exec(src)![1]!;
     const caches = {
-      keys: async () => ["xc-v1-static", "xc-v1-pages"],
+      keys: async () => [`${version}-static`, `${version}-pages`, "xc-v1-pages"],
       delete: async (k: string) => (deleted.push(k), true),
     };
-    vm.runInNewContext(readFileSync("public/sw.js", "utf8"), { self, URL, caches, fetch: () => undefined });
+    vm.runInNewContext(src, { self, URL, caches, fetch: () => undefined });
     let done: Promise<unknown> = Promise.resolve();
     listeners.message!({ data: { type: "logout" }, waitUntil: (p: Promise<unknown>) => (done = p) });
     await done;
-    assert.deepEqual(deleted.sort(), ["xc-v1-pages", "xc-v1-static"]);
+    assert.deepEqual(deleted.sort(), ["xc-v1-pages", `${version}-pages`].sort());
   });
 });

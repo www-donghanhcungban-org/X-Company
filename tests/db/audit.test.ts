@@ -6,6 +6,7 @@ import {
   appendAudit,
   canonicalJson,
   GENESIS,
+  hashRecord,
   MASK,
   maskSensitive,
   verifyAuditChain,
@@ -31,6 +32,28 @@ describe("canonicalJson / maskSensitive (thuần)", () => {
       nested: [{ token: MASK, ok: 1 }],
     });
     assert.equal(maskSensitive("plain"), "plain");
+  });
+  test("băm bản ghi cũ không đổi: vector cố định (tiếng Việt, emoji, khoá lồng)", () => {
+    // Đổi giá trị này = mọi chuỗi audit đã ghi thành "bị sửa". Không cập nhật vector để test xanh.
+    assert.equal(
+      hashRecord({
+        id: "44444444-4444-4444-8444-444444444444",
+        chainKey: C1,
+        occurredAt: "2026-10-18T10:00:00.000Z",
+        actorUserId: U1,
+        companyId: C1,
+        action: "user.update",
+        objectType: "app_user",
+        objectId: "u-1",
+        reason: "đổi email 🇻🇳",
+        result: "ok",
+        before: null,
+        after: { b: ["Ánh", 1], a: { x: null } },
+        requestId: null,
+        prevHash: GENESIS,
+      }),
+      "4236be48ec3e3d091cc9b57a28bd090be5709b1a988cb9f13b991fc21300e1e3",
+    );
   });
 });
 
@@ -106,6 +129,40 @@ describe("audit_event (S-ID-08)", () => {
     const v = await verifyAuditChain(db.app, C2);
     assert.equal(v.ok, true);
     assert.equal(v.checked, 21);
+  });
+
+  test("surrogate UTF-16 lẻ ở mọi trường văn bản → vẫn ghi được và chuỗi vẫn xác minh đúng", async () => {
+    const lone = "quên bấm \ud83d";
+    const C3 = "55555555-5555-4555-8555-555555555555";
+    await withTx(async (tx) => {
+      await appendAudit(tx, {
+        actorUserId: U1,
+        companyId: C3,
+        action: "adjustment.request",
+        objectType: "attendance_adjustment",
+        objectId: "id-\udc00",
+        reason: lone,
+        requestId: "req-\ud800",
+        userAgent: "UA \ud83d",
+        before: [lone],
+        after: { "khoá \ud83d": { note: lone, ok: "đủ 😀" } },
+      });
+      await appendAudit(tx, { actorUserId: U1, companyId: C3, action: "tiep.theo", objectType: "probe" });
+    });
+    const { rows } = await db.admin.query(
+      "SELECT reason, object_id, before, after FROM audit_event WHERE chain_key = $1 ORDER BY seq LIMIT 1",
+      [C3],
+    );
+    assert.equal(rows[0].reason, "quên bấm \ufffd");
+    assert.equal(rows[0].object_id, "id-\ufffd");
+    assert.deepEqual(rows[0].before, ["quên bấm \ufffd"]);
+    assert.deepEqual(rows[0].after, { "khoá \ufffd": { note: "quên bấm \ufffd", ok: "đủ 😀" } });
+    assert.deepEqual(await verifyAuditChain(db.app, C3), {
+      ok: true,
+      checked: 2,
+      firstBadId: null,
+      problem: null,
+    });
   });
 
   test("role ứng dụng không UPDATE/DELETE được; trigger chặn cả owner", async () => {

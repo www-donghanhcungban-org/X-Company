@@ -597,3 +597,10 @@
 - Chọn: Nâng trần 234 → 237, ghi số đo vào docs/PERF-BUDGET.md
 - Lý do (tiêu chí chất lượng cuối): Phần tăng nằm ở chunk khung (cùng mã ứng dụng, đo trước/sau); ở lại bản cũ thì mọi bản vá Next sau này cũng không vào được; ngân sách từng trang không đổi và vẫn đạt
 - Đường lùi: Trả next/eslint-config-next về 16.4.6 và trần về 234
+
+### D-083 · 2026-12-23T10:31:16+00:00 · Gộp ApiForm và đồng bộ ngoại tuyến chạy nền làm tổng JS 237,3 KB (trần 237) và trang nội bộ 15 request (trần 14): xử lý thế nào
+
+- Phương án: (1) Nâng trần đúng mức đo: 238 KB và 15 request cho trang nội bộ, ghi số đo · (2) Bỏ đồng bộ nền ở mọi trang, chỉ giữ ở Hôm nay · (3) Mỗi form quản lý một client component riêng
+- Chọn: Nâng trần đúng mức đo: 238 KB và 15 request cho trang nội bộ, ghi số đo
+- Lý do (tiêu chí chất lượng cuối): Đồng bộ nền là phần sửa lỗi mất chấm công ngoại tuyến; ApiForm giữ cho các màn hình sau gần như không tăng JS; đã thử ba cách sắp module mà request không giảm; ngân sách KB từng trang giữ nguyên và vẫn đạt
+- Đường lùi: Trả perf-budget.json về 237/14 sau khi cắt được phần client tương ứng

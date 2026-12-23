@@ -73,6 +73,11 @@ export async function requestLeave(
   // Số phút không thể lớn hơn khoảng thời gian xin nghỉ (sổ phép/kỳ công dùng số này; người duyệt thấy cả hai).
   if (r.minutes > Math.floor((r.endAt.getTime() - r.startAt.getTime()) / MS_PER_MINUTE))
     throw new AppError("VALIDATION", 422, t("err.attendance.soPhutNghiVuotKhoang"));
+  const type = await tx.query("SELECT 1 FROM leave_type WHERE company_id = $1 AND id = $2", [
+    actor.companyId,
+    r.leaveTypeId,
+  ]);
+  if (type.rowCount === 0) throw new AppError("VALIDATION", 422, t("err.attendance.loaiPhepKhongTonTai"));
   // Lý do nghỉ có thể lộ thông tin sức khoẻ (nhạy cảm): ghi dạng mã hoá (T-048), cột bản rõ để NULL; id sinh trước vì AAD gắn id dòng.
   const newId = randomUUID();
   const sealedReason = await sealTextAsync(textColumn("leave_request", "reason"), newId, r.reason);

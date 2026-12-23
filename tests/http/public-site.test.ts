@@ -9,7 +9,13 @@ import {
   submitForReview,
   type CmsActor,
 } from "../../lib/cms/index.ts";
-import { resolvePublicPath, robotsRules, sitemapEntries, listSection } from "../../lib/site/index.ts";
+import {
+  resolvePublicPath,
+  robotsRules,
+  sectionTypeOf,
+  sitemapEntries,
+  listSection,
+} from "../../lib/site/index.ts";
 import sitemap from "../../app/sitemap.ts";
 import robots from "../../app/robots.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
@@ -87,6 +93,20 @@ describe("website công khai (T-009, S-WEB-02)", () => {
     assert.deepEqual(await resolvePublicPath(db.app, ["lien-he"]), { kind: "not_found" });
     const titles = (await listSection(db.app, "service")).map((p) => p.title);
     assert.deepEqual(titles, ["Tư vấn"]);
+  });
+
+  test("đường dẫn trùng thuộc tính Object.prototype → không có, không phải trang mục (bao-mat-7)", async () => {
+    assert.equal(sectionTypeOf("dich-vu"), "service");
+    for (const p of ["constructor", "toString", "valueOf", "__proto__", "hasOwnProperty"]) {
+      assert.equal(sectionTypeOf(p), undefined, p);
+      assert.deepEqual(await resolvePublicPath(db.app, [p]), { kind: "not_found" }, p);
+      assert.deepEqual(await resolvePublicPath(db.app, [p, "tu-van"]), { kind: "not_found" }, p);
+    }
+  });
+
+  test("đường dẫn chứa ký tự NUL → không có, không lỗi DB (bao-mat-3)", async () => {
+    for (const p of [["a\0"], ["dich-vu", "tu-van\0"], ["\0", "x", "y"]])
+      assert.deepEqual(await resolvePublicPath(db.app, p), { kind: "not_found" });
   });
 
   test("đổi slug → đường dẫn cũ trả chuyển hướng", async () => {

@@ -13,11 +13,13 @@ const CODE: Record<string, string> = {
   MILESTONE_AT_RISK: t("dashboard.alerts.code.MILESTONE_AT_RISK"),
   ATTENDANCE_NEEDS_REVIEW: t("dashboard.alerts.code.ATTENDANCE_NEEDS_REVIEW"),
   MISSING_CHECKOUT: t("dashboard.alerts.code.MISSING_CHECKOUT"),
+  MISSING_CHECKIN: t("dashboard.alerts.code.MISSING_CHECKIN"),
 };
 
 export default async function DashboardPage() {
   const { actor } = await requireSession();
-  const d = await dashboard(getPool(), actor, localDate(new Date()));
+  const now = new Date();
+  const d = await dashboard(getPool(), actor, localDate(now), now);
   return (
     <>
       <h1>{t("dashboard.title")}</h1>

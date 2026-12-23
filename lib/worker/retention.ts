@@ -2,7 +2,7 @@
 // Liên hệ quá 24 tháng → ẩn danh PII (giữ bản ghi + mã để thống kê). Ứng viên KHÔNG trúng tuyển → ẩn danh sau 30 ngày kể từ
 // khi chốt kết quả, trừ khi có đồng ý riêng "kho nhân tài" còn hiệu lực (khi đó 12 tháng); ứng viên chưa chốt quá lâu → lưới an
 // toàn. Nhân viên đã chấm dứt hợp đồng → xoá liên hệ không phải giữ; hết 10 năm → ẩn danh họ tên (chấm công/lương giữ 10 năm).
-// Session hết hạn, login_attempt, outbox done cũ, idempotency_record cũ, rum_sample quá hạn (T-056), public_rate_event quá 1 ngày → xoá.
+// Session hết hạn, login_attempt, outbox done cũ, idempotency_record cũ, rum_sample quá hạn (T-056), public_rate_event và api_rate_window quá 1 ngày → xoá.
 // Nhóm lỗi của kho lỗi tự host (error_group, T-122) không gặp lại quá RETENTION_ERROR_DAYS → xoá theo lô.
 // Thông báo trong ứng dụng (T-080): đã đọc quá NOTIFICATION_READ_DAYS, chưa đọc quá NOTIFICATION_UNREAD_DAYS → xoá theo lô.
 // Toạ độ GPS chấm công quá RETENTION_GEO_DAYS → xoá toạ độ (sự kiện giữ) qua hàm có kiểm soát của migration 0029 (AUD-DATA-003).
@@ -10,7 +10,7 @@
 // Mỗi nhóm một giao dịch + một bản ghi audit (chỉ đếm, không PII). Tắt: RETENTION_ENABLED=false (đường lùi D-016).
 import type pg from "pg";
 import { appendAudit } from "../audit/index.ts";
-import { getPool, type Queryable, type Tx } from "../db/index.ts";
+import { getPool, withTx, type Queryable, type Tx } from "../db/index.ts";
 import { env } from "../nen/env.ts";
 import { log } from "../nen/log.ts";
 import { localDate } from "../nen/time.ts";
@@ -78,6 +78,8 @@ export interface RetentionReport {
   idempotencyDeleted: number;
   rumSampleDeleted: number;
   rateEventDeleted: number;
+  /** Cửa sổ đếm tần suất API theo người dùng (api_rate_window) quá 1 ngày đã xoá. */
+  rateWindowDeleted: number;
   /** Nhóm lỗi (error_group) không gặp lại quá RETENTION_ERROR_DAYS đã xoá. */
   errorGroupDeleted: number;
   /** Số sự kiện chấm công được xoá toạ độ (bản mã + bản rõ) lần chạy này. */
@@ -126,6 +128,7 @@ export const RETENTION_SELECTORS = [
   // Kho lỗi (T-122): đúng mốc chưa xoá, cũ hơn mốc (dù 1 ms) thì xoá.
   { table: "error_group", where: "last_seen_at < $1" },
   { table: "public_rate_event", where: "at < $1" },
+  { table: "api_rate_window", where: "window_start < $1" },
   // Hai bộ chọn cho cùng bảng (hai mốc khác nhau) — mỗi cái một index một phần (0030).
   { table: "notification", where: NOTIFICATION_READ_WHERE },
   { table: "notification", where: NOTIFICATION_UNREAD_WHERE },
@@ -153,7 +156,7 @@ export const MFA_PURGE_MARGIN_MS = HOUR;
 const MFA_CHALLENGE_WHERE = "expires_at < $1";
 const MFA_FAILURE_WHERE = "failed_at < $1";
 
-/** public_rate_event chỉ cần cửa sổ giới hạn tần suất (≤ 10 phút); giữ 1 ngày cho điều tra rồi xoá (trước đây tăng mãi). */
+/** public_rate_event, api_rate_window chỉ cần cửa sổ giới hạn tần suất (≤ 10 phút); giữ 1 ngày cho điều tra rồi xoá (trước đây tăng mãi). */
 const RATE_EVENT_DAYS = 1;
 
 async function audited(
@@ -177,20 +180,7 @@ async function audited(
   });
 }
 
-async function inTx<T>(pool: pg.Pool, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const c = await pool.connect();
-  try {
-    await c.query("BEGIN");
-    const out = await fn(c);
-    await c.query("COMMIT");
-    return out;
-  } catch (err) {
-    await c.query("ROLLBACK").catch((e: unknown) => log.warn("rollback retention thất bại", { err: e }));
-    throw err;
-  } finally {
-    c.release();
-  }
-}
+const inTx = <T>(pool: pg.Pool, fn: (tx: Tx) => Promise<T>): Promise<T> => withTx(fn, pool);
 
 type AnonTable = "inquiry" | "job_application";
 
@@ -426,6 +416,7 @@ export async function runRetention(
     idempotencyDeleted: 0,
     rumSampleDeleted: 0,
     rateEventDeleted: 0,
+    rateWindowDeleted: 0,
     errorGroupDeleted: 0,
     geoErased: 0,
     notificationDeleted: 0,
@@ -434,12 +425,13 @@ export async function runRetention(
   };
   if (!cfg.enabled) return report;
   // AUD-DATA-005: mỗi nhóm chạy độc lập — một nhóm lỗi không chặn các nhóm sau (nhất là xoá toạ độ GPS); lỗi gom lại và
-  // ném một lần ở cuối để job vẫn exit ≠ 0, kèm báo cáo các nhóm đã chạy.
+  // ném một lần ở cuối để job vẫn exit ≠ 0, kèm báo cáo các nhóm đã chạy. Tên nhóm + lỗi gốc ghi log ngay lúc lỗi.
   const errors: unknown[] = [];
   const step = async (key: Exclude<keyof RetentionReport, "skipped">, fn: () => Promise<number>) => {
     try {
       report[key] = await fn();
     } catch (err) {
+      log.error("nhóm retention lỗi", { group: key, err });
       errors.push(err);
     }
   };
@@ -487,6 +479,9 @@ export async function runRetention(
   await step("rumSampleDeleted", () => purge(pool, "rum_sample", ago(now, cfg.rumDays * DAY), batch));
   await step("rateEventDeleted", () =>
     purge(pool, "public_rate_event", ago(now, RATE_EVENT_DAYS * DAY), batch),
+  );
+  await step("rateWindowDeleted", () =>
+    purge(pool, "api_rate_window", ago(now, RATE_EVENT_DAYS * DAY), batch),
   );
   await step("errorGroupDeleted", () => purge(pool, "error_group", ago(now, cfg.errorDays * DAY), batch));
   await step("geoErased", () => eraseGeo(pool, ago(now, cfg.geoDays * DAY), batch));

@@ -12,6 +12,7 @@ import {
 import { renderMarkdown } from "../cms/markdown.ts";
 import { appOrigin } from "../nen/config.ts";
 import { env } from "../nen/env.ts";
+import { containsNul } from "../nen/text.ts";
 
 export function siteCompanyId(): string {
   const id = env("SITE_COMPANY_ID");
@@ -19,13 +20,17 @@ export function siteCompanyId(): string {
   return id;
 }
 
-const SECTION_BY_PREFIX: Record<string, PageType> = {
-  "dich-vu": "service",
-  "du-an": "project",
-  "nang-luc": "capability",
-  "tin-tuc": "news",
-  "tuyen-dung": "job",
-};
+// Map, không phải object literal: "/constructor", "/toString"… không được khớp thuộc tính của Object.prototype.
+const SECTION_BY_PREFIX: ReadonlyMap<string, PageType> = new Map([
+  ["dich-vu", "service"],
+  ["du-an", "project"],
+  ["nang-luc", "capability"],
+  ["tin-tuc", "news"],
+  ["tuyen-dung", "job"],
+]);
+
+/** Loại trang của mục lục ("dich-vu" → "service"); không phải mục → undefined. */
+export const sectionTypeOf = (prefix: string): PageType | undefined => SECTION_BY_PREFIX.get(prefix);
 
 export type Resolved =
   | { kind: "page"; page: PublishedPage; html: string }
@@ -40,13 +45,15 @@ export async function resolvePublicPath(
 ): Promise<Resolved> {
   const companyId = siteCompanyId();
   const path = "/" + segments.join("/");
+  if (containsNul(path)) return { kind: "not_found" }; // PostgreSQL từ chối U+0000 trong tham số text → 500
+  const section = segments.length === 2 ? sectionTypeOf(segments[0]!) : undefined;
   let type: PageType | null = null;
   let slug = "";
   if (segments.length === 0) type = "home";
   else if (segments.length === 1 && segments[0] === "gioi-thieu") type = "about";
   else if (segments.length === 1 && segments[0] === "lien-he") type = "contact";
-  else if (segments.length === 2 && SECTION_BY_PREFIX[segments[0]!] !== undefined) {
-    type = SECTION_BY_PREFIX[segments[0]!]!;
+  else if (section !== undefined) {
+    type = section;
     slug = segments[1]!;
   } else if (segments.length === 1) {
     type = "page";

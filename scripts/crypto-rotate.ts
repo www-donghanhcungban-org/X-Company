@@ -4,8 +4,9 @@
 //  · KMS_PROVIDER=transit: `--kms-rotate` tạo phiên bản khoá chủ MỚI trong KMS (cần token vận hành có quyền rotate — token ứng dụng
 //    không có); rồi `rewrap` mọi DEK cũ sang phiên bản mới MÀ KHÔNG đọc dữ liệu rõ (bản mã dữ liệu giữ nguyên); phong bì v1 cũ (khoá
 //    env) được mã hoá lại bằng KMS. Không có `--kms-rotate` thì chỉ đưa dữ liệu về phiên bản khoá chủ mới nhất hiện có.
-//  · Tệp: FILE_STORAGE=disk → thư mục FILE_STORAGE_DIR (rotateFiles); s3 → mọi đối tượng trong bucket (rotateObjects, T-126) rồi đọc
-//    thử toàn kho; đối tượng lạ (không phải của ứng dụng) hoặc không đọc được → exit 1.
+//  · Tệp: FILE_STORAGE=disk → thư mục FILE_STORAGE_DIR (rotateFiles, đọc thử toàn kho); s3 → mọi đối tượng trong bucket (rotateObjects, T-126) rồi đọc
+//    thử toàn kho; đối tượng lạ (không phải của ứng dụng) hoặc không đọc được → exit 1. Lệnh xoá blob theo
+//    quyền chủ thể xảy ra trong lúc xoay được áp lại ở cả hai kho.
 // Idempotent, theo lô, chạy lại được. Xong khi mọi `stale` = 0 → mới được bỏ khoá cũ khỏi cấu hình / thu hồi phiên bản khoá KMS cũ.
 // Không in bản rõ/khoá/token.
 import path from "node:path";
@@ -13,12 +14,12 @@ import { registerKms } from "../adapters/register-kms.ts";
 import { s3ConfigFromEnv } from "../adapters/register-storage.ts";
 import { s3Transport } from "../adapters/s3-http.ts";
 import { closePool, getPool } from "../lib/db/index.ts";
-import { rotateFiles, rotateKeys, rotateObjects, verifyFiles } from "../lib/crypto/rotate.ts";
+import { rotateFiles, rotateKeys, rotateObjects, verifyFileStore } from "../lib/crypto/rotate.ts";
 import {
-  dbNow,
+  dirObjects,
   ForeignObjectsError,
-  reapplyBlobDeletes,
   verifyObjectStore,
+  withBlobDeletesReapplied,
 } from "../lib/files/object-admin.ts";
 import { keyring } from "../lib/crypto/index.ts";
 import { keyProvider, transitClient } from "../lib/crypto/kms.ts";
@@ -52,10 +53,10 @@ try {
     // T-126: bọc lại khoá tệp trên kho đối tượng (ghi đè từng đối tượng bằng một PUT — idempotent, chạy lại được), rồi đọc thử
     // MỌI đối tượng qua đường giải mã. Chỉ "xong" (exit 0) khi không có đối tượng lạ/không đọc được — trước đó KHÔNG bỏ khoá cũ.
     const store = s3Transport(s3ConfigFromEnv);
-    const since = await dbNow(getPool());
-    const f = await rotateObjects(store);
-    // AUD-DATA-012: xoá chen giữa GET và PUT của xoay khoá sẽ bị PUT tạo lại — áp lại mọi `files.blob_delete` từ mốc `since`.
-    const redeleted = await reapplyBlobDeletes(getPool(), store, since);
+    // AUD-DATA-012: xoá chen giữa GET và PUT của xoay khoá sẽ bị PUT tạo lại — áp lại mọi `files.blob_delete` xảy ra lúc xoay.
+    const { result: f, redeleted } = await withBlobDeletesReapplied(getPool(), store, () =>
+      rotateObjects(store),
+    );
     if (redeleted > 0)
       console.log(`[crypto:rotate] tệp (S3): áp lại ${redeleted} lệnh xoá blob theo yêu cầu chủ thể`);
     const v = await verifyObjectStore(store);
@@ -78,11 +79,22 @@ try {
     }
   } else {
     const root = env("FILE_STORAGE_DIR") ?? path.join(process.cwd(), ".data", "files");
-    const f = await rotateFiles(root);
-    const readable = await verifyFiles(root).catch(() => 0);
-    console.log(
-      `[crypto:rotate] tệp: bọc lại ${f.rewrapped}, mã hoá tệp cũ ${f.encryptedLegacy}, đã hiện hành ${f.alreadyCurrent}, đọc kiểm được ${readable}`,
+    const { result: f, redeleted } = await withBlobDeletesReapplied(getPool(), dirObjects(root), () =>
+      rotateFiles(root),
     );
+    if (redeleted > 0)
+      console.log(`[crypto:rotate] tệp: áp lại ${redeleted} lệnh xoá blob theo yêu cầu chủ thể`);
+    const v = await verifyFileStore(root);
+    console.log(
+      `[crypto:rotate] tệp: bọc lại ${f.rewrapped}, mã hoá tệp cũ ${f.encryptedLegacy}, đã hiện hành ${f.alreadyCurrent}, đã bị xoá giữa chừng ${f.vanished}, đọc kiểm được ${v.readable}`,
+    );
+    if (v.problems.length > 0) {
+      for (const p of v.problems.slice(0, 20)) console.error(`[crypto:rotate] tệp không đọc được: ${p}`);
+      console.error(
+        `[crypto:rotate] ${v.problems.length} tệp không đọc được — KHÔNG bỏ khoá cũ khỏi cấu hình/KMS`,
+      );
+      process.exitCode = 1;
+    }
   }
   if (cols.some((c) => c.stale > 0)) process.exitCode = 1;
 } catch (err) {

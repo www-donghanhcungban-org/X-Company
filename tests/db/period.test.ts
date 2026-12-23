@@ -20,7 +20,9 @@ import {
 } from "../../lib/attendance/period.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
-import { seedCompany, seedUser } from "../helpers/fixtures.ts";
+import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+
+setTestEnv(); // recordEvent băm nội dung gửi bằng khoá dẫn từ SESSION_SECRET
 
 const isCode = (code: string) => (e: unknown) => e instanceof AppError && e.code === code;
 const vn = (d: string, t: string) => new Date(`${d}T${t}:00+07:00`);

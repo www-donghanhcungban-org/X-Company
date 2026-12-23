@@ -28,8 +28,8 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 ## Công khai (không xác thực)
 | Phương thức | Đường dẫn | Mô tả |
 |---|---|---|
-| POST | /api/public/inquiries | Gửi liên hệ → 201 `{code}` (S-WEB-01) |
-| POST | /api/public/applications | Nộp hồ sơ tuyển dụng → 201 `{code}` |
+| POST | /api/public/inquiries | Gửi liên hệ → 201 `{code}` (S-WEB-01); `source` dài quá 300 ký tự được cắt, không từ chối |
+| POST | /api/public/applications | Nộp hồ sơ tuyển dụng → 201 `{code}`; `job_slug` không phải tin đang công khai (lạ, nháp, hẹn giờ, đã gỡ) → 404 |
 
 ## Nội bộ
 | Phương thức | Đường dẫn | Quyền |

@@ -8,7 +8,8 @@ try {
   const report = await runRetention();
   log.info(report.skipped ? "[retention] tắt (RETENTION_ENABLED=false)" : "[retention] xong", { ...report });
 } catch (err) {
-  log.error("[retention] lỗi", { err });
+  // Lỗi gom của runRetention mang `report` (số đếm các nhóm đã chạy); từng nhóm lỗi đã có dòng log riêng.
+  log.error("[retention] lỗi", { err, report: (err as { report?: unknown }).report });
   process.exitCode = 1;
 } finally {
   await closePool();

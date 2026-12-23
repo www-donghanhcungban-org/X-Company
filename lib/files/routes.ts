@@ -4,6 +4,7 @@ import { getPool, withTx } from "../db/index.ts";
 import { json, readFormCapped, readJson, withActor } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
+import { containsNul } from "../nen/text.ts";
 import {
   addComment,
   downloadFile,
@@ -41,6 +42,10 @@ export const postFile = withActor(
     const file = form.get("file");
     if (!(file instanceof File)) throw new AppError("VALIDATION", 422, t("err.files.thieuTep"));
     const documentId = form.get("document_id");
+    const title = form.get("title");
+    // Tên tệp đã được lọc ký tự điều khiển (names.ts); tiêu đề thì chặn ở đây — PostgreSQL không lưu được U+0000.
+    if (typeof title === "string" && containsNul(title))
+      throw new AppError("VALIDATION", 400, t("err.shared.kyTuNul"));
     const r = await uploadFile(
       getPool(),
       ctx.actor,
@@ -48,7 +53,7 @@ export const postFile = withActor(
         objectType: ref.object_type,
         objectId: ref.object_id,
         documentId: typeof documentId === "string" && documentId !== "" ? z.uuid().parse(documentId) : null,
-        title: typeof form.get("title") === "string" ? (form.get("title") as string) : null,
+        title: typeof title === "string" ? title : null,
         originalName: file.name,
         data: Buffer.from(await file.arrayBuffer()),
       },

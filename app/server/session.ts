@@ -1,9 +1,9 @@
 // Phiên cho server component (chỉ chạy phía server): đọc cookie qua next/headers rồi dùng đúng lớp lib như route.
 import "server-only";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { loadActor } from "@/lib/authz/load";
-import type { ActorContext } from "@/lib/authz";
+import { canSomewhere, type Action, type ActorContext } from "@/lib/authz";
 import { getPool } from "@/lib/db";
 import { cookieName, csrfTokenFor, resolveSession } from "@/lib/identity/session";
 import { mfaSatisfied } from "@/lib/identity/mfa";
@@ -33,5 +33,18 @@ export async function getSession(): Promise<PageSession | null> {
 export async function requireSession(): Promise<PageSession> {
   const s = await getSession();
   if (!s) redirect("/app/login");
+  return s;
+}
+
+/**
+ * Trang quản lý: chưa đăng nhập → /app/login; không có quyền → trang 404 của khu nội bộ (không tiết lộ trang có tồn tại, cùng
+ * quy ước "404 cả khi không có quyền đọc" của API). Gọi ở dòng ĐẦU của trang, trước mọi truy vấn.
+ * `need`: hành động (có ở ít nhất một phạm vi) hoặc điều kiện riêng.
+ */
+export async function requirePageAccess(
+  need: Action | ((actor: ActorContext) => boolean),
+): Promise<PageSession> {
+  const s = await requireSession();
+  if (!(typeof need === "function" ? need(s.actor) : canSomewhere(s.actor, need))) notFound();
   return s;
 }

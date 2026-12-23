@@ -50,7 +50,7 @@ flock -n 9 || die 1 "đang có một lần sao lưu khác chạy (khoá $BACKUP_
 
 WORK="$(mktemp -d "$BACKUP_DIR/.work.XXXXXX")"
 cleanup() {
-  if [ -n "${PSQL_PID:-}" ]; then kill "$PSQL_PID" 2>/dev/null || true; fi
+  kill "${PSQL_PID:-}" 2>/dev/null || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -109,7 +109,9 @@ LC_ALL=C sort "$WORK/audit_heads.raw" >"$WORK/audit_heads.txt"
 
 pg_dump -Fc --no-owner --snapshot="$SNAP" -f "$WORK/$DUMP" || die 1 "pg_dump thất bại"
 printf 'ROLLBACK;\n\\q\n' >&"$SEND" || true
-wait "$PSQL_PID" 2>/dev/null || true
+# bash gỡ biến PSQL_PID ngay khi coproc kết thúc: trên máy bận psql có thể thoát trước dòng này → `set -u` làm hỏng bản sao lưu đã
+# dump xong. Đã thoát rồi thì không còn gì để chờ.
+wait "${PSQL_PID:-}" 2>/dev/null || true
 PSQL_PID=""
 
 FILE="$DUMP"

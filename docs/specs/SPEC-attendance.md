@@ -4,14 +4,14 @@ features: [F-004, F-005, F-006]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-23
 ---
 
 # SPEC — Chấm công, nghỉ phép, OT, sửa công, kỳ công (F-004, F-005, F-006)
 
 Trạng thái: Approved for implementation (D-006)
 
-> Nguồn: kế hoạch §6, §10. Nghiệm thu: AT03, AT04, AT05, AT06, AT07, AT08. Cập nhật 2026-10-18.
+> Nguồn: kế hoạch §6, §10. Nghiệm thu: AT03, AT04, AT05, AT06, AT07, AT08. Cập nhật 2026-12-23.
 > Quyết định làm rõ (tự duyệt, ghi ở đây và `docs/autopilot/DECISIONS.md`): các giá trị mặc định đánh dấu ⚙ là **cấu
 > hình có ngày hiệu lực** — HR chốt ở F02 trước pilot; mã không hard-code chúng.
 
@@ -29,6 +29,8 @@ Trạng thái: Approved for implementation (D-006)
 - C1. Ghép cặp vào/ra theo thứ tự `device_time` sau khi sắp xếp (sự kiện đến sai thứ tự vẫn đúng). Nhiều cặp vào/ra trong một ca → cộng các khoảng **không chồng lấn**; khoảng chồng giữa hai thiết bị chỉ tính một lần.
 - C2. `present_minutes` = tổng khoảng có mặt (hợp các khoảng vào→ra) cắt vào cửa sổ `[start − early_grace⚙(60'), end + late_grace⚙(240')]`, trừ nghỉ: có sự kiện nghỉ (`break_start→break_end`) thì trừ đúng các khoảng nghỉ đã ghi (phần nằm trong khoảng có mặt); không có thì trừ `break_minutes` của mẫu ca khi có mặt > `break_minutes`. Thời điểm sự kiện cắt về phút nguyên (bỏ giây) trước khi tính, nên tổng và các đoạn theo ngày luôn khớp; không làm tròn khác ⚙. Nghỉ cố định tính vào ngày lịch chứa điểm giữa ca (ngày đó không đủ phút → ngày có nhiều phút nhất). Ghép cặp vào/ra theo từng thiết bị rồi hợp khoảng.
 - C3. Thiếu `out` cuối → ngoại lệ `MISSING_CHECKOUT`; **không tự điền giờ ra**. Nếu cấu hình cho ước tính, giá trị mang nhãn `estimated=true` và không vào tổng chính thức tới khi được duyệt (§6).
+- C3b. Ca chỉ có `out`, không có khoảng có mặt hợp lệ nào → `incomplete` với ngoại lệ `MISSING_CHECKIN` (không phải "đủ 0 phút"). `out` lạc bên cạnh một cặp hợp lệ thì ca vẫn `ok`.
+- C3c. Ca liền kề của cùng nhân viên (cửa sổ C2 chạm/chồng nhau, cách nhau < 12 giờ): ghép cặp vào/ra trên sự kiện của **cả nhóm ca** trước, rồi mới chia khoảng có mặt. Lần vào thuộc ca có giờ bắt đầu gần nhất. Lần ra thuộc ca của lần vào còn mở mà nó khép (cùng thiết bị; không có → ca đầu có cửa sổ chứa nó), và chỉ sang ca kế khi muộn hơn giờ bắt đầu ca kế quá 30 phút (hoặc nửa ca kế nếu ca ngắn hơn 60 phút) — trong khoảng đó là ra muộn của ca trước; hai ca chồng giờ nhau thì theo giờ kết thúc gần nhất. Khoảng vắt nhiều ca cắt tại điểm giữa [giờ hết ca trước, giờ bắt đầu ca sau]. Một phút không bao giờ tính cho hai ca. Vào ca sau khi ca trước chưa ra → ca trước `MISSING_CHECKOUT`. Gán ca lúc ghi sự kiện dùng cùng luật.
 - C4. Phân đoạn theo ngày lịch (cho báo cáo) giữ liên kết với cùng ca: trả `segments[{calendar_date, minutes}]`.
 - C5. Đi sớm/về muộn **không tạo OT**; OT chỉ từ đơn OT được duyệt (§6). Kết quả có 4 số tách: `present_minutes`, `ot_requested_minutes`, `ot_approved_minutes`, `project_minutes` (từ T05).
 - C6. Lệch giờ thiết bị: `|device_time − server_received_at| > clock_skew_max⚙(5')` với nguồn trực tuyến → `needs_review` (`CLOCK_SKEW`). Nguồn `offline_sync` cho phép lệch tới thời điểm tạo trong hàng chờ nhưng không quá `offline_max_age⚙(72h)`.
@@ -53,14 +55,14 @@ Trạng thái: Approved for implementation (D-006)
 - Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception`.
 
 ## Sửa công (AT06)
-- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`.
+- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1).
 
 ## Kỳ công (F-006)
 - Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới**.
-- Khoá chỉ khi không còn ngoại lệ trọng yếu (`MISSING_CHECKOUT`, `needs_review`, đơn chờ) hoặc từng ngoại lệ có giải trình.
+- Khoá chỉ khi không còn ngoại lệ trọng yếu (`MISSING_CHECKOUT`, `MISSING_CHECKIN`, `needs_review`, đơn chờ) hoặc từng ngoại lệ có giải trình. Sự kiện cần xác minh và đơn sửa công chờ thuộc kỳ theo **ngày nghiệp vụ**, tính lúc kiểm (không theo kỳ lưu lúc gửi).
 - Sự kiện đến muộn thuộc kỳ đã khoá → lưu `needs_review` (`LATE_FOR_LOCKED_PERIOD`), **không** đổi tổng chính thức (AT06).
 - Dòng bảng công: mỗi ca được giao một dòng; ngày có phép mà không ca → `leave_only`; ngày có OT đã duyệt mà không ca, không phép → `ot_only` (không mất OT ngày nghỉ). Phút phép của một đơn tính vào ngày (giờ VN) bắt đầu đơn và kỳ chứa ngày đó (D-012).
-- Mọi thao tác duyệt làm đổi số liệu (điều chỉnh, OT, nghỉ, huỷ nghỉ) xác định kỳ **lúc duyệt** theo ngày nghiệp vụ của ca (ca qua đêm thuộc ngày bắt đầu), dưới khoá kỳ; kỳ đã khoá → chỉ `period.manage` và phát hành phiên bản số liệu + xuất mới. Log đến muộn cũng xét kỳ theo ngày nghiệp vụ.
+- Mọi thao tác duyệt làm đổi số liệu (điều chỉnh, OT, nghỉ, huỷ nghỉ) xác định kỳ **lúc duyệt** theo ngày nghiệp vụ của ca (ca qua đêm thuộc ngày bắt đầu), dưới khoá kỳ; kỳ đã khoá → chỉ `period.manage` và phát hành phiên bản số liệu + xuất mới; phiên bản mới chỉ thay dòng ở ngày của chính thay đổi (luôn thay, kể cả khi số tính trước và sau giống nhau) và ngày mà thay đổi đó làm đổi kết quả của nhân viên đó, ngày khác giữ nguyên số đã chốt. Điều chỉnh làm đổi số của kỳ bên cạnh đã khoá (cặp vào–ra vắt hai ca qua ranh kỳ) → cũng cần `period.manage` và phát hành lại kỳ đó. Log đến muộn cũng xét kỳ theo ngày nghiệp vụ.
 - Xuất: CSV UTF-8 có BOM, cột cố định; tệp kèm `period_code`, `version`, `generated_at`, `generated_by`, `row_count`, `checksum` (SHA-256 nội dung). Cấu hình mới không tính lại kỳ đã khoá (tổng lưu theo `policy_version_id` đã dùng).
 
 ## Kịch bản
@@ -80,6 +82,19 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-15 (T-051): cờ bật nhưng nhân viên không có đồng ý riêng `geo_attendance` còn hiệu lực → bỏ toạ độ, audit `geoDropped=no_consent`.
 - S-AT-16 (T-051): cờ bật + có đồng ý → toạ độ lưu MÃ HOÁ (`geo_enc`; cột bản rõ NULL), đọc giải mã đúng; gửi lặp giữ `geo_stored`.
 - S-AT-17 (T-051): rút đồng ý (hoặc bị hạn chế xử lý) → lần gửi kế tiếp bỏ toạ độ; cấp lại → thu lại.
+- S-AT-18: một ngày hai ca (08:00–12:00, 13:00–17:00) → chấm đủ 240' + 240'; về 15:50 → 240' + 170'; vào 08:00 ra 17:00 không chấm giữa → 270' + 270'; quên ra ca sáng → ca sáng `incomplete`. Ca 22:00–06:00 nối ca 06:00–14:00 qua ranh kỳ → 480' mỗi ca.
+- S-AT-19: chỉ có giờ ra → `incomplete`, `present`=0, ngoại lệ `MISSING_CHECKIN`; ra lạc trước một cặp hợp lệ → vẫn `ok`.
+- S-AT-20: đơn sửa công gửi khi chưa có kỳ → vẫn chặn khoá kỳ chứa ngày nghiệp vụ của sự kiện.
+- S-AT-21: sự kiện gửi trong lúc `lockPeriod` chưa commit → chờ, rồi `needs_review` (`LATE_FOR_LOCKED_PERIOD`).
+- S-AT-22: vào từ thiết bị `dev-1`, quên ra; duyệt sửa công thêm giờ ra → ca `ok`.
+- S-AT-23: ca đêm ngày cuối kỳ có sự kiện cần xác minh sau 00:00 → chặn kỳ của ca, không chặn kỳ sau.
+- S-AT-24: 01:00, ca đêm hôm qua đang làm → dashboard không báo `MISSING_CHECKOUT`, màn Hôm nay hiện ca; quá `end + late_grace` → báo, và ca không còn hiện.
+- S-AT-25: loại phép không tồn tại; `add_event` kèm `target_event_id`; `void_event` thiếu sự kiện hoặc kèm loại/thời điểm mới → 422 `VALIDATION`.
+- S-AT-26: điều chỉnh sau khoá → phiên bản mới chỉ thay dòng của ngày bị ảnh hưởng.
+- S-AT-27: ca 08:00–12:00 và 13:00–17:00: vào 13:00, ra 14:15 → giờ ra thuộc ca hai (không `WORKSITE_MISMATCH` theo địa điểm ca một); ra 12:00 rồi quên vào, ra 14:20 → ca hai `MISSING_CHECKIN`; vào 08:00 ra 14:29 → 270' + 119', ra 13:30 → 330' và ca hai vắng.
+- S-AT-28: ca đêm 31/7 đã đủ cặp, vào ca sáng 1/8, đơn thêm giờ ra 06:20 → thuộc kỳ tháng 8; kỳ tháng 7 khoá được và không phát hành lại.
+- S-AT-29: số đã chốt lệch số tính hiện tại, điều chỉnh đúng ngày đó → dòng được thay.
+- S-AT-30: vào 22:00 ngày 30/9, duyệt thêm giờ ra 14:00 ngày 1/10 → cả hai kỳ đã khoá có phiên bản mới; người không có `period.manage` → 403.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -106,6 +121,19 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-15 | lỗi | Given cờ bật nhưng không có đồng ý riêng còn hiệu lực, When gửi `geo`, Then bỏ toạ độ, audit `geoDropped=no_consent` | S-AT-15 |
 | AC-AT-16 | chuẩn | Given cờ bật + đồng ý riêng, When gửi `geo`, Then lưu dạng mã hoá, bản rõ NULL, đọc giải mã đúng | S-AT-16 |
 | AC-AT-17 | biên | Given đã có đồng ý rồi rút (hoặc bị hạn chế xử lý), When gửi `geo`, Then bỏ toạ độ ngay; cấp lại thì thu lại | S-AT-17 |
+| AC-AT-18 | chuẩn | Given một ngày có ca 08:00–12:00 và 13:00–17:00, When chấm đủ, chấm liền không ra giữa hai ca, hoặc ca đêm nối ca sáng, Then mỗi phút tính cho đúng một ca và không có ngoại lệ giả; quên ra ca trước Then ca đó `incomplete` | S-AT-18 |
+| AC-AT-19 | lỗi | Given chỉ có giờ ra, Then `incomplete` + `MISSING_CHECKIN`, chặn khoá kỳ và cảnh báo dashboard | S-AT-19 |
+| AC-AT-20 | biên | Given đơn sửa công gửi trước khi tạo kỳ, When khoá kỳ, Then bị chặn `PENDING_REQUEST` theo ngày nghiệp vụ | S-AT-20 |
+| AC-AT-21 | biên | Given giao dịch khoá kỳ chưa commit, When gửi sự kiện thuộc kỳ, Then chờ rồi lưu `needs_review` (`LATE_FOR_LOCKED_PERIOD`) | S-AT-21 |
+| AC-AT-22 | chuẩn | Given lần vào có mã thiết bị, When duyệt thêm giờ ra (hoặc ngược lại), Then ghép được cặp và ca `ok` | S-AT-22 |
+| AC-AT-23 | biên | Given sự kiện cần xác minh sau nửa đêm của ca đêm ngày cuối kỳ, Then chặn khoá kỳ của ca, không chặn kỳ sau | S-AT-23 |
+| AC-AT-24 | biên | Given ca đêm hôm qua còn trong cửa sổ, Then dashboard chưa báo thiếu giờ ra và màn Hôm nay vẫn hiện ca; hết cửa sổ Then ngược lại | S-AT-24 |
+| AC-AT-25 | lỗi | Given loại phép không tồn tại, hoặc sửa công thừa/thiếu trường theo thao tác, Then 422 `VALIDATION` | S-AT-25 |
+| AC-AT-26 | biên | Given kỳ đã khoá và mẫu ca đổi sau đó, When HR duyệt điều chỉnh một ngày, Then bản mới chỉ đổi ngày đó | S-AT-26 |
+| AC-AT-27 | biên | Given hai ca một ngày, When về sớm ở ca hai (có, thiếu, hoặc không chấm lần vào ca hai), Then giờ ra thuộc ca hai; ra trong 30' đầu ca hai mà không vào ca hai Then vẫn là ca một | S-AT-27 |
+| AC-AT-28 | biên | Given ca đêm cuối kỳ nối ca sáng đầu kỳ sau, When đề nghị thêm giờ ra của ca sáng, Then chỉ kỳ sau bị chặn khoá và bị đổi số | S-AT-28 |
+| AC-AT-29 | biên | Given số đã chốt sai mà số tính hiện tại đã đúng, When HR duyệt điều chỉnh đúng ngày đó, Then bản mới thay dòng của ngày đó | S-AT-29 |
+| AC-AT-30 | lỗi | Given điều chỉnh đổi số của hai kỳ, When có kỳ đã khoá, Then người không có `period.manage` nhận 403 và không ghi gì; HR duyệt Then mỗi kỳ đã khoá có phiên bản mới | S-AT-30 |
 
 ## Ca biên
 

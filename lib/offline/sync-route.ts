@@ -8,6 +8,7 @@ import { eventResponseBody, handleEvent } from "../attendance/routes.ts";
 import { json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
 import { countSyncItemError } from "../http/metrics.ts";
 import { log } from "../nen/log.ts";
+import { containsNul } from "../nen/text.ts";
 import { AppError } from "../nen/app-error.ts";
 import type { ItemResult } from "./queue.ts";
 import { kb } from "../nen/units.ts";
@@ -41,7 +42,13 @@ export type ItemHandler = (ctx: ActorRequestContext, item: BatchItem) => Promise
 const handleItem: ItemHandler = async (ctx, item) => {
   const r = await handleEvent(ctx, item.payload, item.id, true);
   const body = eventResponseBody(r);
-  return { ok: true, status: body.status, reviewReason: body.review_reason, eventId: body.event_id };
+  return {
+    ok: true,
+    status: body.status,
+    reviewReason: body.review_reason,
+    eventId: body.event_id,
+    receivedAt: new Date().toISOString(),
+  };
 };
 
 /** Mỗi bản ghi độc lập: lỗi nghiệp vụ/đầu vào → kết quả có mã; lỗi lạ → log ERROR kèm err + đếm metric (HTTP vẫn 200
@@ -54,6 +61,7 @@ export async function processBatch(
   const results: ItemResult[] = [];
   for (const item of items) {
     try {
+      if (containsNul(item.payload)) throw new AppError("VALIDATION", 400, t("err.shared.kyTuNul"));
       results.push({ id: item.id, ...(await handle(ctx, item)) });
     } catch (err) {
       if (err instanceof AppError) {
@@ -92,7 +100,8 @@ export async function processBatch(
 
 export const postSync = withActor(
   async (ctx) => {
-    const b = Batch.parse(await readJson(ctx.req, kb(256)));
+    // allowNul: ký tự NUL của một bản ghi chỉ làm hỏng bản ghi đó (kiểm ở processBatch), không từ chối cả lô.
+    const b = Batch.parse(await readJson(ctx.req, kb(256), { allowNul: true }));
     return json({ results: await processBatch(ctx, b.items) });
   },
   { rateLimit: SYNC_LIMIT },

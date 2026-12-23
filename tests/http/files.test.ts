@@ -137,6 +137,26 @@ describe("tệp private & bình luận (T-017, S-WK-05, AT02)", () => {
     await db.close();
   });
 
+  test("ký tự NUL: tiêu đề tệp và nội dung bình luận → 400 VALIDATION, không 500 (bao-mat-3)", async () => {
+    const up = await upload(
+      dev,
+      { object_type: "task", object_id: taskId, title: "a\0b" },
+      { name: "a.pdf", data: PDF },
+    );
+    assert.equal(up.status, 400);
+    assert.equal((await up.json()).code, "VALIDATION");
+    const cm = await postComment(
+      req("POST", "/api/app/comments", {
+        cookie: dev.cookie,
+        csrf: dev.csrf,
+        headers: { "idempotency-key": randomUUID() },
+        body: { object_type: "task", object_id: taskId, body: "a\0b" },
+      }),
+    );
+    assert.equal(cm.status, 400);
+    assert.equal((await cm.json()).code, "VALIDATION");
+  });
+
   test("người thực hiện tải lên → 201; tải về đúng nội dung, header an toàn; tệp lưu ngoài web root, không tên gốc", async () => {
     const r = await upload(
       dev,

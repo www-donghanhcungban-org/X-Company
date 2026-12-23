@@ -1,12 +1,12 @@
 ---
 title: RUNBOOK — X-Company
-updated: 2026-10-18
+updated: 2026-12-23
 owner: www-donghanhcungban-org
 last_drilled: chưa diễn tập
 status: nháp — chưa có môi trường production thật; lệnh PM2/psql là mẫu chưa chạy trên hạ tầng thật
 ---
 
-# RUNBOOK — X-Company · cập nhật 2026-10-18 · chủ: www-donghanhcungban-org
+# RUNBOOK — X-Company · cập nhật 2026-12-23 · chủ: www-donghanhcungban-org
 
 > Luật: mọi bước là lệnh chép-chạy được; **không ghi giá trị bí mật** (chỉ ghi nơi lấy). Chỗ cần người điền: `<chủ dự án điền>`.
 > `last_drilled: chưa diễn tập` — chưa có bước nào ở đây đã chạy trên production; diễn tập đầu tiên do người **không phải tác giả** thực hiện (OPS-DR-008), ghi tên và ngày vào bảng cuối tài liệu. Quá 6 tháng kể từ `last_drilled` thì `npm run -s check:docs` cảnh báo/đỏ.
@@ -18,7 +18,7 @@ status: nháp — chưa có môi trường production thật; lệnh PM2/psql l�
 | Môi trường | dev: máy cá nhân (`npm run dev`) · staging: `<chủ dự án điền>` · production: `<chủ dự án điền>` (tự host, PM2 — ADR-0001) |
 | Repo / nhánh phát hành | <https://github.com/www-donghanhcungban-org/X-Company> · `main` (squash merge, ruleset ở `.github/rulesets/main.json`) |
 | Hạ tầng | máy chủ/nhà cung cấp: `<chủ dự án điền>` · IaC: chưa có |
-| Dashboard / log / trace | chưa có — dự kiến T-026/T-038 (log JSON, metric); tạm: `pm2 logs` |
+| Dashboard / log / trace | log JSON một dòng ra stdout (`lib/nen/log.ts`, xem bằng `pm2 logs`), có `request_id`/`trace_id` · metric Prometheus ở `GET /api/metrics` (cần `METRICS_TOKEN`) · dashboard và nơi gom log/trace tập trung: chưa có |
 | Kho bí mật | `<chủ dự án điền: tên kho/đường dẫn>` — KHÔNG ghi giá trị ở đây; biến môi trường mẫu ở `.env.example` |
 | Trang trạng thái / kênh người dùng | `<chủ dự án điền>` |
 | Người trực | `<chủ dự án điền: tên, kênh liên lạc>` — mặc định chủ dự án (@www-donghanhcungban-org) |
@@ -30,10 +30,10 @@ Biến môi trường mà mã đọc (tên thật trong mã; giá trị không g
 ## 1. Lệnh vận hành (mẫu — chưa chạy trên production)
 
 ### Kiểm tra sức khoẻ
-Chưa có `/healthz` (dự kiến T-027). Tạm thời:
 ```bash
-curl -fsS -o /dev/null -w '%{http_code}\n' "$APP_ORIGIN/robots.txt"   # 200 = web sống
-pm2 status x-company
+curl -fsS "$APP_ORIGIN/api/healthz"    # 200 {"status":"ok"} = tiến trình web sống (không chạm DB)
+curl -fsS "$APP_ORIGIN/api/readyz"     # 200 = DB trả lời; 503 `db_unavailable` (DB lỗi/quá 2 s) hoặc `shutting_down`
+pm2 status                             # x-company (web) VÀ x-company-worker đều `online`
 psql "$DATABASE_URL" -c 'select 1'                                    # DB nhận kết nối bằng role ứng dụng
 ```
 
@@ -42,18 +42,36 @@ psql "$DATABASE_URL" -c 'select 1'                                    # DB nhậ
 set -euo pipefail
 cd /srv/x-company                      # <chủ dự án điền: thư mục cài>
 git fetch --tags origin && git checkout <SHA-hoặc-tag>
-npm ci
+npm ci --include=dev                   # build, migrate và worker cần gói dev (typescript, tsx); npm bỏ gói dev khi NODE_ENV=production
 npm run build
 MIGRATE_DATABASE_URL="<lấy từ kho bí mật>" npm run db:migrate   # migration append-only; xem mục Rollback về dữ liệu
-pm2 reload x-company || pm2 start npm --name x-company -- run start   # lần đầu: tạo tiến trình
+# LẦN ĐẦU: làm mục "Lần cài đầu tiên" bên dưới trước khi khởi động tiến trình.
+pm2 reload x-company || pm2 start npm --name x-company -- run start                  # web
+pm2 reload x-company-worker || pm2 start npm --name x-company-worker -- run worker   # worker: outbox, thông báo trong ứng dụng, xoá blob
+curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
 ```
+Web và worker chạy cùng một bản mã, cùng biến môi trường (`DATABASE_URL`, `FILE_STORAGE`/`S3_*`, khoá mã hoá). Thiếu worker thì web vẫn chạy nhưng `outbox_event` tồn ở `pending`: không có thông báo trong ứng dụng, blob đã yêu cầu xoá không bị xoá.
+
 Trước deploy: CI `quality` xanh trên SHA; `docs/ops/RPO-RTO.md` có bản sao lưu mới nhất; migration mới đã đọc kỹ (không phá vỡ, có đường lùi).
+
+### Lần cài đầu tiên — quản trị viên đầu tiên (`admin:create`)
+Không có tài khoản hay mật khẩu mặc định. Chạy **một lần**, sau `db:migrate` và trước khi khởi động web:
+```bash
+export DATABASE_URL="<lấy từ kho bí mật>"      # role ứng dụng
+ADMIN_EMAIL="<email>" ADMIN_NAME="<họ tên>" COMPANY_NAME="<tên công ty>" npm run admin:create
+# mật khẩu nhập ở dấu nhắc (ẩn). In "Đã tạo quản trị viên … (user <uuid>, công ty <uuid>)".
+```
+- Đặt `SITE_COMPANY_ID=<uuid công ty vừa in>` trong môi trường của web: thiếu thì trang công khai và biểu mẫu liên hệ/ứng tuyển lỗi.
+- Lệnh tạo công ty nếu CSDL chưa có, cấp vai trò `sysadmin` phạm vi công ty và ghi audit `admin.bootstrap`. Exit 1 và không ghi gì khi đã có `sysadmin` còn hiệu lực (`ADMIN_EXISTS`), mật khẩu yếu, hoặc có nhiều công ty mà thiếu `COMPANY_ID`; exit 2 khi thiếu `ADMIN_EMAIL`/`ADMIN_NAME`.
+- Quản trị viên mất thiết bị xác thực hai bước: `npm run mfa:reset` (cách dùng ở đầu `scripts/mfa-reset.ts`).
 
 ### Rollback (mã) — mục tiêu ≤ 5 phút, **chưa diễn tập**
 ```bash
 git checkout <SHA-bản-trước>
-npm ci && npm run build
+npm ci --include=dev && npm run build
 pm2 reload x-company
+pm2 reload x-company-worker            # worker phải lùi cùng web, nếu không mã mới tiếp tục xử lý outbox
+curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
 ```
 Rollback **mã** không lùi **dữ liệu**: migration đã áp là append-only (runner so checksum, không sửa tệp đã áp). Vì vậy migration viết theo kiểu mở rộng
 trước/thu hẹp sau (thêm cột nullable, chưa xoá cột cũ) để bản mã cũ vẫn chạy được; muốn lùi dữ liệu thật sự thì viết migration mới hoặc khôi phục từ sao lưu
@@ -65,19 +83,32 @@ nhầm bản mới nhất. Kiểm trước khi lùi: `date --version | head -1` 
 hiện hành (chỉ là script vận hành, không phụ thuộc schema; có `EPOCHREALTIME`) cho cron sao lưu, hoặc đặt `BACKUP_KEEP` đủ lớn tới khi
 lên lại bản mới.
 
+**Lùi về bản trước migration 0036–0039 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
+1. Yêu cầu rút đồng ý theo mục đích: bản cũ bỏ qua `purposes` và sẽ rút MỌI đồng ý, dừng cả hồ sơ. HR hoàn tất hoặc từ chối hết các yêu cầu
+   này trước: `select id from data_subject_request where purposes is not null and closed_at is null`.
+2. Trang website xuất bản lại sau khi gỡ: bản cũ coi `archived_at` là cờ ẩn nên trang đang hiện thành 404. Bỏ mốc gỡ của các trang đó:
+   `update cms_page p set archived_at = null where archived_at is not null and exists (select 1 from cms_revision r where r.page_id = p.id and r.status = 'published' and r.publish_at > p.archived_at and r.publish_at <= now())`.
+   Trang chỉ có bản hẹn giờ ở tương lai thì giữ nguyên mốc (bỏ mốc sẽ làm nội dung đã gỡ hiện lại); bản hẹn đó không tự lên khi đang chạy bản cũ.
+3. Chấm công: thiết bị gửi lại một lần chấm mà bản mới đã ghi sẽ nhận 409 và hiện "Bị từ chối"; sự kiện gốc vẫn còn trên máy chủ, không cần nhập lại.
+
+Khi **lên lại** bản mới, chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
+trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
+
 ### Chẩn đoán
 ```bash
-pm2 logs x-company --lines 200 --nostream     # log gần nhất (PM2 mặc định không che PII — chưa có logger che trường, T-026)
-pm2 describe x-company                         # số lần khởi động lại, bộ nhớ
+pm2 logs x-company --lines 200 --nostream     # log JSON của web; bí mật và email che theo tên trường và theo mẫu; SĐT, toạ độ chỉ che theo tên trường (nằm trong chuỗi tự do thì còn nguyên); họ tên không che → coi log là dữ liệu hạn chế
+pm2 logs x-company-worker --lines 200 --nostream   # log worker (`[worker] …`)
+pm2 describe x-company                         # số lần khởi động lại, bộ nhớ (tương tự x-company-worker)
 npm run audit:verify                           # cần DATABASE_URL; exit 1 và in id hàng đầu tiên sai nếu chuỗi audit bị sửa (S-ID-08)
 psql "$DATABASE_URL" -c "select count(*) filter (where processed_at is null) as chua_xu_ly, max(attempts) from outbox_event"
 psql "$DATABASE_URL" -c "select count(*) from session where absolute_expires_at > now()"   # phiên còn hiệu lực
 ```
 
 ### DLQ / redrive
-Worker (`npm run worker`, một tiến trình dưới pm2/systemd; nhiều bản cùng chạy được — `SKIP LOCKED`) thử tối đa `WORKER_MAX_ATTEMPTS` (mặc định 5) lần với backoff mũ có jitter (10 s → trần 15 phút).
+Worker (`npm run worker`, tiến trình pm2 `x-company-worker` — khởi động ở mục Deploy; nhiều bản cùng chạy được — `SKIP LOCKED`) thử tối đa `WORKER_MAX_ATTEMPTS` (mặc định 5) lần với backoff mũ có jitter (10 s → trần 15 phút).
 Việc vào DLQ = `outbox_event.status = 'dead'` (giữ nguyên `payload`, `last_error`, `attempts`, `dead_at`) khi: hết lần thử · payload sai schema · không có handler cho topic · lỗi vĩnh viễn. Kênh tắt **không** vào DLQ (giữ `pending`).
-Topic `files.blob_delete` (T-125): blob của chủ thể đã yêu cầu xoá, xoá ở kho tệp SAU commit (payload chỉ `{"storageKey": "xx/<40 hex>"}`). Hàng `dead` của topic này = **blob còn nằm trong kho** (đĩa/S3) dù hồ sơ đã ẩn danh — sửa kết nối/quyền kho rồi redrive (xoá lũy đẳng: blob đã mất vẫn `done`). Worker phải chạy cùng `FILE_STORAGE`/`S3_*` với web (`scripts/worker.ts` gọi `registerStorage()`), nếu không sẽ xoá nhầm kho.
+Topic `files.blob_delete` (T-125): blob của chủ thể đã yêu cầu xoá, xoá ở kho tệp SAU commit (payload chỉ `{"storageKey": "xx/<40 hex>"}`). Hàng `dead` của topic này = **blob còn nằm trong kho** (đĩa/S3) dù hồ sơ đã ẩn danh — sửa kết nối/quyền kho rồi redrive (xoá lũy đẳng: blob đã mất vẫn `done`). Worker phải chạy cùng `FILE_STORAGE`/`S3_*` với web (`scripts/worker.ts` gọi `registerStorage()`), nếu không sẽ xoá nhầm kho. Kho S3 trả 404 mà không có mã `NoSuchKey` (proxy/endpoint sai) → coi là lỗi, thử lại rồi vào DLQ — không coi là đã xoá.
+Chạy nhiều worker: mỗi lượt lấy việc có `lease_id` riêng; worker quá hạn thuê không ghi đè được kết quả của worker lấy lại việc (log `việc outbox đã mất quyền thuê`). Dòng này lặp lại nhiều nghĩa là kho tệp/kênh gửi đang chậm hơn thời gian thuê 60 s.
 Cảnh báo: số hàng `dead` > 0 quá 15 phút (gauge `outbox_dead_total` ở `/api/metrics`; rule mẫu `XCOutboxDeadLetter` ở `ops/prometheus/alerts.yml`, chưa nối Prometheus thật — tạm nhìn tay bằng truy vấn dưới).
 ```bash
 psql "$DATABASE_URL" -c "select id, topic, attempts, dead_at, left(last_error, 120) from outbox_event where status = 'dead' order by dead_at"
@@ -87,8 +118,9 @@ psql "$DATABASE_URL" -c "update outbox_event set status='pending', attempts=0, d
 Dead lâu hơn `RETENTION_OUTBOX_DONE_DAYS` vẫn **không** bị retention xoá (chỉ `done` bị xoá) — dọn tay sau khi điều tra: `delete from outbox_event where status='dead' and id = <id>`.
 
 ### Lưu giữ dữ liệu
-Thời hạn là cấu hình (`.env`; mặc định thận trọng theo D-016 — số chính thức do HR/pháp chế chốt ở F02): `RETENTION_INQUIRY_DAYS` 730 · `RETENTION_APPLICATION_DAYS` 365 · `RETENTION_SESSION_DAYS` 30 (tính từ hết hạn tuyệt đối) · `RETENTION_LOGIN_ATTEMPT_DAYS` 90 · `RETENTION_OUTBOX_DONE_DAYS` 30 · `RETENTION_IDEMPOTENCY_HOURS` 24 · `RETENTION_GEO_DAYS` 90 (toạ độ GPS chấm công, xoá qua hàm `attendance_event_erase_geo` — migration 0029, D-056; audit `retention.geo_erase`) · `RETENTION_RUM_DAYS` 30 (mẫu `rum_sample`; job cũng xoá `public_rate_event` quá 1 ngày — bảng đếm tần suất biểu mẫu/RUM, không còn tăng mãi) · `RETENTION_ERROR_DAYS` 30 (nhóm lỗi `error_group` không gặp lại, tính từ `last_seen_at`; T-122).
-Liên hệ/ứng viên quá hạn được **ẩn danh** (tên, email, SĐT, nội dung, thư xin việc, `ip_hash`; giữ mã, trạng thái, thời điểm để thống kê; đặt `anonymized_at`) và ghi audit `retention.anonymize` (chỉ số đếm). Session hết hạn, `login_attempt`, outbox `done` cũ, `idempotency_record` cũ, `rum_sample` quá hạn và `public_rate_event` quá 1 ngày bị **xoá** (audit `retention.purge`, chỉ số đếm).
+Thời hạn là cấu hình (`.env`; mặc định thận trọng theo D-016 — số chính thức do HR/pháp chế chốt ở F02): `RETENTION_INQUIRY_DAYS` 730 · `RETENTION_APPLICATION_DAYS` 365 · `RETENTION_SESSION_DAYS` 30 (tính từ hết hạn tuyệt đối) · `RETENTION_LOGIN_ATTEMPT_DAYS` 90 · `RETENTION_OUTBOX_DONE_DAYS` 30 · `RETENTION_IDEMPOTENCY_HOURS` 24 · `RETENTION_GEO_DAYS` 90 (toạ độ GPS chấm công, xoá qua hàm `attendance_event_erase_geo` — migration 0029, D-056; audit `retention.geo_erase`) · `RETENTION_RUM_DAYS` 30 (mẫu `rum_sample`; job cũng xoá `public_rate_event` và `api_rate_window` quá 1 ngày — bảng đếm tần suất biểu mẫu/RUM và API theo người dùng, không còn tăng mãi) · `RETENTION_ERROR_DAYS` 30 (nhóm lỗi `error_group` không gặp lại, tính từ `last_seen_at`; T-122).
+Liên hệ/ứng viên quá hạn được **ẩn danh** (tên, email, SĐT, nội dung, thư xin việc, `ip_hash`; giữ mã, trạng thái, thời điểm để thống kê; đặt `anonymized_at`) và ghi audit `retention.anonymize` (chỉ số đếm). Session hết hạn, `login_attempt`, outbox `done` cũ, `idempotency_record` cũ, `rum_sample` quá hạn, `public_rate_event` và `api_rate_window` quá 1 ngày bị **xoá** (audit `retention.purge`, chỉ số đếm).
+Job lỗi (exit 1): mỗi nhóm lỗi có một dòng log `nhóm retention lỗi` (`group` = tên nhóm, kèm lỗi SQL gốc); dòng cuối `[retention] lỗi` kèm `report` — số đếm các nhóm khác đã chạy xong. Sửa nguyên nhân rồi chạy lại (idempotent).
 Chạy theo lịch hằng ngày (đề xuất 03:00 UTC): `0 3 * * * cd /srv/x-company && npm run -s retention:run` (cron/systemd timer; chủ dự án điền). Tắt khẩn cấp: `RETENTION_ENABLED=false` (đường lùi D-016) — lệnh thoát 0 và không đụng dữ liệu; ẩn danh không hoàn tác được (khôi phục từ sao lưu).
 Chưa phủ: dữ liệu định vị/ảnh chấm công, tệp đính kèm hồ sơ ứng viên, log/sao lưu (chờ DPIA và pháp chế — kế hoạch §12).
 
@@ -110,6 +142,7 @@ npm run -s backup:drill -- --compare-live --report /tmp/drill.json
 # exit 0 khớp · 1 lệch dữ liệu/chuỗi audit/vượt DRILL_RPO_SECONDS|DRILL_RTO_SECONDS · 2 cấu hình/khoá sai · 3 bản sao lưu hỏng (checksum)
 ```
 Lịch: chạy `npm run -s backup` hằng ngày (cron/systemd timer — chưa cấu hình trên máy chủ thật; `<chủ dự án điền>`), ví dụ `15 2 * * * cd /srv/x-company && npm run -s backup && npm run -s backup:drill`. Cảnh báo `XCLocalBackupStale` bắn khi bản sao lưu hoàn chỉnh mới nhất cũ hơn 25 giờ.
+**Bản "tương lai"** (đồng hồ máy từng chạy nhanh rồi lùi lại): `backup.sh` từ chối chạy (exit 1, nêu tên bản) và bộ cảnh báo bỏ qua bản có `created_at_utc` quá hiện tại 5 phút (log `mốc thời gian sao lưu nằm ở tương lai`), nên `XCLocalBackupStale` bắn đúng hạn. Xử lý: sửa đồng hồ (`timedatectl`), rồi dời bản đó ra khỏi `BACKUP_DIR` (không xoá — dữ liệu bên trong vẫn dùng được): `mkdir -p "$BACKUP_DIR/tuong-lai" && mv "$BACKUP_DIR"/<tên-bản>.* "$BACKUP_DIR/tuong-lai/"`, chạy lại `npm run -s backup`. `offsite-status.json`/`offsite-drill.json` có mốc tương lai: chạy lại `backup:offsite`/`backup:offsite:drill` để ghi mốc mới.
 Khôi phục thật (không phải diễn tập): làm theo [runbooks/restore-db.md](runbooks/restore-db.md) mục A với tệp từ `BACKUP_DIR` (giải mã trước nếu là `.dump.enc`: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in <tệp>.dump.enc -out <tệp>.dump`; khoá nằm trong biến môi trường, KHÔNG dán lên dòng lệnh).
 Mất khoá `BACKUP_PASSPHRASE` = mất mọi bản mã hoá đã tạo; hiện khoá chưa có bản sao/escrow ngoài máy (OPS-DR-004 còn mở).
 
@@ -141,6 +174,7 @@ npm run -s backup:files:drill    # restic check --read-data → restore bản ch
 - **Đối tượng lạ** (khoá không dạng `xx/<40 hex>` hoặc thiếu đầu mã hoá `XCFILE`) → sao lưu DỪNG, nêu khoá; không âm thầm bỏ qua. Chuyển đối tượng đó ra bucket khác rồi chạy lại.
 - Trạng thái: `BACKUP_DIR/files-offsite-status.json` (khi đẩy xong), `files-offsite-drill.json` (khi diễn tập đạt). Giữ: `BACKUP_FILES_KEEP_LAST|DAILY|WEEKLY|MONTHLY` (mặc định 7/7/4/6), nhóm riêng với `xc-db`.
 - Bản chụp chỉ chứa bản mã — đọc lại cần khoá chủ (env/KMS) **của thời điểm chụp**: sau xoay khoá, GIỮ khoá cũ (tách khỏi cấu hình đang chạy, trong kho bí mật) cho tới khi mọi bản chụp/bản CSDL cũ hơn lần xoay hết hạn giữ; gỡ khoá cũ khỏi kho bí mật trước đó = bản sao lưu cũ không đọc được.
+- **Quyền khoá S3**: ứng dụng (web + worker) chỉ cần `GetObject`/`PutObject`/`DeleteObject` trên `<bucket>/*`. Khoá VẬN HÀNH (`backup:files`, `crypto:rotate`, `files-s3.ts restore`) cần thêm `ListBucket` trên chính bucket (không phải `/*`) để liệt kê đối tượng (ListObjectsV2) — thiếu thì lệnh dừng với `ListObjectsV2 thất bại (HTTP 403, AccessDenied)`. Dùng khoá riêng cho vận hành, không cấp thêm quyền cho khoá của ứng dụng. Thiếu `ListBucket` còn làm AWS S3 trả 403 thay vì 404 cho đối tượng không tồn tại (tải tệp đã mất báo lỗi quyền).
 - Khôi phục thật: [runbooks/restore-files.md](runbooks/restore-files.md) §B (S3). Chưa chứng minh: nhà cung cấp S3 thật, lịch tự động, cảnh báo riêng cho tuổi `files-offsite-status.json` (chưa có luật trong `alerts.json`).
 
 ### Vận hành KMS (OpenBao Transit) — khi `KMS_PROVIDER=transit`
@@ -170,7 +204,7 @@ Thao tác tay không đi qua `audit.append`: ghi lại ai/lúc nào/lý do ở t
 ## 2. Xoay bí mật
 
 ### `SESSION_SECRET` (khoá ký CSRF; phiên lưu băm trong bảng `session`)
-`SESSION_SECRET` ký token CSRF (`HMAC(SESSION_SECRET, "csrf:"+token phiên)`); đổi giá trị làm **mọi token CSRF cũ mất hiệu lực** — người dùng đang mở trang sẽ bị từ chối ghi cho tới khi tải lại. Hash request của lớp idempotency cũng có khoá dẫn từ `SESSION_SECRET`: request **gửi lại** với `Idempotency-Key` đã dùng trước khi xoay (≤ 24 h) nhận 422 `IDEMPOTENCY_KEY_REUSED` thay vì bản phát lại — client bỏ khoá; người dùng thao tác lại sinh khoá mới. Xoay ngoài giờ cao điểm. Cùng hiệu ứng một lần khi nâng lên bản dùng hash HMAC (PR #100).
+`SESSION_SECRET` ký token CSRF (`HMAC(SESSION_SECRET, "csrf:"+token phiên)`); đổi giá trị làm **mọi token CSRF cũ mất hiệu lực** — người dùng đang mở trang sẽ bị từ chối ghi cho tới khi tải lại. Hash request của lớp idempotency cũng có khoá dẫn từ `SESSION_SECRET`: request **gửi lại** với `Idempotency-Key` đã dùng trước khi xoay (≤ 24 h) nhận 422 `IDEMPOTENCY_KEY_REUSED` thay vì bản phát lại — client bỏ khoá; người dùng thao tác lại sinh khoá mới. Xoay ngoài giờ cao điểm. Cùng hiệu ứng một lần khi nâng lên bản dùng hash HMAC (PR #100). Vân tay sự kiện chấm công (`attendance_event.request_hash`) cũng có khoá dẫn từ `SESSION_SECRET`: sự kiện đã ghi trước khi xoay mà hàng chờ ngoại tuyến **gửi lại** sẽ nhận 409 `IDEMPOTENCY_CONFLICT` — sự kiện gốc vẫn còn, không mất công; xoay khi hàng chờ đã đồng bộ. Riêng dòng ghi bằng hash cũ (trước AUD-SEC-016) vẫn được nhận ra khi gửi lại.
 ```bash
 openssl rand -base64 48            # sinh giá trị mới (≥ 32 byte); lưu vào kho bí mật, KHÔNG dán vào chat/commit
 # đặt SESSION_SECRET mới trong môi trường của PM2, rồi:
@@ -189,7 +223,7 @@ psql "$MIGRATE_DATABASE_URL" -c 'delete from session'
 ### `DATA_ENCRYPTION_KEYS` / `DATA_INDEX_KEY` — mã hoá dữ liệu lúc lưu (T-048)
 Chi tiết, phạm vi và cảnh báo mất khoá: [../security/encryption-at-rest.md](../security/encryption-at-rest.md). **Mất mọi khoá = mất dữ liệu đã mã hoá** — sao lưu khoá riêng, tách khỏi sao lưu CSDL.
 1. Sinh khoá: `openssl rand -base64 32`. Thêm khoá MỚI lên ĐẦU: `DATA_ENCRYPTION_KEYS="d2:<khoá-mới>,d1:<khoá-cũ>"` → restart.
-2. Chạy `npm run -s crypto:rotate` (cột PII + bọc lại khoá tệp; idempotent, theo lô, chạy lại được). Xong khi mọi dòng `còn khoá cũ 0`, exit 0. Với `FILE_STORAGE=s3` (T-126): script liệt kê cả bucket, bọc lại đầu từng đối tượng (một PUT ghi đè — S3 lỗi giữa chừng thì chạy lại, đối tượng đã xoay rơi vào `đã hiện hành`), rồi đọc thử MỌI đối tượng (`đọc kiểm được N`); đối tượng lạ hoặc không đọc được → exit 1, KHÔNG sang bước 3. Chạy khi không có tác vụ xoá blob đang chờ (`files.blob_delete`): xoá trùng lúc xoay có thể làm đối tượng vừa xoá được ghi lại.
+2. Chạy `npm run -s crypto:rotate` (cột PII + bọc lại khoá tệp; idempotent, theo lô, chạy lại được). Xong khi mọi dòng `còn khoá cũ 0`, exit 0. Với `FILE_STORAGE=s3` (T-126): script liệt kê cả bucket, bọc lại đầu từng đối tượng (một PUT ghi đè — S3 lỗi giữa chừng thì chạy lại, đối tượng đã xoay rơi vào `đã hiện hành`), rồi đọc thử MỌI đối tượng (`đọc kiểm được N`); đối tượng lạ hoặc không đọc được → exit 1, KHÔNG sang bước 3. Kho đĩa cũng đọc thử mọi tệp: tệp hỏng → exit 1 và nêu khoá tệp. Blob bị xoá theo yêu cầu chủ thể (`files.blob_delete`) trong lúc xoay có thể được ghi lại — lệnh tự áp lại các lần xoá đó khi xong hoặc khi lỗi (`áp lại N lệnh xoá blob`); tiến trình bị kill giữa chừng thì cho worker xoá lại: `update outbox_event set status='pending', attempts=0, next_attempt_at=now() where topic='files.blob_delete' and status='done'` (xoá lũy đẳng, khoá không dùng lại nên áp thừa vô hại).
 3. Chỉ sau đó mới bỏ khoá cũ khỏi cấu hình → restart. Kiểm: `npm run -s crypto:rotate` vẫn xanh (không `KEY_UNKNOWN`).
 4. Nghi lộ khoá: làm bước 1–3 NGAY (không chờ), rồi coi dữ liệu mã hoá bằng khoá lộ trong các bản sao lưu cũ là đã lộ → [data-breach.md](runbooks/data-breach.md). `DATA_INDEX_KEY` đổi → `npm run -s crypto:backfill -- --reindex`.
 5. Dữ liệu cũ chưa mã hoá: `npm run -s crypto:backfill` (kiểm số dòng), sau khi đọc kiểm xong mới `-- --scrub` (xoá bản rõ — mất đường lùi "bản trước đọc cột rõ").
@@ -200,8 +234,8 @@ Hai role đăng nhập tách vai trò: role ứng dụng (thành viên `xc_app_r
 ```bash
 openssl rand -base64 32
 psql "$MIGRATE_DATABASE_URL" -c "alter role <role-ứng-dụng> with password '<mật-khẩu-mới>'"   # chạy bằng role đủ quyền, không dán lịch sử shell
-# cập nhật DATABASE_URL trong kho bí mật + môi trường PM2, rồi:
-pm2 restart x-company --update-env
+# cập nhật DATABASE_URL trong kho bí mật + môi trường PM2, rồi (web và worker cùng dùng DATABASE_URL):
+pm2 restart x-company x-company-worker --update-env
 psql "$DATABASE_URL" -c 'select 1'     # xác nhận kết nối bằng mật khẩu mới
 ```
 Role migration: làm tương tự, cập nhật `MIGRATE_DATABASE_URL` trong kho bí mật (không để trên máy chạy ứng dụng).
@@ -277,6 +311,7 @@ Liệt kê: `psql "$DATABASE_URL" -c "select code, status, end_date from attenda
 
 #### Chuỗi audit hỏng
 `npm run audit:verify` (exit 1 và in id hàng đầu tiên sai). Coi là sự cố bảo mật SEV1: **bảo toàn chứng cứ trước** (sao lưu ngay `npm run -s backup`, giữ nguyên DB), rồi theo [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md) nhánh sự cố bảo mật. So với bản sao lưu cũ bằng `npm run -s backup:drill -- --file <manifest>` để biết hàng nào đổi.
+**Phân biệt với lỗi băm đã biết (bản ≤ v0.3.0):** ký tự hỏng (surrogate UTF-16 lẻ) trong lý do người dùng nhập được băm trước khi Postgres đổi nó thành `U+FFFD`, nên hàng đó sai băm dù không ai sửa. Dấu hiệu: hàng báo sai có `U+FFFD` ở cột văn bản — `psql "$DATABASE_URL" -c "select seq, id, occurred_at, action from audit_event where position(U&'\FFFD' in coalesce(reason,'') || coalesce(object_id,'')) > 0 order by seq"`. Dấu hiệu này KHÔNG chứng minh hàng còn nguyên (kẻ sửa cũng chèn được ký tự đó): vẫn đối chiếu hàng với bản sao lưu gần thời điểm ghi, ghi kết luận vào hồ sơ sự cố. `audit_event` chỉ thêm nên không sửa lại hàng cũ; vì `audit:verify` dừng ở hàng sai đầu tiên, kiểm phần còn lại bằng nối chuỗi: `select count(*) from (select prev_hash, lag(hash) over (partition by chain_key order by seq) as truoc from audit_event) x where truoc is not null and prev_hash <> truoc` phải bằng 0. Bản hiện hành chuẩn hoá ký tự trước khi băm nên không sinh thêm hàng loại này.
 
 #### Tuổi XID (wraparound)
 Nghĩa: PostgreSQL đánh số giao dịch 32 bit; hàng chưa được đóng băng (freeze) quá ~2^31 giao dịch sẽ "biến mất". PostgreSQL cảnh báo trong log khi còn 40 triệu XID và **từ chối cấp XID mới (mọi lệnh ghi lỗi)** khi còn 3 triệu (tài liệu PostgreSQL §24.1.5). Bình thường autovacuum giữ tuổi quanh `autovacuum_freeze_max_age` (mặc định 200 triệu); 1,5 tỷ nghĩa là autovacuum đã bị chặn rất lâu — xử lý ngay, không đợi giờ hành chính.

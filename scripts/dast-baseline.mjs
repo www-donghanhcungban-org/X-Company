@@ -296,6 +296,7 @@ const groupHeaders = tag(
       "/app/approvals",
       "/app/dashboard",
       "/app/me",
+      "/app/quan-ly",
     ]) {
       const r = await P({ path: p, headers: { cookie: sessions.tl.cookie } });
       const errs = checkSecurityHeaders(r, { https: false, kind: "html" });

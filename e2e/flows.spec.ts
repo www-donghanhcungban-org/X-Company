@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { failOnCspViolation, expectAccessible, login, logout } from "./helpers";
+import { failOnCspViolation, expectAccessible, login, logout, seed } from "./helpers";
 
 failOnCspViolation();
 
@@ -13,6 +13,14 @@ test.describe("website công khai (AT01)", () => {
     );
     await expect(page.locator("strong", { hasText: "thiết kế, thi công và bảo trì" })).toBeVisible();
     await expectAccessible(page);
+    // giao-dien-11: canonical và Open Graph tuyệt đối theo tên miền, có ở trang chủ lẫn trang Liên hệ.
+    for (const path of ["/", "/lien-he"]) {
+      await page.goto(path);
+      const url = new URL(path, page.url()).href.replace(/\/$/, "");
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", url);
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", url);
+      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /\S/);
+    }
     await page.goto("/dich-vu");
     await expect(page.getByRole("link", { name: "Tư vấn thiết kế" })).toBeVisible();
     await expectAccessible(page);
@@ -37,6 +45,7 @@ test.describe("website công khai (AT01)", () => {
     await page.clock.fastForward(3100);
     await page.getByRole("button", { name: "Gửi yêu cầu" }).click();
     await expect(page.getByRole("status")).toContainText(/Mã yêu cầu: YC-\d{8}-\d{4}/);
+    await expect(page.getByRole("status")).toBeFocused(); // giao-dien-12: form biến mất → focus vào lời cảm ơn, không về <body>
     await expectAccessible(page);
   });
 });
@@ -95,6 +104,170 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(page.getByText("Ra ca").first()).toBeVisible();
     await expectAccessible(page);
     await logout(page);
+  });
+
+  test("giao-dien-2, -6: vào ca rồi ra ca đều khi mất mạng; có mạng lại tự gửi ngay ở Hôm nay, đúng 2 lần chấm @smoke", async ({
+    page,
+    context,
+  }) => {
+    await login(page, "nv3");
+    await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Vào ca" }).click();
+    // giao-dien-10: lý do bằng tiếng Việt, không phải "Failed to fetch".
+    await expect(page.getByRole("status").first()).toHaveText(
+      "Vào ca: Đã lưu trên thiết bị — sẽ gửi khi có mạng (Mất kết nối)",
+    );
+    await expect(page.getByRole("button", { name: "Ra ca" })).toBeFocused();
+    await page.getByRole("button", { name: "Ra ca" }).click();
+    await expect(page.getByRole("status").first()).toContainText("Ra ca: Đã lưu trên thiết bị");
+    await expect(page.getByRole("button", { name: "Vào ca" })).toBeEnabled();
+    await expect(page.getByText(/Chờ gửi:\s*2/)).toBeVisible();
+    // Có mạng lại: không bấm Đồng bộ, không vào màn Cá nhân.
+    await context.setOffline(false);
+    await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+    await expect(page.getByText(/Gửi gần nhất:/)).toBeVisible();
+    const recent = page.getByRole("list", { name: "Lần chấm gần đây" });
+    await expect(recent.getByRole("listitem")).toHaveText([/Vào ca/, /Ra ca/]);
+    await expectAccessible(page);
+    await logout(page);
+  });
+
+  test("giao-dien-2: bản chờ còn lại từ lần trước được gửi khi mở app ở Hôm nay", async ({
+    page,
+    context,
+  }) => {
+    await login(page, "nv4");
+    await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Vào ca" }).click();
+    await expect(page.getByText(/Chờ gửi:\s*1/)).toBeVisible();
+    // Đóng tab khi còn mất mạng → trang này không bao giờ nhận sự kiện `online`.
+    const next = await context.newPage();
+    await page.close();
+    await context.setOffline(false);
+    await next.goto("/app/today");
+    await expect(next.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+    // Ra ca để trả nv4 về trạng thái ban đầu: e2e/pages.spec.ts dùng cùng người này và cần nút Vào ca.
+    await next.getByRole("button", { name: "Ra ca" }).click();
+    await expect(next.getByRole("status").first()).toContainText("Ra ca: Đã được xác nhận");
+    await logout(next);
+  });
+
+  test.describe("giao-dien-6: lượt đồng bộ nền chậm", () => {
+    // Giữ phản hồi bằng page.route: SW đã giành trang thì route bị trượt (check:tests bắt buộc). Có ghi lần chấm → không thử lại.
+    test.use({ serviceWorkers: "block" });
+    test.describe.configure({ retries: 0 });
+
+    test("bản Vào ca đã tới hạn đang gửi → nút là Ra ca ngay; bấm thì báo đã lưu trước khi có kết quả", async ({
+      page,
+      context,
+    }) => {
+      await login(page, "nv3");
+      await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+      await context.setOffline(true);
+      await page.getByRole("button", { name: "Vào ca" }).click();
+      await expect(page.getByText(/Chờ gửi:\s*1/)).toBeVisible();
+      const retryAt = Date.now() + 1500; // lần thử đầu hỏng → tới hạn lại sau tối đa 1 giây
+      const next = await context.newPage();
+      await page.close();
+      await expect.poll(() => Date.now() > retryAt).toBe(true);
+      await context.setOffline(false);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await next.route("**/api/app/sync", async (route) => {
+        await held;
+        await route.continue();
+      });
+      const sending = next.waitForRequest("**/api/app/sync");
+      await next.goto("/app/today");
+      await sending;
+      const out = next.getByRole("button", { name: "Ra ca" });
+      await expect(out).toBeEnabled();
+      await expect(next.getByText(/Chờ gửi:\s*1/)).toBeVisible();
+      await out.click();
+      await expect(next.getByRole("status").first()).toHaveText("Ra ca: Đã lưu trên thiết bị — đang gửi…");
+      release();
+      await expect(next.getByRole("status").first()).toHaveText("Ra ca: Đã được xác nhận");
+      await expect(next.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+      const recent = next.getByRole("list", { name: "Lần chấm gần đây" });
+      await expect(recent.getByRole("listitem")).toHaveText([/Vào ca/, /Ra ca/, /Vào ca/, /Ra ca/]);
+      await logout(next);
+    });
+  });
+
+  test("giao-dien-1 (S-PWA-02): đăng xuất rồi bấm Back không thấy trang của người trước, kể cả khi người khác đã đăng nhập @smoke", async ({
+    page,
+  }) => {
+    const ofA = page.getByText("Lắp đặt tủ điện tầng 3");
+    const nav = page.getByRole("navigation", { name: "Điều hướng ứng dụng" });
+    await login(page, "nv");
+    // Đi bằng liên kết (điều hướng phía client) để Router Cache giữ trang của A.
+    await nav.getByRole("link", { name: "Công việc" }).click();
+    await expect(ofA).toBeVisible();
+    await nav.getByRole("link", { name: "Cá nhân" }).click();
+    await page.getByRole("button", { name: "Đăng xuất" }).click();
+    await expect(page).toHaveURL(/\/app\/login$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/app\/login$/);
+    await expect(ofA).toHaveCount(0);
+    await expect(page.getByText("Nguyễn Văn Nhân")).toHaveCount(0);
+    // B đăng nhập ngay trên trang này (không tải lại) rồi Back.
+    const s = seed();
+    await page.getByLabel("Email").fill(s.users.nv2!.email);
+    await page.getByLabel("Mật khẩu").fill(s.password);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await expect(page.getByText("Lê Thị Hai")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("Lê Thị Hai").or(page.getByLabel("Mật khẩu"))).toBeVisible();
+    await expect(ofA).toHaveCount(0);
+    await logout(page);
+  });
+
+  test("giao-dien-5: đăng xuất khi mất mạng → báo chưa đăng xuất, nút dùng lại được; có mạng thì đăng xuất thật @smoke", async ({
+    page,
+    context,
+  }) => {
+    await login(page, "nv2");
+    await page.goto("/app/me");
+    await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
+    const button = page.getByRole("button", { name: "Đăng xuất" });
+    await context.setOffline(true);
+    await button.click();
+    await expect(page.getByRole("status").filter({ hasText: "Chưa đăng xuất được" })).toBeVisible();
+    await expect(button).toBeFocused();
+    await expect(page).toHaveURL(/\/app\/me$/);
+    await context.setOffline(false);
+    await button.click();
+    await expect(page).toHaveURL(/\/app\/login$/);
+    // Clear-Site-Data của máy chủ xoá mọi Cache Storage trên thiết bị (kể cả precache tĩnh, nạp lại ở lần mở app kế tiếp).
+    expect(await page.evaluate(() => caches.keys())).toEqual([]);
+    await page.goto("/app/today");
+    await expect(page).toHaveURL(/\/app\/login$/);
+  });
+
+  test("giao-dien-4: trình duyệt chặn IndexedDB → chấm công báo lỗi rõ, đăng xuất vẫn được", async ({
+    page,
+    context,
+  }) => {
+    await page.addInitScript(() => {
+      IDBFactory.prototype.open = () => {
+        throw new DOMException("denied", "SecurityError");
+      };
+    });
+    await login(page, "nv2");
+    await expect(page.getByRole("alert").filter({ hasText: "chặn lưu dữ liệu" })).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Vào ca" }).click();
+    await expect(page.getByRole("status").first()).toContainText("chặn lưu dữ liệu");
+    await expect(page.getByRole("button", { name: "Vào ca" })).toBeEnabled();
+    await context.setOffline(false);
+    await page.goto("/app/me");
+    await page.getByRole("button", { name: "Đăng xuất" }).click();
+    const dialog = page.getByRole("dialog", { name: "Xoá thao tác chưa gửi và đăng xuất?" });
+    await expect(dialog).toContainText("chặn lưu dữ liệu");
+    await dialog.getByRole("button", { name: "Xoá và đăng xuất" }).click();
+    await expect(page).toHaveURL(/\/app\/login$/);
   });
 
   test("AUD-A11Y-008: mất mạng → dải 'Đang ngoại tuyến' (role=status); tải lại khi ngoại tuyến cũng có dải @smoke", async ({
@@ -167,8 +340,24 @@ test.describe("ứng dụng nội bộ", () => {
       await item.getByRole("button", { name: "Bắt đầu" }).click();
       await expect(item.getByRole("alert")).toBeVisible();
       await expect(item.getByRole("button", { name: "Bắt đầu" })).toBeFocused();
+      // giao-dien-9: xung đột phiên bản → tự tải dữ liệu mới và nói rõ; lần sau thành công thì lỗi cũ biến mất.
+      await page.route(
+        "**/api/app/tasks/*/start",
+        (route) =>
+          route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({ status: 409, code: "VERSION_CONFLICT", error: { message: "cũ" } }),
+          }),
+        { times: 1 },
+      );
+      const refreshed = page.waitForRequest((q) => q.url().includes("/app/tasks") && "rsc" in q.headers());
+      await item.getByRole("button", { name: "Bắt đầu" }).click();
+      await refreshed;
+      await expect(item.getByRole("alert")).toContainText("Đã tải dữ liệu mới");
       await item.getByRole("button", { name: "Bắt đầu" }).click();
       await expect(item.getByRole("button", { name: "Gửi nghiệm thu" })).toBeVisible();
+      await expect(item.getByRole("alert")).toHaveCount(0);
       // AUD-A11Y-002: báo bị chặn rồi tiếp tục → mỗi lần bộ nút đổi, focus ở KHỐI của việc (không rơi về <body>, và không đặt lên
       // nút thao tác: Enter lần nữa không được vô tình "Gửi nghiệm thu" — review PR #50).
       await item.getByRole("button", { name: "Báo bị chặn" }).click();
@@ -288,6 +477,37 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(page.getByText("Không có đơn chờ bạn duyệt.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused(); // hết mục → về tiêu đề trang
     await expectAccessible(page);
+    await logout(page);
+  });
+
+  test("giao-dien-9: duyệt đơn đã bị từ chối ở tab khác → lỗi hiện ngay tại đơn đó, tải lại thì đơn biến mất", async ({
+    page,
+    context,
+  }) => {
+    await login(page, "nv2");
+    await page.goto("/app/attendance");
+    const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
+    await leave.getByLabel("Ngày").fill("2026-12-03");
+    await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
+    await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
+    await logout(page);
+    await login(page, "tl");
+    await page.goto("/app/approvals");
+    const other = await context.newPage();
+    await other.goto("/app/approvals");
+    const itemOf = (p: typeof page) => p.getByRole("listitem").filter({ hasText: "Nghỉ phép" });
+    await itemOf(other).getByRole("button", { name: "Từ chối" }).click();
+    const dialog = other.getByRole("dialog", { name: "Từ chối đơn?" });
+    await dialog.getByLabel("Lý do từ chối").fill("Trùng lịch nghiệm thu");
+    await dialog.getByRole("button", { name: "Từ chối đơn" }).click();
+    await expect(itemOf(other)).toHaveCount(0);
+    await itemOf(page).getByRole("button", { name: "Duyệt" }).click();
+    await expect(itemOf(page).getByRole("alert")).toHaveText("Đơn đã được xử lý");
+    await itemOf(page).getByRole("button", { name: "Tải lại dữ liệu" }).click();
+    await expect(itemOf(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expectAccessible(page);
+    await other.close();
     await logout(page);
   });
 

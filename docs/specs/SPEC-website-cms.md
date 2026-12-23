@@ -40,7 +40,7 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - S-WEB-04: honeypot có giá trị → 200, không có bản ghi.
 - S-WEB-05: `sales` mở hồ sơ ứng viên → 403.
 - S-WEB-06: body markdown chứa `<script>` → hiển thị dạng chữ, không thực thi.
-- Ca biên: `publish_at` tương lai → chưa hiện; đổi slug → slug cũ 301 sang mới; thiếu cả email lẫn điện thoại → 422.
+- Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới; thiếu cả email lẫn điện thoại → 422.
 
 ## Tiêu chí chấp nhận
 

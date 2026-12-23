@@ -15,9 +15,10 @@ RESOLVE_ONLY=0
 if [ "${1:-}" = "--resolve-only" ]; then RESOLVE_ONLY=1; shift; fi # in tag N−1 rồi thoát (test)
 TAG="${1:-}"
 
-# Phiên bản gốc "." trong manifest ở một commit (rỗng nếu không đọc được).
+# Phiên bản gốc "." trong manifest ở một commit (rỗng nếu không đọc được). `|| true`: commit không có manifest thì `git show`
+# lỗi, và pipefail + set -e sẽ thoát im lặng ngay ở phép gán, trước thông báo lỗi bên dưới (AUD-CI-007).
 manifest_version() {
-  git show "$1:.release-please-manifest.json" 2>/dev/null |
+  { git show "$1:.release-please-manifest.json" 2>/dev/null || true; } |
     node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s)["."]||"")}catch{}})'
 }
 tag_commit() { git rev-parse -q --verify "refs/tags/$1^{commit}" 2>/dev/null || true; }
@@ -30,14 +31,19 @@ if [ -z "$TAG" ]; then
   fi
   TAG="v$VERSION"
   # Release PR nâng manifest trước khi có tag (tag tạo sau merge); commit phát hành trên main có tag trỏ CHÍNH nó
-  # (N trên N). Cả hai ca: bản trước = phiên bản trong manifest của cha thứ nhất (nhánh đích / commit main trước đó).
+  # (N trên N); giữa lúc merge Release PR và lúc có tag, main có thể đã thêm commit (AUD-CI-008). Mọi ca: bản trước =
+  # phiên bản KHÁC gần nhất của manifest theo nhánh cha thứ nhất (nhánh đích / lịch sử main). Bản đó thiếu tag thì đỏ
+  # bên dưới — không nhảy lùi về bản xa hơn.
   head_commit="$(git rev-parse HEAD)"
   if [ "$(tag_commit "$TAG")" = "" ] || [ "$(tag_commit "$TAG")" = "$head_commit" ]; then
-    PARENT_VERSION="$(manifest_version HEAD^1)"
-    if [ -n "$PARENT_VERSION" ] && [ "v$PARENT_VERSION" != "$TAG" ]; then
-      echo "[n-1] $TAG chưa phát hành hoặc là chính HEAD — dùng bản trước v$PARENT_VERSION (manifest của HEAD^1)" >&2
-      TAG="v$PARENT_VERSION"
-    fi
+    while IFS= read -r c; do
+      PREV_VERSION="$(manifest_version "$c")"
+      if [ -n "$PREV_VERSION" ] && [ "$PREV_VERSION" != "$VERSION" ]; then
+        echo "[n-1] $TAG chưa phát hành hoặc là chính HEAD — dùng bản trước v$PREV_VERSION (manifest ở ${c:0:9})" >&2
+        TAG="v$PREV_VERSION"
+        break
+      fi
+    done < <(git log --first-parent --format=%H HEAD -- .release-please-manifest.json)
   fi
 fi
 if ! git rev-parse -q --verify "refs/tags/$TAG^{commit}" >/dev/null; then

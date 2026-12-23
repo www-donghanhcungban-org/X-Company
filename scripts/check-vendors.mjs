@@ -24,6 +24,7 @@ export const REQUIRED = [
 const RISKS = new Set(["thap", "trung_binh", "cao"]);
 const STATUSES = new Set(["dang_dung", "du_kien"]);
 const MAX_AGE_DAYS = 365;
+const WARN_AGE_DAYS = 335; // cảnh báo sớm 30 ngày: không để CI của PR không liên quan bỗng đỏ (AUD-CODE-011)
 // Mẫu SDK dịch vụ ngoài cho `devDependencies` (gói `dependencies` đã bắt buộc phân loại toàn bộ) — thêm vào
 // devDependencies mà không có dòng trong sổ thì CI đỏ.
 export const SDK_PATTERNS = [
@@ -124,6 +125,27 @@ export function parseVendors(text) {
 const DAY = 86_400_000;
 const utcDay = (d) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 
+/** Dòng sắp quá hạn rà (tuổi > 335 và ≤ 365 ngày UTC). Quá hạn/ngày sai là lỗi của `checkVendors`, không lặp ở đây. */
+export function reviewWarnings(vendors, today) {
+  const out = [];
+  for (const v of vendors) {
+    const at = Date.parse(`${v.reviewed}T00:00:00Z`);
+    const age = (utcDay(today) - at) / DAY;
+    if (!(age > WARN_AGE_DAYS && age <= MAX_AGE_DAYS)) continue; // NaN → bỏ qua
+    const due = new Date(at + (MAX_AGE_DAYS + 1) * DAY).toISOString().slice(0, 10);
+    out.push(`${v.id}: rà lần cuối ${v.reviewed} — rà lại trước ${due}, sau đó check:vendors đỏ`);
+  }
+  return out;
+}
+
+/** Giá trị xuất hiện ở hơn một bên xử lý → [giá trị, [id…]]. */
+function sharedAcross(vendors, key) {
+  const owners = new Map();
+  for (const v of vendors)
+    for (const x of new Set(v[key] ?? [])) owners.set(x, [...(owners.get(x) ?? []), v.id ?? "?"]);
+  return [...owners].filter(([, ids]) => ids.length > 1);
+}
+
 /**
  * Lỗi của sổ so với mã. `deps`/`devDeps` = tên gói `dependencies`/`devDependencies`, `adapters` = tệp client mạng phải
  * khai, `noExternal` = gói đã phân loại "không gọi dịch vụ ngoài" (null = không khai), `today` = Date.
@@ -160,6 +182,11 @@ export function checkVendors(
     for (const a of v.adapters ?? [])
       if (!exists(path.join(ROOT, a))) errors.push(`${who}: adapter \`${a}\` không tồn tại`);
   }
+  // Một gói/adapter chỉ thuộc MỘT bên xử lý: khai hai nơi thì không biết dữ liệu đi đâu (AUD-CODE-011).
+  for (const [p, ids] of sharedAcross(vendors, "packages"))
+    errors.push(`gói \`${p}\` thuộc nhiều bên xử lý: ${ids.join(", ")}`);
+  for (const [a, ids] of sharedAcross(vendors, "adapters"))
+    errors.push(`adapter \`${a}\` thuộc nhiều bên xử lý: ${ids.join(", ")}`);
   const listedPkgs = new Set(vendors.flatMap((v) => v.packages ?? []));
   const plain = new Set(noExternal ?? []);
   if (noExternal === null)
@@ -221,6 +248,8 @@ function main(argv) {
         /\.(ts|tsx|mts|cts|mjs|cjs|js)$/.test(f) && !/\.(test|spec)\.[^/]+$/.test(f) && !f.endsWith(".d.ts"),
     )
     .map((f) => `adapters/${f}`);
+  const today = new Date();
+  for (const w of reviewWarnings(vendors, today)) console.log(`::warning::check:vendors — ${w}`);
   const errors = [
     ...reg.errors,
     ...checkVendors(vendors, {
@@ -228,7 +257,7 @@ function main(argv) {
       devDeps: Object.keys(pkg.devDependencies ?? {}),
       adapters,
       noExternal: reg.noExternal,
-      today: new Date(),
+      today,
     }),
   ];
   const md = renderProcessors(vendors);

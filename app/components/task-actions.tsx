@@ -116,17 +116,20 @@ export function TaskActions({
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    setError(null);
     const r = await api("POST", `/api/app/tasks/${id}/${a}`, { csrf, body: { version, reason } });
     sending.current = false;
     setBusy(false);
-    if (r.ok) {
+    const conflict = r.code === "VERSION_CONFLICT"; // dữ liệu trên màn đã cũ: bấm lại cũng 409 cho tới khi làm mới
+    if (r.ok || conflict) {
       refocus.current = true;
       startRefresh(() => router.refresh());
-    } else setError(r.error ?? t("common.actionFailed"));
+    }
+    if (!r.ok) setError(conflict ? t("tasks.conflict") : (r.error ?? t("common.actionFailed")));
   }
 
   const acts = actionsFor(status, role);
-  if (acts.length === 0) return null;
+  if (acts.length === 0 && !error) return null;
   return (
     <div ref={box} className="row row-actions">
       {acts.map((a) => (

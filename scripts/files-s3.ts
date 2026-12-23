@@ -4,14 +4,18 @@
 //   tsx scripts/files-s3.ts export <thư-mục>               chụp mọi đối tượng (bản mã) + files-manifest.json; giải mã thử từng tệp
 //   tsx scripts/files-s3.ts verify <thư-mục>               kiểm bản chụp: sha256 bản mã + đọc qua đường giải mã của ứng dụng
 //   tsx scripts/files-s3.ts restore <thư-mục> [--overwrite]  ghi bản chụp vào bucket S3_* hiện hành rồi đọc lại kiểm sha256
+//     rồi xoá lại các blob đã xoá theo yêu cầu chủ thể sau lúc chụp (đọc outbox `files.blob_delete` ở DATABASE_URL — bắt buộc)
 // Cần khoá giải mã như ứng dụng (DATA_ENCRYPTION_KEYS / KMS_*); export/restore cần S3_* (FILE_STORAGE=s3).
 // Stdout: một dòng JSON (số liệu, không bản rõ/khoá). Exit: 0 đạt · 1 dữ liệu lỗi (đối tượng lạ, lệch sha256, S3 lỗi) · 2 cấu hình/tham số.
 import { registerKms } from "../adapters/register-kms.ts";
 import { s3ConfigFromEnv } from "../adapters/register-storage.ts";
 import { s3Transport } from "../adapters/s3-http.ts";
+import { closePool, getPool } from "../lib/db/index.ts";
 import {
   exportObjects,
   ForeignObjectsError,
+  erasedKeys,
+  withBlobDeletesReapplied,
   restoreSnapshot,
   verifySnapshot,
 } from "../lib/files/object-admin.ts";
@@ -52,12 +56,20 @@ async function main(argv: string[]): Promise<number> {
     for (const p of v.problems) say(`LỖI ${p}`);
     return v.problems.length === 0 ? 0 : 1;
   }
-  const r = await restoreSnapshot(dir, s3(), { overwrite: rest.includes("--overwrite") });
+  const store = s3();
+  // Đọc lệnh xoá TRƯỚC khi ghi đối tượng nào: khôi phục mà không biết khoá đã xoá = làm sống lại dữ liệu đã xoá theo quyền chủ thể.
+  // Áp lại lần nữa sau khi ghi (kể cả khi lỗi giữa chừng) cho lệnh xoá đến trong lúc khôi phục.
+  const erased = await erasedKeys(getPool());
+  const { result: r, redeleted } = await withBlobDeletesReapplied(getPool(), store, () =>
+    restoreSnapshot(dir, store, { overwrite: rest.includes("--overwrite"), erased }),
+  );
   console.log(
     JSON.stringify({
       ok: r.problems.length === 0,
       restored: r.restored,
       skipped_existing: r.skippedExisting,
+      skipped_erased: r.skippedErased,
+      redeleted,
       checked: r.checked,
       problems: r.problems,
     }),
@@ -76,4 +88,6 @@ try {
     say(err instanceof ForeignObjectsError || err instanceof Error ? err.message : "lỗi không rõ");
     process.exitCode = 1;
   }
+} finally {
+  await closePool();
 }

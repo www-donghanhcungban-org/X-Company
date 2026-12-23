@@ -54,12 +54,49 @@ export function isReleasePr({ title, files, author, head }) {
   );
 }
 
-export function checkPr({ title, body, files, author, head }) {
+const DEPENDABOT_NPM_FILES = new Set(["package.json", "package-lock.json", "THIRD_PARTY_NOTICES.md"]);
+
+/** Diff workflow chỉ thay SHA của CÙNG action (`uses: owner/repo@<40 hex> # vX`)? Dòng lạ, đổi mode, thêm/xoá tệp → false. */
+export function onlyActionBumps(diff) {
+  if (!diff) return false;
+  const USES = /^\s*(?:- )?uses: ([\w.-]+\/[\w./-]+)@[0-9a-f]{40}(?: # v?[\w.-]+)?$/;
+  const removed = [];
+  const added = [];
+  let inHunk = false;
+  for (const line of diff.replace(/\n$/, "").split("\n")) {
+    if (line.startsWith("diff --git ")) inHunk = false;
+    else if (line.startsWith("@@ ")) inHunk = true;
+    else if (!inHunk) {
+      if (!/^(index [0-9a-f]+\.\.[0-9a-f]+ \d+|--- a\/|\+\+\+ b\/)/.test(line)) return false;
+    } else {
+      const m = USES.exec(line.slice(1));
+      if (!m || !/^[+-]/.test(line)) return false;
+      (line[0] === "+" ? added : removed).push(m[1]);
+    }
+  }
+  return added.length > 0 && JSON.stringify(added.sort()) === JSON.stringify(removed.sort());
+}
+
+/** PR nâng phụ thuộc do Dependabot mở (ci-phu-thuoc-3): đúng bot, đúng nhánh, và CHỈ đổi tệp phụ thuộc npm hoặc CHỈ đổi SHA
+ *  action trong workflow. Bot không điền mẫu mô tả nên miễn các mục mô tả/dòng khai; vẫn kiểm tiêu đề. Lệch một điều kiện
+ *  (hoặc không có diff workflow để kiểm) là PR thường. */
+export function isDependabotPr({ files, author, head, workflowDiff }) {
+  if (author !== "dependabot[bot]" || typeof head !== "string" || !head.startsWith("dependabot/"))
+    return false;
+  if (files.length === 0) return false;
+  if (files.every((f) => DEPENDABOT_NPM_FILES.has(f))) return true;
+  return files.every((f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f)) && onlyActionBumps(workflowDiff);
+}
+
+export function checkPr({ title, body, files, author, head, workflowDiff }) {
   const errors = [];
   const warnings = [];
   const b = body ?? "";
   if (!TITLE.test(title)) errors.push(`tiêu đề phải theo Conventional Commits (${TYPES}): "${title}"`);
-  if ([...title].length > MAX_SUBJECT) errors.push(`tiêu đề ${[...title].length} ký tự > ${MAX_SUBJECT}`);
+  const long = [...title].length > MAX_SUBJECT ? [`tiêu đề ${[...title].length} ký tự > ${MAX_SUBJECT}`] : [];
+  // Dependabot tự sinh tiêu đề dài ("… in the dev group across 1 directory") và không ai sửa được: chỉ cảnh báo.
+  if (isDependabotPr({ files, author, head, workflowDiff })) return { errors, warnings: long };
+  errors.push(...long);
   if (isReleasePr({ title, files, author, head })) return { errors, warnings };
   for (const s of REQUIRED_SECTIONS) {
     const c = section(b, s);
@@ -113,6 +150,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     files,
     author: pr.user?.login,
     head: pr.head?.ref,
+    workflowDiff: execFileSync(
+      "git",
+      ["diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", base, "HEAD", "--", ".github/workflows"],
+      { encoding: "utf8" },
+    ),
   });
   for (const w of warnings) console.log(`::warning::${w}`);
   for (const e of errors) console.log(`::error::${e}`);

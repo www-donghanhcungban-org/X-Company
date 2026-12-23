@@ -4,22 +4,31 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n/client-site";
 import { API_FETCH_TIMEOUT_MS } from "@/lib/nen/timeouts";
+import { focusOnMount } from "./focus";
 import {
   FieldError,
   fieldA11y,
   useFocusFirstInvalid,
   SubmitButton,
   textOrNull,
-  toFieldErrors,
   type FieldErrors,
 } from "./form-parts";
-import { intakeResult, type IntakeState } from "./intake-form";
+import { intakeResult, invalidInput, type IntakeState } from "./intake-form";
+
+/**
+ * Nguồn của yêu cầu: đường dẫn trang + CHỈ các tham số utm_* (F-003). Tham số khác (fbclid, gclid, email…) không cần cho
+ * nguồn, thường rất dài hoặc chứa dữ liệu cá nhân nên không gửi đi; trần độ dài do schema cắt ở server.
+ */
+export function inquirySource(pathname: string, search: string): string {
+  const utm = [...new URLSearchParams(search)].filter(([k]) => k.toLowerCase().startsWith("utm_"));
+  const query = new URLSearchParams(utm).toString();
+  return query === "" ? pathname : `${pathname}?${query}`;
+}
 
 export type ContactState = IntakeState;
 
 /** Ô nhập thật của form; lỗi ở trường khác (vd. submission_id) chỉ hiện ở thông báo chung. */
 const INPUTS: ReadonlySet<string> = new Set(["name", "email", "phone", "message", "consent"]);
-const toInput = (path: string) => (INPUTS.has(path) ? path : null);
 
 /** Phản hồi của POST /api/public/inquiries → trạng thái form. */
 export const contactResult = (status: number, text: string): ContactState =>
@@ -50,15 +59,14 @@ export function ContactForm() {
       consent: f.get("consent") === "on",
       website: textOrNull(f.get("website")) ?? "",
       elapsed_ms: Date.now() - openedAt.current,
-      source: typeof window !== "undefined" ? window.location.pathname + window.location.search : null,
+      source: inquirySource(window.location.pathname, window.location.search),
     };
     // Cùng schema với server (lib/inquiry/schema.pure.ts): sai thì báo theo ô, không gửi. Nạp động lúc gửi để zod
     // không vào JS tải đầu của trang công khai (FE-PERF-004); nạp lỗi (mất mạng) → bỏ kiểm phía client, server vẫn kiểm.
     const schema = await import("@/lib/inquiry/schema.pure").then((m) => m.InquiryInput).catch(() => null);
     const parsed = schema?.safeParse(payload);
     if (parsed && !parsed.success) {
-      const { fields } = toFieldErrors(parsed.error.issues, toInput);
-      setState({ kind: "error", message: t("common.checkMarkedFields"), fields });
+      setState(invalidInput(parsed.error.issues, INPUTS));
       focusFirstInvalid(form);
       return;
     }
@@ -98,7 +106,7 @@ export function ContactFormView({
   const id = (n: string) => `${base}-${n}`;
   if (state.kind === "done") {
     return (
-      <p role="status">
+      <p role="status" ref={focusOnMount}>
         {t("contact.thanksPrefix")}
         <strong>{state.code}</strong>
         {t("contact.thanksSuffix")}

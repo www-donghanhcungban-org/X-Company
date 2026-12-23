@@ -1,12 +1,26 @@
 // Phần chung của biểu mẫu công khai gửi vào hộp tiếp nhận (liên hệ, ứng tuyển): đọc phản hồi API → trạng thái form.
 import { t } from "@/lib/i18n/client-site";
-import { toFieldErrors, type FieldErrors } from "./form-parts";
+import { toFieldErrors, type FieldErrors, type Issue } from "./form-parts";
 
 export type IntakeState =
   | { kind: "idle" }
   | { kind: "sending" }
   | { kind: "done"; code: string }
   | { kind: "error"; message: string; fields: FieldErrors };
+
+/**
+ * Lỗi schema phía client → trạng thái form. Lỗi chỉ nằm ở trường không có ô nhập (source, submission_id…) thì không có ô
+ * nào được đánh dấu — dùng thông điệp chung khác, không bảo người dùng đi tìm ô lỗi.
+ */
+export function invalidInput(issues: readonly Issue[], inputs: ReadonlySet<string>): IntakeState {
+  const { fields } = toFieldErrors(issues, (p) => (inputs.has(p) ? p : null));
+  const marked = Object.keys(fields).length > 0;
+  return {
+    kind: "error",
+    message: marked ? t("common.checkMarkedFields") : t("contact.hiddenInvalid"),
+    fields,
+  };
+}
 
 type IntakeBody = { code?: unknown; error?: { message?: unknown }; fields?: unknown };
 

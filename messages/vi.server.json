@@ -32,7 +32,8 @@
         "TASK_BLOCKED_LONG": "Bị chặn lâu",
         "MILESTONE_AT_RISK": "Mốc nguy cơ trễ",
         "ATTENDANCE_NEEDS_REVIEW": "Công cần xác minh",
-        "MISSING_CHECKOUT": "Thiếu giờ ra"
+        "MISSING_CHECKOUT": "Thiếu giờ ra",
+        "MISSING_CHECKIN": "Thiếu giờ vào"
       }
     }
   },
@@ -116,7 +117,16 @@
       "leave": "Nghỉ phép",
       "ot": "Làm thêm",
       "adjustment": "Sửa công"
-    }
+    },
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "rejectTitle": "Từ chối đơn?",
+    "rejectConsequence": "Người gửi sẽ nhận được lý do từ chối.",
+    "rejectReason": "Lý do từ chối",
+    "rejectConfirm": "Từ chối đơn",
+    "rejectCancel": "Không từ chối",
+    "approved": "Đã duyệt đơn.",
+    "rejected": "Đã từ chối đơn."
   },
   "contact": {
     "title": "Liên hệ"
@@ -164,6 +174,9 @@
       "khongTimThaySuKienCua": "Không tìm thấy sự kiện của nhân viên",
       "suKienDaBiHuy": "Sự kiện đã bị huỷ",
       "thieuLoaiVaThoiDiemSu": "Thiếu loại và thời điểm sự kiện mới",
+      "themSuKienThuaSuKienGoc": "Đề nghị thêm sự kiện không được kèm sự kiện cần huỷ",
+      "huySuKienSaiTruong": "Đề nghị huỷ sự kiện phải nêu sự kiện cần huỷ và không kèm loại, thời điểm mới",
+      "loaiPhepKhongTonTai": "Loại phép không tồn tại; chọn lại loại phép",
       "khongTimThayDeNghiSua": "Không tìm thấy đề nghị sửa công",
       "deNghiDaDuocXuLy": "Đề nghị đã được xử lý",
       "suKienDaBiHuyBoi": "Sự kiện đã bị huỷ bởi điều chỉnh khác",
@@ -184,7 +197,8 @@
       "banKhongCoQuyenThucHien": "Bạn không có quyền thực hiện thao tác này",
       "khongTimThayTaiKhoan": "Không tìm thấy tài khoản",
       "canMultipartFormData": "Cần multipart/form-data",
-      "khongTimThayYeuCau": "Không tìm thấy yêu cầu"
+      "khongTimThayYeuCau": "Không tìm thấy yêu cầu",
+      "kyTuNul": "Dữ liệu chứa ký tự không hợp lệ (U+0000), vui lòng xoá ký tự đó rồi gửi lại"
     },
     "authz": {
       "vaiTroKhongHopLe": "Vai trò không hợp lệ",
@@ -200,6 +214,7 @@
       "loaiTrangKhongHopLe": "Loại trang không hợp lệ",
       "duongDanChiGomChuThuong": "Đường dẫn chỉ gồm chữ thường không dấu, số và gạch nối",
       "duongDanDaTonTai": "Đường dẫn đã tồn tại",
+      "duongDanDanhRieng": "Đường dẫn này dành riêng cho hệ thống, hãy chọn đường dẫn khác",
       "khongTimThayTrang": "Không tìm thấy trang",
       "chiSuaDuocBanNhap": "Chỉ sửa được bản nháp",
       "chiTacGiaDuocSuaBan": "Chỉ tác giả được sửa bản nháp — tạo bản nháp mới",
@@ -299,6 +314,7 @@
     "privacy": {
       "khongTimThayChuTheTheo": "Không tìm thấy chủ thể theo mã đã nhập",
       "daCoYeuCauCungLoai": "Đã có yêu cầu cùng loại đang xử lý cho chủ thể này",
+      "mucDichRutKhongHopLe": "Mục đích cần rút chỉ dùng cho yêu cầu rút đồng ý và phải thuộc đúng loại hồ sơ",
       "canNeuCanCuTuChoi": "Cần nêu căn cứ từ chối (1–1000 ký tự)",
       "khongCoDongYDangHieu": "Không có đồng ý đang hiệu lực để rút (xử lý theo căn cứ khác) — hãy từ chối yêu cầu và nêu căn cứ",
       "chiYeuCauTruyCapMoi": "Chỉ yêu cầu truy cập, chỉnh sửa hoặc cung cấp dữ liệu mới xuất được dữ liệu",
@@ -407,6 +423,7 @@
       "attendanceReview": "Chấm công cần xác minh: {name} ({reason})",
       "attendanceNext": "Xác minh với nhân viên; đề nghị sửa công nếu cần",
       "missingCheckout": "Thiếu giờ ra ngày {date}",
+      "missingCheckin": "Thiếu giờ vào ngày {date}",
       "missingCheckoutNext": "Nhân viên gửi đề nghị sửa công; quản lý duyệt"
     },
     "identity": {
@@ -449,6 +466,46 @@
         }
       },
       "stopObjectRequest": "yêu cầu phản đối xử lý của chủ thể"
+    }
+  },
+  "mfa": {
+    "heading": "Xác thực hai bước",
+    "intro": "Nhập mã 6 số đang hiện trong ứng dụng xác thực trên điện thoại.",
+    "code": "Mã xác thực (6 số)",
+    "submit": "Xác nhận",
+    "submitting": "Đang kiểm tra…",
+    "back": "Quay lại đăng nhập",
+    "badFormat": "Nhập đủ 6 chữ số",
+    "wait": "Vui lòng chờ khoảng {minutes} phút rồi thử lại.",
+    "enrollHeading": "Thiết lập ứng dụng xác thực",
+    "enrollIntro": "Vai trò của bạn cần xác thực hai bước. Cài một ứng dụng xác thực (TOTP) trên điện thoại, ví dụ Google Authenticator hoặc Microsoft Authenticator.",
+    "enrollOpen": "Mở trong ứng dụng xác thực (trên điện thoại)",
+    "enrollManual": "Hoặc thêm tài khoản thủ công bằng khoá thiết lập (loại: theo thời gian):",
+    "copy": "Chép khoá",
+    "copied": "Đã chép khoá",
+    "enrollDone": "Sau đó nhập mã 6 số ứng dụng hiển thị để hoàn tất."
+  },
+  "manage": {
+    "title": "Quản lý",
+    "intro": "Các phân hệ bạn có quyền sử dụng.",
+    "listLabel": "Phân hệ quản lý",
+    "module": {
+      "approvals": "Duyệt hoặc từ chối đơn nghỉ, làm thêm giờ và đề nghị sửa công."
+    },
+    "field": {
+      "required": "{label} (bắt buộc)",
+      "missing": "Vui lòng nhập hoặc chọn: {label}.",
+      "bad": "Giá trị chưa hợp lệ: {label}."
+    },
+    "pager": {
+      "label": "Phân trang",
+      "prev": "Trang trước",
+      "next": "Trang sau"
+    },
+    "noAccess": {
+      "title": "Không tìm thấy trang",
+      "body": "Trang không tồn tại hoặc bạn không có quyền xem.",
+      "home": "Về màn hình Hôm nay"
     }
   }
 }

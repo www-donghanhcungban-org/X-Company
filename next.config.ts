@@ -39,6 +39,9 @@ export const SOURCE_MAP_SOURCE = "/_next/static/:path(.*\\.map)";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // `next dev` mặc định chèn khối hướng dẫn vào AGENTS.md khi phát hiện agent — tệp luật của dự án (CODEOWNERS), không để công
+  // cụ tự sửa (ci-phu-thuoc-9).
+  agentRules: false,
   // Source map trình duyệt (T-122, PRF-WEB-008): SINH lúc build để giải stack của kho lỗi tự host, nhưng KHÔNG phục vụ —
   // `npm run build` chạy scripts/sourcemaps-stash.mjs chuyển *.map ra .data/sourcemaps/<release>/ và bỏ `sourceMappingURL`
   // (còn sót → build đỏ); rewrite dưới đây chặn *.map lần nữa. DAST (`npm run -s dast:probes`) kiểm 404 + không tham chiếu.

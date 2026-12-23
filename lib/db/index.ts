@@ -65,19 +65,33 @@ export async function closePool(): Promise<void> {
   await p?.end();
 }
 
-/** Chạy `fn` trong một giao dịch; lỗi → ROLLBACK và ném lại. */
+/** Lỗi `query_timeout` phía client của pg: câu lệnh vẫn đang treo trên kết nối đó (pg không gắn mã lỗi, chỉ có thông điệp). */
+const isReadTimeout = (err: unknown): boolean => err instanceof Error && err.message === "Query read timeout";
+
+/**
+ * Chạy `fn` trong một giao dịch; lỗi → ROLLBACK và ném lại. Kết nối chỉ quay về pool khi chắc chắn đã sạch giao dịch: hết giờ đọc
+ * (mạng rơi gói im lặng) hoặc ROLLBACK lỗi → huỷ kết nối. Trả nó về pool thì lượt sau tiếp tục treo, và khi mạng nối lại COMMIT của
+ * lượt sau ghi luôn các hàng của giao dịch đã báo lỗi.
+ */
 export async function withTx<T>(fn: (tx: Tx) => Promise<T>, pool: pg.Pool = getPool()): Promise<T> {
   const client = await pool.connect();
+  let broken = false;
   try {
     await client.query("BEGIN");
     const result = await fn(client);
     await client.query("COMMIT");
     return result;
   } catch (err) {
-    // Lỗi gốc `err` được ném lại; lỗi ROLLBACK chỉ ghi log (kết nối hỏng sẽ bị pool loại khi release).
-    await client.query("ROLLBACK").catch((e: unknown) => log.warn("rollback giao dịch thất bại", { err: e }));
+    // Lỗi gốc `err` được ném lại; lỗi ROLLBACK chỉ ghi log. Hết giờ đọc → bỏ ROLLBACK (chỉ chờ thêm một lượt query_timeout),
+    // đóng kết nối để máy chủ tự huỷ giao dịch.
+    if (isReadTimeout(err)) broken = true;
+    else
+      await client.query("ROLLBACK").catch((e: unknown) => {
+        broken = true;
+        log.warn("rollback giao dịch thất bại — huỷ kết nối", { err: e });
+      });
     throw err;
   } finally {
-    client.release();
+    client.release(broken);
   }
 }

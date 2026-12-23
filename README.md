@@ -2,7 +2,8 @@
 
 Website công ty, webapp điều hành nội bộ (tổ chức, chấm công, công việc, nghiệm thu, báo cáo) và PWA cho nhân viên —
 dành cho công ty 20–200 nhân viên cần chốt công bằng dữ liệu truy vết và nhìn thấy điểm vướng của công việc.
-Trạng thái: **đang xây P0** (chưa có bản phát hành, chưa có người dùng thật). Phạm vi: [PROJECT.md](PROJECT.md).
+Trạng thái: **đang xây P0** — đã có bản phát hành 0.x ([CHANGELOG.md](CHANGELOG.md)), chưa chạy production, chưa có người dùng thật
+([GO-NO-GO.md](GO-NO-GO.md)). Phần nào đã có API/màn hình, phần nào mới có ở `lib/`: mục Unreleased của CHANGELOG. Phạm vi: [PROJECT.md](PROJECT.md).
 
 ## Bắt đầu nhanh (clone sạch → test xanh, 3 lệnh)
 
@@ -29,6 +30,8 @@ npm run dev          # chạy dev (Next.js) tại http://localhost:3000
 npm run build        # build production
 npm run start        # chạy bản build
 npm run db:migrate   # áp migration (cần MIGRATE_DATABASE_URL — role owner riêng, xem Cấu hình)
+npm run admin:create # tạo quản trị viên đầu tiên, một lần sau migrate (ADMIN_EMAIL, ADMIN_NAME; mật khẩu nhập ở dấu nhắc)
+npm run worker       # tiến trình riêng: xử lý outbox — thông báo trong ứng dụng, xoá blob
 ```
 
 Các lệnh chuẩn cho người và agent nằm ở [xt.yaml](xt.yaml); [AGENTS.md](AGENTS.md) mục "Lệnh" trích nguyên văn.
@@ -38,7 +41,7 @@ Các lệnh chuẩn cho người và agent nằm ở [xt.yaml](xt.yaml); [AGENTS
 ```bash
 npm test                              # unit + test DB trên PostgreSQL thật (node:test)
 npm run -s coverage                   # test kèm ngưỡng coverage
-npm run -s e2e                        # Playwright (khi đã có luồng E2E)
+npm run -s e2e                        # Playwright trên bản build production
 .xtemplates/scripts/dev-task.sh gate  # build · typecheck · lint · test — cổng trước commit
 npm run -s check:repo-docs            # tệp dự án (README, LICENSE, SECURITY…) còn đủ và khớp
 npm run -s check:docs                 # spec, threat model, rủi ro, data map, dữ liệu test

@@ -96,7 +96,9 @@ export interface PreparedError {
 
 /** Chuẩn hoá + che + tính fingerprint. Thuần (không I/O) để test được. `root` = thư mục dự án (cắt khỏi đường dẫn server). */
 export function prepareError(e: ErrorEntry, root?: string): PreparedError {
-  const type = scrubText(e.type.trim() === "" ? "Error" : e.type.trim(), ERROR_TYPE_MAX);
+  // Lọc TRƯỚC rồi mới lấy mặc định: `type` chỉ gồm ký tự điều khiển lọc xong thành rỗng, DB từ chối (CHECK 1–100).
+  const scrubbed = scrubText(e.type.trim(), ERROR_TYPE_MAX).trim();
+  const type = scrubbed === "" ? "Error" : scrubbed;
   const message = scrubText(e.message, ERROR_MESSAGE_MAX);
   const frames = normalizeStack(e.stack, root).map((f) => scrubText(f, ERROR_STACK_MAX));
   let stack = "";

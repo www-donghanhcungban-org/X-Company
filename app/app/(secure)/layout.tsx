@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { visibleModules } from "@/app/server/modules";
 import { requireSession } from "@/app/server/session";
 import { SessionProvider } from "@/app/components/session-context";
 import { AppNav } from "@/app/components/app-nav";
@@ -8,12 +9,10 @@ import { RumIfEnabled } from "@/app/server/rum";
 import { ServiceWorkerRegister } from "@/app/components/sw-register";
 import { getPool } from "@/lib/db";
 import { unreadCount } from "@/lib/notify";
-import { can, PERMISSIONS, type Role } from "@/lib/authz";
 import { t } from "@/lib/i18n";
 import "../app.css";
 
 export const dynamic = "force-dynamic";
-const APPROVER_ROLES: readonly Role[] = PERMISSIONS["attendance.approve"].roles;
 export const metadata: Metadata = {
   title: { default: t("brand.internalTitle"), template: t("brand.titleTemplate") },
   robots: { index: false },
@@ -23,10 +22,8 @@ export const metadata: Metadata = {
 
 export default async function SecureLayout({ children }: { children: ReactNode }) {
   const s = await requireSession();
-  const approver =
-    // Menu Phê duyệt theo danh mục quyền (AUD-XFEAT-006), không danh sách vai trò viết cứng; phạm vi kiểm ở server.
-    s.actor.grants.some((g) => APPROVER_ROLES.includes(g.role)) ||
-    can(s.actor, "period.manage", { companyId: s.actor.companyId });
+  // Mục Duyệt và Quản lý cùng lấy từ sổ phân hệ (AUD-XFEAT-006), không danh sách vai trò viết cứng; phạm vi kiểm ở server.
+  const modules = visibleModules(s.actor);
   const unread = await unreadCount(getPool(), s.actor.companyId, s.actor.userId);
   return (
     <SessionProvider csrf={s.csrf} userId={s.actor.userId}>
@@ -38,7 +35,11 @@ export default async function SecureLayout({ children }: { children: ReactNode }
         <main className="app-main" id="noi-dung">
           {children}
         </main>
-        <AppNav approver={approver} unread={unread} />
+        <AppNav
+          approver={modules.some((m) => m.href === "/app/approvals")}
+          manage={modules.length > 0}
+          unread={unread}
+        />
         <ServiceWorkerRegister />
         <RumIfEnabled />
         <ErrorReporting />

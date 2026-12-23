@@ -16,7 +16,8 @@ type Opts = {
   noExternal?: string[] | null;
   exists?: (p: string) => boolean;
 };
-const { readRegistry, parseVendors, checkVendors, renderProcessors } = mod as {
+const { readRegistry, parseVendors, checkVendors, renderProcessors, reviewWarnings } = mod as {
+  reviewWarnings: (v: Vendor[], today: Date) => string[];
   readRegistry: (t: string) => { vendors: Vendor[]; noExternal: string[] | null; errors: string[] };
   parseVendors: (t: string) => Vendor[];
   checkVendors: (v: Vendor[], o: Opts) => string[];
@@ -101,6 +102,24 @@ describe("check-vendors", () => {
     assert.match(at("2026-02-31", "2026-11-06T00:00:00Z").join(), /ngày có thật/);
     assert.match(at("06/11/2026", "2026-11-06T00:00:00Z").join(), /ngày có thật/);
     assert.match(at("2026-11-07", "2026-11-06T23:00:00Z").join(), /tương lai/);
+  });
+
+  test("cảnh báo sớm: 335 ngày chưa báo, 336–365 báo kèm hạn, quá 365 để checkVendors báo lỗi (AUD-CODE-011)", () => {
+    const at = (reviewed: string) =>
+      reviewWarnings(parseVendors(YAML.replace("2026-11-06", reviewed)), new Date("2026-11-06T23:59:59Z"));
+    assert.deepEqual(at("2025-12-06"), []);
+    assert.match(at("2025-12-05").join(), /kms: .*2025-12-05.*trước 2026-12-06/);
+    assert.equal(at("2025-11-06").length, 1);
+    assert.deepEqual(at("2025-11-05"), []);
+    assert.deepEqual(at("khong-phai-ngay"), []);
+  });
+
+  test("một gói/adapter khai ở hai bên xử lý → lỗi nêu cả hai id (AUD-CODE-011)", () => {
+    const second = YAML.split("vendors:\n")[1]!.replace("id: kms", "id: hosting");
+    const errs = run(YAML + second);
+    assert.equal(errs.length, 2, errs.join("\n"));
+    assert.match(errs.join("\n"), /gói `pg` thuộc nhiều bên xử lý: kms, hosting/);
+    assert.match(errs.join("\n"), /adapter `adapters\/kms\.ts` thuộc nhiều bên xử lý: kms, hosting/);
   });
 
   test("bộ đọc chặt: thiếu '- ', null/~, chú thích sau giá trị, nháy hỏng, khoá trùng, dòng ngoài vendors → lỗi kèm số dòng", () => {

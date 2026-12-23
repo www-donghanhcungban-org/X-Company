@@ -20,24 +20,34 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-      actions: write # chỉ để gọi workflow_dispatch cho nhánh Release PR (bước dưới)
     outputs:
       release_created: ${{ steps.rp.outputs.release_created }}
       tag_name: ${{ steps.rp.outputs.tag_name }}
+      pr: ${{ steps.rp.outputs.pr }}
     steps:
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: rp
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-      # Run `pull_request` của PR do GITHUB_TOKEN tạo kẹt ở `action_required` (chờ người bấm duyệt chạy) nên required check
-      # `quality`, `gitleaks` không có (#79). `workflow_dispatch` không bị chặn vậy: gọi hai workflow trên nhánh Release PR,
-      # check gắn đúng head. `pr` chỉ có khi lượt này tạo hoặc đổi Release PR.
+
+  # Run `pull_request` của PR do GITHUB_TOKEN tạo kẹt ở `action_required` (chờ người bấm duyệt chạy) nên required check
+  # `quality`, `gitleaks` không có (#79). `workflow_dispatch` không bị chặn vậy: gọi hai workflow trên nhánh Release PR,
+  # check gắn đúng head. `pr` chỉ có khi lượt này tạo hoặc đổi Release PR. Job riêng: lỗi ở đây không chặn `release-assets`,
+  # và "Re-run failed jobs" chạy lại được với output cũ (chạy lại release-please thì `pr` rỗng).
+  release-pr-ci:
+    name: release-pr-ci
+    needs: release-please
+    if: ${{ needs.release-please.outputs.pr != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # chỉ để gọi workflow_dispatch cho nhánh Release PR
+    steps:
       - name: Chạy CI cho Release PR
-        if: ${{ steps.rp.outputs.pr != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_JSON: ${{ steps.rp.outputs.pr }}
+          PR_JSON: ${{ needs.release-please.outputs.pr }}
         run: |
           set -euo pipefail
           branch="$(jq -er .headBranchName <<<"$PR_JSON")"

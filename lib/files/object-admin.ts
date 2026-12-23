@@ -13,6 +13,7 @@ import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:
 import path from "node:path";
 import { collect, decryptFileStream, FILE_HEAD_MAX_BYTES, isEncryptedFile } from "../crypto/file.ts";
 import type { Queryable } from "../db/index.ts";
+import { log } from "../nen/log.ts";
 import { objectStorage, STORAGE_KEY_RE, type ObjectInventory } from "./storage.ts";
 
 export const MANIFEST_NAME = "files-manifest.json";
@@ -279,16 +280,18 @@ export interface RestoreReport extends VerifyReport {
   /** Đối tượng đã có ở đích (không ghi đè trừ khi `overwrite`): bản trên đích có thể đã được xoay khoá — ghi đè bằng bản cũ sẽ
    * gắn lại khoá cũ có thể đã bị gỡ. */
   skippedExisting: number;
+  /** Đối tượng có lệnh xoá theo quyền chủ thể (`erased`): không ghi lại. */
+  skippedErased: number;
 }
 
 /**
  * Khôi phục bản chụp vào kho đối tượng `dst`: kiểm sha256 bản mã của MỌI mục trước (bản chụp hỏng → không ghi gì), bỏ qua khoá đã
- * có ở đích (trừ `overwrite`), ghi, rồi đọc lại MỌI mục qua đường giải mã của ứng dụng, so sha256 bản rõ. Idempotent (chạy lại an toàn).
+ * có ở đích (trừ `overwrite`) và khoá trong `erased`, ghi, rồi đọc lại MỌI mục qua đường giải mã của ứng dụng, so sha256 bản rõ. Idempotent (chạy lại an toàn).
  */
 export async function restoreSnapshot(
   dir: string,
   dst: ObjectInventory,
-  opts: { overwrite?: boolean } = {},
+  opts: { overwrite?: boolean; erased?: ReadonlySet<string> } = {},
 ): Promise<RestoreReport> {
   const m = await readManifest(dir);
   const snap = dirObjects(path.join(dir, OBJECTS_DIR));
@@ -303,7 +306,8 @@ export async function restoreSnapshot(
   if (opts.overwrite !== true) for await (const k of dst.listKeys()) existing.add(k);
   let restored = 0;
   let skippedExisting = 0;
-  for (const e of m.entries) {
+  const wanted = m.entries.filter((e) => opts.erased?.has(e.key) !== true);
+  for (const e of wanted) {
     if (existing.has(e.key)) {
       skippedExisting += 1;
       continue;
@@ -311,8 +315,8 @@ export async function restoreSnapshot(
     await dst.putObject(e.key, (await snap.getObject(e.key))!);
     restored += 1;
   }
-  const v = await checkEntries(dst, m.entries, false);
-  return { restored, skippedExisting, ...v };
+  const v = await checkEntries(dst, wanted, false);
+  return { restored, skippedExisting, skippedErased: m.entries.length - wanted.length, ...v };
 }
 
 export interface StoreReadReport {
@@ -346,34 +350,46 @@ export async function verifyObjectStore(store: ObjectInventory): Promise<StoreRe
 }
 
 /**
- * Xoá LẠI các blob mà yêu cầu xoá dữ liệu chủ thể (`files.blob_delete`, T-125) đã/đang xoá kể từ `since` (AUD-DATA-012).
- * Xoay khoá ghi đè từng đối tượng bằng GET rồi PUT: nếu worker xoá blob giữa hai bước, PUT tạo lại nó và việc xoá theo quyền
- * chủ thể bị đảo ngược mà outbox vẫn `done`. Chạy SAU `rotateObjects`: mọi sự kiện tạo/xử lý từ `since` hoặc chưa `done` được
- * áp lại (`remove` lũy đẳng). Trả số khoá đã gọi xoá. `since` lấy từ đồng hồ DB (`dbNow`) TRƯỚC khi xoay.
+ * Khoá mà yêu cầu xoá dữ liệu chủ thể (`files.blob_delete`, T-125) đã hoặc sẽ xoá — MỌI sự kiện còn trong outbox, không lọc theo
+ * thời gian: `processed_at` là giờ máy worker lấy trước khi gọi kho, nên mốc thời gian nào cũng có khe bỏ sót. Khoá lưu ngẫu nhiên,
+ * không dùng lại nên áp thừa vô hại.
  */
-export async function reapplyBlobDeletes(
-  db: Queryable,
-  store: ObjectInventory,
-  since: Date,
-): Promise<number> {
+export async function erasedKeys(db: Queryable): Promise<Set<string>> {
   const r = await db.query<{ key: string }>(
-    `SELECT DISTINCT payload->>'storageKey' AS key
-       FROM outbox_event
-      WHERE topic = 'files.blob_delete'
-        AND (created_at >= $1 OR processed_at >= $1 OR status <> 'done')`,
-    [since],
+    "SELECT DISTINCT payload->>'storageKey' AS key FROM outbox_event WHERE topic = 'files.blob_delete'",
   );
-  let n = 0;
-  for (const { key } of r.rows) {
-    if (!STORAGE_KEY_RE.test(key)) continue;
-    await objectStorage(store).remove(key);
-    n += 1;
-  }
-  return n;
+  return new Set(r.rows.map((x) => x.key).filter((k) => STORAGE_KEY_RE.test(k)));
 }
 
-/** Đồng hồ DB — mốc `since` cho `reapplyBlobDeletes` (cùng đồng hồ với `created_at`/`processed_at`, không lệch giờ máy). */
-export async function dbNow(db: Queryable): Promise<Date> {
-  const r = await db.query<{ now: Date }>("SELECT clock_timestamp() AS now");
-  return r.rows[0]!.now;
+/**
+ * Xoá LẠI các blob theo `erasedKeys` (AUD-DATA-012). Xoay khoá ghi đè từng đối tượng bằng GET rồi PUT: nếu worker xoá blob giữa
+ * hai bước, PUT tạo lại nó và việc xoá theo quyền chủ thể bị đảo ngược mà outbox vẫn `done`. Trả số khoá đã gọi xoá.
+ */
+export async function reapplyBlobDeletes(db: Queryable, store: ObjectInventory): Promise<number> {
+  const keys = await erasedKeys(db);
+  for (const key of keys) await objectStorage(store).remove(key);
+  return keys.size;
+}
+
+/**
+ * Chạy `fn` (xoay khoá, mã hoá lại, khôi phục — thứ ghi blob) rồi áp lại mọi `files.blob_delete` (AUD-DATA-012), kể cả khi `fn`
+ * lỗi giữa chừng: các blob đã ghi trước lúc lỗi vẫn có thể vừa sống lại. Kho đĩa: `dirObjects(root)`.
+ */
+export async function withBlobDeletesReapplied<T>(
+  db: Queryable,
+  store: ObjectInventory,
+  fn: () => Promise<T>,
+): Promise<{ result: T; redeleted: number }> {
+  let result: T;
+  try {
+    result = await fn();
+  } catch (err) {
+    try {
+      await reapplyBlobDeletes(db, store);
+    } catch (e) {
+      log.error("không áp lại được lệnh xoá blob sau khi ghi kho tệp lỗi — chạy lại lệnh", { err: e });
+    }
+    throw err;
+  }
+  return { result, redeleted: await reapplyBlobDeletes(db, store) };
 }

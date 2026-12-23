@@ -11,7 +11,7 @@ import type pg from "pg";
 import { verifyAuditChain } from "../audit/index.ts";
 import { env } from "../nen/env.ts";
 import { log } from "../nen/log.ts";
-import { MS_PER_HOUR, SECONDS_PER_HOUR, msToSeconds, secondsToMs } from "../nen/units.ts";
+import { MS_PER_HOUR, SECONDS_PER_HOUR, minutesToMs, msToSeconds, secondsToMs } from "../nen/units.ts";
 import { dsarAnyOverdueSql } from "../privacy/deadlines.ts";
 import type { AlertNotification, AlertSink } from "./sinks.ts";
 import type { AlertRule, SignalName } from "./rules.ts";
@@ -148,7 +148,24 @@ export function stepRule(
 /** Tuổi giả định khi chưa từng có bản sao lưu hợp lệ (100 năm) — luôn vượt mọi ngưỡng RPO. */
 export const BACKUP_NEVER_AGE_SECONDS = 3_153_600_000;
 
-/** Tuổi (giây) của bản sao lưu HOÀN CHỈNH mới nhất (manifest + tệp dữ liệu còn đó) trong `dir`. */
+/**
+ * Mốc thời gian "tương lai" quá dung sai = đồng hồ máy từng sai (AUD-DATA-010). Coi nó là "vừa sao lưu" (tuổi 0) làm cảnh báo im lặng
+ * tới khi đồng hồ vượt mốc, nên bản đó không được tính. Cùng dung sai với lệch giờ thiết bị chấm công (5 phút).
+ */
+const CLOCK_SKEW_MS = minutesToMs(5);
+const isFuture = (t: number, nowMs: number, source: string): boolean => {
+  if (t <= nowMs + CLOCK_SKEW_MS) return false;
+  log.warn("cảnh báo: mốc thời gian sao lưu nằm ở tương lai — không tính (đồng hồ sai?)", {
+    file: source,
+    at: new Date(t).toISOString(),
+  });
+  return true;
+};
+
+/**
+ * Tuổi (giây) của bản sao lưu HOÀN CHỈNH mới nhất (manifest + tệp dữ liệu còn đó) trong `dir`. Bản "tương lai" bị bỏ qua, xét bản
+ * trước đó.
+ */
 export function backupAgeSeconds(dir: string, nowMs: number): number {
   let names: string[];
   try {
@@ -170,7 +187,8 @@ export function backupAgeSeconds(dir: string, nowMs: number): number {
       if (
         typeof j.file === "string" &&
         existsSync(path.join(dir, path.basename(j.file))) &&
-        Number.isFinite(t)
+        Number.isFinite(t) &&
+        !isFuture(t, nowMs, m)
       )
         return Math.max(0, msToSeconds(nowMs - t));
     } catch {
@@ -183,7 +201,7 @@ export function backupAgeSeconds(dir: string, nowMs: number): number {
 /**
  * Tuổi (giây) của lần đẩy off-site THÀNH CÔNG gần nhất (restic: scripts/backup-offsite.sh ghi `offsite-status.json` chỉ khi
  * `restic check` xanh) hoặc của lần diễn tập khôi phục từ kho gần nhất (scripts/restore-offsite-drill.sh ghi `offsite-drill.json`).
- * Thiếu/hỏng tệp → "chưa từng" (vượt mọi ngưỡng). Đây là tuổi bản restic mới nhất do chính tập lệnh ghi, không gọi restic.
+ * Thiếu/hỏng tệp hoặc mốc ở tương lai → "chưa từng" (vượt mọi ngưỡng). Đây là tuổi bản restic mới nhất do chính tập lệnh ghi, không gọi restic.
  */
 export function offsiteAgeSeconds(
   dir: string,
@@ -193,7 +211,9 @@ export function offsiteAgeSeconds(
   try {
     const j = JSON.parse(readFileSync(path.join(dir, file), "utf8")) as { last_success_utc?: unknown };
     const t = Date.parse(String(j.last_success_utc));
-    return Number.isFinite(t) ? Math.max(0, msToSeconds(nowMs - t)) : BACKUP_NEVER_AGE_SECONDS;
+    return Number.isFinite(t) && !isFuture(t, nowMs, file)
+      ? Math.max(0, msToSeconds(nowMs - t))
+      : BACKUP_NEVER_AGE_SECONDS;
   } catch {
     return BACKUP_NEVER_AGE_SECONDS;
   }

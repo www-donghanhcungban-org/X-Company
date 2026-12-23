@@ -4,16 +4,16 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n/client-site";
 import { API_FETCH_TIMEOUT_MS } from "@/lib/nen/timeouts";
+import { focusOnMount } from "./focus";
 import {
   FieldError,
   fieldA11y,
   useFocusFirstInvalid,
   SubmitButton,
   textOrNull,
-  toFieldErrors,
   type FieldErrors,
 } from "./form-parts";
-import { intakeResult, type IntakeState } from "./intake-form";
+import { intakeResult, invalidInput, type IntakeState } from "./intake-form";
 
 export type ApplicationState = IntakeState;
 
@@ -26,7 +26,6 @@ const INPUTS: ReadonlySet<string> = new Set([
   "consent",
   "talent_pool",
 ]);
-const toInput = (path: string) => (INPUTS.has(path) ? path : null);
 
 /** Phản hồi của POST /api/public/applications → trạng thái form. */
 export const applicationResult = (status: number, text: string): ApplicationState =>
@@ -69,8 +68,7 @@ export function ApplicationForm({ jobSlug }: { jobSlug: string | null }) {
       .catch(() => null);
     const parsed = schema?.safeParse(payload);
     if (parsed && !parsed.success) {
-      const { fields } = toFieldErrors(parsed.error.issues, toInput);
-      setState({ kind: "error", message: t("common.checkMarkedFields"), fields });
+      setState(invalidInput(parsed.error.issues, INPUTS));
       focusFirstInvalid(form);
       return;
     }
@@ -108,7 +106,7 @@ export function ApplicationFormView({
   const id = (n: string) => `${base}-${n}`;
   if (state.kind === "done") {
     return (
-      <p role="status">
+      <p role="status" ref={focusOnMount}>
         {t("apply.thanksPrefix")}
         <strong>{state.code}</strong>
         {t("apply.thanksSuffix")}

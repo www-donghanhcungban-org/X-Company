@@ -34,12 +34,11 @@ export const RULES = [
   [".github/workflows/secret-scan.yml", "fetch-depth: 0", "SEC-SECRET-001: fetch-depth 0"],
   [".github/workflows/secret-scan.yml", "schedule:", "SEC-SECRET-001: quét lịch định kỳ"],
   [".github/workflows/release.yml", "googleapis/release-please-action@", "WF-REL-001: release-please"],
-  [".github/workflows/ci.yml", "check:supply-chain", "CMP-LIC-002: cổng chuỗi cung ứng trong CI"],
-  [
-    ".github/workflows/ci.yml",
-    "git diff --exit-code THIRD_PARTY_NOTICES.md",
-    "CMP-LIC-001: notices diff = 0",
-  ],
+  [".github/workflows/ci.yml", "npm run -s check:supply-chain", "CMP-LIC-002: cổng chuỗi cung ứng trong CI"],
+  // Notices so trong check:supply-chain (không ghi tệp) nên lệch chỉ làm đỏ nhóm supply-chain (ci-phu-thuoc-2).
+  ["package.json", "node scripts/gen-third-party-notices.mjs --check", "CMP-LIC-001: notices diff = 0"],
+  // check:ci-policy tự nó không biết mình có được gọi không — cổng này giữ nó trong CI (ci-phu-thuoc-5).
+  [".github/workflows/ci.yml", "npm run -s check:ci-policy", "WF-CI-001: check:ci-policy chạy trong gate"],
   [".github/workflows/ci.yml", "check-sbom.mjs", "CMP-LIC-003: SBOM"],
   [".github/workflows/ci.yml", "name: sbom", "CMP-LIC-003: SBOM artifact"],
   ["release-please-config.json", '"release-type": "node"', "WF-REL-001: release-type node"],
@@ -66,8 +65,11 @@ export function checkReleaseManifest(readFn = read) {
   return [];
 }
 
+/** Bỏ dòng chú thích của YAML: lệnh bị chú thích hoá không được tính là đã nối. */
+const active = (f, text) => (/\.ya?ml$/.test(f) ? text.replace(/^[ \t]*#.*$/gm, "") : text);
+
 export function checkWiring(readFn = read) {
-  const errs = RULES.filter(([f, s]) => !readFn(f).includes(s)).map(
+  const errs = RULES.filter(([f, s]) => !active(f, readFn(f)).includes(s)).map(
     ([f, s, why]) => `${why} (${f} thiếu "${s}")`,
   );
   const rp = readFn(".github/workflows/release.yml");

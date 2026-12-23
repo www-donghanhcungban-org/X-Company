@@ -15,6 +15,7 @@
     "reasonRequired": "Lỗi dưới ô nhập lý do trong hộp thoại xác nhận khi người dùng bỏ trống.",
     "checkMarkedFields": "Thông báo chung phía trên biểu mẫu khi có ô nhập sai; các ô lỗi được đánh dấu bên dưới.",
     "actionFailed": "Thông báo khi một thao tác (duyệt, từ chối, chuyển trạng thái việc) thất bại mà máy chủ không nêu lý do.",
+    "reloadData": "Nút cạnh thông báo lỗi khi bản ghi đã bị người khác thay đổi (409); bấm để lấy dữ liệu mới nhất.",
     "sendFailed": "Thông báo khi gửi biểu mẫu thất bại mà máy chủ không nêu lý do."
   },
   "errorView": {
@@ -50,7 +51,10 @@
       "blocked": "Lỗi lưu hàng chờ: trình duyệt chặn lưu trữ (chế độ riêng tư, quyền bị tắt).",
       "version": "Lỗi lưu hàng chờ: cơ sở dữ liệu trên thiết bị thuộc phiên bản khác (VersionError).",
       "unknown": "Lỗi lưu hàng chờ không phân loại được; gợi ý đồng bộ lại hoặc tải lại trang."
-    }
+    },
+    "lastSent": "Thời điểm gần nhất máy chủ nhận dữ liệu từ hàng chờ; {at} là ngày giờ đã định dạng.",
+    "dismiss": "Nút gỡ một lần chấm công bị từ chối/chờ xác minh khỏi danh sách trên thiết bị sau khi người dùng đã đọc lý do.",
+    "adjustLink": "Liên kết tới biểu mẫu sửa công, dưới danh sách lần chấm công bị từ chối/chờ xác minh."
   },
   "attendance": {
     "kind": {
@@ -71,6 +75,7 @@
   "clock": {
     "confirmed": "Kết quả sau khi bấm Vào ca/Ra ca: đã được xác nhận ngay.",
     "needs_review": "Kết quả sau khi bấm Vào ca/Ra ca: đã gửi, đang chờ người xác minh.",
+    "sending": "Hiện ngay sau khi bấm Vào ca/Ra ca: đã lưu trên thiết bị, đang chờ máy chủ trả lời.",
     "pending": "Kết quả sau khi bấm Vào ca/Ra ca khi mất mạng: đã lưu trên thiết bị, sẽ gửi khi có mạng.",
     "rejected": "Kết quả sau khi bấm Vào ca/Ra ca: bị từ chối.",
     "result": "Dòng trạng thái dưới nút chấm công: {kind} là loại lần chấm (Vào ca/Ra ca), {state} là kết quả.",
@@ -108,7 +113,8 @@
       "acceptTitle": "Tiêu đề hộp thoại xác nhận nghiệm thu việc (dạng câu hỏi).",
       "acceptConsequence": "Hậu quả nêu trong hộp thoại nghiệm thu: việc hoàn thành và rời danh sách mở.",
       "acceptButton": "Nút xác nhận trong hộp thoại nghiệm thu."
-    }
+    },
+    "conflict": "Thông báo cạnh nút thao tác khi việc đã bị người khác đổi trước (409); màn hình tự tải dữ liệu mới."
   },
   "approvals": {
     "title": "Tiêu đề màn hình và tab danh sách đơn chờ người dùng phê duyệt.",
@@ -126,7 +132,9 @@
     "rejectConsequence": "Hậu quả nêu trong hộp thoại từ chối: người gửi nhận được lý do.",
     "rejectReason": "Nhãn ô nhập lý do từ chối (bắt buộc).",
     "rejectConfirm": "Nút xác nhận từ chối trong hộp thoại; ghi đúng động từ.",
-    "rejectCancel": "Nút bỏ qua việc từ chối trong hộp thoại; không từ chối."
+    "rejectCancel": "Nút bỏ qua việc từ chối trong hộp thoại; không từ chối.",
+    "approved": "Thông báo sau khi duyệt đơn thành công.",
+    "rejected": "Thông báo sau khi từ chối đơn thành công."
   },
   "dashboard": {
     "title": "Tiêu đề màn hình bảng điều hành cho quản lý (mốc bàn giao và ngoại lệ).",
@@ -151,7 +159,8 @@
         "TASK_BLOCKED_LONG": "Nhãn cảnh báo: việc bị chặn quá lâu.",
         "MILESTONE_AT_RISK": "Nhãn cảnh báo: mốc có nguy cơ trễ.",
         "ATTENDANCE_NEEDS_REVIEW": "Nhãn cảnh báo: công cần xác minh.",
-        "MISSING_CHECKOUT": "Nhãn cảnh báo: thiếu giờ ra ca."
+        "MISSING_CHECKOUT": "Nhãn cảnh báo: thiếu giờ ra ca.",
+        "MISSING_CHECKIN": "Nhãn cảnh báo: thiếu giờ vào ca (chỉ có giờ ra)."
       }
     }
   },
@@ -193,7 +202,8 @@
     "approvals": "Mục điều hướng (rút gọn cho vừa thanh dưới): phê duyệt; chỉ hiện với người duyệt.",
     "notifications": "Mục điều hướng: thông báo trong ứng dụng.",
     "notificationsUnread": "Tên đọc cho trình đọc màn hình của mục Thông báo khi có thông báo chưa đọc; {count} là số chưa đọc.",
-    "me": "Mục điều hướng: cá nhân."
+    "me": "Mục điều hướng: cá nhân.",
+    "manage": "Mục điều hướng tới trang liệt kê phân hệ quản lý; chỉ hiện khi có ít nhất một phân hệ dùng được."
   },
   "login": {
     "title": "Tiêu đề tab của trang đăng nhập.",
@@ -215,7 +225,8 @@
     "discardConsequence": "Hậu quả nêu trong hộp thoại xoá: dữ liệu mất khỏi thiết bị, không khôi phục được.",
     "discardConfirm": "Nút xác nhận xoá và đăng xuất; ghi đúng động từ.",
     "discardCancel": "Nút giữ lại dữ liệu chưa gửi, không đăng xuất.",
-    "cancelled": "Thông báo sau khi người dùng huỷ đăng xuất: dữ liệu chưa gửi vẫn còn."
+    "cancelled": "Thông báo sau khi người dùng huỷ đăng xuất: dữ liệu chưa gửi vẫn còn.",
+    "failed": "Thông báo khi máy chủ chưa huỷ được phiên (mất mạng, lỗi máy chủ); {reason} là câu lý do ngắn, không dấu chấm cuối."
   },
   "requests": {
     "required": "Nhãn ô bắt buộc của biểu mẫu đơn: {label} là tên ô, thêm '(bắt buộc)' để người dùng đọc màn hình biết trước khi nhập.",
@@ -260,6 +271,7 @@
     "thanksPrefix": "Phần đầu lời cảm ơn sau khi gửi thành công; theo sau là mã yêu cầu in đậm.",
     "thanksSuffix": "Phần cuối lời cảm ơn: cam kết thời hạn phản hồi (1 ngày làm việc).",
     "offline": "Thông báo khi mất kết nối lúc gửi; nội dung form được giữ nguyên.",
+    "hiddenInvalid": "Biểu mẫu liên hệ/ứng tuyển: dữ liệu trang tự gắn (không có ô nhập) không hợp lệ nên chưa gửi; không được nhắc tới ô đánh dấu vì không có ô nào lỗi.",
     "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên."
   },
   "site": {
@@ -354,6 +366,9 @@
       "khongTimThaySuKienCua": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "suKienDaBiHuy": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "thieuLoaiVaThoiDiemSu": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "themSuKienThuaSuKienGoc": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "huySuKienSaiTruong": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "loaiPhepKhongTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTimThayDeNghiSua": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "deNghiDaDuocXuLy": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "suKienDaBiHuyBoi": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -374,7 +389,8 @@
       "banKhongCoQuyenThucHien": "Thông báo lỗi nghiệp vụ trả client (AppError FORBIDDEN 403); dùng ở nhiều miền: attendance, http, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTimThayTaiKhoan": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); dùng ở nhiều miền: authz, identity. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "canMultipartFormData": "Thông báo lỗi nghiệp vụ trả client (AppError BAD_FORM 400); dùng ở nhiều miền: files, http. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
-      "khongTimThayYeuCau": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); dùng ở nhiều miền: inquiry, privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có."
+      "khongTimThayYeuCau": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); dùng ở nhiều miền: inquiry, privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "kyTuNul": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 400); dùng ở nhiều miền: files, http: chuỗi gửi lên có ký tự NUL (U+0000) mà cơ sở dữ liệu không lưu được. Giữ nguyên ý, ngắn, nói rõ cách sửa."
     },
     "authz": {
       "vaiTroKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_ROLE 422); miền authz. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -389,6 +405,7 @@
       "khongTimThayPhienBan": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "loaiTrangKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "duongDanChiGomChuThuong": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "duongDanDanhRieng": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền cms: trang tự do có đường dẫn trùng khu vực khác của website (app, api, dich-vu…). Giữ nguyên ý, ngắn, nói rõ cách sửa.",
       "duongDanDaTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE 409); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTimThayTrang": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "chiSuaDuocBanNhap": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -489,6 +506,7 @@
     "privacy": {
       "khongTimThayChuTheTheo": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "daCoYeuCauCungLoai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE_REQUEST 409); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "mucDichRutKhongHopLe": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền privacy: danh sách mục đích đồng ý cần rút sai loại yêu cầu hoặc sai loại chủ thể. Giữ nguyên ý, ngắn, nói rõ cách sửa.",
       "canNeuCanCuTuChoi": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongCoDongYDangHieu": "Thông báo lỗi nghiệp vụ trả client (AppError NO_ACTIVE_CONSENT 422); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "chiYeuCauTruyCapMoi": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -597,7 +615,8 @@
       "attendanceReview": "Tiêu đề cảnh báo bản ghi chấm công cần xác minh; {name} = tên nhân viên, {reason} = lý do cần xác minh.",
       "attendanceNext": "Việc tiếp theo cho cảnh báo chấm công cần xác minh.",
       "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {date} = ngày YYYY-MM-DD.",
-      "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra."
+      "missingCheckin": "Tiêu đề cảnh báo chỉ có giờ ra, thiếu giờ vào; {date} = ngày YYYY-MM-DD.",
+      "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra hoặc thiếu giờ vào."
     },
     "identity": {
       "bootstrapReason": "Lý do ghi vào nhật ký kiểm toán khi tạo quản trị viên đầu tiên bằng lệnh vận hành.",
@@ -716,5 +735,28 @@
     "copy": "Nút chép khoá thiết lập vào bộ nhớ tạm.",
     "copied": "Thông báo trạng thái sau khi chép khoá thành công.",
     "enrollDone": "Hướng dẫn bước cuối của đăng ký: nhập mã 6 số để hoàn tất."
+  },
+  "manage": {
+    "title": "Tiêu đề trang liệt kê các phân hệ quản lý.",
+    "intro": "Câu dẫn dưới tiêu đề trang quản lý.",
+    "listLabel": "Tên đọc cho trình đọc màn hình của danh sách phân hệ.",
+    "module": {
+      "approvals": "Mô tả ngắn của phân hệ Phê duyệt trên trang quản lý."
+    },
+    "field": {
+      "required": "Nhãn ô bắt buộc; {label} là tên ô.",
+      "missing": "Lỗi khi ô bắt buộc bị bỏ trống; {label} là tên ô.",
+      "bad": "Lỗi khi giá trị ô sai định dạng hoặc ngoài khoảng; {label} là tên ô."
+    },
+    "pager": {
+      "label": "Tên đọc của cụm liên kết phân trang dưới bảng.",
+      "prev": "Liên kết sang trang trước.",
+      "next": "Liên kết sang trang sau."
+    },
+    "noAccess": {
+      "title": "Tiêu đề trang 404 trong khu nội bộ.",
+      "body": "Giải thích 404 nội bộ; không cho biết trang có tồn tại hay không.",
+      "home": "Liên kết từ trang 404 nội bộ về màn hình Hôm nay."
+    }
   }
 }

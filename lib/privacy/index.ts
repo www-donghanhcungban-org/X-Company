@@ -12,7 +12,15 @@ import { BUSINESS_TZ } from "../nen/time.ts";
 import { enqueue } from "../outbox/index.ts";
 import { BLOB_DELETE_TOPIC } from "../worker/index.ts";
 import { anonymizeById } from "../worker/retention.ts";
-import { activePurposes, listConsents, withdrawConsent, type SubjectType } from "./consent.ts";
+import {
+  activePurposes,
+  CONSENT_PURPOSES,
+  listConsents,
+  PURPOSE_TALENT_POOL,
+  withdrawConsent,
+  type ConsentPurpose,
+  type SubjectType,
+} from "./consent.ts";
 import { RETAINED_BY_SUBJECT } from "./retained.ts";
 import {
   computeDeadlines,
@@ -41,6 +49,8 @@ export interface PrivacyActor {
   requestId?: string | null;
 }
 
+const ALL_PURPOSES = Object.values(CONSENT_PURPOSES).flat() as [ConsentPurpose, ...ConsentPurpose[]];
+
 export const CreateRequestInput = z.object({
   subject_type: z.enum(SUBJECT_TYPES),
   // Mã nghiệp vụ (YC-…/UV-…/mã nhân viên) hoặc uuid — KHÔNG nhận email/SĐT (không đưa PII vào bảng yêu cầu).
@@ -50,6 +60,8 @@ export const CreateRequestInput = z.object({
     .regex(/^[A-Za-z0-9_-]{1,64}$/, t("err.privacy.subjectRefHint")),
   kind: z.enum(KINDS),
   note: z.string().trim().max(1000).nullish(),
+  /** Chỉ với `withdraw_consent`: các mục đích cần rút; bỏ trống = rút mọi đồng ý đang hiệu lực. */
+  purposes: z.array(z.enum(ALL_PURPOSES)).min(1).nullish(),
 });
 export type CreateRequestInputT = z.infer<typeof CreateRequestInput>;
 
@@ -72,12 +84,14 @@ export interface RequestRow {
   closed_at: Date | null;
   handler: string | null;
   note: string | null;
+  /** Mục đích cần rút (withdraw_consent); null = mọi đồng ý đang hiệu lực. */
+  purposes: string[] | null;
   reject_reason: string | null;
   result: unknown;
 }
 
 const COLS =
-  "id, company_id, subject_type, subject_ref, subject_id, kind, status, received_at, due_at, respond_due_at, responded_at, extended_at, extension_days, extension_reason, closed_at, handler, note, reject_reason, result";
+  "id, company_id, subject_type, subject_ref, subject_id, kind, status, received_at, due_at, respond_due_at, responded_at, extended_at, extension_days, extension_reason, closed_at, handler, note, purposes, reject_reason, result";
 
 const TABLE_OF = { inquiry: "inquiry", job_application: "job_application", employee: "employee" } as const;
 
@@ -106,6 +120,15 @@ async function lockRequest(tx: Queryable, companyId: string, id: string): Promis
   return rows[0];
 }
 
+/** Mục đích cần rút phải đi với `withdraw_consent` và thuộc loại chủ thể; trả danh sách không trùng, hoặc null khi bỏ trống. */
+function requestedPurposes(input: CreateRequestInputT): string[] | null {
+  if (!input.purposes) return null;
+  const allowed: readonly string[] = CONSENT_PURPOSES[input.subject_type];
+  if (input.kind !== "withdraw_consent" || !input.purposes.every((p) => allowed.includes(p)))
+    throw new AppError("VALIDATION", 422, t("err.privacy.mucDichRutKhongHopLe"));
+  return [...new Set(input.purposes)];
+}
+
 /** Người phụ trách ghi nhận yêu cầu nhận qua kênh liên hệ; hạn thực hiện theo loại, hạn phản hồi theo ngày làm việc. */
 export async function createRequest(
   tx: Queryable,
@@ -115,14 +138,30 @@ export async function createRequest(
   cfg: DsarConfig = dsarConfig(),
 ): Promise<RequestRow> {
   const subjectId = await resolveSubject(tx, actor.companyId, input.subject_type, input.subject_ref);
+  return insertRequest(tx, actor, input, subjectId, now, cfg);
+}
+
+/**
+ * Ghi yêu cầu cho chủ thể ĐÃ BIẾT id (đường tự phục vụ: id lấy từ phiên). Không qua `resolveSubject` vì hàm đó khớp cả `code`: mã
+ * nhân viên của người khác trùng uuid của mình sẽ trỏ yêu cầu xoá sang người đó (AUD-DATA-013b).
+ */
+export async function insertRequest(
+  tx: Queryable,
+  actor: PrivacyActor,
+  input: CreateRequestInputT,
+  subjectId: string,
+  now: Date = new Date(),
+  cfg: DsarConfig = dsarConfig(),
+): Promise<RequestRow> {
+  const purposes = requestedPurposes(input);
   const { dueAt, respondDueAt } = computeDeadlines(input.kind, now, cfg);
   let row: RequestRow;
   try {
     // sql-interp-allow: `COLS` là hằng danh sách cột nội bộ của tệp này; mọi giá trị qua $n.
     const r = await tx.query<RequestRow>(
       `INSERT INTO data_subject_request (company_id, subject_type, subject_ref, subject_id, kind, received_at, due_at, note,
-         respond_due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLS}`,
+         respond_due_at, purposes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${COLS}`,
       [
         actor.companyId,
         input.subject_type,
@@ -133,6 +172,7 @@ export async function createRequest(
         dueAt,
         input.note ?? null,
         respondDueAt,
+        purposes,
       ],
     );
     row = r.rows[0]!;
@@ -145,6 +185,7 @@ export async function createRequest(
     kind: row.kind,
     due_at: row.due_at,
     respond_due_at: row.respond_due_at,
+    ...(purposes ? { purposes } : {}),
   });
   return row;
 }
@@ -392,11 +433,21 @@ async function executeWithdraw(
   r: RequestRow,
   now: Date,
 ): Promise<Record<string, unknown>> {
-  const purposes = await withdrawConsent(tx, actor.companyId, r.subject_type, r.subject_id, now);
+  const purposes = await withdrawConsent(
+    tx,
+    actor.companyId,
+    r.subject_type,
+    r.subject_id,
+    now,
+    "dsar",
+    r.purposes ?? undefined,
+  );
   if (purposes.length === 0)
     throw new AppError("NO_ACTIVE_CONSENT", 422, t("err.privacy.khongCoDongYDangHieu"));
-  await stopSubject(tx, actor, r, t("msg.privacy.stopWithdrawConsent"));
-  return { withdrawn_purposes: purposes, processing_stopped: true };
+  // Kho nhân tài là đồng ý phụ (D-030): rút riêng nó chỉ bỏ quyền giữ hồ sơ lâu hơn, việc xét tuyển đang chạy không dừng.
+  const stop = r.purposes === null || purposes.some((p) => p !== PURPOSE_TALENT_POOL);
+  if (stop) await stopSubject(tx, actor, r, t("msg.privacy.stopWithdrawConsent"));
+  return { withdrawn_purposes: purposes, processing_stopped: stop };
 }
 
 async function executeRestrict(

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   computeShift,
+  computeShifts,
+  counterpartDevice,
   shiftBounds,
   subtract,
   tzOffsetMinutes,
@@ -222,6 +224,16 @@ describe("computeShift — SPEC-attendance", () => {
     assert.deepEqual(lateHalf.segments, [{ calendarDate: "2026-10-18", minutes: 270 }]);
   });
 
+  test("S-AT-19: chỉ có giờ ra → incomplete (không phải ok 0 phút); ra lạc trước lần vào hợp lệ vẫn ok", () => {
+    const r = computeShift(day, [ev("out", vn("2026-10-19", "17:00"))]);
+    assert.equal(r.status, "incomplete");
+    assert.equal(r.presentMinutes, 0);
+    assert.deepEqual(
+      r.exceptions.map((e) => e.code),
+      ["OUT_WITHOUT_IN"],
+    );
+  });
+
   test("múi giờ có DST: ca 08:00–17:00 New York ngày đổi giờ vẫn tính đúng thời lượng thực", () => {
     // 2026-11-01: lùi giờ lúc 02:00 → ca đêm 22:00–06:00 dài 9 giờ thực.
     const ny: ShiftDefinition = {
@@ -239,5 +251,205 @@ describe("computeShift — SPEC-attendance", () => {
       r.segments.map((s) => s.calendarDate),
       ["2026-10-31", "2026-11-01"],
     );
+  });
+});
+
+describe("computeShifts — ca liền kề (S-AT-18)", () => {
+  const D = "2026-10-19";
+  const base = { businessDate: D, breakMinutes: 0, tz: VN };
+  const am: ShiftDefinition = { ...base, start: "08:00", end: "12:00" };
+  const pm: ShiftDefinition = { ...base, start: "13:00", end: "17:00" };
+  type Mark = [ShiftEvent["kind"], string, string?];
+  const run = (defs: ShiftDefinition[], marks: Mark[]) =>
+    computeShifts(
+      defs,
+      marks.map(([k, t, device]) => ev(k, vn(D, t), device ?? null)),
+    );
+  const brief = (rs: ReturnType<typeof run>) => rs.map((r) => [r.status, r.presentMinutes]);
+
+  test("kết quả theo thứ tự ca truyền vào, không theo giờ", () => {
+    const marks: Mark[] = [
+      ["in", "08:00"],
+      ["out", "17:00"],
+    ];
+    assert.deepEqual(brief(run([am, pm], marks)), [
+      ["ok", 270],
+      ["ok", 270],
+    ]);
+    assert.deepEqual(run([pm, am], marks)[0]!.intervals, run([am, pm], marks)[1]!.intervals);
+  });
+
+  test("chỉ làm một ca: vào sớm/ra muộn trong khoảng giữa hai ca không làm ca kia thành có mặt", () => {
+    assert.deepEqual(
+      brief(
+        run(
+          [am, pm],
+          [
+            ["in", "12:20"],
+            ["out", "17:00"],
+          ],
+        ),
+      ),
+      [
+        ["absent", null],
+        ["ok", 280],
+      ],
+    );
+    assert.deepEqual(
+      brief(
+        run(
+          [am, pm],
+          [
+            ["in", "08:00"],
+            ["out", "12:40"],
+          ],
+        ),
+      ),
+      [
+        ["ok", 280],
+        ["absent", null],
+      ],
+    );
+  });
+
+  test("S-AT-27: làm liền rồi về giữa ca sau → chia theo ranh giới; ra muộn tới 30' vẫn là ca trước", () => {
+    const leave = (out: string) =>
+      brief(
+        run(
+          [am, pm],
+          [
+            ["in", "08:00"],
+            ["out", out],
+          ],
+        ),
+      );
+    for (const [out, m] of [
+      ["13:31", 61],
+      ["14:29", 119],
+      ["14:31", 121],
+    ] as const)
+      assert.deepEqual(leave(out), [
+        ["ok", 270],
+        ["ok", m],
+      ]);
+    assert.deepEqual(leave("13:30"), [
+      ["ok", 330],
+      ["absent", null],
+    ]);
+  });
+
+  test("S-AT-27: quên chấm vào ca hai rồi về sớm → ca hai thiếu giờ vào, không phải vắng", () => {
+    const r = run(
+      [am, pm],
+      [
+        ["in", "08:00"],
+        ["out", "12:00"],
+        ["out", "14:20"],
+      ],
+    );
+    assert.deepEqual(brief(r), [
+      ["ok", 240],
+      ["incomplete", 0],
+    ]);
+    assert.deepEqual(
+      r[1]!.exceptions.map((e) => e.code),
+      ["OUT_WITHOUT_IN"],
+    );
+  });
+
+  test("bấm ra lần hai ngay sau ca trước không làm ca sau thành có đi làm", () => {
+    assert.deepEqual(
+      brief(
+        run(
+          [am, pm],
+          [
+            ["in", "08:00"],
+            ["out", "12:00"],
+            ["out", "12:40"],
+          ],
+        ),
+      ),
+      [
+        ["ok", 240],
+        ["absent", null],
+      ],
+    );
+  });
+
+  test("hai thiết bị chồng nhau ở hai ca: phút chồng chỉ tính một lần", () => {
+    const r = run(
+      [am, pm],
+      [
+        ["in", "08:00", "phone"],
+        ["in", "12:20", "kiosk"],
+        ["out", "12:40", "phone"],
+        ["out", "17:00", "kiosk"],
+      ],
+    );
+    assert.equal(
+      r.reduce((s, x) => s + x.presentMinutes!, 0),
+      540,
+    );
+  });
+
+  test("nghỉ đã ghi trừ ở ca chứa nó; ca kia vẫn theo nghỉ cố định của mẫu", () => {
+    const r = run(
+      [am, { ...pm, breakMinutes: 15 }],
+      [
+        ["in", "08:00"],
+        ["break_start", "10:00"],
+        ["break_end", "10:20"],
+        ["out", "17:00"],
+      ],
+    );
+    assert.deepEqual(
+      r.map((x) => [x.breakMode, x.presentMinutes]),
+      [
+        ["recorded", 250],
+        ["fixed", 255],
+      ],
+    );
+  });
+
+  test("hai ca lồng nhau: tổng không vượt thời gian có mặt thật", () => {
+    const r = run(
+      [
+        { ...base, start: "08:00", end: "17:00" },
+        { ...base, start: "09:00", end: "12:00" },
+      ],
+      [
+        ["in", "08:00"],
+        ["out", "17:00"],
+      ],
+    );
+    assert.deepEqual(brief(r), [
+      ["ok", 540],
+      ["absent", null],
+    ]);
+  });
+
+  test("hai ca cách nhau ≥ 12 giờ không nối dù cửa sổ rộng chồng nhau: quên ra hôm trước vẫn là thiếu giờ ra", () => {
+    const wide = { ...base, start: "08:00", end: "17:00", earlyGraceMinutes: 720, lateGraceMinutes: 720 };
+    const r = computeShifts(
+      [wide, { ...wide, businessDate: "2026-10-20" }],
+      [ev("in", vn(D, "08:00")), ev("out", vn("2026-10-20", "17:00"))],
+    );
+    assert.deepEqual(brief(r), [
+      ["incomplete", 0],
+      ["incomplete", 0],
+    ]);
+  });
+});
+
+describe("counterpartDevice — thiết bị cho sự kiện thêm tay (S-AT-22)", () => {
+  const at = (t: string) => vn("2026-10-19", t);
+  test("giờ ra → lần vào còn mở gần nhất; giờ vào → lần ra chưa có vào gần nhất phía sau; không khớp → null", () => {
+    const list = [ev("in", at("08:00"), "a"), ev("out", at("12:00"), "a"), ev("in", at("09:00"), "b")];
+    assert.equal(counterpartDevice(list, "out", at("17:00")), "b", "a đã khép lúc 12:00");
+    assert.equal(counterpartDevice(list, "out", at("08:30")), "a");
+    assert.equal(counterpartDevice(list, "out", at("07:30")), null);
+    assert.equal(counterpartDevice([ev("out", at("17:00"), "c")], "in", at("08:00")), "c");
+    assert.equal(counterpartDevice(list, "break_end", at("10:00")), null);
+    assert.equal(counterpartDevice([], "in", at("08:00")), null);
   });
 });

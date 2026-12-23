@@ -44,12 +44,8 @@ jobs:
           python-version: "3.15.2"
       - name: Cài phụ thuộc theo lockfile
         run: npm ci
-      # Bước GHI tệp đã commit đứng riêng, TRƯỚC khi chạy song song: `check:supply-chain` (so notices) và `prettier --check`
-      # (lint) đọc tệp này — ghi lúc chúng đang đọc là đỏ ngẫu nhiên.
-      - name: Sinh lại THIRD_PARTY_NOTICES.md và so với bản commit (CMP-LIC-001)
-        run: |
-          node scripts/gen-third-party-notices.mjs
-          git diff --exit-code THIRD_PARTY_NOTICES.md
+      # THIRD_PARTY_NOTICES.md (CMP-LIC-001) so trong nhóm supply-chain (`gen-third-party-notices.mjs --check`, không ghi tệp):
+      # bước riêng ở đây từng đỏ trên PR nâng gói và làm bỏ qua cả build/typecheck/lint/check (ci-phu-thuoc-2).
       # D-128: các nhóm chạy NỀN cùng lúc, mỗi nhóm một log, chờ từng PID; nhóm nào đỏ thì bước đỏ (sau khi in đủ log).
       # Phụ thuộc thật: `build` ghi `.next/` + `next-env.d.ts`, mà `typecheck` (tsconfig gồm `.next/types`) và `lint`
       # (ESLint type-aware `projectService`) đọc → hai nhóm này chạy SAU build (như `dev-task.sh gate`: build → typecheck
@@ -82,6 +78,8 @@ jobs:
             npm run -s check:repo-docs
             # Mối đe doạ mức Cao có bằng chứng tồn tại, không "accept" (SEC-TM-006)
             npm run -s check:threat-model
+            # Hàng rào CI/repo: quality.needs đủ job, persist-credentials, ngân sách CI, bảng quyền (WF-CI-001, AUD-CI-001/003/006)
+            npm run -s check:ci-policy
             # PROGRESS.md hợp lệ, SHA bàn giao có trên nhánh chính (BASE-DOC-008)
             python3 .xtemplates/scripts/xt.py progress-check
             # Khung — PLAN/blueprint/CI hợp lệ
@@ -149,22 +147,17 @@ jobs:
             --config=osv-scanner.toml
             --lockfile=package-lock.json
       # Bước có token đứng riêng (không đưa GITHUB_TOKEN vào môi trường của script npm ở bước song song).
-      - name: Ruleset trên nhánh mặc định đang hiệu lực? (cảnh báo)
+      - name: Ruleset trên nhánh mặc định khớp main.json? (cảnh báo)
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          set -uo pipefail
-          rules=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$REPO/rules/branches/$BRANCH" || echo "[]")
-          for t in pull_request required_status_checks deletion non_fast_forward; do
-            if ! python3 -c "import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if any(x.get('type')==sys.argv[2] for x in r) else 1)" "$rules" "$t"; then
-              echo "::warning::Nhánh $BRANCH chưa có rule '$t' — import .github/rulesets/main.json (Settings → Rules → Rulesets → Import)."
-            fi
-          done
-          echo "Đã kiểm ruleset (cảnh báo nếu thiếu)."
+          # So cả THAM SỐ với .github/rulesets/main.json; chỉ ::warning:: (D-050). Token chỉ đưa cho curl, không cho node.
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/rules/branches/$BRANCH" \
+            | env -u GH_TOKEN node scripts/check-github-settings.mjs --branch-rules
 
   # `test`: chạy bộ test MỘT lần. `npm run -s coverage` (khoá `coverage` của xt.yaml) chạy đúng tập test của khoá `test`
   # (`node --import tsx --test --test-concurrency=1` cùng glob) dưới c8 — test đỏ thì c8 trả exit ≠ 0 — và giữ ngưỡng

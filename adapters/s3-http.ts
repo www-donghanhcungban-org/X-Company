@@ -170,6 +170,15 @@ async function missingOrThrow(op: string, res: Response): Promise<void> {
 }
 
 /**
+ * Xoá chặt hơn đọc (AUD-DATA-013d): "đã xoá" là kết luận cuối của một yêu cầu xoá theo quyền chủ thể (outbox `done`, không ai xem lại),
+ * nên 404 không có mã (proxy, endpoint sai) cũng ném — chỉ `NoSuchKey` mới chứng minh kho đích không còn đối tượng.
+ */
+async function deletedOrThrow(res: Response): Promise<void> {
+  const code = await errorCode(res);
+  if (code !== "NoSuchKey") throw new S3Error("DeleteObject", res.status, code);
+}
+
+/**
  * `cfg` là hàm (đọc lại mỗi lời gọi) để test đổi cấu hình không cần tạo lại. `fetchFn`/`now` tiêm được để test.
  */
 export function s3Transport(
@@ -245,7 +254,7 @@ export function s3Transport(
     async deleteObject(key) {
       const res = await call("DeleteObject", "DELETE", key);
       // S3 trả 204 cả khi không có đối tượng; một số máy chủ tương thích trả 404 NoSuchKey → coi như đã xoá (idempotent).
-      if (res.status === 404) return missingOrThrow("DeleteObject", res);
+      if (res.status === 404) return deletedOrThrow(res);
       if (res.status !== 204 && res.status !== 200)
         throw new S3Error("DeleteObject", res.status, await errorCode(res));
       await res.body?.cancel();

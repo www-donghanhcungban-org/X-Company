@@ -1,14 +1,16 @@
-// Dữ liệu màn hình "Hôm nay" (SPEC-pwa): ca hôm nay, sự kiện đã chấm, việc ưu tiên (≤ 5), đơn đang chờ của tôi,
+// Dữ liệu màn hình "Hôm nay" (SPEC-pwa): ca hôm nay (kèm ca đêm hôm qua còn đang làm), sự kiện đã chấm, việc ưu tiên (≤ 5), đơn đang chờ của tôi,
 // số việc chờ tôi duyệt. Chỉ dữ liệu của chính người dùng.
 import type { ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { pendingApprovals } from "../attendance/approvals.ts";
-import { shiftBounds } from "../attendance/compute.ts";
+import { addDays, shiftWindows } from "../attendance/compute.ts";
 import { localDate } from "../nen/time.ts";
 import { myTasks } from "../work/routes.ts";
 
 export interface TodayView {
   date: string;
+  /** Lúc bắt đầu đọc: sự kiện sau mốc này có thể chưa nằm trong `events`. */
+  asOf: string;
   shifts: {
     id: string;
     name: string;
@@ -35,7 +37,15 @@ export async function todayView(
   now: Date = new Date(),
 ): Promise<TodayView> {
   const date = localDate(now);
-  const view: TodayView = { date, shifts: [], events: [], tasks: [], myPending: 0, toApprove: 0 };
+  const view: TodayView = {
+    date,
+    asOf: now.toISOString(),
+    shifts: [],
+    events: [],
+    tasks: [],
+    myPending: 0,
+    toApprove: 0,
+  };
   if (actor.employeeId) {
     const s = await db.query<{
       id: string;
@@ -45,29 +55,36 @@ export async function todayView(
       tz: string;
       worksite: string | null;
       business_date: string;
+      late_grace_minutes: number;
     }>(
       `SELECT a.id, s.name, to_char(s.start_time, 'HH24:MI') AS start, to_char(s.end_time, 'HH24:MI') AS end, s.tz,
-              w.name AS worksite, a.business_date
+              w.name AS worksite, a.business_date, s.late_grace_minutes
        FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id LEFT JOIN worksite w ON w.id = a.worksite_id
-       WHERE a.employee_id = $1 AND a.business_date = $2::date ORDER BY s.start_time`,
-      [actor.employeeId, date],
+       WHERE a.employee_id = $1 AND a.business_date BETWEEN $3::date AND $2::date
+       ORDER BY a.business_date, s.start_time`,
+      [actor.employeeId, date, addDays(date, -1)],
     );
-    view.shifts = s.rows.map((r) => {
-      const b = shiftBounds({
-        businessDate: r.business_date,
-        start: r.start,
-        end: r.end,
-        breakMinutes: 0,
-        tz: r.tz,
-      });
+    view.shifts = s.rows.flatMap((r) => {
+      const [b] = shiftWindows([
+        {
+          businessDate: r.business_date,
+          start: r.start,
+          end: r.end,
+          breakMinutes: 0,
+          tz: r.tz,
+          lateGraceMinutes: r.late_grace_minutes,
+        },
+      ]);
+      // Ca hôm qua chỉ còn hiện khi là ca qua ngày và chưa hết cửa sổ chấm công (vẫn cần bấm Ra ca).
+      if (r.business_date !== date && (r.end > r.start || now > b!.hi)) return [];
       return {
         id: r.id,
         name: r.name,
         start: r.start,
         end: r.end,
         worksite: r.worksite,
-        startsAt: b.start.toISOString(),
-        endsAt: b.end.toISOString(),
+        startsAt: b!.start.toISOString(),
+        endsAt: b!.end.toISOString(),
       };
     });
     const e = await db.query<{

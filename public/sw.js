@@ -4,7 +4,7 @@
 // - KHÔNG cache /api/** (dữ liệu cá nhân) — dữ liệu xem ngoại tuyến nằm ở IndexedDB theo người dùng.
 // - Nâng cấp: chỉ xoá Cache Storage phiên bản cũ; KHÔNG đụng IndexedDB (hàng chờ chưa gửi phải còn).
 // Đổi offline.html/offline.css/icon precache thì PHẢI tăng VERSION: chúng phục vụ cache-first từ bộ đệm của phiên bản này.
-const VERSION = "xc-v3"; // v3: precache thêm /offline.css (AUD-A11Y-011)
+const VERSION = "xc-v4"; // v4: sửa câu ở /offline.html; lệnh logout chỉ xoá trang đã lưu
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline.html";
@@ -73,9 +73,15 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Nhận lệnh xoá cache khi đăng xuất (bổ sung Clear-Site-Data).
+// Nhận lệnh xoá trang đã lưu khi rời thiết bị. Đăng xuất/xoá tài khoản thành công thì Clear-Site-Data của máy chủ đã xoá mọi
+// cache và gỡ cả service worker: /offline.html vắng cho tới lần mở app kế tiếp. Lệnh này lo các ca không có header đó (phiên
+// đã hết hạn → 401; trình duyệt không hỗ trợ); ở đó giữ STATIC vì không có dữ liệu cá nhân.
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "logout") {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.filter((k) => k !== STATIC).map((k) => caches.delete(k)))),
+    );
   }
 });

@@ -79,6 +79,30 @@ describe("đồng bộ hàng chờ /api/app/sync (T-021, AT05)", () => {
     assert.deepEqual(n.rows[0], { n: 1, q: true });
   });
 
+  test("một bản ghi chứa U+0000 chỉ hỏng riêng nó: bản khác vẫn được ghi, kèm giờ máy chủ", async () => {
+    const [good, bad] = [randomUUID(), randomUUID()];
+    const payload = { kind: "in", device_time: new Date().toISOString(), source: "gps" };
+    const res = await sync(s, [
+      {
+        id: bad,
+        kind: "attendance",
+        payload: { ...payload, qr: "x\u0000y" },
+        created_at: payload.device_time,
+      },
+      { id: good, kind: "attendance", payload, created_at: payload.device_time },
+    ]);
+    assert.equal(res.status, 200);
+    const { results } = (await res.json()) as { results: ItemResult[] };
+    const [b, g] = results;
+    assert.ok(b && !b.ok && b.httpStatus === 400 && b.code === "VALIDATION");
+    assert.ok(g?.ok && Math.abs(Date.parse(g.receivedAt!) - Date.now()) < 60_000);
+    const n = await db.admin.query(
+      "SELECT idempotency_key FROM attendance_event WHERE idempotency_key = ANY($1)",
+      [[good, bad]],
+    );
+    assert.deepEqual(n.rows, [{ idempotency_key: good }]);
+  });
+
   test("mỗi bản ghi độc lập: bản hỏng không làm hỏng bản tốt; hàng chờ quá 72 giờ → needs_review", async () => {
     const good = randomUUID();
     const old = randomUUID();
@@ -116,6 +140,7 @@ describe("đồng bộ hàng chờ /api/app/sync (T-021, AT05)", () => {
       status: "accepted",
       reviewReason: null,
       eventId: (by.get(good) as { eventId: string }).eventId,
+      receivedAt: (by.get(good) as { receivedAt: string }).receivedAt,
     });
     assert.equal((by.get(old) as { status: string }).status, "needs_review");
     assert.equal((by.get(old) as { reviewReason: string }).reviewReason, "OFFLINE_TOO_OLD");

@@ -352,7 +352,29 @@ describe("tuổi bản sao lưu", () => {
       path.join(d, "xc-2.manifest.json"),
       JSON.stringify({ file: "xc-2.dump", created_at_utc: "2026-10-19T13:00:00Z" }),
     );
-    assert.equal(backupAgeSeconds(d, now), 0, "đồng hồ lệch tương lai → 0, không âm");
+    // AUD-DATA-010: bản "tương lai" (đồng hồ từng sai) không được làm cảnh báo im lặng.
+    assert.equal(
+      backupAgeSeconds(d, now),
+      BACKUP_NEVER_AGE_SECONDS,
+      "chỉ còn bản tương lai → coi như chưa có",
+    );
+    const at = (name: string, iso: string) => {
+      writeFileSync(
+        path.join(d, `${name}.manifest.json`),
+        JSON.stringify({ file: `${name}.dump`, created_at_utc: iso }),
+      );
+      writeFileSync(path.join(d, `${name}.dump`), "x");
+    };
+    at("xc-1", "2026-10-19T09:00:00Z");
+    assert.equal(backupAgeSeconds(d, now), 10_800, "bỏ qua bản tương lai, xét bản trước");
+    at("xc-4", "2026-10-19T12:04:00Z");
+    assert.equal(backupAgeSeconds(d, now), 0, "lệch trong dung sai 5 phút → 0, không âm");
+    const offsite = (iso: string) =>
+      writeFileSync(path.join(d, "offsite-status.json"), JSON.stringify({ last_success_utc: iso }));
+    offsite("2026-10-19T12:04:00Z");
+    assert.equal(offsiteAgeSeconds(d, now), 0);
+    offsite("2999-01-01T00:00:00Z");
+    assert.equal(offsiteAgeSeconds(d, now), BACKUP_NEVER_AGE_SECONDS);
   });
 });
 
@@ -652,8 +674,8 @@ describe("tuổi bản off-site restic (T-053)", () => {
       );
       assert.equal(
         offsiteAgeSeconds(d, now, "offsite-drill.json"),
-        0,
-        "đồng hồ lệch tương lai → 0, không âm",
+        BACKUP_NEVER_AGE_SECONDS,
+        "mốc tương lai → không tính (AUD-DATA-010)",
       );
     } finally {
       rmSync(d, { recursive: true, force: true });

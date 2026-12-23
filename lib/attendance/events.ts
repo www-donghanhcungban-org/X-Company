@@ -1,18 +1,27 @@
 // Ghi sự kiện chấm công (SPEC-attendance I1–I4, C6, QR, AT04/AT05). Sự kiện gốc chỉ thêm; mọi nghi vấn lưu
 // `needs_review` kèm lý do để điều tra thay vì bỏ — trừ QR sai chữ ký/hết hạn khi trực tuyến (422, không lưu).
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import type pg from "pg";
 import { appendAudit, canonicalJson } from "../audit/index.ts";
 import { sealGeoAsync } from "../crypto/columns.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
+import { sessionSecret } from "../nen/config.ts";
 import { env } from "../nen/env.ts";
 import { hasActiveConsent, PURPOSE_GEO_ATTENDANCE } from "../privacy/consent.ts";
-import { addDays, shiftBounds } from "./compute.ts";
+import {
+  addDays,
+  byStart,
+  counterpart,
+  counterpartDevice,
+  shiftAt,
+  shiftWindows,
+  type ShiftWindow,
+} from "./compute.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { policyAt, type AttendancePolicy } from "./policy.ts";
 import { qrExpired, verifyQrSignature } from "./qr.ts";
-import { minutesToMs, msToSeconds, secondsToMs } from "../nen/units.ts";
+import { msToSeconds, secondsToMs } from "../nen/units.ts";
 import { t as msg } from "../i18n/index.ts";
 
 export type Kind = "in" | "out" | "break_start" | "break_end";
@@ -60,22 +69,30 @@ export interface EventActor {
   requestId?: string | null;
 }
 
+const fingerprint = (i: EventInput): string =>
+  canonicalJson({
+    kind: i.kind,
+    deviceTime: i.deviceTime.toISOString(),
+    source: i.source,
+    queued: !!i.queued,
+    device: i.device ?? null,
+    worksiteId: i.worksiteId ?? null,
+    qr: i.qr ?? null,
+    geo: i.geo ? { ...i.geo, capturedAt: i.geo.capturedAt.toISOString() } : null,
+  });
+
+/**
+ * Vân tay nội dung gửi = HMAC-SHA256 với khoá dẫn xuất từ SESSION_SECRET (tách miền), KHÔNG phải SHA-256 trần (AUD-SEC-016):
+ * vân tay tính cả toạ độ kể cả khi cổng GPS bỏ toạ độ, nên hash trần cho phép người đọc được DB dò ra vị trí.
+ */
 export function requestHash(i: EventInput): string {
-  return createHash("sha256")
-    .update(
-      canonicalJson({
-        kind: i.kind,
-        deviceTime: i.deviceTime.toISOString(),
-        source: i.source,
-        queued: !!i.queued,
-        device: i.device ?? null,
-        worksiteId: i.worksiteId ?? null,
-        qr: i.qr ?? null,
-        geo: i.geo ? { ...i.geo, capturedAt: i.geo.capturedAt.toISOString() } : null,
-      }),
-    )
-    .digest("hex");
+  const key = createHmac("sha256", sessionSecret()).update("xc-attendance-request-hash/v1").digest();
+  return createHmac("sha256", key).update(fingerprint(i)).digest("hex");
 }
+
+/** Vân tay kiểu cũ (SHA-256 trần) — CHỈ để nhận ra bản gửi lại của dòng ghi trước khi đổi sang HMAC; không bao giờ lưu mới. */
+const legacyRequestHash = (i: EventInput): string =>
+  createHash("sha256").update(fingerprint(i)).digest("hex");
 
 interface Assignment {
   id: string;
@@ -89,15 +106,40 @@ interface Assignment {
   tz: string;
 }
 
-/** Ca được giao có cửa sổ [start − early, end + late] chứa thời điểm `t` (xét ngày trước cho ca qua đêm). */
+/** Ca được giao kèm cửa sổ, và khoảng thời gian của cả nhóm ca liền kề (một cặp vào–ra có thể vắt nhiều ca). */
+export type AssignedShift = Assignment &
+  ShiftWindow & { groupFrom: Date; groupTo: Date; groupDates: string[] };
+
+/** Sự kiện đang xét: thiết bị (bỏ trống = chưa biết, vd sự kiện sắp thêm tay) và id nếu đã lưu. */
+export interface EventMark {
+  device?: string | null;
+  eventId?: string | null;
+}
+
+/** Sự kiện được tính công của nhân viên trong khoảng của nhóm ca liền kề. */
+async function groupEvents(db: Queryable, employeeId: string, from: Date, to: Date) {
+  const { rows } = await db.query<{ id: string; kind: Kind; at: Date; device: string | null }>(
+    `SELECT id, kind, device_time AS at, device FROM attendance_event
+     WHERE employee_id = $1 AND status = 'accepted' AND voided_by_adjustment_id IS NULL
+       AND device_time BETWEEN $2 AND $3`,
+    [employeeId, from, to],
+  );
+  return rows;
+}
+
+/**
+ * Ca được giao có cửa sổ [start − early, end + late] chứa thời điểm `t` (xét ngày trước cho ca qua đêm). Nhiều ca cùng chứa
+ * `t` → cùng luật chọn ca với tính công (`shiftAt`): lần ra (hết nghỉ) theo ca của lần vào (bắt đầu nghỉ) còn mở mà nó khép.
+ */
 export async function findAssignment(
   db: Queryable,
   companyId: string,
   employeeId: string,
   t: Date,
-  tz = BUSINESS_TZ,
-): Promise<Assignment | null> {
-  const d = localDate(t, tz);
+  kind?: Kind,
+  mark: EventMark = {},
+): Promise<AssignedShift | null> {
+  const d = localDate(t, BUSINESS_TZ);
   const { rows } = await db.query<Assignment>(
     `SELECT a.id, a.worksite_id, a.business_date, to_char(s.start_time, 'HH24:MI') AS start_time,
             to_char(s.end_time, 'HH24:MI') AS end_time, s.break_minutes, s.early_grace_minutes, s.late_grace_minutes, s.tz
@@ -106,19 +148,42 @@ export async function findAssignment(
      ORDER BY a.business_date, s.start_time`,
     [companyId, employeeId, addDays(d, -1), addDays(d, 1)],
   );
-  for (const a of rows) {
-    const b = shiftBounds({
+  const windows = shiftWindows(
+    rows.map((a) => ({
       businessDate: a.business_date,
       start: a.start_time,
       end: a.end_time,
-      breakMinutes: 0,
+      breakMinutes: a.break_minutes,
       tz: a.tz,
-    });
-    const lo = b.start.getTime() - minutesToMs(a.early_grace_minutes);
-    const hi = b.end.getTime() + minutesToMs(a.late_grace_minutes);
-    if (t.getTime() >= lo && t.getTime() <= hi) return a;
+      earlyGraceMinutes: a.early_grace_minutes,
+      lateGraceMinutes: a.late_grace_minutes,
+    })),
+  );
+  const all = rows.map((a, i) => ({ ...a, ...windows[i]! })).sort(byStart);
+  let hit = shiftAt(all, t, kind);
+  if (!hit) return null;
+  const { group: groupId } = hit;
+  const group = all.filter((w) => w.group === groupId);
+  const groupFrom = new Date(Math.min(...group.map((w) => w.lo.getTime())));
+  const groupTo = new Date(Math.max(...group.map((w) => w.hi.getTime())));
+  if (group.length > 1 && (kind === "out" || kind === "break_end")) {
+    const events = (await groupEvents(db, employeeId, groupFrom, groupTo)).filter(
+      (e) => e.id !== mark.eventId && (mark.device === undefined || (e.device ?? "") === (mark.device ?? "")),
+    );
+    hit = shiftAt(all, t, kind, counterpart(events, kind, t)?.at) ?? hit;
   }
-  return null;
+  return { ...hit, groupFrom, groupTo, groupDates: [...new Set(group.map((w) => w.business_date))] };
+}
+
+/** Thiết bị để gắn cho sự kiện thêm tay: thiết bị của lần vào/ra còn hở (trong nhóm ca liền kề) mà nó khép lại (C1). */
+export async function manualEventDevice(
+  db: Queryable,
+  employeeId: string,
+  a: AssignedShift,
+  kind: Kind,
+  at: Date,
+): Promise<string | null> {
+  return counterpartDevice(await groupEvents(db, employeeId, a.groupFrom, a.groupTo), kind, at);
 }
 
 /** Lý do cần xác minh theo thời gian thiết bị (C6) — null nếu ổn. */
@@ -135,7 +200,7 @@ type Outcome = { conflict: string } | { result: EventResult };
 async function replayOrConflict(
   db: Queryable,
   actor: EventActor,
-  idempotencyKey: string,
+  input: EventInput,
   hash: string,
 ): Promise<Outcome | null> {
   const prev = await db.query<{
@@ -150,11 +215,11 @@ async function replayOrConflict(
     `SELECT id, request_hash, status, review_reason, server_received_at, shift_assignment_id,
             (geo_enc IS NOT NULL OR geo_lat IS NOT NULL) AS geo_stored
      FROM attendance_event WHERE employee_id = $1 AND idempotency_key = $2`,
-    [actor.employeeId, idempotencyKey],
+    [actor.employeeId, input.idempotencyKey],
   );
   const p0 = prev.rows[0];
   if (!p0) return null;
-  if (p0.request_hash !== hash) return { conflict: p0.id };
+  if (p0.request_hash !== hash && p0.request_hash !== legacyRequestHash(input)) return { conflict: p0.id };
   return {
     result: {
       eventId: p0.id,
@@ -183,7 +248,7 @@ export async function recordEvent(
     // Tuần tự hoá theo nhân viên: kiểm "ca đang mở" (I3) không bị chen.
     await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('att:' || $1, 0))", [actor.employeeId]);
     // Đường nhanh cho lần gửi lặp (không tính QR/ca lại); cổng chặn trùng thật sự là UNIQUE ở INSERT bên dưới.
-    const dup = await replayOrConflict(tx, actor, input.idempotencyKey, hash);
+    const dup = await replayOrConflict(tx, actor, input, hash);
     if (dup) return dup;
 
     const policy = await policyAt(tx, actor.companyId, now);
@@ -212,15 +277,24 @@ export async function recordEvent(
     const tr = timeReview(input, now, policy);
     if (tr) reasons.push(tr);
 
-    const assignment = await findAssignment(tx, actor.companyId, actor.employeeId, input.deviceTime);
+    const assignment = await findAssignment(
+      tx,
+      actor.companyId,
+      actor.employeeId,
+      input.deviceTime,
+      input.kind,
+      { device: input.device ?? null },
+    );
 
     // Log đến muộn thuộc kỳ đã khoá — theo NGÀY NGHIỆP VỤ của ca (ca qua đêm), không theo ngày lịch (review PR #8 #4).
     const businessDate = assignment?.business_date ?? localDate(input.deviceTime);
-    const locked = await tx.query(
-      `SELECT 1 FROM attendance_period WHERE company_id = $1 AND status = 'locked' AND $2::date BETWEEN start_date AND end_date`,
+    // FOR SHARE, không lọc status trong WHERE: nếu kỳ ĐANG được khoá thì chờ xong rồi mới đọc trạng thái — nếu không sự kiện
+    // được nhận "accepted" mà không có trong bảng công vừa chốt. Thứ tự khoá: nhân viên → kỳ → audit (khớp lockPeriod).
+    const period = await tx.query<{ status: string }>(
+      `SELECT status FROM attendance_period WHERE company_id = $1 AND $2::date BETWEEN start_date AND end_date FOR SHARE`,
       [actor.companyId, businessDate],
     );
-    if ((locked.rowCount ?? 0) > 0) reasons.push("LATE_FOR_LOCKED_PERIOD");
+    if (period.rows[0]?.status === "locked") reasons.push("LATE_FOR_LOCKED_PERIOD");
     if (assignment?.worksite_id && worksiteId && assignment.worksite_id !== worksiteId)
       reasons.push("WORKSITE_MISMATCH");
 
@@ -288,7 +362,7 @@ export async function recordEvent(
     const ev = rows[0];
     if (!ev) {
       // Thua cuộc đua cùng khoá (DB-TX-004): bản ghi của bên thắng đã commit → trả như lần gửi lặp.
-      const raced = await replayOrConflict(tx, actor, input.idempotencyKey, hash);
+      const raced = await replayOrConflict(tx, actor, input, hash);
       if (raced) return raced;
       throw new Error("INSERT ON CONFLICT không chèn mà cũng không thấy bản ghi trùng khoá");
     }

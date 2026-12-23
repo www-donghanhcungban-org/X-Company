@@ -41,7 +41,7 @@ export function readClientManifest(src, file) {
   vm.runInNewContext(src, ctx, { filename: file, timeout: 5000 });
   const pages = Object.values(ctx.__RSC_MANIFEST ?? {});
   // Không đọc được entryJSFiles thì đỏ: coi như rỗng sẽ đo thiếu JS của trang và cổng xanh giả.
-  if (pages.length !== 1 || typeof pages[0]?.entryJSFiles !== "object")
+  if (pages.length !== 1 || Object.values(pages[0]?.entryJSFiles ?? {}).flat().length === 0)
     throw new Error(`${file}: manifest không đúng cấu trúc đã biết (Next đổi định dạng?)`);
   return pages[0];
 }

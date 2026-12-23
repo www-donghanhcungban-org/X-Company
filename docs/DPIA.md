@@ -45,7 +45,7 @@ Chi tiết từng cột: [privacy/data-map.yaml](privacy/data-map.yaml), [compli
 Sơ đồ DFD và ranh giới tin cậy: [THREAT-MODEL.md](THREAT-MODEL.md) mục 2. Bên nhận: SMTP giao dịch và Web Push (khi có, D-005; dữ liệu tối thiểu), hệ lương/kế toán nhận CSV bảng công (thủ công). **Không chuyển dữ liệu ra nước ngoài theo thiết kế**; nhà cung cấp hạ tầng/SMTP ở nước ngoài cần hồ sơ riêng — `<chủ dự án điền khi chọn nhà cung cấp>`.
 
 ## 3. Cách xin đồng ý và quyền chủ thể
-- Khách/ứng viên: đồng ý bắt buộc ở form, lưu `consent_at` + `consent_notice_version`; bản ghi đồng ý chỉ thêm `consent_record` (mục đích, phiên bản, thời điểm, kênh, băm văn bản hiển thị); rút = dòng mới. Mục đích dựa trên đồng ý: `inquiry_contact`, `job_application`, `talent_pool` (kho nhân tài — ô riêng, không tích sẵn, rút được bất kỳ lúc nào).
+- Khách/ứng viên: đồng ý bắt buộc ở form, lưu `consent_at` + `consent_notice_version`; bản ghi đồng ý chỉ thêm `consent_record` (mục đích, phiên bản, thời điểm, kênh, băm văn bản hiển thị); rút = dòng mới. Mục đích dựa trên đồng ý: `inquiry_contact`, `job_application`, `talent_pool` (kho nhân tài — ô riêng, không tích sẵn, rút được bất kỳ lúc nào; HR ghi yêu cầu `withdraw_consent` kèm `purposes: ["talent_pool"]` để rút riêng mà không dừng xét tuyển, bỏ trống = rút mọi đồng ý).
 - Nhân viên: xử lý theo hợp đồng lao động, không dựa trên đồng ý; thông báo xử lý dữ liệu lúc vào làm — `<HR soạn>`; GPS chỉ khi có đồng ý riêng và nhân viên biết biện pháp giám sát.
 - Quyền chủ thể (HR ghi `data_subject_request`, mã hồ sơ — không email/SĐT). Hạn theo loại (D-029; NĐ 356/2025 Điều 5 — mức B, số ngày gia hạn khoản 2–4 **chưa xác minh**):
 

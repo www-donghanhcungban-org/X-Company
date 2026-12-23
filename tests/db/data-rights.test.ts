@@ -44,6 +44,7 @@ import {
 } from "../../lib/privacy/index.ts";
 import { listConsents, PURPOSE_GEO_ATTENDANCE, recordConsent } from "../../lib/privacy/consent.ts";
 import { deleteOwnAccount } from "../../lib/privacy/self-service.ts";
+import { eraseAccount, withReauth } from "../../lib/identity/account.ts";
 import { createSession } from "../../lib/identity/session.ts";
 import {
   defaultRegistry,
@@ -54,8 +55,9 @@ import {
 } from "../../lib/worker/index.ts";
 import { ANON_EMAIL, ANON_NAME } from "../../lib/worker/retention.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
-import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { PASSWORD, seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
 import { startS3, type S3Fixture } from "../helpers/s3-fixture.ts";
+import { waitFor } from "../helpers/wait.ts";
 
 setTestEnv();
 
@@ -342,6 +344,94 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       assert.equal(
         ch.sent.filter((m) => (m.payload as { applicationId?: string }).applicationId === app.id).length,
         0,
+      );
+    });
+
+    test("rút RIÊNG kho nhân tài → hồ sơ vẫn đang xét tuyển, đồng ý chính còn hiệu lực (bao-mat-5)", async () => {
+      const mk = async () => {
+        const input = ApplicationInput.parse({
+          submission_id: randomUUID(),
+          name: "Ứng Viên Kho Riêng",
+          email: `rieng.${randomUUID().slice(0, 8)}@example.test`,
+          consent: true,
+          talent_pool: true,
+          elapsed_ms: 15_000,
+        });
+        const { code } = await submitApplication(db.app, companyId, input, { ip: `10.4.0.${++ip}` });
+        const { id } = (await q("SELECT id FROM job_application WHERE code = $1", [code]))[0];
+        return { code, id: id as string };
+      };
+      const run = async (code: string, purposes?: ("job_application" | "talent_pool")[]) => {
+        const r = await withTx((tx) =>
+          createRequest(tx, hr, {
+            subject_type: "job_application",
+            subject_ref: code,
+            kind: "withdraw_consent",
+            purposes,
+          }),
+        );
+        assert.deepEqual(r.purposes, purposes ?? null);
+        return (await complete(r.id)).result;
+      };
+      const statusOf = async (id: string) =>
+        (await q("SELECT status FROM job_application WHERE id = $1", [id]))[0].status;
+      const events = async (id: string) =>
+        (await listConsents(db.admin, "job_application", id)).map((c) => `${c.purpose_id}:${c.event}`);
+
+      const a = await mk();
+      assert.deepEqual(await run(a.code, ["talent_pool"]), {
+        withdrawn_purposes: ["talent_pool"],
+        processing_stopped: false,
+      });
+      assert.equal(await statusOf(a.id), "new");
+      assert.deepEqual(await events(a.id), [
+        "job_application:grant",
+        "talent_pool:grant",
+        "talent_pool:withdraw",
+      ]);
+      // Rút tiếp cùng mục đích → không còn đồng ý đang hiệu lực.
+      await assert.rejects(run(a.code, ["talent_pool"]), isCode("NO_ACTIVE_CONSENT"));
+
+      const b = await mk();
+      assert.deepEqual(await run(b.code, ["job_application"]), {
+        withdrawn_purposes: ["job_application"],
+        processing_stopped: true,
+      });
+      assert.equal(await statusOf(b.id), "withdrawn");
+
+      const c = await mk(); // bỏ trống = hành vi cũ: rút mọi đồng ý
+      assert.deepEqual(await run(c.code), {
+        withdrawn_purposes: ["job_application", "talent_pool"],
+        processing_stopped: true,
+      });
+      assert.equal(await statusOf(c.id), "withdrawn");
+    });
+
+    test("mục đích rút không thuộc loại chủ thể, hoặc kèm loại yêu cầu khác → 422; DB cũng chặn (bao-mat-5)", async () => {
+      const a = await newInquiry();
+      for (const over of [
+        { kind: "withdraw_consent", purposes: ["talent_pool"] },
+        { kind: "access", purposes: ["inquiry_contact"] },
+      ])
+        await assert.rejects(
+          withTx((tx) =>
+            createRequest(
+              tx,
+              hr,
+              CreateRequestInput.parse({ subject_type: "inquiry", subject_ref: a.code, ...over }),
+            ),
+          ),
+          isCode("VALIDATION"),
+        );
+      const base = { subject_type: "inquiry", subject_ref: a.code, kind: "withdraw_consent" };
+      assert.equal(CreateRequestInput.safeParse({ ...base, purposes: [] }).success, false);
+      assert.equal(CreateRequestInput.safeParse({ ...base, purposes: ["la"] }).success, false);
+      const r = await handle(a.code, "inquiry", "access");
+      await assert.rejects(
+        db.admin.query("UPDATE data_subject_request SET purposes = '{inquiry_contact}' WHERE id = $1", [
+          r.id,
+        ]),
+        /data_subject_request_purposes_check/,
       );
     });
 
@@ -833,6 +923,94 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         (await withTx((tx) => deleteOwnAccount(tx, { userId: emp.userId, companyId }, empId))).id,
         r.id,
       );
+    });
+
+    test("AUD-DATA-013a: role ứng dụng không xoá được toạ độ GPS khi không có yêu cầu xoá đang mở của đúng nhân viên", async () => {
+      const empId = (await seedUser(companyId)).employeeId!;
+      const other = (await seedUser(companyId)).employeeId!;
+      for (const e of [empId, other])
+        await q(
+          `INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time,
+             server_received_at, source, status, geo_enc) VALUES ($1, $2, $3, 'h', 'in', now(), now(), 'gps', 'accepted', 'v1:g1:x')`,
+          [companyId, e, randomUUID()],
+        );
+      const erase = (e: string) =>
+        db.app.query<{ n: number }>("SELECT attendance_event_erase_geo_subject($1, $2) AS n", [companyId, e]);
+      const left = async (e: string) =>
+        (await q("SELECT 1 FROM attendance_event WHERE employee_id = $1 AND geo_enc IS NOT NULL", [e]))
+          .length;
+      const denied = /không có yêu cầu xoá đang mở/;
+      await assert.rejects(erase(empId), denied);
+      const code = (await q("SELECT code FROM employee WHERE id = $1", [empId]))[0].code as string;
+      await handle(code, "employee", "access"); // yêu cầu loại khác không mở đường xoá
+      await assert.rejects(erase(empId), denied);
+      const del = await handle(code, "employee", "delete");
+      await assert.rejects(erase(other), denied);
+      assert.equal(await left(empId), 1);
+      const done = await complete(del.id);
+      assert.equal((done.result as { deleted: { geo_points: number } }).deleted.geo_points, 1);
+      assert.deepEqual([await left(empId), await left(other)], [0, 1]);
+      await assert.rejects(erase(empId), denied, "yêu cầu đã đóng");
+    });
+
+    test("AUD-DATA-013b: tự xoá nhắm đúng nhân viên của phiên dù mã nhân viên khác trùng uuid của mình", async () => {
+      const me = await seedUser(companyId);
+      const victim = await seedUser(companyId);
+      await q("UPDATE employee SET code = $2 WHERE id = $1", [victim.employeeId, me.employeeId]);
+      // UPDATE tạo phiên bản hàng mới nằm sau → truy vấn khớp mã HOẶC id gặp hàng của người kia trước.
+      await q("UPDATE employee SET full_name = 'Chính chủ' WHERE id = $1", [me.employeeId]);
+      const done = await withTx((tx) =>
+        deleteOwnAccount(tx, { userId: me.userId, companyId }, me.employeeId!),
+      );
+      assert.equal(done.subject_id, me.employeeId);
+      const [v] = await q("SELECT disabled_at FROM app_user WHERE id = $1", [victim.userId]);
+      assert.equal(v.disabled_at, null);
+      const [m] = await q("SELECT disabled_at FROM app_user WHERE id = $1", [me.userId]);
+      assert.notEqual(m.disabled_at, null);
+      await q("UPDATE employee SET code = 'NV-tra-lai' WHERE id = $1", [victim.employeeId]);
+    });
+
+    test("AUD-DATA-013c: tự xoá/HR xoá khoá cùng thứ tự với thu hồi quyền (khoá công ty trước, app_user sau) → không deadlock", async () => {
+      type U = { userId: string; employeeId: string | null };
+      const paths: [string, (u: U) => Promise<unknown>][] = [
+        [
+          "withReauth",
+          (u) =>
+            withReauth(
+              db.app,
+              { userId: u.userId, companyId, ip: `10.9.1.${++ip}` },
+              { password: PASSWORD },
+              (tx) => deleteOwnAccount(tx, { userId: u.userId, companyId }, u.employeeId!),
+            ),
+        ],
+        ["eraseAccount", (u) => withTx((tx) => eraseAccount(tx, { userId: null }, companyId, u.userId))],
+      ];
+      for (const [name, start] of paths) {
+        const u = await seedUser(companyId);
+        const holder = await db.admin.connect();
+        try {
+          // Phiên thu hồi quyền: đã giữ khoá công ty, sắp khoá dòng app_user.
+          await holder.query("BEGIN");
+          await holder.query("SELECT pg_advisory_xact_lock(hashtextextended('grant-revoke:' || $1, 0))", [
+            companyId,
+          ]);
+          const erasing = Promise.allSettled([start(u)]);
+          await waitFor(
+            async () =>
+              (await q("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")).length > 0,
+            `${name} chờ khoá công ty`,
+          );
+          const row = holder.query("SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE NOWAIT", [u.userId]);
+          await assert.doesNotReject(row, `${name}: đã giữ app_user trong lúc chờ khoá công ty`);
+          await holder.query("COMMIT");
+          assert.equal((await erasing)[0].status, "fulfilled", name);
+        } finally {
+          await holder.query("ROLLBACK");
+          holder.release();
+        }
+        const [acc] = await q("SELECT disabled_at FROM app_user WHERE id = $1", [u.userId]);
+        assert.notEqual(acc.disabled_at, null, name);
+      }
     });
 
     test("sysadmin hiệu lực cuối không tự xoá được (409 LAST_SYSADMIN) — giao dịch lùi, không xoá gì", async () => {

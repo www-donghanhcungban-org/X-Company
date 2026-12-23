@@ -1980,7 +1980,20 @@
             "type": "string",
             "enum": ["access", "rectify", "export", "delete", "withdraw_consent", "restrict", "object"]
           },
-          "note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
+          "note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] },
+          "purposes": {
+            "anyOf": [
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["inquiry_contact", "job_application", "talent_pool", "geo_attendance"]
+                }
+              },
+              { "type": "null" }
+            ]
+          }
         },
         "required": ["subject_type", "subject_ref", "kind"]
       },
@@ -2014,7 +2027,7 @@
           "consent": { "type": "boolean", "const": true },
           "website": { "default": "", "type": "string", "maxLength": 200 },
           "elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-          "source": { "anyOf": [{ "type": "string", "maxLength": 300 }, { "type": "null" }] }
+          "source": { "type": ["string", "null"] }
         },
         "required": ["submission_id", "name", "message", "consent"]
       },

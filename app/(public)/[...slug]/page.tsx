@@ -2,47 +2,46 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { resolvePath, sectionPages } from "@/app/components/site-data";
+import { cmsMetadata, pageMetadata } from "@/app/server/page-metadata";
 import { pathFor, type PageType } from "@/lib/cms";
+import { sectionTypeOf } from "@/lib/site";
 import { ApplicationForm } from "@/app/components/application-form";
 import { ContactForm } from "@/app/components/contact-form";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-const SECTIONS: Record<string, { type: PageType; title: string }> = {
-  "dich-vu": { type: "service", title: t("site.section.services") },
-  "du-an": { type: "project", title: t("site.section.projects") },
-  "nang-luc": { type: "capability", title: t("site.section.capability") },
-  "tin-tuc": { type: "news", title: t("site.section.news") },
-  "tuyen-dung": { type: "job", title: t("site.section.jobs") },
+const SECTION_TITLES: Partial<Record<PageType, string>> = {
+  service: t("site.section.services"),
+  project: t("site.section.projects"),
+  capability: t("site.section.capability"),
+  news: t("site.section.news"),
+  job: t("site.section.jobs"),
 };
+
+/** Trang mục lục (/dich-vu, /tin-tuc…) hoặc undefined. */
+function sectionOf(slug: string[]): { type: PageType; title: string } | undefined {
+  const type = slug.length === 1 ? sectionTypeOf(slug[0]!) : undefined;
+  return type === undefined ? undefined : { type, title: SECTION_TITLES[type] ?? "" };
+}
 
 type Props = { params: Promise<{ slug: string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const section = slug.length === 1 ? SECTIONS[slug[0]!] : undefined;
-  if (section) return { title: section.title, alternates: { canonical: `/${slug[0]}` } };
-  if (slug.length === 1 && slug[0] === "lien-he") {
-    const r = await resolvePath(slug);
-    return {
-      title: r.kind === "page" ? r.page.title : t("contact.title"),
-      alternates: { canonical: "/lien-he" },
-    };
-  }
+  const section = sectionOf(slug);
+  if (section) return pageMetadata({ title: section.title, path: `/${slug[0]}` });
   const r = await resolvePath(slug);
-  if (r.kind !== "page") return {};
-  return {
-    title: r.page.seoTitle ?? r.page.title,
-    description: r.page.seoDescription ?? r.page.summary ?? undefined,
-    alternates: { canonical: r.page.canonicalUrl ?? pathFor(r.page.type, r.page.slug) },
-    openGraph: { title: r.page.seoTitle ?? r.page.title, description: r.page.seoDescription ?? undefined },
-  };
+  if (r.kind === "page") return cmsMetadata(r.page);
+  // Trang Liên hệ luôn có biểu mẫu, kể cả khi CMS chưa xuất bản nội dung.
+  if (slug.length === 1 && slug[0] === "lien-he")
+    return pageMetadata({ title: t("contact.title"), path: "/lien-he" });
+  return {};
 }
 
 export default async function CmsPage({ params }: Props) {
   const { slug } = await params;
-  const section = slug.length === 1 ? SECTIONS[slug[0]!] : undefined;
+  const section = sectionOf(slug);
   if (section) {
     const items = await sectionPages(section.type);
     return (

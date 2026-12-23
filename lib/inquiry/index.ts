@@ -3,6 +3,7 @@
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import type pg from "pg";
 import { appendAudit } from "../audit/index.ts";
+import { getPublished } from "../cms/index.ts";
 import { sealTextAsync, textColumn } from "../crypto/columns.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -234,12 +235,10 @@ async function insertApplication(
     if (existing) return existing;
     let jobPageId: string | null = null;
     if (input.job_slug) {
-      const j = await tx.query<{ id: string }>(
-        "SELECT id FROM cms_page WHERE company_id = $1 AND type = 'job' AND slug = $2 AND archived_at IS NULL",
-        [companyId, input.job_slug],
-      );
-      if (!j.rows[0]) throw new AppError("NOT_FOUND", 404, t("err.inquiry.khongTimThayViTriTuyen"));
-      jobPageId = j.rows[0].id;
+      // Chỉ tin đang công khai; nháp/hẹn giờ/đã gỡ trả đúng lỗi của vị trí không tồn tại (không lộ tin chưa đăng).
+      const job = await getPublished(tx, companyId, "job", input.job_slug, { now });
+      if (!job) throw new AppError("NOT_FOUND", 404, t("err.inquiry.khongTimThayViTriTuyen"));
+      jobPageId = job.pageId;
     }
     const code = await nextCode(tx, companyId, "UV", now);
     const newId = randomUUID();

@@ -52,6 +52,45 @@ export function diffRuleset(live, file) {
 }
 
 /**
+ * Cảnh báo cho bước `gate` của ci.yml (D-050: chỉ ::warning::, không chặn): rule ĐANG HIỆU LỰC trên nhánh
+ * (GET /repos/<repo>/rules/branches/<nhánh>, đọc được bằng GITHUB_TOKEN chỉ đọc) so với file, gồm cả tham số. Nhiều
+ * ruleset cùng loại rule thì GitHub áp tất cả — một bản khớp là đủ. Hàm thuần.
+ */
+export function branchRuleWarnings(live, file) {
+  if (!Array.isArray(live)) return ["không đọc được rule của nhánh từ GitHub API — chưa so được ruleset"];
+  const out = [];
+  for (const [type, want] of Object.entries(byType(file.rules))) {
+    const same = live.filter((r) => r?.type === type);
+    if (same.length === 0) {
+      out.push(`chưa có rule '${type}' — import .github/rulesets/main.json (Settings → Rules → Rulesets)`);
+      continue;
+    }
+    const have = same.map((r) => byType([r])[type] ?? {});
+    for (const [k, v] of Object.entries(want ?? {})) {
+      if (have.some((p) => canon(p[k]) === canon(v))) continue;
+      out.push(
+        `rule ${type}: ${k} trên GitHub là ${have.map((p) => canon(p[k])).join(" / ")}, file khai ${canon(v)}`,
+      );
+    }
+  }
+  return out;
+}
+
+/** `--branch-rules`: JSON từ stdin (curl ở ci.yml — script này không nhận token), in ::warning::, luôn exit 0. */
+function warnBranchRules() {
+  const file = JSON.parse(readFileSync(join(ROOT, ".github/rulesets/main.json"), "utf8"));
+  let live = null;
+  try {
+    live = JSON.parse(readFileSync(0, "utf8"));
+  } catch {
+    /* rỗng/không phải JSON → cảnh báo không đọc được */
+  }
+  const warnings = branchRuleWarnings(live, file);
+  for (const w of warnings) console.log(`::warning::Ruleset nhánh mặc định: ${w}`);
+  console.log(`Đã so ruleset đang hiệu lực với .github/rulesets/main.json: ${warnings.length} cảnh báo.`);
+}
+
+/**
  * WF-REL-003: ruleset tag phát hành (`.github/rulesets/tags.json`) — tag `v*` bất biến: cấm xoá, cập nhật (dời), force;
  * không ai được bỏ qua; KHÔNG chặn tạo (release-please tạo tag bằng GITHUB_TOKEN). Hàm thuần: trả danh sách lỗi.
  */
@@ -148,4 +187,7 @@ function main() {
   );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes("--branch-rules")) warnBranchRules();
+  else main();
+}

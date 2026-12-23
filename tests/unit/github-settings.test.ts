@@ -1,5 +1,6 @@
 // check:github — ruleset trên GitHub khớp `.github/rulesets/main.json` (BASE-REPO-008, BASE-GATE-007/019, WF-GIT-002).
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 // @ts-expect-error -- script .mjs thuần JS, không có khai báo kiểu
@@ -36,6 +37,70 @@ describe("diffRuleset", () => {
     assert.equal(out.length, 4, out.join("\n"));
     assert.ok(has(out, (e) => e.startsWith("rule non_fast_forward: file có, GitHub thiếu")));
     assert.ok(has(out, (e) => e === "rule pull_request: tham số lệch"));
+  });
+});
+
+describe("branchRuleWarnings — bước cảnh báo của gate so cả tham số (ci-phu-thuoc-6)", () => {
+  type Rule = { type: string; parameters?: Record<string, unknown> };
+  // Dạng trả về của GET /repos/<repo>/rules/branches/<nhánh>: danh sách phẳng, thêm ruleset_id… ở mỗi rule.
+  const live = (): Rule[] => clone().rules.map((r: Rule) => ({ ...r, ruleset_id: 1 }));
+  const warn = (r: unknown): string[] => GS.branchRuleWarnings(r, file);
+  const param = (rules: Rule[], type: string) => rules.find((r) => r.type === type)!.parameters!;
+
+  test("khớp (kể cả thứ tự khoá/required check khác) → không cảnh báo", () => {
+    const r = live();
+    const p = param(r, "required_status_checks");
+    p.required_status_checks = [...(p.required_status_checks as unknown[])].reverse();
+    assert.deepEqual(warn(r.reverse()), []);
+  });
+
+  test("tham số lệch → nêu rule, khoá, giá trị hai bên", () => {
+    const r = live();
+    param(r, "pull_request").required_review_thread_resolution = false;
+    param(r, "required_status_checks").required_status_checks = [{ context: "quality" }];
+    const out = warn(r);
+    assert.equal(out.length, 2, out.join("\n"));
+    assert.match(
+      out.join("\n"),
+      /pull_request: required_review_thread_resolution trên GitHub là false, file khai true/,
+    );
+    assert.match(out.join("\n"), /required_status_checks: required_status_checks .*gitleaks/);
+  });
+
+  test("thiếu rule → cảnh báo; hai ruleset cùng loại, một bản khớp là đủ", () => {
+    assert.match(warn(live().filter((r) => r.type !== "deletion")).join(), /chưa có rule 'deletion'/);
+    const weak = live().map((r) =>
+      r.type === "pull_request"
+        ? { ...r, parameters: { ...r.parameters, required_review_thread_resolution: false } }
+        : r,
+    );
+    assert.deepEqual(warn([...weak, ...live()]), []);
+  });
+
+  test("API trả lỗi (không phải danh sách) → một cảnh báo không đọc được, không ném", () => {
+    for (const bad of [{ message: "Not Found" }, null, "x"]) {
+      const out = warn(bad);
+      assert.equal(out.length, 1);
+      assert.match(out[0]!, /không đọc được/);
+    }
+  });
+
+  test("CLI --branch-rules đọc stdin, in ::warning::, luôn exit 0 (D-050); ci.yml gọi đúng lệnh", () => {
+    const cli = (input: string) =>
+      spawnSync("node", ["scripts/check-github-settings.mjs", "--branch-rules"], { input, encoding: "utf8" });
+    const r = live();
+    param(r, "pull_request").required_review_thread_resolution = false;
+    const bad = cli(JSON.stringify(r));
+    assert.equal(bad.status, 0, bad.stderr);
+    assert.match(bad.stdout, /^::warning::.*required_review_thread_resolution/m);
+    const broken = cli("không phải JSON");
+    assert.equal(broken.status, 0, broken.stderr);
+    assert.match(broken.stdout, /^::warning::.*không đọc được/m);
+    assert.doesNotMatch(cli(JSON.stringify(live())).stdout, /::warning::/);
+    assert.match(
+      readFileSync(".github/workflows/ci.yml", "utf8"),
+      /\| env -u GH_TOKEN node scripts\/check-github-settings\.mjs --branch-rules$/m,
+    );
   });
 });
 

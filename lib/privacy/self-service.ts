@@ -4,7 +4,7 @@
 import type { Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
-import { completeRequest, createRequest, type PrivacyActor, type RequestRow } from "./index.ts";
+import { completeRequest, insertRequest, type PrivacyActor, type RequestRow } from "./index.ts";
 
 export async function deleteOwnAccount(
   tx: Queryable,
@@ -31,7 +31,7 @@ export async function deleteOwnAccount(
   const id =
     open.rows[0]?.id ??
     (
-      await createRequest(
+      await insertRequest(
         tx,
         actor,
         // subject_ref = uuid nhân viên (không PII); ghi chú nêu kênh tiếp nhận.
@@ -41,6 +41,7 @@ export async function deleteOwnAccount(
           kind: "delete",
           note: t("msg.privacy.selfServiceNote"),
         },
+        employeeId,
         now,
       )
     ).id;

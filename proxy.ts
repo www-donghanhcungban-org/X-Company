@@ -39,10 +39,13 @@ const PRIVATE_NO_STORE = "private, no-store";
 
 const SESSION_COOKIES = ["__Host-xc_session", "xc_session"];
 
+/** Khu nội bộ theo ĐOẠN đường dẫn: trang CMS có slug bắt đầu bằng "app" (/app-cham-cong) là trang công khai. */
+const isAppArea = (pathname: string) => pathname === "/app" || pathname.startsWith("/app/");
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (
-    pathname.startsWith("/app") &&
+    isAppArea(pathname) &&
     pathname !== "/app/login" &&
     !SESSION_COOKIES.some((c) => request.cookies.has(c))
   ) {
@@ -64,13 +67,17 @@ export function proxy(request: NextRequest) {
   reqHeaders.set("content-security-policy", headers["content-security-policy"]!);
   const res = NextResponse.next({ request: { headers: reqHeaders } });
   for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
-  if (pathname.startsWith("/app")) res.headers.set("cache-control", PRIVATE_NO_STORE);
+  if (isAppArea(pathname)) res.headers.set("cache-control", PRIVATE_NO_STORE);
   return res;
 }
 
 export const config = {
-  // Bỏ qua tài nguyên tĩnh và API (API trả JSON, header riêng ở lib/http).
+  // Bỏ qua tài nguyên tĩnh và API (API trả JSON, header riêng ở lib/http). Neo theo đoạn/cuối đường dẫn: trang CMS
+  // như /api-gateway vẫn phải qua đây để có CSP và header bảo mật.
   matcher: [
-    { source: "/((?!api|_next/static|_next/image|favicon.ico|icons/|sw.js|manifest.webmanifest).*)" },
+    {
+      source:
+        "/((?!api(?:/|$)|_next/static|_next/image|favicon\\.ico$|icons/|sw\\.js$|manifest\\.webmanifest$).*)",
+    },
   ],
 };

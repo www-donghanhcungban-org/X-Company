@@ -35,8 +35,15 @@ for (const vp of [NARROW, WIDE]) {
 
     test("màn nội bộ theo vai trò: nhân viên, trưởng nhóm, điều hành", async ({ page }) => {
       const byRole: [string, string[]][] = [
-        ["nv", ["/app/today", "/app/tasks", "/app/attendance", "/app/me"]],
-        ["tl", ["/app/approvals", "/app/quan-ly"]],
+        [
+          "nv",
+          ["/app/today", "/app/tasks", "/app/attendance", "/app/me", "/app/ca-cua-toi", "/app/don-cua-toi"],
+        ],
+        [
+          "tl",
+          ["/app/approvals", "/app/quan-ly", "/app/quan-ly/ca", "/app/quan-ly/ca/giao", "/app/quan-ly/ca/bo"],
+        ],
+        ["hr", ["/app/quan-ly/mau-ca", "/app/quan-ly/loai-nghi", "/app/quan-ly/so-phep"]],
         ["exec", ["/app/dashboard"]],
       ];
       for (const [who, paths] of byRole) {

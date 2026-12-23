@@ -11,6 +11,14 @@ import * as z from "zod";
 import { EventBody } from "../lib/attendance/routes.ts";
 import { DecisionBody } from "../lib/attendance/request-routes.ts";
 import { AdjustmentInput, LeaveInput, OtInput } from "../lib/attendance/request-schema.pure.ts";
+import { LeaveLedgerBody, LeaveTypeBody, LeaveTypeUpdateBody } from "../lib/attendance/leave-routes.ts";
+import { REQUEST_STATUSES, REQUEST_TYPES } from "../lib/attendance/my-requests.ts";
+import {
+  AssignShiftsBody,
+  ShiftRangeBody,
+  ShiftTemplateBody,
+  ShiftTemplateUpdateBody,
+} from "../lib/attendance/shift-routes.ts";
 import { ObjectRef } from "../lib/files/routes.ts";
 import { LoginBody, MfaBody } from "../lib/identity/routes.ts";
 import { ApplicationInput, InquiryInput } from "../lib/inquiry/index.ts";
@@ -209,7 +217,8 @@ const SCHEMAS: Record<string, Json> = {
     id: uuid,
     topic: {
       type: "string",
-      description: "Chủ đề sự kiện (inquiry.assigned, application.received, task.<hành động>).",
+      description:
+        "Chủ đề sự kiện (inquiry.assigned, application.received, task.<hành động>, request.approved, request.rejected).",
     },
     ref_type: { type: "string", enum: [...NOTIFICATION_REF_TYPES] },
     ref_id: uuid,
@@ -260,6 +269,54 @@ const SCHEMAS: Record<string, Json> = {
     createdAt: dateTime,
   }),
   ApprovalPage: pageOf("ApprovalItem"),
+  ShiftItem: obj({
+    id: uuid,
+    employee_id: uuid,
+    employee_code: { type: "string" },
+    employee_name: { type: "string" },
+    business_date: { type: "string", format: "date", description: "Ngày bắt đầu ca." },
+    shift_name: { type: "string" },
+    start: { type: "string", description: "HH:MM." },
+    end: { type: "string", description: "HH:MM; ≤ `start` là ca qua đêm." },
+    worksite: nullable({ type: "string" }),
+  }),
+  ShiftPage: pageOf("ShiftItem"),
+  ShiftAssignResult: obj({
+    created: { type: "integer", minimum: 0 },
+    skipped: { type: "integer", minimum: 0, description: "Ca y hệt đã có sẵn." },
+  }),
+  ShiftRemoveResult: obj({ removed: { type: "integer", minimum: 1 } }),
+  VersionResult: obj({ id: uuid, version: { type: "integer", minimum: 1 } }),
+  LedgerResult: obj({ posted: { type: "integer", minimum: 1, description: "Số bút toán đã ghi." } }),
+  MyRequest: obj({
+    type: { type: "string", enum: [...REQUEST_TYPES] },
+    id: uuid,
+    leave_type: nullable({ type: "string", description: "Tên loại nghỉ (đơn nghỉ)." }),
+    start_at: nullable({ ...dateTime, description: "Nghỉ: từ lúc; sửa công: giờ sự kiện." }),
+    end_at: nullable(dateTime),
+    business_date: nullable({ type: "string", format: "date", description: "Ngày của đơn làm thêm." }),
+    event_kind: nullable({ type: "string", description: "Loại sự kiện (sửa công)." }),
+    minutes: nullable({ type: "integer" }),
+    status: { type: "string", enum: [...REQUEST_STATUSES] },
+    decision_note: nullable({ type: "string", description: "Ghi chú của người duyệt." }),
+    created_at: dateTime,
+  }),
+  MyRequestPage: {
+    ...pageOf("MyRequest"),
+    properties: {
+      ...(pageOf("MyRequest").properties as Json),
+      balances: {
+        type: "array",
+        items: obj({
+          leave_type_id: uuid,
+          name: { type: "string" },
+          minutes: { type: "integer", description: "Số dư (tổng sổ, phút)." },
+          pending_minutes: { type: "integer", description: "Phút trong đơn còn chờ duyệt." },
+        }),
+      },
+    },
+    required: ["items", "limit", "offset", "next_offset", "balances"],
+  },
   EventResult: obj({
     event_id: uuid,
     status: { type: "string", enum: ["accepted", "needs_review"] },
@@ -414,6 +471,13 @@ function requestSchemas(): Record<string, Json> {
     OtRequestInput: fromZod(OtInput),
     AdjustmentRequestInput: fromZod(AdjustmentInput),
     ApprovalDecisionRequest: fromZod(DecisionBody),
+    ShiftAssignRequest: fromZod(AssignShiftsBody),
+    ShiftRangeRequest: fromZod(ShiftRangeBody),
+    ShiftTemplateRequest: fromZod(ShiftTemplateBody),
+    ShiftTemplateUpdateRequest: fromZod(ShiftTemplateUpdateBody),
+    LeaveTypeRequest: fromZod(LeaveTypeBody),
+    LeaveTypeUpdateRequest: fromZod(LeaveTypeUpdateBody),
+    LeaveLedgerRequest: fromZod(LeaveLedgerBody),
     TaskActionRequest: fromZod(TaskActionBody),
     NotificationReadRequest: fromZod(NotificationReadBody),
     CommentCreateRequest: {
@@ -572,6 +636,194 @@ export const REGISTRY: Registry = {
       ],
       ok: { 200: { description: "Mã QR và hạn dùng.", schema: "QrResult" } },
       errors: [403, 404],
+    },
+  },
+  "/api/app/attendance/shifts": {
+    GET: {
+      source: "lib/attendance/shift-routes.ts#getShifts",
+      operationId: "listShifts",
+      tag: "Chấm công",
+      summary: "Lịch ca trong khoảng ngày",
+      permission:
+        "Ca của chính mình, cùng ca của nhân viên trong phạm vi `shift.manage`; ngoài phạm vi thì không có trong danh sách.",
+      idempotency: "none",
+      paged: true,
+      params: [
+        {
+          name: "from",
+          in: "query",
+          required: true,
+          schema: { type: "string", format: "date" },
+          description: "Ngày đầu.",
+        },
+        {
+          name: "to",
+          in: "query",
+          required: true,
+          schema: { type: "string", format: "date" },
+          description: "Ngày cuối; khoảng tối đa 62 ngày.",
+        },
+        { name: "employee", in: "query", schema: uuid, description: "Chỉ ca của một nhân viên." },
+      ],
+      ok: { 200: { description: "Một trang ca, ngày sớm trước.", schema: "ShiftPage" } },
+      errors: [400, 422],
+    },
+    POST: {
+      source: "lib/attendance/shift-routes.ts#postShifts",
+      operationId: "assignShifts",
+      tag: "Chấm công",
+      summary: "Giao ca hàng loạt (nhân viên × ngày)",
+      description:
+        "Tất cả hoặc không gì. Ca y hệt đã có thì bỏ qua (`skipped`). 409: `PERIOD_LOCKED` (kỳ công đã khoá), `SHIFT_OVERLAP` (chồng giờ với ca khác).",
+      permission:
+        "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "ShiftAssignRequest" },
+      ok: created("ShiftAssignResult", "Đã giao ca"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/attendance/shifts/remove": {
+    POST: {
+      source: "lib/attendance/shift-routes.ts#postShiftsRemove",
+      operationId: "removeShifts",
+      tag: "Chấm công",
+      summary: "Bỏ giao ca hàng loạt",
+      description:
+        "Tất cả hoặc không gì. 409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS` (có ca đã có sự kiện công).",
+      permission:
+        "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "ShiftRangeRequest" },
+      ok: idemOk(200, "ShiftRemoveResult", "Đã bỏ giao ca"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/attendance/shifts/{id}/remove": {
+    POST: {
+      source: "lib/attendance/shift-routes.ts#postShiftRemove",
+      operationId: "removeShift",
+      tag: "Chấm công",
+      summary: "Bỏ một ca đã giao",
+      description: "409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS`.",
+      permission:
+        "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+      idempotency: "guard",
+      params: [idParam("Id ca đã giao.")],
+      ok: idemOk(200, "OkResult", "Đã bỏ ca"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/attendance/shift-templates": {
+    POST: {
+      source: "lib/attendance/shift-routes.ts#postShiftTemplate",
+      operationId: "createShiftTemplate",
+      tag: "Chấm công",
+      summary: "Tạo mẫu ca",
+      permission: "`shift.manage` ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "ShiftTemplateRequest" },
+      ok: created("IdResult", "Đã tạo mẫu ca"),
+      errors: [403, 409, 422],
+    },
+  },
+  "/api/app/attendance/shift-templates/{id}": {
+    POST: {
+      source: "lib/attendance/shift-routes.ts#postShiftTemplateUpdate",
+      operationId: "updateShiftTemplate",
+      tag: "Chấm công",
+      summary: "Sửa hoặc ngừng dùng mẫu ca",
+      description:
+        "Khoá lạc quan theo `version` (409 `VERSION_CONFLICT`). Mẫu ca đã giao: đổi giờ → 409 `SHIFT_TEMPLATE_IN_USE`.",
+      permission: "`shift.manage` ở phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id mẫu ca.")],
+      body: { kind: "json", schema: "ShiftTemplateUpdateRequest" },
+      ok: idemOk(200, "VersionResult", "Đã lưu"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/leave-ledger": {
+    POST: {
+      source: "lib/attendance/leave-routes.ts#postLeaveLedger",
+      operationId: "postLeaveLedger",
+      tag: "Nghỉ phép",
+      summary: "Cộng hoặc điều chỉnh phép",
+      description:
+        "Tất cả hoặc không gì; mỗi nhân viên một bút toán. Điều chỉnh làm số dư âm → 422 `INSUFFICIENT_BALANCE`.",
+      permission: "`leave.adjust` (HR) trên từng nhân viên; không tự ghi cho mình (`SELF_APPROVAL` → 409).",
+      idempotency: "guard",
+      body: { kind: "json", schema: "LeaveLedgerRequest" },
+      ok: created("LedgerResult", "Đã ghi sổ phép"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/leave-types": {
+    POST: {
+      source: "lib/attendance/leave-routes.ts#postLeaveType",
+      operationId: "createLeaveType",
+      tag: "Nghỉ phép",
+      summary: "Tạo loại nghỉ",
+      permission: "`leave.type_manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "LeaveTypeRequest" },
+      ok: created("IdResult", "Đã tạo loại nghỉ"),
+      errors: [403, 409],
+    },
+  },
+  "/api/app/leave-types/{id}": {
+    POST: {
+      source: "lib/attendance/leave-routes.ts#postLeaveTypeUpdate",
+      operationId: "updateLeaveType",
+      tag: "Nghỉ phép",
+      summary: "Sửa hoặc ngừng dùng loại nghỉ",
+      description: "Khoá lạc quan theo `version` (409 `VERSION_CONFLICT`).",
+      permission: "`leave.type_manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      params: [idParam("Id loại nghỉ.")],
+      body: { kind: "json", schema: "LeaveTypeUpdateRequest" },
+      ok: idemOk(200, "VersionResult", "Đã lưu"),
+      errors: [403, 404, 409],
+    },
+  },
+  "/api/app/me/requests": {
+    GET: {
+      source: "lib/attendance/leave-routes.ts#getMyRequests",
+      operationId: "listMyRequests",
+      tag: "Nghỉ phép",
+      summary: "Đơn nghỉ, làm thêm, sửa công và số dư phép của tôi",
+      permission: "Phiên hợp lệ; chỉ đơn của chính người gọi.",
+      idempotency: "none",
+      paged: true,
+      ok: {
+        200: {
+          description: "Một trang đơn, mới gửi trước, kèm số dư từng loại nghỉ.",
+          schema: "MyRequestPage",
+        },
+      },
+      errors: [400],
+    },
+  },
+  "/api/app/me/requests/{type}/{id}/cancel": {
+    POST: {
+      source: "lib/attendance/leave-routes.ts#postCancelMyRequest",
+      operationId: "cancelMyRequest",
+      tag: "Nghỉ phép",
+      summary: "Huỷ đơn của tôi còn chờ duyệt",
+      permission: "Chỉ chủ đơn; đơn của người khác → 404, đơn đã xử lý → 409.",
+      idempotency: "guard",
+      params: [
+        {
+          name: "type",
+          in: "path",
+          required: true,
+          schema: { type: "string", enum: [...REQUEST_TYPES] },
+          description: "Loại đơn.",
+        },
+        idParam("Id đơn."),
+      ],
+      ok: idemOk(200, "OkResult", "Đã huỷ đơn"),
+      errors: [403, 404, 409],
     },
   },
   "/api/app/auth/login": {

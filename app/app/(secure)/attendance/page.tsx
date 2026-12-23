@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { EVENT_STATUS, KIND_LABEL } from "@/app/components/labels";
@@ -29,13 +30,21 @@ export default async function AttendancePage() {
     : [];
   const types = (
     await pool.query<{ id: string; name: string }>(
-      "SELECT id, name FROM leave_type WHERE company_id = $1 ORDER BY name",
+      "SELECT id, name FROM leave_type WHERE company_id = $1 AND active ORDER BY name",
       [actor.companyId],
     )
   ).rows;
   return (
     <>
       <h1>{t("attendance.title")}</h1>
+      <p className="row">
+        <Link className="btn" href="/app/don-cua-toi">
+          {t("today.myRequests")}
+        </Link>
+        <Link className="btn" href="/app/ca-cua-toi">
+          {t("today.myShifts")}
+        </Link>
+      </p>
       <section className="card" aria-labelledby="lich-su">
         <h2 id="lich-su">{t("attendance.historyHeading")}</h2>
         {events.length === 0 ? (

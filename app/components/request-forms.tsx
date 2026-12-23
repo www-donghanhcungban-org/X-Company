@@ -135,7 +135,7 @@ export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: s
             (f) => ({
               leave_type_id: f.get("type"),
               start_at: vnIso(String(f.get("date")), String(f.get("from"))),
-              end_at: vnIso(String(f.get("date")), String(f.get("to"))),
+              end_at: vnIso(textOrNull(f.get("until")) ?? String(f.get("date")), String(f.get("to"))),
               minutes: Number(f.get("minutes")),
               reason: textOrNull(f.get("reason")),
             }),
@@ -160,6 +160,10 @@ export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: s
           <input name="date" type="date" required {...fieldA11y(lb, "date", L)} />
         </label>
         <FieldError base={lb} name="date" errors={L} />
+        <label className="field">
+          {t("requests.leave.endDate")}
+          <input name="until" type="date" />
+        </label>
         <div className="row">
           <div>
             <label className="field">

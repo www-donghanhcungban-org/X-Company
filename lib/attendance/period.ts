@@ -14,7 +14,7 @@ import {
 } from "./compute.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { findAssignment, manualEventDevice, type EventMark } from "./events.ts";
-import { auditDecision, employeeResource, requireNotSelf, requireOn } from "./scope.ts";
+import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
 import { t as tr } from "../i18n/index.ts";
 import { minutesToMs } from "../nen/units.ts";
 
@@ -812,6 +812,7 @@ export async function decideAdjustment(
     "UPDATE attendance_adjustment SET status = $2, decided_by_user_id = $3, decided_at = now(), decision_note = $4 WHERE id = $1",
     [id, decision === "approve" ? "approved" : "rejected", actor.userId, note ?? null],
   );
+  await notifyDecision(tx, actor, "adjustment", id, adj.employee_id, decision);
   await auditDecision(tx, actor, `adjustment.${decision}`, "attendance_adjustment", id, {
     reason: note ?? null,
   });

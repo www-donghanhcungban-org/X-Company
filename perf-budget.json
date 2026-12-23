@@ -18,6 +18,15 @@
     "/app/dashboard": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/me": { "max_js_gzip_kb": 200, "max_requests": 15 },
     "/app/quan-ly": { "max_js_gzip_kb": 200, "max_requests": 15 },
-    "/app/thong-bao": { "max_js_gzip_kb": 200, "max_requests": 15 }
+    "/app/thong-bao": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/ca-cua-toi": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/don-cua-toi": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/ca": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/ca/bo": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/ca/giao": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/loai-nghi": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/mau-ca": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/so-phep": { "max_js_gzip_kb": 200, "max_requests": 15 },
+    "/app/quan-ly/so-phep/[id]": { "max_js_gzip_kb": 200, "max_requests": 15 }
   }
 }

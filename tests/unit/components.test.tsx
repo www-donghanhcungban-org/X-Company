@@ -611,12 +611,23 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.equal(notificationText("task.assigned", null), "Bạn được giao một việc mới");
     assert.equal(notificationText("task.submit", null), "Việc của bạn có cập nhật");
     assert.equal(notificationText("khac.la", null), "Có thông báo mới");
+    assert.equal(
+      notificationText("request.approved", null, "leave_request"),
+      "Đơn nghỉ của bạn đã được duyệt",
+    );
+    assert.equal(
+      notificationText("request.rejected", null, "attendance_adjustment"),
+      "Đề nghị sửa công của bạn bị từ chối",
+    );
+    assert.equal(notificationText("request.khac", null, "ot_request"), "Có thông báo mới");
   });
 
   test("chỉ việc có trang đích; liên hệ/hồ sơ không có liên kết", () => {
     assert.equal(notificationHref("task"), "/app/tasks");
     assert.equal(notificationHref("inquiry"), null);
     assert.equal(notificationHref("job_application"), null);
+    for (const ref of ["leave_request", "ot_request", "attendance_adjustment"])
+      assert.equal(notificationHref(ref), "/app/don-cua-toi");
   });
 
   test("rỗng: thông điệp rỗng, không nút 'tất cả'", () => {

@@ -24,6 +24,9 @@ Trạng thái: Approved for implementation (D-006)
 - `shift_template`: giờ bắt đầu/kết thúc theo giờ địa phương, `break_minutes`, `business_tz` (mặc định `Asia/Ho_Chi_Minh`). End ≤ start = **ca qua ngày** (§6, Frappe HR).
 - `shift_assignment(employee, business_date, template, worksite)` — `business_date` là ngày bắt đầu ca. Ca 22:00–06:00 ngày 2026-10-18 là một ca nghiệp vụ `business_date=2026-10-18`.
 - Lưu instant UTC (`timestamptz`); hiển thị/ngày nghiệp vụ theo `business_tz` của ca.
+- Mẫu ca là danh mục của công ty (`shift.manage` cấp công ty), không xoá, chỉ ngừng dùng. Mẫu đã giao thì chỉ đổi tên và trạng thái: giờ ca tham gia tính công của ngày đã qua nên cần giờ khác phải tạo mẫu mới.
+- Giao/bỏ ca (`shift.manage`: HR, trưởng nhóm) xét phạm vi theo phòng ban của nhân viên **ở từng ngày** của ca. Một lần giao tối đa 200 nhân viên × 62 ngày, tất cả hoặc không gì: ca y hệt đã có thì bỏ qua; chồng giờ với ca khác → 409 `SHIFT_OVERLAP`; ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày ngoài thời gian làm việc của nhân viên → 422.
+- Bỏ ca bị chặn (409 `SHIFT_HAS_EVENTS`) khi có sự kiện công gắn với ca, hoặc sự kiện chưa gắn ca nào nằm trong cửa sổ của ca.
 
 ## Quy tắc tính (hàm thuần `computeShift`)
 - C1. Ghép cặp vào/ra theo thứ tự `device_time` sau khi sắp xếp (sự kiện đến sai thứ tự vẫn đúng). Nhiều cặp vào/ra trong một ca → cộng các khoảng **không chồng lấn**; khoảng chồng giữa hai thiết bị chỉ tính một lần.
@@ -49,6 +52,10 @@ Trạng thái: Approved for implementation (D-006)
 ## Nghỉ phép (F-005)
 - `leave_ledger` sổ biến động: `+accrual`, `−taken`, `±adjustment` (lý do bắt buộc); số dư = tổng; **không có cột số dư sửa tay**.
 - Đơn nghỉ trùng ca đã có đơn nghỉ được duyệt → 409 `LEAVE_OVERLAP` trước khi duyệt. Duyệt → ghi `−taken` trong cùng giao dịch.
+- Loại nghỉ (`leave.type_manage`): không xoá, chỉ ngừng dùng; loại ngừng dùng không xin mới được, đơn đang chờ và sổ cũ giữ nguyên.
+- Ghi sổ (`leave.adjust`): lý do bắt buộc, một lần tối đa 200 nhân viên, không tự ghi cho mình (409 `SELF_APPROVAL`), điều chỉnh không được làm số dư âm (422 `INSUFFICIENT_BALANCE`).
+- Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt huỷ (hoàn phép). Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
+- Duyệt/từ chối đơn nghỉ, OT, sửa công → sự kiện outbox `request.approved|request.rejected` cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi).
 
 ## OT
 - Đơn OT: `requested_minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.
@@ -95,6 +102,12 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-28: ca đêm 31/7 đã đủ cặp, vào ca sáng 1/8, đơn thêm giờ ra 06:20 → thuộc kỳ tháng 8; kỳ tháng 7 khoá được và không phát hành lại.
 - S-AT-29: số đã chốt lệch số tính hiện tại, điều chỉnh đúng ngày đó → dòng được thay.
 - S-AT-30: vào 22:00 ngày 30/9, duyệt thêm giờ ra 14:00 ngày 1/10 → cả hai kỳ đã khoá có phiên bản mới; người không có `period.manage` → 403.
+- S-AT-31: trưởng nhóm giao ca cho nhân viên phòng mình cả tuần → tạo đủ ca, gửi lại thì bỏ qua; nhân viên phòng khác, hoặc chuyển sang phòng khác giữa khoảng → 403, không tạo ca nào.
+- S-AT-32: giao hoặc bỏ ca ở ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ca đêm hôm trước chồng giờ ca sáng → 409 `SHIFT_OVERLAP`.
+- S-AT-33: bỏ ca đã có sự kiện công (gắn ca, hoặc chấm trước khi giao ca) → 409 `SHIFT_HAS_EVENTS`, không ca nào bị bỏ.
+- S-AT-34: HR cộng 960', trừ 1.000' → 422; loại nghỉ có quản số dư sau khi cộng thì duyệt được; HR tự cộng cho mình → 409.
+- S-AT-35: nhân viên huỷ đơn chờ → `cancelled`, không còn trong hộp duyệt; đơn của người khác → 404; đơn đã duyệt → 409.
+- S-AT-36: duyệt/từ chối đơn → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -134,6 +147,12 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-28 | biên | Given ca đêm cuối kỳ nối ca sáng đầu kỳ sau, When đề nghị thêm giờ ra của ca sáng, Then chỉ kỳ sau bị chặn khoá và bị đổi số | S-AT-28 |
 | AC-AT-29 | biên | Given số đã chốt sai mà số tính hiện tại đã đúng, When HR duyệt điều chỉnh đúng ngày đó, Then bản mới thay dòng của ngày đó | S-AT-29 |
 | AC-AT-30 | lỗi | Given điều chỉnh đổi số của hai kỳ, When có kỳ đã khoá, Then người không có `period.manage` nhận 403 và không ghi gì; HR duyệt Then mỗi kỳ đã khoá có phiên bản mới | S-AT-30 |
+| AC-AT-31 | chuẩn | Given trưởng nhóm và nhân viên trong/ngoài phòng, When giao ca nhiều ngày, Then tạo đủ ca trong phạm vi; có người hoặc ngày ngoài phạm vi Then 403 và không tạo ca nào | S-AT-31 |
+| AC-AT-32 | lỗi | Given kỳ đã khoá hoặc ca khác chồng giờ, When giao/bỏ ca, Then 409 và không đổi gì | S-AT-32 |
+| AC-AT-33 | lỗi | Given ca đã có sự kiện công, When bỏ ca (một hoặc hàng loạt), Then 409 `SHIFT_HAS_EVENTS` | S-AT-33 |
+| AC-AT-34 | chuẩn | Given loại nghỉ có quản số dư, When HR cộng phép, Then đơn nghỉ duyệt được; trừ quá số dư Then 422; tự ghi cho mình Then 409 | S-AT-34 |
+| AC-AT-35 | chuẩn | Given đơn còn chờ của mình, When huỷ, Then `cancelled`; đơn người khác Then 404; đơn đã xử lý Then 409 | S-AT-35 |
+| AC-AT-36 | chuẩn | Given đơn được duyệt hoặc từ chối, Then nhân viên nhận một thông báo và xem được ghi chú của người duyệt | S-AT-36 |
 
 ## Ca biên
 

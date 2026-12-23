@@ -1,9 +1,17 @@
 // Phạm vi của dữ liệu một nhân viên (cho can()): công ty, chi nhánh, phòng ban tại ngày xét, chủ dữ liệu.
 import { appendAudit } from "../audit/index.ts";
-import { can, isSelfApproval, type Action, type ActorContext, type Resource } from "../authz/index.ts";
+import {
+  can,
+  isSelfApproval,
+  PERMISSIONS,
+  type Action,
+  type ActorContext,
+  type Resource,
+} from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { localDate } from "../nen/time.ts";
+import { enqueue } from "../outbox/index.ts";
 import { t } from "../i18n/index.ts";
 
 export async function employeeResource(
@@ -70,4 +78,41 @@ export function auditDecision(
     after: extra.after,
     reason: extra.reason ?? null,
   });
+}
+
+/**
+ * Phạm vi của `action` cho câu SELECT danh sách nhân viên (cùng luật với `scopeMatches`): cả công ty, hoặc các phòng ban (đã mở
+ * rộng cây con) và chi nhánh. Phạm vi project/self không ứng với danh sách nhân viên → bỏ qua (mặc định từ chối).
+ */
+export function actionScope(
+  actor: ActorContext,
+  action: Action,
+): { company: boolean; departmentIds: string[]; branchIds: string[] } {
+  const roles: readonly string[] = PERMISSIONS[action].roles;
+  const grants = actor.grants.filter((g) => g.companyId === actor.companyId && roles.includes(g.role));
+  return {
+    company: grants.some((g) => g.scopeType === "company"),
+    departmentIds: grants.flatMap((g) =>
+      g.scopeType === "department" ? (g.departmentIds ?? (g.scopeId ? [g.scopeId] : [])) : [],
+    ),
+    branchIds: grants.flatMap((g) => (g.scopeType === "branch" && g.scopeId ? [g.scopeId] : [])),
+  };
+}
+
+/** Báo người lao động kết quả duyệt đơn (thông báo trong ứng dụng qua outbox, cùng giao dịch). Chỉ id, không lý do/PII. */
+export async function notifyDecision(
+  tx: Queryable,
+  actor: ActorContext,
+  requestType: "leave" | "ot" | "adjustment",
+  requestId: string,
+  employeeId: string,
+  decision: "approve" | "reject",
+): Promise<void> {
+  await enqueue(
+    tx,
+    actor.companyId,
+    decision === "approve" ? "request.approved" : "request.rejected",
+    { requestType, requestId, employeeId, byUserId: actor.userId },
+    `request-decided:${requestType}:${requestId}`,
+  );
 }

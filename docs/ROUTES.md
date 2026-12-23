@@ -33,6 +33,25 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/tasks`                           | `app/app/(secure)/tasks/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
 | `/app/thong-bao`                        | `app/app/(secure)/thong-bao/page.tsx`                | động   | Dữ liệu theo người dùng                                    |
 | `/app/today`                           | `app/app/(secure)/today/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
+| `/app/ca-cua-toi` | `app/app/(secure)/ca-cua-toi/page.tsx` | động | Ca của chính người dùng theo tuần |
+| `/app/don-cua-toi` | `app/app/(secure)/don-cua-toi/page.tsx` | động | Đơn và số dư phép của chính người dùng |
+| `/app/quan-ly/ca` | `app/app/(secure)/quan-ly/ca/page.tsx` | động | Lịch ca trong phạm vi `shift.manage` |
+| `/app/quan-ly/ca/bo` | `app/app/(secure)/quan-ly/ca/bo/page.tsx` | động | Bỏ giao ca hàng loạt (`shift.manage`) |
+| `/app/quan-ly/ca/giao` | `app/app/(secure)/quan-ly/ca/giao/page.tsx` | động | Giao ca hàng loạt (`shift.manage`) |
+| `/app/quan-ly/loai-nghi` | `app/app/(secure)/quan-ly/loai-nghi/page.tsx` | động | Loại nghỉ (`leave.type_manage`) |
+| `/app/quan-ly/mau-ca` | `app/app/(secure)/quan-ly/mau-ca/page.tsx` | động | Mẫu ca (`shift.manage` cấp công ty) |
+| `/app/quan-ly/so-phep` | `app/app/(secure)/quan-ly/so-phep/page.tsx` | động | Số dư và ghi sổ phép (`leave.adjust`) |
+| `/app/quan-ly/so-phep/[id]` | `app/app/(secure)/quan-ly/so-phep/[id]/page.tsx` | động | Biến động phép của một nhân viên (`leave.adjust`) |
+| `/api/app/attendance/shifts` | `app/api/app/attendance/shifts/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/attendance/shifts/remove` | `app/api/app/attendance/shifts/remove/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/attendance/shifts/[id]/remove` | `app/api/app/attendance/shifts/[id]/remove/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/attendance/shift-templates` | `app/api/app/attendance/shift-templates/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/attendance/shift-templates/[id]` | `app/api/app/attendance/shift-templates/[id]/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/leave-types` | `app/api/app/leave-types/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/leave-types/[id]` | `app/api/app/leave-types/[id]/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/leave-ledger` | `app/api/app/leave-ledger/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/me/requests` | `app/api/app/me/requests/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/me/requests/[type]/[id]/cancel` | `app/api/app/me/requests/[type]/[id]/cancel/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/adjustments`                 | `app/api/app/adjustments/route.ts`                   | động   | API có xác thực, `no-store`                                |
 | `/api/app/applications`                | `app/api/app/applications/route.ts`                  | động   | API có xác thực, `no-store`                                |
 | `/api/app/approvals/[type]/[id]/[decision]` | `app/api/app/approvals/[type]/[id]/[decision]/route.ts` | động | API có xác thực, `no-store`                              |

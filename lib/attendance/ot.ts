@@ -6,7 +6,7 @@ import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { LABOR_RULES_V1, otDayCapMinutes } from "./labor-rules.ts";
 import { guardPeriodChange } from "./period.ts";
-import { auditDecision, employeeResource, requireNotSelf, requireOn } from "./scope.ts";
+import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
 import { t } from "../i18n/index.ts";
 
 export interface OtPolicy {
@@ -206,5 +206,6 @@ export async function decideOt(
     [requestId, decision === "approve" ? "approved" : "rejected", actor.userId, note ?? null],
   );
   await guard?.finish();
+  await notifyDecision(tx, actor, "ot", requestId, req.employee_id, decision);
   await auditDecision(tx, actor, `ot.${decision}`, "ot_request", requestId, { reason: note ?? null });
 }

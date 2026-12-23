@@ -443,7 +443,7 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(adj.getByRole("status")).toBeFocused();
     await expectAccessible(page);
     const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
-    await leave.getByLabel("Ngày").fill("2026-12-01");
+    await leave.getByLabel("Ngày (bắt buộc)").fill("2026-12-01");
     await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
     await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
     await logout(page);
@@ -487,7 +487,7 @@ test.describe("ứng dụng nội bộ", () => {
     await login(page, "nv2");
     await page.goto("/app/attendance");
     const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
-    await leave.getByLabel("Ngày").fill("2026-12-03");
+    await leave.getByLabel("Ngày (bắt buộc)").fill("2026-12-03");
     await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
     await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
     await logout(page);
@@ -593,7 +593,7 @@ test.describe("focus và thông báo sau thao tác bất đồng bộ (AUD-A11Y-
     const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
     for (let i = 0; i < 4; i++) {
       await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
-      await expect(leave.getByLabel("Ngày")).toBeFocused();
+      await expect(leave.getByLabel("Ngày (bắt buộc)")).toBeFocused();
       await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     }
     await logout(page);

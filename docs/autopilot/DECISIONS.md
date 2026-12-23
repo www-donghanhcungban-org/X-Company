@@ -590,3 +590,10 @@
 - Chọn: Thêm --no-tags cho check:github; 10 mục về nhánh main dùng --no-tags, WF-REL-003 và release-check giữ kiểm đầy đủ
 - Lý do (tiêu chí chất lượng cuối): Mỗi lệnh kiểm chỉ chứng minh đúng mục của nó; ruleset main vẫn so với GitHub, tags.json vẫn kiểm hợp lệ tại chỗ; mặc định không đổi nên cổng phát hành (release-check, WF-REL-003) vẫn đỏ tới khi người import.
 - Đường lùi: Bỏ ' -- --no-tags' ở 10 lệnh Kiểm trong BLUEPRINT.md
+
+### D-082 · 2026-12-23T09:13:47+00:00 · Next 16.5.3 làm tổng JS tĩnh 233,4 → 235,9 KB, vượt trần 234
+
+- Phương án: (1) Nâng trần 234 → 237, ghi số đo vào docs/PERF-BUDGET.md · (2) Giữ Next 16.4.6 tới khi cắt được 2 KB mã dự án · (3) Cắt tính năng client hiện có để nhường chỗ
+- Chọn: Nâng trần 234 → 237, ghi số đo vào docs/PERF-BUDGET.md
+- Lý do (tiêu chí chất lượng cuối): Phần tăng nằm ở chunk khung (cùng mã ứng dụng, đo trước/sau); ở lại bản cũ thì mọi bản vá Next sau này cũng không vào được; ngân sách từng trang không đổi và vẫn đạt
+- Đường lùi: Trả next/eslint-config-next về 16.4.6 và trần về 234

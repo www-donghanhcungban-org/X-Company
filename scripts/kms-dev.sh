@@ -195,7 +195,8 @@ do_start() {
     if [ -z "$PORT" ]; then
       local cand
       for _ in $(seq 1 30); do
-        cand=$(((RANDOM % 9000) + 30000))
+        # Dưới dải cổng tạm của kernel (32768–60999): kết nối ra ngoài không chiếm được cổng giữa lúc kiểm và lúc bind (AUD-TEST-005).
+        cand=$(((RANDOM % 9000) + 20000))
         if port_free "$cand" && port_free "$((cand + 1))"; then
           PORT="$cand"
           break

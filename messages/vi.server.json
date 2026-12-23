@@ -1130,8 +1130,25 @@
     "openInquiry": "Xem yêu cầu",
     "openApplication": "Xem hồ sơ",
     "text": {
-      "inquiryReceived": "Liên hệ mới {code} chưa có người phụ trách"
-    }
+      "inquiryReceived": "Liên hệ mới {code} chưa có người phụ trách",
+      "inquiryAssigned": "Bạn được giao liên hệ {code}",
+      "inquiryAssignedNoCode": "Bạn được giao một liên hệ mới",
+      "applicationReceived": "Hồ sơ ứng tuyển mới {code}",
+      "taskAssigned": "Bạn được giao một việc mới",
+      "taskUpdated": "Việc của bạn có cập nhật",
+      "other": "Có thông báo mới"
+    },
+    "title": "Thông báo",
+    "empty": "Chưa có thông báo nào.",
+    "unreadSummary": "{count} thông báo chưa đọc",
+    "allRead": "Bạn đã đọc hết thông báo.",
+    "unreadLabel": "Chưa đọc",
+    "readLabel": "Đã đọc",
+    "openTask": "Xem công việc",
+    "prev": "Trang trước",
+    "next": "Trang sau",
+    "listLabel": "Danh sách thông báo",
+    "pagerLabel": "Phân trang thông báo"
   },
   "period": {
     "title": "Kỳ công",
@@ -1762,5 +1779,10 @@
     "rights": "Quyền của bạn",
     "rightsBody": "Bạn có thể yêu cầu xem, nhận bản sao, chỉnh sửa, xoá, hạn chế hoặc phản đối xử lý, và rút đồng ý bất cứ lúc nào.",
     "howTo": "Gửi yêu cầu qua trang Liên hệ, ghi kèm mã hồ sơ (YC-… hoặc UV-…) bạn nhận được sau khi gửi biểu mẫu."
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "body": "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
+    "home": "Về trang chủ"
   }
 }

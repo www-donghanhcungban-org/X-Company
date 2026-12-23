@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { getTasks, postTaskAction } from "../../lib/work/routes.ts";
 import {
@@ -228,5 +229,21 @@ describe("API nội bộ: công việc, đơn từ, phê duyệt (T-019)", () =>
       (await post(postAdjustment, emp, "/api/app/adjustments", { action: "xoa", reason: "x" })).status,
       400,
     );
+    // S-AT-25: đúng dạng nhưng sai nghiệp vụ → 422, không phải 500 từ ràng buộc DB.
+    const ghostType = await post(postLeave, emp, "/api/app/leave-requests", {
+      leave_type_id: randomUUID(),
+      start_at: "2026-11-02T01:00:00Z",
+      end_at: "2026-11-02T10:00:00Z",
+      minutes: 480,
+    });
+    assert.equal(ghostType.status, 422);
+    const extraTarget = await post(postAdjustment, emp, "/api/app/adjustments", {
+      action: "add_event",
+      target_event_id: randomUUID(),
+      new_kind: "out",
+      new_at: new Date(Date.now() - 86_400_000).toISOString(),
+      reason: "quên bấm",
+    });
+    assert.equal(extraTarget.status, 422);
   });
 });

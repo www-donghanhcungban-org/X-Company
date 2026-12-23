@@ -16,7 +16,9 @@ import {
 import { approveBaseline, proposeBaseline } from "../../lib/work/progress.ts";
 import { dashboard } from "../../lib/dashboard/index.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
-import { seedCompany, seedUser } from "../helpers/fixtures.ts";
+import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+
+setTestEnv(); // recordEvent băm nội dung gửi bằng khoá dẫn từ SESSION_SECRET
 
 const TODAY = "2026-10-20";
 const vn = (d: string, t: string) => new Date(`${d}T${t}:00+07:00`);

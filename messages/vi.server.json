@@ -32,7 +32,8 @@
         "TASK_BLOCKED_LONG": "Bị chặn lâu",
         "MILESTONE_AT_RISK": "Mốc nguy cơ trễ",
         "ATTENDANCE_NEEDS_REVIEW": "Công cần xác minh",
-        "MISSING_CHECKOUT": "Thiếu giờ ra"
+        "MISSING_CHECKOUT": "Thiếu giờ ra",
+        "MISSING_CHECKIN": "Thiếu giờ vào"
       }
     }
   },
@@ -164,6 +165,9 @@
       "khongTimThaySuKienCua": "Không tìm thấy sự kiện của nhân viên",
       "suKienDaBiHuy": "Sự kiện đã bị huỷ",
       "thieuLoaiVaThoiDiemSu": "Thiếu loại và thời điểm sự kiện mới",
+      "themSuKienThuaSuKienGoc": "Đề nghị thêm sự kiện không được kèm sự kiện cần huỷ",
+      "huySuKienSaiTruong": "Đề nghị huỷ sự kiện phải nêu sự kiện cần huỷ và không kèm loại, thời điểm mới",
+      "loaiPhepKhongTonTai": "Loại phép không tồn tại; chọn lại loại phép",
       "khongTimThayDeNghiSua": "Không tìm thấy đề nghị sửa công",
       "deNghiDaDuocXuLy": "Đề nghị đã được xử lý",
       "suKienDaBiHuyBoi": "Sự kiện đã bị huỷ bởi điều chỉnh khác",
@@ -407,6 +411,7 @@
       "attendanceReview": "Chấm công cần xác minh: {name} ({reason})",
       "attendanceNext": "Xác minh với nhân viên; đề nghị sửa công nếu cần",
       "missingCheckout": "Thiếu giờ ra ngày {date}",
+      "missingCheckin": "Thiếu giờ vào ngày {date}",
       "missingCheckoutNext": "Nhân viên gửi đề nghị sửa công; quản lý duyệt"
     },
     "identity": {

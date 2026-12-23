@@ -5,9 +5,15 @@ import { createHash } from "node:crypto";
 import { can, type ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
-import { addDays, computeShift, type ShiftEvent } from "./compute.ts";
+import {
+  addDays,
+  computeShifts,
+  type ShiftDefinition,
+  type ShiftEvent,
+  type ShiftResult,
+} from "./compute.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
-import { findAssignment } from "./events.ts";
+import { findAssignment, manualEventDevice } from "./events.ts";
 import { auditDecision, employeeResource, requireNotSelf, requireOn } from "./scope.ts";
 import { t as tr } from "../i18n/index.ts";
 import { minutesToMs } from "../nen/units.ts";
@@ -32,6 +38,10 @@ export interface Line {
   presentMinutes: number | null;
   otApprovedMinutes: number;
   leaveMinutes: number;
+  /** Dòng `incomplete` thiếu gì: giờ ra (còn lần vào chưa khép) hay giờ vào (chỉ có giờ ra); null với trạng thái khác. */
+  missing: "checkin" | "checkout" | null;
+  /** Hết cửa sổ nhận sự kiện của ca (end + late_grace); null khi dòng không gắn ca. Trước mốc này `incomplete` có thể chỉ là đang làm. */
+  windowEnd: Date | null;
 }
 
 /** Đồng bộ (không async): gọi không cần await nên không thể vô tình bỏ qua kiểm quyền. */
@@ -43,10 +53,14 @@ function requireHr(actor: ActorContext, id: string): void {
     });
 }
 
-/** Sự kiện cần xác minh trong kỳ — xuất ra để test EXPLAIN (DB-PERF-001). */
-export const NEEDS_REVIEW_SQL = `SELECT id, employee_id FROM attendance_event WHERE company_id = $1 AND status = 'needs_review'
-     AND voided_by_adjustment_id IS NULL
-     AND (device_time AT TIME ZONE $4)::date BETWEEN $2::date AND $3::date`;
+/**
+ * Sự kiện cần xác minh trong kỳ, xét theo NGÀY NGHIỆP VỤ của ca (ca qua đêm thuộc ngày bắt đầu); chưa gán ca → ngày lịch.
+ * Xuất ra để test EXPLAIN (DB-PERF-001).
+ */
+export const NEEDS_REVIEW_SQL = `SELECT e.id, e.employee_id FROM attendance_event e
+     LEFT JOIN shift_assignment a ON a.id = e.shift_assignment_id AND a.company_id = e.company_id
+     WHERE e.company_id = $1 AND e.status = 'needs_review' AND e.voided_by_adjustment_id IS NULL
+     AND COALESCE(a.business_date, (e.device_time AT TIME ZONE $4)::date) BETWEEN $2::date AND $3::date`;
 
 export async function createPeriod(
   tx: Queryable,
@@ -106,6 +120,9 @@ export async function computeLines(
   const empFilter = employeeId ? "AND a.employee_id = $4" : "";
   const params: unknown[] = [companyId, start, end];
   if (employeeId) params.push(employeeId);
+  // Nạp thêm ca của ngày liền trước/liền sau: ca kề ranh kỳ cần chúng để chia khoảng có mặt cho đúng (không xuất thành dòng).
+  const asgParams: unknown[] = [companyId, addDays(start, -1), addDays(end, 1)];
+  if (employeeId) asgParams.push(employeeId);
   const asg = await db.query<{
     id: string;
     employee_id: string;
@@ -123,7 +140,7 @@ export async function computeLines(
      FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
      WHERE a.company_id = $1 AND a.business_date BETWEEN $2::date AND $3::date ${empFilter}
      ORDER BY a.employee_id, a.business_date, s.start_time`,
-    params,
+    asgParams,
   );
   const evParams: unknown[] = [companyId, addDays(start, -1), addDays(end, 2)];
   if (employeeId) evParams.push(employeeId);
@@ -170,24 +187,34 @@ export async function computeLines(
   const key = (e: string, d: string) => `${e}|${d}`;
   const otMap = new Map(ot.rows.map((r) => [key(r.employee_id, r.business_date), Number(r.m)]));
   const lvMap = new Map(lv.rows.map((r) => [key(r.employee_id, r.d), Number(r.m)]));
+  const shiftsOf = new Map<string, { ids: string[]; defs: ShiftDefinition[] }>();
+  for (const a of asg.rows) {
+    const s = shiftsOf.get(a.employee_id) ?? { ids: [], defs: [] };
+    shiftsOf.set(a.employee_id, s);
+    s.ids.push(a.id);
+    s.defs.push({
+      businessDate: a.business_date,
+      start: a.start_time,
+      end: a.end_time,
+      breakMinutes: a.break_minutes,
+      tz: a.tz,
+      earlyGraceMinutes: a.early_grace_minutes,
+      lateGraceMinutes: a.late_grace_minutes,
+    });
+  }
+  const results = new Map<string, ShiftResult>();
+  for (const [emp, s] of shiftsOf)
+    computeShifts(s.defs, byEmp.get(emp) ?? []).forEach((r, i) => results.set(s.ids[i]!, r));
+
   const lines: Line[] = [];
   const seen = new Set<string>();
   for (const a of asg.rows) {
+    if (a.business_date < start || a.business_date > end) continue;
     const k = key(a.employee_id, a.business_date);
     const first = !seen.has(k);
     seen.add(k);
-    const r = computeShift(
-      {
-        businessDate: a.business_date,
-        start: a.start_time,
-        end: a.end_time,
-        breakMinutes: a.break_minutes,
-        tz: a.tz,
-        earlyGraceMinutes: a.early_grace_minutes,
-        lateGraceMinutes: a.late_grace_minutes,
-      },
-      byEmp.get(a.employee_id) ?? [],
-    );
+    const r = results.get(a.id)!;
+    const missing = r.exceptions.some((e) => e.code === "MISSING_CHECKOUT") ? "checkout" : "checkin";
     lines.push({
       employeeId: a.employee_id,
       businessDate: a.business_date,
@@ -197,6 +224,8 @@ export async function computeLines(
       // OT và phép của ngày gán vào ca đầu tiên trong ngày (không cộng trùng khi một ngày có nhiều ca).
       otApprovedMinutes: first ? (otMap.get(k) ?? 0) : 0,
       leaveMinutes: first ? (lvMap.get(k) ?? 0) : 0,
+      missing: r.status === "incomplete" ? missing : null,
+      windowEnd: new Date(r.shiftEnd.getTime() + minutesToMs(a.late_grace_minutes)),
     });
   }
   for (const [k, m] of lvMap) {
@@ -211,6 +240,8 @@ export async function computeLines(
       presentMinutes: null,
       otApprovedMinutes: otMap.get(k) ?? 0,
       leaveMinutes: m,
+      missing: null,
+      windowEnd: null,
     });
   }
   // OT đã duyệt vào ngày không có ca, không có phép (vd trực CN) — không được mất khỏi bảng công (review PR #8 #1).
@@ -225,6 +256,8 @@ export async function computeLines(
       presentMinutes: null,
       otApprovedMinutes: m,
       leaveMinutes: 0,
+      missing: null,
+      windowEnd: null,
     });
   }
   return lines.sort((a, b) =>
@@ -242,7 +275,7 @@ export async function computeLines(
 
 export interface PeriodException {
   ref: string;
-  kind: "MISSING_CHECKOUT" | "NEEDS_REVIEW" | "PENDING_REQUEST";
+  kind: "MISSING_CHECKOUT" | "MISSING_CHECKIN" | "NEEDS_REVIEW" | "PENDING_REQUEST";
   employeeId: string;
   note: string | null;
 }
@@ -255,13 +288,16 @@ export async function periodExceptions(
   const lines = await computeLines(db, companyId, p.startDate, p.endDate);
   const out: PeriodException[] = [];
   for (const l of lines)
-    if (l.status === "incomplete")
+    if (l.status === "incomplete") {
+      // Khoá riêng cho thiếu giờ vào: ngày hai ca, giải trình "thiếu giờ ra" của ca này không che ca kia.
+      const ref = `line:${l.employeeId}:${l.businessDate}`;
       out.push({
-        ref: `line:${l.employeeId}:${l.businessDate}`,
-        kind: "MISSING_CHECKOUT",
+        ref: l.missing === "checkin" ? `${ref}:in` : ref,
+        kind: l.missing === "checkin" ? "MISSING_CHECKIN" : "MISSING_CHECKOUT",
         employeeId: l.employeeId,
         note: null,
       });
+    }
   const review = await db.query<{ id: string; employee_id: string }>(NEEDS_REVIEW_SQL, [
     companyId,
     p.startDate,
@@ -272,17 +308,29 @@ export async function periodExceptions(
     out.push({ ref: `event:${r.id}`, kind: "NEEDS_REVIEW", employeeId: r.employee_id, note: null });
   const pending = await db.query<{ ref: string; employee_id: string }>(
     `SELECT 'leave:' || id AS ref, employee_id FROM leave_request WHERE company_id = $1 AND status = 'pending'
-       AND (start_at AT TIME ZONE $5)::date BETWEEN $2::date AND $3::date
+       AND (start_at AT TIME ZONE $4)::date BETWEEN $2::date AND $3::date
      UNION ALL
      SELECT 'ot:' || id, employee_id FROM ot_request WHERE company_id = $1 AND status = 'pending'
-       AND business_date BETWEEN $2::date AND $3::date
-     UNION ALL
-     SELECT 'adjustment:' || id, employee_id FROM attendance_adjustment WHERE company_id = $1 AND status = 'pending'
-       AND period_id IS NOT DISTINCT FROM $4`,
-    [companyId, p.startDate, p.endDate, p.id, BUSINESS_TZ],
+       AND business_date BETWEEN $2::date AND $3::date`,
+    [companyId, p.startDate, p.endDate, BUSINESS_TZ],
   );
   for (const r of pending.rows)
     out.push({ ref: r.ref, kind: "PENDING_REQUEST", employeeId: r.employee_id, note: null });
+  // Đơn sửa công chờ: xác định kỳ NGAY LÚC KIỂM theo ngày nghiệp vụ, không dùng `period_id` lưu lúc đề nghị (đơn gửi trước khi
+  // HR tạo kỳ có period_id NULL và sẽ lọt). Lọc thô nới một ngày mỗi bên cho ca qua đêm, rồi tính ngày nghiệp vụ từng đơn.
+  const adjustments = await db.query<{ id: string; employee_id: string; at: Date; kind: ShiftEvent["kind"] }>(
+    `SELECT j.id, j.employee_id, COALESCE(j.new_at, e.device_time) AS at, COALESCE(j.new_kind, e.kind) AS kind
+     FROM attendance_adjustment j LEFT JOIN attendance_event e ON e.id = j.target_event_id AND e.company_id = j.company_id
+     WHERE j.company_id = $1 AND j.status = 'pending'
+       AND (COALESCE(j.new_at, e.device_time) AT TIME ZONE $4)::date BETWEEN $2::date - 1 AND $3::date + 1
+     ORDER BY j.created_at, j.id`,
+    [companyId, p.startDate, p.endDate, BUSINESS_TZ],
+  );
+  for (const j of adjustments.rows) {
+    const d = await businessDateOf(db, companyId, j.employee_id, j.at, j.kind);
+    if (d >= p.startDate && d <= p.endDate)
+      out.push({ ref: `adjustment:${j.id}`, kind: "PENDING_REQUEST", employeeId: j.employee_id, note: null });
+  }
   const notes = await db.query<{ ref: string; note: string }>(
     "SELECT ref, note FROM period_exception_note WHERE period_id = $1",
     [p.id],
@@ -361,6 +409,13 @@ export async function lockPeriod(
     after: { version: 1, checksum: exp.checksum },
   });
   return { version: 1, checksum: exp.checksum };
+}
+
+/** Nội dung các dòng theo ngày, dạng so sánh được (hai lần tính cùng thứ tự dòng). */
+function byDate(lines: Line[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const l of lines) out.set(l.businessDate, (out.get(l.businessDate) ?? "") + JSON.stringify(l));
+  return out;
 }
 
 /** Số dòng tối đa mỗi câu INSERT khi chốt kỳ (giới hạn kích thước tham số mảng; 200×31 dòng = 7 câu). */
@@ -532,8 +587,9 @@ export async function businessDateOf(
   companyId: string,
   employeeId: string,
   t: Date,
+  kind?: ShiftEvent["kind"],
 ): Promise<string> {
-  const a = await findAssignment(db, companyId, employeeId, t);
+  const a = await findAssignment(db, companyId, employeeId, t, kind);
   return a?.business_date ?? localDate(t);
 }
 
@@ -552,7 +608,9 @@ export async function guardPeriodChange(
   const p = await periodOfDate(tx, actor.companyId, date, true);
   if (!p || p.status !== "locked") return { locked: false, finish: async () => null };
   requireHr(actor, p.id);
-  return { locked: true, finish: () => reissueAfterAdjustment(tx, actor, p.id, employeeId, reason) };
+  const { startDate, endDate } = await loadPeriod(tx, actor.companyId, p.id);
+  const before = await computeLines(tx, actor.companyId, startDate, endDate, employeeId);
+  return { locked: true, finish: () => reissueAfterAdjustment(tx, actor, p.id, employeeId, before, reason) };
 }
 
 /** Đề nghị sửa công (chính chủ hoặc người quản lý) — có trước/sau, lý do; sau khoá đánh dấu post_lock. */
@@ -571,9 +629,13 @@ export async function requestAdjustment(
   let before: unknown = null;
   let after: unknown;
   let at: Date;
+  let kind: ShiftEvent["kind"];
+  // Trường không thuộc thao tác → 422 rõ ràng, không âm thầm bỏ và không để ràng buộc DB ném lỗi 500.
   if (a.action === "void_event") {
+    if (a.targetEventId === undefined || a.newKind !== undefined || a.newAt !== undefined)
+      throw new AppError("VALIDATION", 422, tr("err.attendance.huySuKienSaiTruong"));
     const { rows } = await tx.query<{
-      kind: string;
+      kind: ShiftEvent["kind"];
       device_time: Date;
       status: string;
       voided_by_adjustment_id: string | null;
@@ -588,7 +650,10 @@ export async function requestAdjustment(
     before = { kind: t.kind, at: t.device_time.toISOString(), status: t.status };
     after = { voided: true };
     at = t.device_time;
+    kind = t.kind;
   } else {
+    if (a.targetEventId !== undefined)
+      throw new AppError("VALIDATION", 422, tr("err.attendance.themSuKienThuaSuKienGoc"));
     if (a.newKind === undefined || a.newAt === undefined)
       throw new AppError("VALIDATION", 422, tr("err.attendance.thieuLoaiVaThoiDiemSu"));
     // Sự kiện thêm tay không được ở tương lai (dung sai 5 phút cho lệch đồng hồ): chặn "chấm ra 23:59" khai trước.
@@ -596,11 +661,12 @@ export async function requestAdjustment(
       throw new AppError("VALIDATION", 422, tr("err.attendance.thoiDiemSuKienTuongLai"));
     after = { kind: a.newKind, at: a.newAt.toISOString() };
     at = a.newAt;
+    kind = a.newKind;
   }
   const period = await periodOfDate(
     tx,
     actor.companyId,
-    await businessDateOf(tx, actor.companyId, a.employeeId, at),
+    await businessDateOf(tx, actor.companyId, a.employeeId, at, kind),
   );
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO attendance_adjustment (company_id, employee_id, action, target_event_id, new_kind, new_at, reason, before, after,
@@ -662,15 +728,17 @@ export async function decideAdjustment(
   let newExportVersion: number | null = null;
   if (decision === "approve") {
     let at = adj.new_at;
+    let kind = adj.new_kind;
     if (adj.action === "void_event") {
-      const t = await tx.query<{ device_time: Date }>(
-        "SELECT device_time FROM attendance_event WHERE id = $1",
+      const t = await tx.query<{ device_time: Date; kind: ShiftEvent["kind"] }>(
+        "SELECT device_time, kind FROM attendance_event WHERE id = $1",
         [adj.target_event_id],
       );
       at = t.rows[0]!.device_time;
+      kind = t.rows[0]!.kind;
     }
     // Kỳ xác định lúc DUYỆT theo ngày nghiệp vụ; kỳ đã khoá → chỉ HR, phát hành phiên bản mới.
-    const date = await businessDateOf(tx, actor.companyId, adj.employee_id, at!);
+    const date = await businessDateOf(tx, actor.companyId, adj.employee_id, at!, kind!);
     const guard = await guardPeriodChange(
       tx,
       actor,
@@ -679,12 +747,14 @@ export async function decideAdjustment(
       tr("msg.attendance.adjustmentPeriodRef", { id, reason: adj.reason }),
     );
     if (adj.action === "add_event") {
-      const asg = await findAssignment(tx, actor.companyId, adj.employee_id, adj.new_at!);
+      const asg = await findAssignment(tx, actor.companyId, adj.employee_id, at!, kind!);
+      // Ghép cặp theo thiết bị (C1): sự kiện thêm tay phải mang thiết bị của lần vào/ra mà nó khép lại, nếu không vẫn "thiếu giờ".
+      const device = asg ? await manualEventDevice(tx, adj.employee_id, asg, kind!, at!) : null;
       await tx.query(
         `INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time,
-           server_received_at, source, shift_assignment_id, status)
-         VALUES ($1, $2, $3, 'adjustment', $4, $5, now(), 'manual_request', $6, 'accepted')`,
-        [actor.companyId, adj.employee_id, `adj:${id}`, adj.new_kind, adj.new_at, asg?.id ?? null],
+           server_received_at, source, shift_assignment_id, status, device)
+         VALUES ($1, $2, $3, 'adjustment', $4, $5, now(), 'manual_request', $6, 'accepted', $7)`,
+        [actor.companyId, adj.employee_id, `adj:${id}`, adj.new_kind, adj.new_at, asg?.id ?? null, device],
       );
     } else {
       const u = await tx.query(
@@ -706,28 +776,38 @@ export async function decideAdjustment(
   return { newExportVersion };
 }
 
-/** Sau khoá: phiên bản số liệu mới = bản hiện tại, thay dòng của nhân viên bị điều chỉnh; xuất phiên bản mới. */
+/**
+ * Sau khoá: phiên bản số liệu mới = bản hiện tại, chỉ thay dòng ở những NGÀY mà thay đổi vừa duyệt làm đổi kết quả của nhân
+ * viên đó (`before` = số liệu tính ngay trước thay đổi); xuất phiên bản mới. Ngày khác giữ nguyên số đã chốt dù cách tính hay
+ * mẫu ca đã đổi từ lúc khoá — kỳ khoá không được trôi số liệu theo một điều chỉnh không liên quan.
+ */
 async function reissueAfterAdjustment(
   tx: Queryable,
   actor: ActorContext,
   periodId: string,
   employeeId: string,
+  before: Line[],
   reason: string,
 ) {
   const p = await loadPeriod(tx, actor.companyId, periodId, true);
   const next = p.currentVersion + 1;
+  const after = await computeLines(tx, actor.companyId, p.startDate, p.endDate, employeeId);
+  const old = byDate(before);
+  const now = byDate(after);
+  const changed = [...new Set([...old.keys(), ...now.keys()])].filter((d) => old.get(d) !== now.get(d));
   await tx.query(
     `INSERT INTO period_line (period_id, version, employee_id, business_date, shift_assignment_id, status, present_minutes,
        ot_approved_minutes, leave_minutes, note)
      SELECT period_id, $2, employee_id, business_date, shift_assignment_id, status, present_minutes, ot_approved_minutes,
-       leave_minutes, note FROM period_line WHERE period_id = $1 AND version = $3 AND employee_id <> $4`,
-    [p.id, next, p.currentVersion, employeeId],
+       leave_minutes, note FROM period_line WHERE period_id = $1 AND version = $3
+       AND NOT (employee_id = $4 AND business_date = ANY($5::date[]))`,
+    [p.id, next, p.currentVersion, employeeId, changed],
   );
   await insertLines(
     tx,
     p.id,
     next,
-    await computeLines(tx, actor.companyId, p.startDate, p.endDate, employeeId),
+    after.filter((l) => changed.includes(l.businessDate)),
   );
   await tx.query("UPDATE attendance_period SET current_version = $2 WHERE id = $1", [p.id, next]);
   await writeExport(tx, actor, p, next, reason);

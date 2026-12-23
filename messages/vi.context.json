@@ -151,7 +151,8 @@
         "TASK_BLOCKED_LONG": "Nhãn cảnh báo: việc bị chặn quá lâu.",
         "MILESTONE_AT_RISK": "Nhãn cảnh báo: mốc có nguy cơ trễ.",
         "ATTENDANCE_NEEDS_REVIEW": "Nhãn cảnh báo: công cần xác minh.",
-        "MISSING_CHECKOUT": "Nhãn cảnh báo: thiếu giờ ra ca."
+        "MISSING_CHECKOUT": "Nhãn cảnh báo: thiếu giờ ra ca.",
+        "MISSING_CHECKIN": "Nhãn cảnh báo: thiếu giờ vào ca (chỉ có giờ ra)."
       }
     }
   },
@@ -354,6 +355,9 @@
       "khongTimThaySuKienCua": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "suKienDaBiHuy": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "thieuLoaiVaThoiDiemSu": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "themSuKienThuaSuKienGoc": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "huySuKienSaiTruong": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "loaiPhepKhongTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "khongTimThayDeNghiSua": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "deNghiDaDuocXuLy": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "suKienDaBiHuyBoi": "Thông báo lỗi nghiệp vụ trả client (AppError INVALID_STATE 409); miền attendance. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -597,7 +601,8 @@
       "attendanceReview": "Tiêu đề cảnh báo bản ghi chấm công cần xác minh; {name} = tên nhân viên, {reason} = lý do cần xác minh.",
       "attendanceNext": "Việc tiếp theo cho cảnh báo chấm công cần xác minh.",
       "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {date} = ngày YYYY-MM-DD.",
-      "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra."
+      "missingCheckin": "Tiêu đề cảnh báo chỉ có giờ ra, thiếu giờ vào; {date} = ngày YYYY-MM-DD.",
+      "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra hoặc thiếu giờ vào."
     },
     "identity": {
       "bootstrapReason": "Lý do ghi vào nhật ký kiểm toán khi tạo quản trị viên đầu tiên bằng lệnh vận hành.",

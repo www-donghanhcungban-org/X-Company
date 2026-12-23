@@ -189,7 +189,7 @@ Thao tác tay không đi qua `audit.append`: ghi lại ai/lúc nào/lý do ở t
 ## 2. Xoay bí mật
 
 ### `SESSION_SECRET` (khoá ký CSRF; phiên lưu băm trong bảng `session`)
-`SESSION_SECRET` ký token CSRF (`HMAC(SESSION_SECRET, "csrf:"+token phiên)`); đổi giá trị làm **mọi token CSRF cũ mất hiệu lực** — người dùng đang mở trang sẽ bị từ chối ghi cho tới khi tải lại. Hash request của lớp idempotency cũng có khoá dẫn từ `SESSION_SECRET`: request **gửi lại** với `Idempotency-Key` đã dùng trước khi xoay (≤ 24 h) nhận 422 `IDEMPOTENCY_KEY_REUSED` thay vì bản phát lại — client bỏ khoá; người dùng thao tác lại sinh khoá mới. Xoay ngoài giờ cao điểm. Cùng hiệu ứng một lần khi nâng lên bản dùng hash HMAC (PR #100).
+`SESSION_SECRET` ký token CSRF (`HMAC(SESSION_SECRET, "csrf:"+token phiên)`); đổi giá trị làm **mọi token CSRF cũ mất hiệu lực** — người dùng đang mở trang sẽ bị từ chối ghi cho tới khi tải lại. Hash request của lớp idempotency cũng có khoá dẫn từ `SESSION_SECRET`: request **gửi lại** với `Idempotency-Key` đã dùng trước khi xoay (≤ 24 h) nhận 422 `IDEMPOTENCY_KEY_REUSED` thay vì bản phát lại — client bỏ khoá; người dùng thao tác lại sinh khoá mới. Xoay ngoài giờ cao điểm. Cùng hiệu ứng một lần khi nâng lên bản dùng hash HMAC (PR #100). Vân tay sự kiện chấm công (`attendance_event.request_hash`) cũng có khoá dẫn từ `SESSION_SECRET`: sự kiện đã ghi trước khi xoay mà hàng chờ ngoại tuyến **gửi lại** sẽ nhận 409 `IDEMPOTENCY_CONFLICT` — sự kiện gốc vẫn còn, không mất công; xoay khi hàng chờ đã đồng bộ. Riêng dòng ghi bằng hash cũ (trước AUD-SEC-016) vẫn được nhận ra khi gửi lại.
 ```bash
 openssl rand -base64 48            # sinh giá trị mới (≥ 32 byte); lưu vào kho bí mật, KHÔNG dán vào chat/commit
 # đặt SESSION_SECRET mới trong môi trường của PM2, rồi:

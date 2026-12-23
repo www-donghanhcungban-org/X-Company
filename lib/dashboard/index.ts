@@ -17,7 +17,12 @@ export const MILESTONE_HORIZON_DAYS = 7; // ⚙
 export const BLOCKED_DAYS = 3; // ⚙
 
 export type AlertCode =
-  "TASK_OVERDUE" | "TASK_BLOCKED_LONG" | "MILESTONE_AT_RISK" | "ATTENDANCE_NEEDS_REVIEW" | "MISSING_CHECKOUT";
+  | "TASK_OVERDUE"
+  | "TASK_BLOCKED_LONG"
+  | "MILESTONE_AT_RISK"
+  | "ATTENDANCE_NEEDS_REVIEW"
+  | "MISSING_CHECKOUT"
+  | "MISSING_CHECKIN";
 
 export interface Alert {
   code: AlertCode;
@@ -60,6 +65,7 @@ export async function dashboard(
   db: Queryable,
   actor: ActorContext,
   today: string,
+  now: Date = new Date(),
 ): Promise<{ alerts: Alert[]; milestones: MilestoneRow[] }> {
   const alerts: Alert[] = [];
   const projects = await readableProjects(db, actor);
@@ -198,17 +204,23 @@ export async function dashboard(
         since: r.device_time.toISOString(),
       });
   const lines = await computeLines(db, actor.companyId, addDays(today, -7), addDays(today, -1));
-  for (const l of lines)
-    if (l.status === "incomplete" && (await inScope(l.employeeId)))
-      alerts.push({
-        code: "MISSING_CHECKOUT",
-        objectType: "employee",
-        objectId: l.employeeId,
-        title: tr("msg.dashboard.missingCheckout", { date: l.businessDate }),
-        ownerEmployeeId: l.employeeId,
-        nextAction: tr("msg.dashboard.missingCheckoutNext"),
-        since: l.businessDate,
-      });
+  for (const l of lines) {
+    // Ca đêm hôm qua còn trong cửa sổ chấm công: nhân viên đang làm, chưa phải thiếu giờ.
+    if (l.status !== "incomplete" || (l.windowEnd && now <= l.windowEnd)) continue;
+    if (!(await inScope(l.employeeId))) continue;
+    const checkin = l.missing === "checkin";
+    alerts.push({
+      code: checkin ? "MISSING_CHECKIN" : "MISSING_CHECKOUT",
+      objectType: "employee",
+      objectId: l.employeeId,
+      title: checkin
+        ? tr("msg.dashboard.missingCheckin", { date: l.businessDate })
+        : tr("msg.dashboard.missingCheckout", { date: l.businessDate }),
+      ownerEmployeeId: l.employeeId,
+      nextAction: tr("msg.dashboard.missingCheckoutNext"),
+      since: l.businessDate,
+    });
+  }
 
   return { alerts, milestones };
 }

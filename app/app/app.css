@@ -76,9 +76,13 @@ body:has(.net-banner:not(:empty)) {
   align-items: center;
   justify-content: center;
   min-height: 56px;
+  height: 100%;
   text-decoration: none;
   font-weight: 600;
-  gap: 0.25rem;
+  flex-wrap: wrap; /* số chưa đọc xuống dòng khi hẹp: 7 mục vẫn vừa 320 px */
+  align-content: center;
+  gap: 0 0.25rem;
+  min-width: 44px;
   padding-inline: 0.125rem;
   font-size: 0.875rem;
   text-align: center;
@@ -121,7 +125,8 @@ body:has(.net-banner:not(:empty)) {
   min-height: 64px;
   font-size: 1.25rem;
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: progress;
 }
@@ -175,6 +180,48 @@ body:has(.net-banner:not(:empty)) {
   border-radius: 0.25rem;
   margin-top: 0.25rem;
 }
+.field [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.field.check input {
+  display: inline-block;
+  width: auto;
+  margin-top: 0;
+}
+.field.check label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 44px;
+}
+fieldset.field {
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+/* ApiForm: vùng trạng thái luôn có trong DOM (trình đọc màn hình nghe được lần đầu) nhưng rỗng thì không chiếm chỗ. */
+.api-form p {
+  margin: 0.5rem 0 0;
+}
+.api-form p:empty {
+  margin: 0;
+}
+.module-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.data-table th,
+.data-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
 .confirm-dialog {
   max-width: min(32rem, calc(100vw - 2rem));
   border: 1px solid var(--muted);
@@ -205,4 +252,9 @@ body:has(.net-banner:not(:empty)) {
   font-size: 1.1rem;
   letter-spacing: 0.05em;
   overflow-wrap: anywhere;
+}
+@media (max-width: 22.5rem) {
+  .app-nav a {
+    font-size: 0.75rem;
+  }
 }

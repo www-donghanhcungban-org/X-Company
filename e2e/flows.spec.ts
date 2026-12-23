@@ -480,7 +480,7 @@ test.describe("ứng dụng nội bộ", () => {
     await logout(page);
   });
 
-  test("giao-dien-9: duyệt đơn đã bị từ chối ở tab khác → đơn biến mất nhưng thông báo lỗi còn, nêu rõ đơn nào", async ({
+  test("giao-dien-9: duyệt đơn đã bị từ chối ở tab khác → lỗi hiện ngay tại đơn đó, tải lại thì đơn biến mất", async ({
     page,
     context,
   }) => {
@@ -502,10 +502,9 @@ test.describe("ứng dụng nội bộ", () => {
     await dialog.getByRole("button", { name: "Từ chối đơn" }).click();
     await expect(itemOf(other)).toHaveCount(0);
     await itemOf(page).getByRole("button", { name: "Duyệt" }).click();
+    await expect(itemOf(page).getByRole("alert")).toHaveText("Đơn đã được xử lý");
+    await itemOf(page).getByRole("button", { name: "Tải lại dữ liệu" }).click();
     await expect(itemOf(page)).toHaveCount(0);
-    await expect(page.getByRole("alert").filter({ hasText: "Nghỉ phép của Lê Thị Hai" })).toHaveText(
-      "Nghỉ phép của Lê Thị Hai: Đơn đã được xử lý",
-    );
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expectAccessible(page);
     await other.close();

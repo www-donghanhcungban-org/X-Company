@@ -22,12 +22,28 @@ export function focusOnMount(el: HTMLElement | null): void {
   if (el) focusContainer(el);
 }
 
-/** Mục `from` sắp bị gỡ khỏi danh sách: focus mục kế (hoặc mục trước) — chính `li`, KHÔNG phải nút Duyệt của nó; hết mục → tiêu đề trang. */
+/** Mục `from` sắp bị gỡ khỏi danh sách: focus mục kế (hoặc mục trước) — chính `li`, KHÔNG phải nút của nó; hết mục → tiêu đề trang. */
 export function focusAfterRemoval(from: HTMLElement | null): void {
   const li = from?.closest("li");
   const sibling = li?.nextElementSibling ?? li?.previousElementSibling;
   if (sibling instanceof HTMLElement) focusContainer(sibling);
   else focusPageHeading();
+}
+
+/**
+ * Chuẩn bị TRƯỚC khi làm mới, gọi hàm trả về KHI `from` đã bị gỡ: focus đang rơi về <body> thì chuyển sang dòng (`li`/`tr`)
+ * chứa nó, dòng kế, dòng trước — chính dòng, KHÔNG phải nút Duyệt của nó — hết dòng thì tiêu đề trang.
+ */
+export function focusAfterUnmount(from: HTMLElement): () => void {
+  const row = from.closest("li,tr");
+  const near = [row, row?.nextElementSibling, row?.previousElementSibling];
+  return () => {
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    const el = near.find((x) => x?.isConnected);
+    if (el instanceof HTMLElement) focusContainer(el);
+    else focusPageHeading();
+  };
 }
 
 /**

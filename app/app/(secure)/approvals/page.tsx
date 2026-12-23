@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { pendingApprovals } from "@/lib/attendance/approvals";
-import { DecisionButtons, DecisionNotice } from "@/app/components/decision-buttons";
+import { ApiForm } from "@/app/components/api-form";
 import { formatDateTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
 
@@ -19,28 +19,44 @@ export default async function ApprovalsPage() {
   return (
     <>
       <h1>{t("approvals.title")}</h1>
-      <DecisionNotice>
-        {items.length === 0 ? (
-          <p className="muted">{t("approvals.empty")}</p>
-        ) : (
-          <ul className="list">
-            {items.map((i) => (
-              <li key={`${i.type}:${i.id}`}>
-                <span className="badge">{TYPE[i.type]}</span> <strong>{i.employeeName}</strong>
-                <br />
-                {i.summary}
-                <br />
-                <span className="muted">{t("approvals.sentAt", { time: formatDateTime(i.createdAt) })}</span>
-                <DecisionButtons
-                  type={i.type}
-                  id={i.id}
-                  subject={t("approvals.subject", { type: TYPE[i.type] ?? i.type, name: i.employeeName })}
+      {items.length === 0 ? (
+        <p className="muted">{t("approvals.empty")}</p>
+      ) : (
+        <ul className="list">
+          {items.map((i) => (
+            <li key={`${i.type}:${i.id}`}>
+              <span className="badge">{TYPE[i.type]}</span> <strong>{i.employeeName}</strong>
+              <br />
+              {i.summary}
+              <br />
+              <span className="muted">{t("approvals.sentAt", { time: formatDateTime(i.createdAt) })}</span>
+              <div className="row row-actions">
+                <ApiForm
+                  action={["/api/app/approvals", i.type, i.id, "approve"].join("/")}
+                  submit={t("approvals.approve")}
+                  success={t("approvals.approved")}
+                  values={{ note: null }}
                 />
-              </li>
-            ))}
-          </ul>
-        )}
-      </DecisionNotice>
+                <ApiForm
+                  action={["/api/app/approvals", i.type, i.id, "reject"].join("/")}
+                  submit={t("approvals.reject")}
+                  success={t("approvals.rejected")}
+                  plain
+                  confirm={{
+                    title: t("approvals.rejectTitle"),
+                    object: t("approvals.subject", { type: TYPE[i.type] ?? i.type, name: i.employeeName }),
+                    consequence: t("approvals.rejectConsequence"),
+                    confirmLabel: t("approvals.rejectConfirm"),
+                    cancelLabel: t("approvals.rejectCancel"),
+                    reasonLabel: t("approvals.rejectReason"),
+                    reasonField: "note",
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

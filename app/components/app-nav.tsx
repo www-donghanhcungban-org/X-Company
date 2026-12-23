@@ -3,15 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { t } from "@/lib/i18n/client-app";
+// Nạp sẵn ở layout như session-context.tsx (FE-PERF-004): ApiForm chỉ nằm một lần trong chunk của layout, không chép vào từng
+// trang. Không đặt ở session-context vì ApiForm import nó (vòng phụ thuộc).
+import "./api-form";
 
-/** Điều hướng chính (SPEC-pwa): Hôm nay, Công việc, Chấm công, Cá nhân (+ Phê duyệt cho người duyệt). */
-export function AppNav({ approver, unread = 0 }: { approver: boolean; unread?: number }) {
+/** Điều hướng chính (SPEC-pwa): Hôm nay, Công việc, Chấm công, Cá nhân (+ Duyệt cho người duyệt, Quản lý khi có phân hệ). */
+export function AppNav({
+  approver,
+  manage,
+  unread = 0,
+}: {
+  approver: boolean;
+  manage: boolean;
+  unread?: number;
+}) {
   const path = usePathname();
   const items: { href: string; label: string; unread?: number }[] = [
     { href: "/app/today", label: t("nav.today") },
     { href: "/app/tasks", label: t("nav.tasks") },
     { href: "/app/attendance", label: t("nav.attendance") },
     ...(approver ? [{ href: "/app/approvals", label: t("nav.approvals") }] : []),
+    ...(manage ? [{ href: "/app/quan-ly", label: t("nav.manage") }] : []),
     { href: "/app/thong-bao", label: t("nav.notifications"), unread },
     { href: "/app/me", label: t("nav.me") },
   ];

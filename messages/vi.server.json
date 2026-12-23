@@ -117,7 +117,16 @@
       "leave": "Nghỉ phép",
       "ot": "Làm thêm",
       "adjustment": "Sửa công"
-    }
+    },
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "rejectTitle": "Từ chối đơn?",
+    "rejectConsequence": "Người gửi sẽ nhận được lý do từ chối.",
+    "rejectReason": "Lý do từ chối",
+    "rejectConfirm": "Từ chối đơn",
+    "rejectCancel": "Không từ chối",
+    "approved": "Đã duyệt đơn.",
+    "rejected": "Đã từ chối đơn."
   },
   "contact": {
     "title": "Liên hệ"
@@ -475,5 +484,28 @@
     "copy": "Chép khoá",
     "copied": "Đã chép khoá",
     "enrollDone": "Sau đó nhập mã 6 số ứng dụng hiển thị để hoàn tất."
+  },
+  "manage": {
+    "title": "Quản lý",
+    "intro": "Các phân hệ bạn có quyền sử dụng.",
+    "listLabel": "Phân hệ quản lý",
+    "module": {
+      "approvals": "Duyệt hoặc từ chối đơn nghỉ, làm thêm giờ và đề nghị sửa công."
+    },
+    "field": {
+      "required": "{label} (bắt buộc)",
+      "missing": "Vui lòng nhập hoặc chọn: {label}.",
+      "bad": "Giá trị chưa hợp lệ: {label}."
+    },
+    "pager": {
+      "label": "Phân trang",
+      "prev": "Trang trước",
+      "next": "Trang sau"
+    },
+    "noAccess": {
+      "title": "Không tìm thấy trang",
+      "body": "Trang không tồn tại hoặc bạn không có quyền xem.",
+      "home": "Về màn hình Hôm nay"
+    }
   }
 }

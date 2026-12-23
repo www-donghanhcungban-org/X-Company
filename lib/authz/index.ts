@@ -128,6 +128,17 @@ export function can(actor: ActorContext | null, action: Action, res: Resource): 
   return actor.grants.some((g) => roles.includes(g.role) && scopeMatches(g, actor, res));
 }
 
+/**
+ * Có vai trò cho `action` ở ÍT NHẤT một phạm vi (trừ phạm vi "self") — chỉ để quyết định hiện menu/mở trang quản lý. Dữ liệu
+ * và mọi thao tác vẫn phải qua `can()` với tài nguyên cụ thể.
+ */
+export function canSomewhere(actor: ActorContext, action: Action): boolean {
+  const roles: readonly Role[] = PERMISSIONS[action].roles;
+  return actor.grants.some(
+    (g) => g.companyId === actor.companyId && g.scopeType !== "self" && roles.includes(g.role),
+  );
+}
+
 /** R5: người tạo/đề nghị không tự duyệt. So cả userId lẫn employeeId. */
 export function isSelfApproval(
   actor: ActorContext,

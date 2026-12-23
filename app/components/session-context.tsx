@@ -7,7 +7,6 @@ import { createContext, useContext, type ReactNode } from "react";
 // Chỉ nạp module (không có tác dụng phụ ngoài khởi tạo hằng); trang vẫn import trực tiếp thứ mình dùng.
 import "./api";
 import "./confirm-dialog";
-import "./app-nav";
 import "./error-reporter";
 import "./focus";
 import "./form-parts";

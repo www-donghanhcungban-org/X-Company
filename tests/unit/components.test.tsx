@@ -128,7 +128,7 @@ describe("UX-STATE-008: hộp thoại xác nhận", () => {
     for (const f of [
       "app/components/logout-button.tsx",
       "app/components/task-actions.tsx",
-      "app/components/decision-buttons.tsx",
+      "app/components/api-form.tsx",
     ]) {
       const src = readFileSync(f, "utf8");
       assert.ok(!/window\.(confirm|prompt|alert)\(/.test(src), f);

@@ -132,7 +132,8 @@
     "rejectReason": "Nhãn ô nhập lý do từ chối (bắt buộc).",
     "rejectConfirm": "Nút xác nhận từ chối trong hộp thoại; ghi đúng động từ.",
     "rejectCancel": "Nút bỏ qua việc từ chối trong hộp thoại; không từ chối.",
-    "conflict": "Thông báo đầu danh sách khi đơn vừa bấm đã được người khác xử lý và biến mất; {subject} là đơn nào (loại và người gửi), {reason} là lý do máy chủ trả."
+    "approved": "Thông báo sau khi duyệt đơn thành công.",
+    "rejected": "Thông báo sau khi từ chối đơn thành công."
   },
   "dashboard": {
     "title": "Tiêu đề màn hình bảng điều hành cho quản lý (mốc bàn giao và ngoại lệ).",
@@ -200,7 +201,8 @@
     "approvals": "Mục điều hướng (rút gọn cho vừa thanh dưới): phê duyệt; chỉ hiện với người duyệt.",
     "notifications": "Mục điều hướng: thông báo trong ứng dụng.",
     "notificationsUnread": "Tên đọc cho trình đọc màn hình của mục Thông báo khi có thông báo chưa đọc; {count} là số chưa đọc.",
-    "me": "Mục điều hướng: cá nhân."
+    "me": "Mục điều hướng: cá nhân.",
+    "manage": "Mục điều hướng tới trang liệt kê phân hệ quản lý; chỉ hiện khi có ít nhất một phân hệ dùng được."
   },
   "login": {
     "title": "Tiêu đề tab của trang đăng nhập.",
@@ -732,5 +734,28 @@
     "copy": "Nút chép khoá thiết lập vào bộ nhớ tạm.",
     "copied": "Thông báo trạng thái sau khi chép khoá thành công.",
     "enrollDone": "Hướng dẫn bước cuối của đăng ký: nhập mã 6 số để hoàn tất."
+  },
+  "manage": {
+    "title": "Tiêu đề trang liệt kê các phân hệ quản lý.",
+    "intro": "Câu dẫn dưới tiêu đề trang quản lý.",
+    "listLabel": "Tên đọc cho trình đọc màn hình của danh sách phân hệ.",
+    "module": {
+      "approvals": "Mô tả ngắn của phân hệ Phê duyệt trên trang quản lý."
+    },
+    "field": {
+      "required": "Nhãn ô bắt buộc; {label} là tên ô.",
+      "missing": "Lỗi khi ô bắt buộc bị bỏ trống; {label} là tên ô.",
+      "bad": "Lỗi khi giá trị ô sai định dạng hoặc ngoài khoảng; {label} là tên ô."
+    },
+    "pager": {
+      "label": "Tên đọc của cụm liên kết phân trang dưới bảng.",
+      "prev": "Liên kết sang trang trước.",
+      "next": "Liên kết sang trang sau."
+    },
+    "noAccess": {
+      "title": "Tiêu đề trang 404 trong khu nội bộ.",
+      "body": "Giải thích 404 nội bộ; không cho biết trang có tồn tại hay không.",
+      "home": "Liên kết từ trang 404 nội bộ về màn hình Hôm nay."
+    }
   }
 }

@@ -137,7 +137,6 @@ export async function createRequest(
   now: Date = new Date(),
   cfg: DsarConfig = dsarConfig(),
 ): Promise<RequestRow> {
-  const purposes = requestedPurposes(input);
   const subjectId = await resolveSubject(tx, actor.companyId, input.subject_type, input.subject_ref);
   return insertRequest(tx, actor, input, subjectId, now, cfg);
 }
@@ -154,6 +153,7 @@ export async function insertRequest(
   now: Date = new Date(),
   cfg: DsarConfig = dsarConfig(),
 ): Promise<RequestRow> {
+  const purposes = requestedPurposes(input);
   const { dueAt, respondDueAt } = computeDeadlines(input.kind, now, cfg);
   let row: RequestRow;
   try {

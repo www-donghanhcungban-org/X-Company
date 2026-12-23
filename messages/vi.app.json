@@ -7,7 +7,8 @@
     "approvals": "Duyệt",
     "notifications": "Thông báo",
     "notificationsUnread": "Thông báo, {count} chưa đọc",
-    "me": "Cá nhân"
+    "me": "Cá nhân",
+    "manage": "Quản lý"
   },
   "netStatus": {
     "offline": "Đang ngoại tuyến"
@@ -128,16 +129,6 @@
       "acceptButton": "Nghiệm thu việc"
     },
     "conflict": "Công việc vừa được người khác cập nhật. Đã tải dữ liệu mới, hãy xem lại rồi thao tác."
-  },
-  "approvals": {
-    "approve": "Duyệt",
-    "reject": "Từ chối",
-    "rejectTitle": "Từ chối đơn?",
-    "rejectConsequence": "Người gửi sẽ nhận được lý do từ chối.",
-    "rejectReason": "Lý do từ chối",
-    "rejectConfirm": "Từ chối đơn",
-    "rejectCancel": "Không từ chối",
-    "conflict": "{subject}: {reason}"
   },
   "validation": {
     "request": {

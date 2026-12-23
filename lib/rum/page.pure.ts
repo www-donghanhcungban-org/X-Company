@@ -8,6 +8,7 @@ export const KNOWN_APP_SECTIONS: readonly string[] = [
   "attendance",
   "dashboard",
   "me",
+  "quan-ly",
   "tasks",
   "thong-bao",
   "today",

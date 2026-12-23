@@ -1,7 +1,7 @@
 // Sổ DUY NHẤT của các phân hệ quản lý: trang /app/quan-ly, mục menu "Quản lý" và "Duyệt" đều đọc từ đây.
 // Thêm phân hệ = thêm một mục (docs/design/ADMIN-UI.md). `visible` chỉ quyết định hiện liên kết; trang tự kiểm bằng
 // requirePageAccess và mọi thao tác vẫn qua can() ở server.
-import { canSomewhere, type ActorContext } from "@/lib/authz";
+import { can, canSomewhere, type ActorContext } from "@/lib/authz";
 import { t } from "@/lib/i18n";
 
 export interface AdminModule {
@@ -47,6 +47,30 @@ export const MODULES: readonly AdminModule[] = [
     title: t("org.worksites"),
     description: t("manage.module.worksites"),
     visible: (a) => canSomewhere(a, "org.manage"),
+  },
+  {
+    href: "/app/quan-ly/ca",
+    title: t("shifts.title"),
+    description: t("manage.module.shifts"),
+    visible: (a) => canSomewhere(a, "shift.manage"),
+  },
+  {
+    href: "/app/quan-ly/mau-ca",
+    title: t("shiftTemplates.title"),
+    description: t("manage.module.shiftTemplates"),
+    visible: (a) => can(a, "shift.manage", { companyId: a.companyId }),
+  },
+  {
+    href: "/app/quan-ly/loai-nghi",
+    title: t("leaveTypes.title"),
+    description: t("manage.module.leaveTypes"),
+    visible: (a) => can(a, "leave.type_manage", { companyId: a.companyId }),
+  },
+  {
+    href: "/app/quan-ly/so-phep",
+    title: t("leaveLedger.title"),
+    description: t("manage.module.leaveLedger"),
+    visible: (a) => canSomewhere(a, "leave.adjust"),
   },
 ];
 

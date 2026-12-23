@@ -16,6 +16,18 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "POST /api/app/approvals/[type]/[id]/[decision]": { bola: true, bfla: true },
   "POST /api/app/attendance/events": { bola: true },
   "GET /api/app/attendance/qr/[worksiteId]": { bfla: true },
+  "GET /api/app/attendance/shifts": { bola: true },
+  "POST /api/app/attendance/shifts": { bola: true, bfla: true },
+  "POST /api/app/attendance/shifts/remove": { bola: true, bfla: true },
+  "POST /api/app/attendance/shifts/[id]/remove": { bola: true, bfla: true },
+  // Mẫu ca, loại nghỉ: danh mục của công ty, không theo người dùng → chỉ BFLA.
+  "POST /api/app/attendance/shift-templates": { bfla: true },
+  "POST /api/app/attendance/shift-templates/[id]": { bfla: true },
+  "POST /api/app/leave-ledger": { bola: true, bfla: true },
+  "POST /api/app/leave-types": { bfla: true },
+  "POST /api/app/leave-types/[id]": { bfla: true },
+  "GET /api/app/me/requests": { bola: true },
+  "POST /api/app/me/requests/[type]/[id]/cancel": { bola: true },
   "POST /api/app/auth/login": {
     public: "đăng nhập: chưa có phiên; kiểm Origin + giới hạn thử ở tests/http/auth.test.ts",
   },

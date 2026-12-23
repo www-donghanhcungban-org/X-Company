@@ -64,6 +64,19 @@ export const TaskNotice = z.object({
   byUserId: z.uuid(),
 });
 
+/** Đơn nghỉ/OT/sửa công đã được quyết định → báo người lao động (lib/attendance/scope.ts notifyDecision). */
+export const RequestDecided = z.object({
+  requestType: z.enum(["leave", "ot", "adjustment"]),
+  requestId: z.uuid(),
+  employeeId: z.uuid(),
+  byUserId: z.uuid(),
+});
+const REQUEST_REF: Record<z.output<typeof RequestDecided>["requestType"], RefType> = {
+  leave: "leave_request",
+  ot: "ot_request",
+  adjustment: "attendance_adjustment",
+};
+
 /** Chủ thể của payload (liên hệ/ứng viên) đã rút đồng ý hoặc bị hạn chế xử lý? Payload khác → không chặn. */
 async function subjectBlocked(tx: Tx, payload: unknown): Promise<boolean> {
   const p = payload as { inquiryId?: unknown; applicationId?: unknown };
@@ -104,6 +117,16 @@ function inApp(topic: string, payload: unknown): InApp | null {
       code: p.code,
       // Ai đang có quyền đọc hồ sơ ứng viên của công ty (cùng quyết định với GET /api/app/applications).
       recipients: (tx, companyId) => usersWhoCan(tx, "application.read", { companyId }),
+    };
+  }
+  if (topic.startsWith("request.")) {
+    const p = payload as z.output<typeof RequestDecided>;
+    return {
+      refType: REQUEST_REF[p.requestType],
+      refId: p.requestId,
+      code: null,
+      recipients: async (tx, companyId) =>
+        (await usersOfEmployees(tx, companyId, [p.employeeId])).filter((u) => u !== p.byUserId),
     };
   }
   if (topic.startsWith("task.")) {
@@ -160,6 +183,10 @@ export function defaultRegistry(
   return new Registry()
     .register({ ...deliverTo("notify.inquiry", "inquiry.assigned"), schema: InquiryAssigned })
     .register({ ...deliverTo("notify.application", "application.received"), schema: ApplicationReceived })
+    .register({
+      ...deliverTo("notify.request", /^request\.(approved|rejected)$/),
+      schema: RequestDecided,
+    })
     .register({ ...deliverTo("notify.task", /^task\.[a-z_]+$/), schema: TaskNotice })
     .register({
       consumer: "files.blob_delete",

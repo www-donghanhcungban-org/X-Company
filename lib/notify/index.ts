@@ -10,7 +10,14 @@ import { loadActor } from "../authz/load.ts";
 import type { Queryable } from "../db/index.ts";
 import { fetchLimit, MAX_PAGE, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 
-export const REF_TYPES = ["inquiry", "job_application", "task"] as const;
+export const REF_TYPES = [
+  "inquiry",
+  "job_application",
+  "task",
+  "leave_request",
+  "ot_request",
+  "attendance_adjustment",
+] as const;
 export type RefType = (typeof REF_TYPES)[number];
 
 /** Số id tối đa mỗi lần đánh dấu đã đọc (thân POST /api/app/notifications/read). */

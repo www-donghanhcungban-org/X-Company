@@ -31,6 +31,9 @@ export default async function TodayPage() {
             ))}
           </ul>
         )}
+        <p>
+          <Link href="/app/ca-cua-toi">{t("today.myShifts")}</Link>
+        </p>
         <ClockButtons events={v.events} asOf={v.asOf} />
         {v.events.length > 0 && (
           <ul className="list" aria-label={t("today.recentEvents")}>
@@ -68,6 +71,9 @@ export default async function TodayPage() {
       <section className="card" aria-labelledby="cho">
         <h2 id="cho">{t("today.waitingHeading")}</h2>
         <p>{t("today.myPending", { count: formatNumber(v.myPending) })}</p>
+        <p>
+          <Link href="/app/don-cua-toi">{t("today.myRequests")}</Link>
+        </p>
         <p>
           <Link href="/app/dashboard">{t("today.dashboardLink")}</Link>
         </p>

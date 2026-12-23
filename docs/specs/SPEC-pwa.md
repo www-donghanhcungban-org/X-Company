@@ -30,7 +30,7 @@ Trạng thái: Approved for implementation (D-006)
 - Server kiểm lại khi nhận bản muộn: tài khoản còn hiệu lực, phạm vi, phiên bản dữ liệu (`version`), trạng thái kỳ (AT05).
 
 ## Đăng xuất & thiết bị dùng chung (AT12)
-- Đăng xuất: nếu còn bản `pending` → hộp thoại hiển thị số bản, chọn "Đồng bộ rồi đăng xuất" hoặc "Xoá và đăng xuất" (xác nhận lần 2). Sau đăng xuất: xoá IndexedDB của người dùng, gọi `Clear-Site-Data: "cache", "storage"` cho `/app`.
+- Đăng xuất: nếu còn bản `pending` → hộp thoại hiển thị số bản, chọn "Đồng bộ rồi đăng xuất" hoặc "Xoá và đăng xuất" (xác nhận lần 2). Trang buộc đổi mật khẩu tạm (máy chủ chưa nhận đồng bộ): luôn hỏi "Xoá và đăng xuất" hay "Ở lại", không đếm số bản. Sau đăng xuất: xoá IndexedDB của người dùng, gọi `Clear-Site-Data: "cache", "storage"` cho `/app`.
 - IndexedDB đặt tên theo `user_id`; khởi động với phiên của người khác → không đọc DB cũ, xoá DB không thuộc phiên hiện tại.
 - Chế độ "thiết bị dùng chung" (tuỳ chọn khi đăng nhập): không lưu dữ liệu xem ngoại tuyến.
 

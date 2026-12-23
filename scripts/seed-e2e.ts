@@ -86,6 +86,10 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   await mk("exec", "Vũ Giám Đốc", [{ role: "executive", scopeType: "company" }]);
   // Quản trị viên CHƯA đăng ký TOTP: e2e luồng đăng ký lần đầu (T-087) — mỗi project một người, chỉ đăng nhập một lần.
   await mk("sys", "Lý Quản Trị", [{ role: "sysadmin", scopeType: "company" }], { totp: false });
+  // Quản trị viên ĐÃ bật TOTP: `admin` cho lượt quét mọi trang (pages.spec), `qt` riêng cho luồng tài khoản (accounts.spec) —
+  // hai tệp chạy song song không giành bước mã TOTP của nhau.
+  await mk("admin", "Hồ Quản Trị", [{ role: "sysadmin", scopeType: "company" }]);
+  await mk("qt", "Tạ Quản Trị", [{ role: "sysadmin", scopeType: "company" }]);
   if (withSite) {
     const ed = { userId: users.ed!.userId, companyId };
     const ed2 = { userId: users.ed2!.userId, companyId };

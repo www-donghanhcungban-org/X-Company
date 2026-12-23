@@ -63,29 +63,32 @@ export const mfaHandler = publicRoute(async ({ req, requestId }) => {
   return sessionResponse(r.token, r.userId);
 });
 
-export const logoutHandler = withActor(async ({ actor, sessionToken, requestId }) => {
-  await withTx(async (tx) => {
-    await destroySession(tx, sessionToken);
-    await appendAudit(tx, {
-      actorUserId: actor.userId,
-      companyId: actor.companyId,
-      action: "auth.logout",
-      objectType: "session",
-      requestId,
+export const logoutHandler = withActor(
+  async ({ actor, sessionToken, requestId }) => {
+    await withTx(async (tx) => {
+      await destroySession(tx, sessionToken);
+      await appendAudit(tx, {
+        actorUserId: actor.userId,
+        companyId: actor.companyId,
+        action: "auth.logout",
+        objectType: "session",
+        requestId,
+      });
     });
-  });
-  logSecurityEvent({
-    event: "auth.logout",
-    outcome: "success",
-    actorId: actor.userId,
-    target: { type: "session" },
-  });
-  return json({ ok: true }, 200, {
-    "set-cookie": sessionCookie(null, 0),
-    // Xoá cache và dữ liệu thiết bị của PWA (SPEC-pwa, AT12).
-    "clear-site-data": '"cache", "storage"',
-  });
-});
+    logSecurityEvent({
+      event: "auth.logout",
+      outcome: "success",
+      actorId: actor.userId,
+      target: { type: "session" },
+    });
+    return json({ ok: true }, 200, {
+      "set-cookie": sessionCookie(null, 0),
+      // Xoá cache và dữ liệu thiết bị của PWA (SPEC-pwa, AT12).
+      "clear-site-data": '"cache", "storage"',
+    });
+  },
+  { allowPendingPassword: true },
+);
 
 export const meHandler = withActor(async ({ actor, sessionToken }) => {
   const { rows } = await getPool().query<{ email: string; display_name: string }>(

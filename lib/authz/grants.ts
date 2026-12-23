@@ -20,6 +20,12 @@ const SCOPE_TABLE: Partial<Record<ScopeType, string>> = {
   project: "project",
 };
 
+/**
+ * Vai trò "thường": người không có `access.manage` (HR) được đặt lại mật khẩu của tài khoản CHỈ mang các vai trò này trong phạm
+ * vi của họ, và tài khoản còn mật khẩu tạm chỉ nhận được các vai trò này ở phạm vi `self`. Vai trò khác mở quyền mà HR không có → chiếm tài khoản = leo quyền.
+ */
+export const ORDINARY_ROLES: readonly Role[] = ["employee", "team_lead"];
+
 /** Người dùng đã nạp (`loadActor`) hoặc actor hệ thống tường minh. */
 export type GrantActor = (ActorContext & { requestId?: string | null }) | SystemActor;
 
@@ -65,8 +71,16 @@ export async function grantRole(
     ]);
     if (ok.rowCount === 0) throw new AppError("INVALID_SCOPE", 422, t("err.authz.phamViKhongThuocCongTy"));
   }
-  const u = await tx.query("SELECT 1 FROM app_user WHERE company_id = $1 AND id = $2", [companyId, g.userId]);
-  if (u.rowCount === 0) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThayTaiKhoan"));
+  // Khoá dòng: không cấp vai trò xen giữa lúc người khác đang đặt mật khẩu tạm cho chính tài khoản này.
+  const u = await tx.query<{ must_change_password: boolean }>(
+    "SELECT must_change_password FROM app_user WHERE company_id = $1 AND id = $2 FOR UPDATE",
+    [companyId, g.userId],
+  );
+  if (!u.rows[0]) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThayTaiKhoan"));
+  // Người cấp mật khẩu tạm (có thể là HR) còn biết mật khẩu: cấp vai trò lúc này là trao vai trò cho cả người đó. Không biết
+  // phạm vi của người cấp mật khẩu nên chỉ nhận `self` (trưởng nhóm chi nhánh khác cũng là quyền họ không có).
+  if (u.rows[0].must_change_password && !(ORDINARY_ROLES.includes(g.role) && g.scopeType === "self"))
+    throw new AppError("PASSWORD_CHANGE_PENDING", 409, t("err.authz.taiKhoanConMatKhauTam"));
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO role_grant (company_id, user_id, role, scope_type, scope_id, valid_from, valid_to, granted_by)
      VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()), $7, $8) RETURNING id`,

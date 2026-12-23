@@ -1,4 +1,4 @@
-// AUD-SEC-005 (D-067): scripts/check-lib-writes.ts — hàm ghi lib/org, lib/cms chỉ được gọi từ tệp có kiểm quyền.
+// AUD-SEC-005 (D-067): scripts/check-lib-writes.ts — hàm ghi lib/org, lib/cms, lib/identity/auth chỉ được gọi từ tệp có kiểm quyền.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +31,19 @@ const CMS = [
   "export async function findRedirect() {}",
   "export async function publish() {}",
 ].join("\n");
-const BASE = { "lib/org/index.ts": ORG, "lib/cms/index.ts": CMS };
+const AUTH = [
+  "export const MAX_FAILURES = 5;",
+  "export const MAX_IP_FAILURES = 30;",
+  "export const MAX_EMAIL_FAILURES = 50;",
+  "export const WINDOW_MS = 1;",
+  "export const KNOWN_IP_MS = 1;",
+  "export function normalizeEmail() {}",
+  "export async function recordAttempt() {}",
+  "export async function login() {}",
+  "export async function setPassword() {}",
+  "export async function disableUser() {}",
+].join("\n");
+const BASE = { "lib/org/index.ts": ORG, "lib/cms/index.ts": CMS, "lib/identity/auth.ts": AUTH };
 
 test("valueExports: hàm, async, const; bỏ type/interface", () => {
   assert.deepEqual(valueExports(ORG), ["mapPgError", "departmentSubtree", "employmentAt", "createBranch"]);
@@ -72,6 +84,21 @@ test("check-lib-writes: route gọi hàm ghi không kiểm quyền → đỏ; c�
   assert.deepEqual(check(good, {}), []);
 });
 
+test("check-lib-writes: setPassword/disableUser cần kiểm quyền; tệp cùng miền không được miễn; login thì được", () => {
+  const dir = fixture({
+    ...BASE,
+    "lib/identity/user-routes.ts": `import { setPassword } from "./auth.ts";\nexport const r = setPassword;`,
+    "lib/admin/off.ts": `import { disableUser } from "../identity/auth.ts";\nexport const r = disableUser;`,
+    "lib/identity/routes.ts": `import { login, normalizeEmail } from "./auth.ts";\nexport const r = [login, normalizeEmail];`,
+    "lib/org/routes.ts": `import { createBranch } from "./index.ts";\nexport const r = createBranch;`,
+  });
+  const errs = check(dir, {});
+  assert.equal(errs.length, 3, errs.join("\n"));
+  assert.match(errs.join("\n"), /lib\/identity\/user-routes\.ts: gọi hàm ghi identity\.setPassword/);
+  assert.match(errs.join("\n"), /lib\/admin\/off\.ts: gọi hàm ghi identity\.disableUser/);
+  assert.match(errs.join("\n"), /lib\/org\/routes\.ts: gọi hàm ghi org\.createBranch/);
+});
+
 test("check-lib-writes: export mới mặc định là ghi; READ khai sai và EXEMPT thừa/thiếu lý do → đỏ", () => {
   const dir = fixture({
     "lib/org/index.ts": ORG.replace(
@@ -79,6 +106,7 @@ test("check-lib-writes: export mới mặc định là ghi; READ khai sai và EX
       "export async function newThing() {}",
     ),
     "lib/cms/index.ts": CMS,
+    "lib/identity/auth.ts": AUTH,
     "lib/x/a.ts": `import { newThing } from "../org/index.ts";\nexport const a = newThing;`,
   });
   const errs = check(dir, { "lib/y/b.ts": "lý do", "lib/x/a.ts": " " }).join("\n");
@@ -119,6 +147,7 @@ test("check-lib-writes: export dạng danh sách vẫn là hàm ghi; dạng lạ
   const dir = fixture({
     "lib/org/index.ts": ORG + "\nasync function moveX() {}\nexport { moveX };",
     "lib/cms/index.ts": CMS + '\nexport * from "./more.ts";',
+    "lib/identity/auth.ts": AUTH,
     "lib/x/a.ts": `import { moveX } from "../org/index.js";\n// có thể gọi can() sau\nexport const a = moveX;`,
   });
   const errs = check(dir, {}).join("\n");

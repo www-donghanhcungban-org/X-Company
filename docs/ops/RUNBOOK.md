@@ -189,17 +189,14 @@ Nhãn: **faithful-fixture** (OpenBao 2.7.1 thật cục bộ qua `scripts/kms-de
 ### Khôi phục sao lưu
 Xem [runbooks/restore-db.md](runbooks/restore-db.md) và [runbooks/restore-files.md](runbooks/restore-files.md). Diễn tập tự động cục bộ gần nhất: 2026-10-19, xem [restore-drills.md](restore-drills.md) (đo RTO thật trên máy dev); diễn tập do người không phải tác giả trên hạ tầng thật: chưa có.
 
-### Vô hiệu hoá nhanh một tài khoản / thu hồi quyền (hiệu lực ngay ở request kế tiếp — R8)
-```bash
-psql "$MIGRATE_DATABASE_URL" <<'SQL'
-begin;
-update app_user set disabled_at = now(), auth_version = auth_version + 1 where email = '<email-đã-điều-tra>' and disabled_at is null;
-update role_grant set revoked_at = now() where user_id = (select id from app_user where email = '<email-đã-điều-tra>') and revoked_at is null;
--- kiểm số dòng bị đổi rồi mới commit
-commit;
-SQL
-```
-Thao tác tay không đi qua `audit.append`: ghi lại ai/lúc nào/lý do ở timeline sự cố (xem INCIDENT-RESPONSE) và bổ sung bản ghi audit qua đường ứng dụng khi có thể.
+### Tài khoản: tạo, vô hiệu, đặt lại mật khẩu, thu hồi quyền (hiệu lực ngay ở request kế tiếp, R8)
+Làm trong ứng dụng, không dùng SQL tay: mọi thao tác đi qua kiểm quyền, chốt "quản trị hệ thống cuối cùng" (`LAST_SYSADMIN`) và nhật ký kiểm toán.
+- **Vô hiệu tài khoản** (nghỉ việc, nghi bị chiếm): Quản lý → Tài khoản → chọn người → *Vô hiệu tài khoản*, nhập lý do. Phiên và thử thách TOTP đang chờ bị xoá trong cùng giao dịch. HR làm được trong phạm vi của mình, trừ tài khoản có vai trò quản trị hệ thống. Màn hình chưa có chức năng mở lại.
+- **Thu hồi vai trò**: cùng trang, *Thu hồi* trên dòng vai trò (chỉ quản trị hệ thống).
+- **Quên hoặc lộ mật khẩu**: cùng trang, *Đặt lại mật khẩu*. Người thao tác nhập mật khẩu của chính mình (và mã TOTP khi đã bật); mật khẩu tạm chỉ hiện một lần, đưa trực tiếp cho đúng người; họ phải đổi ở lần đăng nhập kế. HR chỉ đặt lại được cho tài khoản mang vai trò Nhân viên/Trưởng nhóm trong phạm vi HR quản lý; trưởng nhóm của chi nhánh khác thì quản trị hệ thống làm. Người dùng tự đổi ở trang Cá nhân.
+- **Tài khoản mới**: Quản lý → Nhân viên → chọn hồ sơ → *Tạo tài khoản* (HR), hoặc Quản lý → Tài khoản (người không có hồ sơ nhân viên). Sau `admin:create`, quản trị hệ thống tạo chi nhánh, phòng ban, rồi tài khoản HR đầu tiên; HR đăng nhập và đổi mật khẩu tạm xong mới nhận được vai trò Nhân sự (`PASSWORD_CHANGE_PENDING`).
+- **Kiểm sau khi làm**: `select action, actor_user_id, object_id, occurred_at from audit_event where action in ('user.create', 'user.disable', 'auth.set_password', 'grant.create', 'grant.revoke') order by seq desc limit 20;`
+- **Không còn quản trị hệ thống nào đăng nhập được**: mất thiết bị TOTP → `npm run -s mfa:reset -- <email>`; quên mật khẩu của người quản trị duy nhất thì chưa có lệnh vận hành — giữ ít nhất hai quản trị hệ thống.
 
 ## 2. Xoay bí mật
 
@@ -252,7 +249,7 @@ Nguyên tắc: **thu hồi trước, điều tra sau**; xoá commit không đủ
 | Mật khẩu role migration | `alter role … password`; kiểm không có migration lạ: `select * from schema_migrations` | tệp migration đã áp có checksum khớp repo |
 | Token GitHub (PAT, token Actions, `GITLEAKS_LICENSE`) | thu hồi ở GitHub Settings → Developer settings / Secrets → tạo lại | GitHub audit log, lịch sử workflow |
 | Khoá/SMTP/VAPID/S3 (khi có — D-005) | thu hồi ở nhà cung cấp, cấp khoá mới, cập nhật kho bí mật | log của nhà cung cấp |
-| Mật khẩu một người dùng | `update app_user set disabled_at = now(), auth_version = auth_version + 1 …` + `delete from session where user_id = …`, buộc đặt lại mật khẩu | `login_attempt`, `session` của user |
+| Mật khẩu một người dùng | Quản lý → Tài khoản → *Đặt lại mật khẩu* (huỷ mọi phiên, buộc đổi mật khẩu tạm); nghi bị chiếm thì *Vô hiệu tài khoản* trước (mục 1) | `login_attempt`, `session` của user |
 | Bản sao lưu/máy lộ | xoay mọi bí mật trên máy đó; coi dữ liệu trong sao lưu là đã lộ → [data-breach.md](runbooks/data-breach.md) | — |
 
 Sau khi xoay: chạy `gitleaks` cục bộ nếu có, ghi incident (timeline có mốc "đã thu hồi" trước mốc "tìm nguyên nhân"), rà `.github/workflows` xem có bước in biến môi trường.

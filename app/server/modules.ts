@@ -18,6 +18,36 @@ export const MODULES: readonly AdminModule[] = [
     description: t("manage.module.approvals"),
     visible: (a) => canSomewhere(a, "attendance.approve"),
   },
+  {
+    href: "/app/quan-ly/nhan-vien",
+    title: t("employee.title"),
+    description: t("manage.module.employees"),
+    visible: (a) => canSomewhere(a, "employee.manage"),
+  },
+  {
+    href: "/app/quan-ly/tai-khoan",
+    title: t("account.title"),
+    description: t("manage.module.accounts"),
+    visible: (a) => canSomewhere(a, "account.manage"),
+  },
+  {
+    href: "/app/quan-ly/phong-ban",
+    title: t("org.departments"),
+    description: t("manage.module.departments"),
+    visible: (a) => canSomewhere(a, "org.manage"),
+  },
+  {
+    href: "/app/quan-ly/chi-nhanh",
+    title: t("org.branches"),
+    description: t("manage.module.branches"),
+    visible: (a) => canSomewhere(a, "org.manage"),
+  },
+  {
+    href: "/app/quan-ly/dia-diem",
+    title: t("org.worksites"),
+    description: t("manage.module.worksites"),
+    visible: (a) => canSomewhere(a, "org.manage"),
+  },
 ];
 
 export const visibleModules = (actor: ActorContext): AdminModule[] => MODULES.filter((m) => m.visible(actor));

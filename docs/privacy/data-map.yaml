@@ -477,6 +477,9 @@ pii:
     recipients: "quản trị hệ thống (quyền errors.read)"
     status: implemented
 reviewed_non_pii:
+  - table: app_user
+    column: must_change_password
+    reason: "cờ true/false: mật khẩu hiện tại do người khác cấp và chưa đổi; không chứa mật khẩu"
   # rum_sample (T-056, D-042): KHÔNG cột nào trùng bộ dò tên PII (page, metric, value_ms, cls_milli_n, nav_type, received_at) nên không cần
   # khai ở đây. Đã rà: không IP/user agent/mã người dùng; `page` là nhãn chuẩn hoá có tập giá trị bị chặn (lib/rum/page.pure.ts), không chứa
   # id/slug/query. Thêm cột vào bảng này mà tên gợi PII → phải khai ở `pii` hoặc ở danh sách dưới.

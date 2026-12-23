@@ -6,10 +6,12 @@ import { currentLogContext, log, runWithLogContext, type Logger } from "./log.ts
 
 /** Tên sự kiện đã nối vào mã. Thêm sự kiện = thêm vào đây + bảng trong docs/security/security-events.md. */
 export const SECURITY_EVENTS = [
+  "account.changed",
   "auth.login",
   "auth.logout",
   "auth.mfa",
   "auth.mfa_reset",
+  "auth.password_changed",
   "auth.rate_limited",
   "authz.denied",
   "input.validation_failed",

@@ -99,6 +99,11 @@ export async function createDepartment(
   return id;
 }
 
+/** Khoá cây phòng ban của công ty tới hết giao dịch (đọc cha/chi nhánh rồi sửa mà không bị chen giữa). */
+export async function lockDepartmentTree(tx: Queryable, companyId: string): Promise<void> {
+  await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('department-tree:' || $1, 0))", [companyId]);
+}
+
 export async function moveDepartment(
   tx: Queryable,
   actor: Actor,
@@ -106,6 +111,8 @@ export async function moveDepartment(
   departmentId: string,
   parentId: string | null,
 ) {
+  // Hai lần chuyển song song (A vào B, B vào A) không thấy nhau trong trigger chống chu trình → tuần tự hoá theo công ty.
+  await lockDepartmentTree(tx, companyId);
   try {
     const r = await tx.query("UPDATE department SET parent_id = $3 WHERE company_id = $1 AND id = $2", [
       companyId,

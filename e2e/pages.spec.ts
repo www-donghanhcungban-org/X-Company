@@ -22,6 +22,54 @@ async function checkPage(page: Page, path: string) {
   await expectNoHorizontalScroll(page);
 }
 
+/** Trang nội bộ theo vai trò mở được; {userId}/{employeeId} = tài khoản mẫu `nv` (chỉ có lúc chạy). */
+const BY_ROLE: [string, string[]][] = [
+  [
+    "nv",
+    [
+      "/app/today",
+      "/app/tasks",
+      "/app/attendance",
+      "/app/me",
+      "/app/cai-dat",
+      "/app/ca-cua-toi",
+      "/app/don-cua-toi",
+      "/app/cham-qr",
+      "/app/du-an",
+      "/app/gio-du-an",
+    ],
+  ],
+  ["tl", ["/app/approvals", "/app/quan-ly", "/app/quan-ly/ca", "/app/quan-ly/ca/giao", "/app/quan-ly/ca/bo"]],
+  [
+    "hr",
+    [
+      "/app/quan-ly/mau-ca",
+      "/app/quan-ly/loai-nghi",
+      "/app/quan-ly/so-phep",
+      "/app/quan-ly/ky-cong",
+      "/app/quan-ly/diem-qr",
+      "/app/quan-ly/nhan-vien",
+      "/app/quan-ly/nhan-vien/{employeeId}",
+      "/app/quan-ly/ung-vien",
+      "/app/quan-ly/quyen-du-lieu",
+    ],
+  ],
+  ["exec", ["/app/dashboard", "/app/du-an", "/app/gio-du-an"]],
+  [
+    "admin",
+    [
+      "/app/quan-ly/tai-khoan",
+      "/app/quan-ly/tai-khoan/{userId}",
+      "/app/quan-ly/phong-ban",
+      "/app/quan-ly/chi-nhanh",
+      "/app/quan-ly/dia-diem",
+    ],
+  ],
+  ["ed", ["/app/quan-ly/noi-dung"]],
+  ["sales", ["/app/quan-ly/lien-he", "/app/quan-ly/lien-he/phan-cong"]],
+  ["sys2", ["/app/quan-ly/loi"]],
+];
+
 for (const vp of [NARROW, WIDE]) {
   test.describe(`mọi trang ở ${vp.width} px (UX-RESP-001, UX-A11Y-001)`, () => {
     test.use({ viewport: vp });
@@ -33,61 +81,16 @@ for (const vp of [NARROW, WIDE]) {
       for (const p of new Set([...paths, "/lien-he", "/app/login"])) await checkPage(page, p);
     });
 
-    test("màn nội bộ theo vai trò: nhân viên, trưởng nhóm, điều hành", async ({ page }) => {
-      const byRole: [string, string[]][] = [
-        [
-          "nv",
-          [
-            "/app/today",
-            "/app/tasks",
-            "/app/attendance",
-            "/app/me",
-            "/app/cai-dat",
-            "/app/ca-cua-toi",
-            "/app/don-cua-toi",
-            "/app/cham-qr",
-            "/app/du-an",
-            "/app/gio-du-an",
-          ],
-        ],
-        [
-          "tl",
-          ["/app/approvals", "/app/quan-ly", "/app/quan-ly/ca", "/app/quan-ly/ca/giao", "/app/quan-ly/ca/bo"],
-        ],
-        [
-          "hr",
-          [
-            "/app/quan-ly/mau-ca",
-            "/app/quan-ly/loai-nghi",
-            "/app/quan-ly/so-phep",
-            "/app/quan-ly/ky-cong",
-            "/app/quan-ly/diem-qr",
-          ],
-        ],
-        ["exec", ["/app/dashboard", "/app/du-an", "/app/gio-du-an"]],
-        ["hr", ["/app/quan-ly/nhan-vien", `/app/quan-ly/nhan-vien/${seed().users.nv!.employeeId}`]],
-        [
-          "admin",
-          [
-            "/app/quan-ly/tai-khoan",
-            `/app/quan-ly/tai-khoan/${seed().users.nv!.userId}`,
-            "/app/quan-ly/phong-ban",
-            "/app/quan-ly/chi-nhanh",
-            "/app/quan-ly/dia-diem",
-          ],
-        ],
-        ["ed", ["/app/quan-ly/noi-dung"]],
-        ["sales", ["/app/quan-ly/lien-he", "/app/quan-ly/lien-he/phan-cong"]],
-        ["hr", ["/app/quan-ly/ung-vien", "/app/quan-ly/quyen-du-lieu"]],
-        ["sys2", ["/app/quan-ly/loi"]],
-      ];
-      for (const [who, paths] of byRole) {
+    // Mỗi vai trò một test: gom chung thì một test phải đi hơn 30 trang trong một hạn giờ.
+    for (const [who, paths] of BY_ROLE)
+      test(`màn nội bộ của ${who}: ${paths.length} trang`, async ({ page }) => {
         await login(page, who);
-        for (const p of paths) await checkPage(page, p);
+        const { userId, employeeId } = seed().users.nv!;
+        for (const p of paths)
+          await checkPage(page, p.replace("{userId}", userId).replace("{employeeId}", employeeId));
         await logout(page);
         await expect(page).toHaveURL(/\/app\/login$/);
-      }
-    });
+      });
   });
 }
 

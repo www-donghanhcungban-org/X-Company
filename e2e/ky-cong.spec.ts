@@ -231,7 +231,7 @@ test.describe("R-002: giả phản hồi API", () => {
     });
     for (const code of ["CU.a", "MOI.b"]) {
       await page.goto(`/app/cham-qr#qr=${code}`);
-      await page.locator(".qr-actions .btn-primary").click();
+      await page.locator(".qr-actions .btn-primary:visible").click();
       await expect.poll(() => sent.at(-1)).toBe(code);
       await expect(page.getByRole("alert").filter({ hasText: "Mã đã hết hạn" })).toBeVisible();
     }

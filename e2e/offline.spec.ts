@@ -20,6 +20,12 @@ test.describe.configure({ retries: 0 });
 const synced = (page: Page) => expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
 /** Chờ service worker cài xong (precache trang ngoại tuyến) rồi mới ngắt mạng. */
 const workerReady = (page: Page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+/**
+ * Trang ngoại tuyến tự về ứng dụng. Playwright nối mạng cho trang và cho service worker không cùng lúc, nên lần mở đầu có thể
+ * còn rơi về trang ngoại tuyến; khi đó trang tự hỏi lại sau 5 giây (PROBE_MS) — chờ đủ cho nhịp ấy.
+ */
+const reopened = (page: Page) =>
+  expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible({ timeout: 15_000 });
 const databases = (page: Page) =>
   page.evaluate(async () => (await indexedDB.databases()).filter((d) => d.name?.startsWith("xc-")).length);
 
@@ -57,7 +63,7 @@ test("S-PWA-05: mở ứng dụng khi mất mạng vẫn vào ca được; có m
   await expect(page.getByText("1 thao tác đang chờ gửi.")).toBeVisible();
 
   await context.setOffline(false);
-  await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
+  await reopened(page);
   await synced(page);
   const recent = page.getByRole("list", { name: "Lần chấm gần đây" });
   await expect(recent.getByRole("listitem")).toHaveText([/Vào ca.*Đã xác nhận/]);
@@ -108,7 +114,7 @@ test("S-PWA-08: trình duyệt thu hồi IndexedDB khi còn bản chờ → cả
   await expect(page.getByRole("alert")).toContainText("còn 1 thao tác chưa gửi");
   await context.setOffline(false);
   const warning = page.getByRole("alert").filter({ hasText: "còn 1 thao tác chưa gửi" });
-  await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
+  await reopened(page);
   await expect(warning).toBeVisible();
   await expectAccessible(page);
   await warning.getByRole("button", { name: "Đã hiểu" }).click();
@@ -121,16 +127,21 @@ test("S-PWA-08: trình duyệt thu hồi IndexedDB khi còn bản chờ → cả
 
 /** Proxy trước máy chủ e2e, cắt/nối được: trình duyệt vẫn thấy "có mạng" (navigator.onLine) khi máy chủ không với tới. */
 async function startCuttableProxy(port: number, origin: string) {
+  const target = new URL(origin);
   let up = true;
   const sockets = new Set<Socket>();
   const drop = () => sockets.forEach((s) => s.destroy());
   const server = http.createServer((req, res) => {
-    const headers = { ...req.headers, host: new URL(origin).host };
+    const headers = { ...req.headers, host: target.host };
     if (req.headers.origin) headers.origin = origin; // máy chủ chỉ nhận APP_ORIGIN
-    const fwd = http.request(new URL(req.url!, origin), { method: req.method, headers }, (r) => {
-      res.writeHead(r.statusCode!, r.headers);
-      r.pipe(res);
-    });
+    // Đích cố định; chỉ lấy đường dẫn của yêu cầu (URL tuyệt đối không đổi được máy đích).
+    const fwd = http.request(
+      { hostname: target.hostname, port: target.port, path: req.url, method: req.method, headers },
+      (r) => {
+        res.writeHead(r.statusCode!, r.headers);
+        r.pipe(res);
+      },
+    );
     fwd.on("error", () => res.destroy());
     req.pipe(fwd);
   });
@@ -175,6 +186,14 @@ test.describe("máy chủ gián đoạn mà thiết bị vẫn báo có mạng",
       // Hỏi mà chưa được thì đứng yên, nút chấm công còn đó.
       await page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/readyz"));
       await expect(page.getByRole("heading", { name: "Bạn đang ngoại tuyến" })).toBeVisible();
+      // Sự kiện `online` tới khi máy chủ chưa với tới được: hỏi trước, không tải lại vô ích.
+      await page.evaluate(() => {
+        document.body.dataset.kept = "1";
+      });
+      const asked = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/api/readyz"));
+      await page.evaluate(() => void window.dispatchEvent(new Event("online")));
+      await asked;
+      await expect(page.locator("body")).toHaveAttribute("data-kept", "1");
       proxy.set(true);
       await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible({ timeout: 30_000 });
       await synced(page);
@@ -266,7 +285,7 @@ test("S-PWA-07: thiết bị dùng chung → không ghi gì xuống máy, không
   await expect(page.getByText(/Chưa chấm công được ở đây/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Vào ca" })).toBeHidden();
   await context.setOffline(false);
-  await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
+  await reopened(page);
   await logout(page);
 });
 

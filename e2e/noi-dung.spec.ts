@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  ownClientIp,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -41,7 +48,7 @@ test.describe("CMS @desktop", () => {
     await create.getByRole("button", { name: "Tạo trang" }).click();
     await page.getByRole("link", { name: title }).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByText("Chưa xuất bản")).toBeVisible();
+    await expect(page.getByText("Chưa xuất bản")).toHaveCount(1); // chờ danh sách cũ rời trang hẳn
     await checkHere(page);
 
     await page.getByRole("link", { name: "Mở bản 1" }).click();
@@ -134,6 +141,7 @@ test.describe("hộp tiếp nhận và quyền dữ liệu @desktop", () => {
 
   test("kinh doanh: mở yêu cầu liên hệ, ghi chú, chuyển trạng thái; lịch sử hiện đúng", async ({ page }) => {
     const res = await page.request.post("/api/public/inquiries", {
+      headers: ownClientIp(),
       data: {
         submission_id: randomUUID(),
         name: "Khách Màn Hình",

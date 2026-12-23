@@ -179,15 +179,15 @@
   // Có mạng lại: chờ lần ghi đang dở rồi mở lại đúng trang đang xem; ứng dụng tự đồng bộ khi mở.
   const isFallback = location.pathname.startsWith("/app/"); // service worker trả thay cho trang nội bộ
   const reopen = () => void working.then(() => location.replace(isFallback ? location.href : "/app/today"));
-  addEventListener("online", reopen);
 
   // Wifi không có Internet hay máy chủ gián đoạn: thiết bị vẫn báo có mạng nên không có sự kiện `online` → tự hỏi máy chủ.
   // readyz (có kiểm CSDL) chứ không healthz: mở lại sớm chỉ gặp trang lỗi, mất luôn nút chấm công.
   let wait = PROBE_MS[0];
   let timer = 0;
-  async function probe() {
+  let seeking = isFallback; // mở thẳng /offline.html thì chỉ rời trang sau khi có sự kiện `online`
+  async function probe(evenHidden) {
     clearTimeout(timer);
-    if (document.visibilityState !== "visible") return; // hiện lại thì visibilitychange hỏi tiếp
+    if (evenHidden !== true && document.visibilityState !== "visible") return; // hiện lại thì visibilitychange hỏi tiếp
     try {
       const r = await fetch("/api/readyz", { cache: "no-store", signal: AbortSignal.timeout(10000) });
       if (r.ok) return reopen();
@@ -198,10 +198,14 @@
     timer = setTimeout(probe, wait);
     wait = Math.min(wait * 2, PROBE_MS[1]);
   }
-  if (isFallback) {
-    timer = setTimeout(probe, wait);
-    document.addEventListener("visibilitychange", probe);
-  }
+  if (seeking) timer = setTimeout(probe, wait);
+  document.addEventListener("visibilitychange", () => void (seeking && probe()));
+  // `online` chỉ báo có đường mạng, thường tới trước khi máy chủ với tới được: tải lại ngay sẽ rơi về chính trang này.
+  addEventListener("online", () => {
+    seeking = true;
+    wait = 1000;
+    void probe(true); // tab đang ẩn cũng hỏi, để bản chờ được gửi sớm
+  });
 
   const first = show();
   if (first)

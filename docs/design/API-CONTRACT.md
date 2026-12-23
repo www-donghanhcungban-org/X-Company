@@ -50,6 +50,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET · POST | /api/app/notifications · /notifications/read | thông báo của chính mình |
 | POST | /api/app/org/{branches,departments,worksites} · /org/departments/:id/move (kèm `expected_parent_id`) | `org.manage` tại chi nhánh/phòng ban |
 | POST | /api/app/org/employees · /org/employees/:id/assignments (kèm `current_id`) | `employee.manage` tại phòng ban (cả nơi đi và nơi đến) |
+| POST | /api/app/org/employees/:id/update (kèm `version`) | `employee.manage` tại nơi hiện tại của nhân viên; tự sửa ngày vào làm của mình → 409 `SELF_APPROVAL` |
 | POST | /api/app/users · /users/:id/{disable,reset-password} | `account.manage` trong phạm vi; HR bị chặn với vai trò cao hơn (SPEC-identity-org) |
 | POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
 | POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, source, device_time?, queued?, device?, qr?, geo?, worksite_id?}` (`source` = `qr`, `gps` hoặc `kiosk`) + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |

@@ -47,6 +47,52 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
           </p>
         )}
       </section>
+      {!e.anonymized && (
+        <section className="card">
+          <h2 id="sua-ho-so">{t("employee.edit")}</h2>
+          <p className="muted">{t("employee.editIntro")}</p>
+          <ApiForm
+            action={`/api/app/org/employees/${e.id}/update`}
+            submit={t("employee.save")}
+            success={t("employee.saved")}
+            values={{ version: e.version }}
+            version={e.version}
+            labelledBy="sua-ho-so"
+          >
+            <Field
+              name="full_name"
+              label={t("employee.fullName")}
+              required
+              maxLength={200}
+              defaultValue={e.fullName}
+              autoComplete="off"
+            />
+            <Field
+              name="work_email"
+              label={t("employee.workEmail")}
+              type="email"
+              maxLength={254}
+              defaultValue={e.workEmail ?? ""}
+              autoComplete="off"
+            />
+            <Field
+              name="phone"
+              label={t("employee.phone")}
+              type="tel"
+              maxLength={30}
+              defaultValue={e.phone ?? ""}
+              autoComplete="off"
+            />
+            <Field
+              name="hired_on"
+              label={t("employee.hiredOn")}
+              type="date"
+              required={e.hiredOn !== null}
+              defaultValue={e.hiredOn ?? ""}
+            />
+          </ApiForm>
+        </section>
+      )}
       <h2>{t("employee.history")}</h2>
       <DataTable
         caption={t("employee.history")}

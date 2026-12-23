@@ -487,7 +487,8 @@
       "currentPassword": "Lỗi khi thiếu mật khẩu xác thực lại.",
       "totp": "Lỗi khi mã TOTP sai dạng.",
       "newPassword": "Lỗi khi thiếu mật khẩu mới.",
-      "confirmPassword": "Lỗi khi hai lần nhập mật khẩu mới khác nhau."
+      "confirmPassword": "Lỗi khi hai lần nhập mật khẩu mới khác nhau.",
+      "version": "Thân yêu cầu không có số phiên bản để chống ghi đè."
     }
   },
   "err": {
@@ -754,7 +755,13 @@
       "khongCoMaNhanVien": "Lỗi khi mã nhân viên nhập vào không tồn tại.",
       "duLieuDaDoi": "Lỗi 409 khi phiên bản người dùng đang xem đã cũ.",
       "khacChiNhanh": "Lỗi khi phòng ban cha thuộc chi nhánh khác.",
-      "tuQuanLyMinh": "Lỗi khi mã người quản lý là chính nhân viên đó."
+      "tuQuanLyMinh": "Lỗi khi mã người quản lý là chính nhân viên đó.",
+      "khongTuSuaNgayVaoLam": "Người có quyền quản lý nhân viên sửa ngày vào làm trong hồ sơ của chính họ.",
+      "canNgayVaoLam": "Xoá ngày vào làm đã có trong hồ sơ nhân viên.",
+      "ngayVaoLamSauNgayNghi": "Ngày vào làm mới nằm sau ngày nghỉ việc đã ghi.",
+      "ngayVaoLamSauCa": "Ngày vào làm mới muộn hơn ca hoặc lần chấm công đã có.",
+      "hoSoDaAnDanh": "Sửa hồ sơ nhân viên đã hết hạn lưu và bị ẩn danh.",
+      "lienHeDaXoaTheoYeuCau": "Nhập lại liên hệ cho nhân viên đã được xoá dữ liệu theo yêu cầu quyền dữ liệu."
     },
     "privacy": {
       "khongTimThayChuTheTheo": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1163,7 +1170,11 @@
     "assign": "Tiêu đề và nút của biểu mẫu phân công nhân viên.",
     "assignIntro": "Giải thích tác động của phân công mới.",
     "effectiveFrom": "Nhãn ô ngày bắt đầu của phân công mới.",
-    "assigned": "Thông báo sau khi lưu phân công."
+    "assigned": "Thông báo sau khi lưu phân công.",
+    "edit": "Tiêu đề và vùng của biểu mẫu sửa hồ sơ nhân viên.",
+    "editIntro": "Giải thích quan hệ giữa hồ sơ nhân viên và tài khoản đăng nhập, trên biểu mẫu sửa hồ sơ.",
+    "save": "Nút lưu biểu mẫu sửa hồ sơ nhân viên.",
+    "saved": "Thông báo sau khi lưu hồ sơ nhân viên."
   },
   "account": {
     "title": "Tiêu đề trang danh sách tài khoản đăng nhập.",

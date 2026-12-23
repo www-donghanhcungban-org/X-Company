@@ -56,7 +56,10 @@ Trạng thái: Approved for implementation (D-006)
 ## Quản trị tài khoản và tổ chức
 
 - Quyền: `org.manage` (hr, sysadmin) cho chi nhánh, phòng ban, địa điểm; `employee.manage` (hr) cho hồ sơ và phân công; `account.manage` (hr, sysadmin) để tạo, vô hiệu, đặt lại mật khẩu; `access.manage` (sysadmin phạm vi công ty) là quyền DUY NHẤT cấp/thu hồi vai trò. Tài khoản mới không có vai trò nào.
-- **Chưa có:** sửa hồ sơ nhân viên (tên, email, điện thoại) và cho nghỉ việc (`terminated_on`) qua route/màn hình; hiện chỉ tạo, phân công và vô hiệu tài khoản.
+- **Sửa hồ sơ nhân viên** (`POST /api/app/org/employees/:id/update`, trang `/app/quan-ly/nhan-vien/:id`): họ tên, email công việc, điện thoại, ngày vào làm; mã nhân viên không đổi được. Quyền và phạm vi như phân công: `employee.manage` tại nơi hiện tại của nhân viên. `employee.version` do trigger tăng ở mọi đường đổi dữ liệu cá nhân (kể cả lưu giữ và xoá theo yêu cầu); bản cũ → 409 `VERSION_CONFLICT`. Audit `employee.update` nêu trường nào đổi, giá trị trước/sau bị che (chỉ ngày vào làm ghi rõ); không đổi gì thì không ghi.
+- **Hai email tách nhau:** `employee.work_email` chỉ để liên hệ; `app_user.email` là email đăng nhập. Sửa hồ sơ không bao giờ đổi email đăng nhập, mật khẩu, phiên hay vai trò, nên HR không chiếm được tài khoản qua đường này. Chưa có chỗ đổi email đăng nhập. Đổi họ tên thì `app_user.display_name` theo họ tên mới.
+- Giới hạn khi sửa hồ sơ: không tự sửa ngày vào làm của mình (409 `SELF_APPROVAL`); ngày vào làm không xoá trống, không sau ngày nghỉ việc, không sau ca hoặc lần chấm công đã có (422); hồ sơ đã ẩn danh → 409; liên hệ đã xoá theo yêu cầu của chủ thể không nhập lại được (409 `PROCESSING_RESTRICTED`).
+- **Chưa có:** cho nghỉ việc (`terminated_on`) qua route/màn hình.
 - Phạm vi của nhân viên/tài khoản = phòng ban của phân công đang hiệu lực, chưa có thì phân công sắp tới gần nhất. Tài khoản không gắn nhân viên chỉ thuộc phạm vi toàn công ty. Chuyển người hoặc phòng ban cần quyền ở cả nơi đi và nơi đến, kể cả nơi của lịch chuyển tương lai bị đóng; phòng ban cha con luôn cùng chi nhánh.
 - Mật khẩu tạm: máy chủ sinh (20 ký tự ngẫu nhiên), chỉ có trong phản hồi lần đầu; bản lưu idempotency, log và audit không có. `app_user.must_change_password` bật khi người khác đặt mật khẩu; khi còn cờ mọi route trả 403 `PASSWORD_CHANGE_REQUIRED` (trừ đổi mật khẩu, đăng xuất) và mọi trang chuyển về `/app/doi-mat-khau`.
 - Đặt lại mật khẩu người khác đòi xác thực lại (`withReauth`: mật khẩu + TOTP của người thao tác). Đổi mật khẩu/vô hiệu xoá cả phiên lẫn `mfa_challenge` trong cùng giao dịch.
@@ -87,6 +90,9 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-16: Given thử thách TOTP cấp bằng mật khẩu cũ — When mật khẩu được đổi hoặc tài khoản bị vô hiệu — Then mã đúng cho thử thách đó trả 401.
 - S-ID-17: Given phiên thiết bị dùng chung — When đổi mật khẩu (bị buộc hoặc tự đổi) — Then phiên mới vẫn dùng chung, trượt 30 phút, không quá 8 giờ từ lúc đăng nhập; phiên thường còn dưới 8 giờ — Then phiên mới vẫn là phiên thường.
 - S-ID-18: Given nhân viên là quản lý của một dự án (kể cả đã đóng) — When HR đặt lại mật khẩu hoặc tạo tài khoản cho người đó — Then 403; Given người còn mật khẩu tạm — When được giao quản lý dự án — Then 409 `PASSWORD_CHANGE_PENDING`; hai việc cùng lúc — Then chỉ bên đến trước thành công.
+- S-ID-30: Given HR và nhân viên có tài khoản trong phạm vi — When sửa họ tên, email công việc, điện thoại — Then hồ sơ và tên hiển thị đổi, email đăng nhập và phiên giữ nguyên, audit nêu trường đổi mà không có giá trị.
+- S-ID-31: Given HR ngoài phạm vi, nhân viên thường hoặc nhân viên công ty khác — When sửa hồ sơ — Then 403/404; Given biểu mẫu mở trước khi hồ sơ bị người khác sửa hoặc bị xoá dữ liệu — Then 409, không ghi đè.
+- S-ID-32: Given HR sửa hồ sơ của chính mình — When đổi điện thoại Then 200; When đổi ngày vào làm Then 409 `SELF_APPROVAL`; Given ngày vào làm trống hoặc sau ca đã có — Then 422.
 - Ca biên: grant hết hạn (`valid_to` quá khứ) = không có; cây phòng ban có chu trình bị chặn bằng ràng buộc khi ghi; email so sánh không phân biệt hoa thường.
 
 ## Tiêu chí chấp nhận
@@ -113,6 +119,9 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-ID-16 | lỗi | Given thử thách TOTP cũ, When đổi mật khẩu hoặc vô hiệu Then thử thách hết giá trị | S-ID-16 |
 | AC-ID-17 | biên | Given phiên thiết bị dùng chung, When đổi mật khẩu Then phiên mới vẫn dùng chung và không gia hạn trần 8 giờ; phiên thường còn dưới 8 giờ Then vẫn là phiên thường | S-ID-17 |
 | AC-ID-18 | lỗi | Given quản lý dự án (mọi trạng thái), When HR đặt lại mật khẩu/tạo tài khoản Then 403; Given còn mật khẩu tạm, When giao quản lý dự án Then 409 | S-ID-18 |
+| AC-ID-30 | chuẩn | Given HR trong phạm vi, When sửa họ tên/email công việc/điện thoại Then hồ sơ đổi, email đăng nhập giữ nguyên, audit không có giá trị | S-ID-30 |
+| AC-ID-31 | lỗi | Given ngoài phạm vi, khác công ty hoặc bản cũ, When sửa hồ sơ Then 403/404/409 và không đổi gì | S-ID-31 |
+| AC-ID-32 | biên | Given hồ sơ của chính mình, When đổi ngày vào làm Then 409; ngày trống hoặc sau ca đã có Then 422 | S-ID-32 |
 
 ## Ca biên
 

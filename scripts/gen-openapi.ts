@@ -48,6 +48,7 @@ import {
   DepartmentBody,
   DepartmentMoveBody,
   EmployeeBody,
+  EmployeeUpdateBody,
   WorksiteBody,
 } from "../lib/org/routes.ts";
 import { ApplicationInput, InquiryInput } from "../lib/inquiry/index.ts";
@@ -753,6 +754,7 @@ function requestSchemas(): Record<string, Json> {
     DepartmentMoveRequest: fromZod(DepartmentMoveBody),
     WorksiteRequest: fromZod(WorksiteBody),
     EmployeeRequest: fromZod(EmployeeBody),
+    EmployeeUpdateRequest: fromZod(EmployeeUpdateBody),
     AssignmentRequest: fromZod(AssignmentBody),
     UserCreateRequest: fromZod(CreateUserBody),
     ReasonRequest: fromZod(ReasonBody),
@@ -1100,6 +1102,22 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "EmployeeRequest" },
       ok: created("IdResult", "Đã tạo nhân viên"),
       errors: [403, 409, 422],
+    },
+  },
+  "/api/app/org/employees/{id}/update": {
+    POST: {
+      source: "lib/org/routes.ts#postEmployeeUpdate",
+      operationId: "updateEmployee",
+      tag: "Tổ chức",
+      summary: "Sửa hồ sơ nhân viên",
+      description:
+        "Không đổi email đăng nhập; đổi họ tên thì đổi cả tên hiển thị của tài khoản. `version` cũ → 409 `VERSION_CONFLICT`; tự sửa ngày vào làm của mình → 409 `SELF_APPROVAL`.",
+      permission: "`employee.manage` tại nơi hiện tại của nhân viên.",
+      idempotency: "guard",
+      params: [idParam("Id nhân viên.")],
+      body: { kind: "json", schema: "EmployeeUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu hồ sơ"),
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/org/employees/{id}/assignments": {

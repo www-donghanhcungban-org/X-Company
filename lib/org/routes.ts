@@ -17,6 +17,7 @@ import {
   createWorksite,
   lockDepartmentTree,
   moveDepartment,
+  updateEmployee,
   type Actor,
 } from "./index.ts";
 
@@ -93,17 +94,26 @@ const placement = {
   title: optionalText(200),
   manager_code: optionalText(50),
 };
-export const EmployeeBody = z.object({
-  code,
+const contact = {
   full_name: requiredText(200, t("validation.admin.fullName")),
   work_email: z
     .email({ error: t("validation.admin.email") })
     .max(254, t("validation.admin.tooLong", { max: 254 }))
     .nullish(),
   phone: optionalText(30),
+};
+export const EmployeeBody = z.object({
+  code,
+  ...contact,
   /** Ngày vào làm, cũng là ngày hiệu lực của phân công đầu tiên. */
   hired_on: date,
   ...placement,
+});
+export const EmployeeUpdateBody = z.strictObject({
+  ...contact,
+  hired_on: date.nullable(),
+  /** Phiên bản hồ sơ màn hình đang thấy; đã đổi → 409. */
+  version: z.int({ error: t("validation.admin.version") }).positive(t("validation.admin.version")),
 });
 export const AssignmentBody = z.object({
   ...placement,
@@ -308,6 +318,34 @@ export const postAssignment = withActor(
       });
     });
     return json({ id: newId }, 201);
+  },
+  { idempotent: true },
+);
+
+/** Sửa hồ sơ: quyền trên nhân viên (nơi hiện tại). Không tự sửa ngày vào làm của mình (tính phép, thâm niên). */
+export const postEmployeeUpdate = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const employeeId = idFromPath(ctx.req);
+    const b = EmployeeUpdateBody.parse(await readJson(ctx.req, kb(8)));
+    await withTx(async (tx) => {
+      // Khoá trước khi xét phạm vi: phân công khoá cùng dòng nên phạm vi không đổi giữa lúc kiểm và lúc ghi.
+      const { rows } = await tx.query<{ hired_on: string | null }>(
+        "SELECT hired_on FROM employee WHERE company_id = $1 AND id = $2 FOR UPDATE",
+        [companyId, employeeId],
+      );
+      const scope = await employeeScope(tx, companyId, employeeId);
+      await requireOn(tx, ctx.actor, "employee.manage", scope, { type: "employee", id: employeeId });
+      if (employeeId === ctx.actor.employeeId && rows[0]!.hired_on !== b.hired_on)
+        throw new AppError("SELF_APPROVAL", 409, t("err.org.khongTuSuaNgayVaoLam"));
+      await updateEmployee(tx, actorOf(ctx), companyId, employeeId, b.version, {
+        fullName: b.full_name,
+        workEmail: b.work_email ?? null,
+        phone: b.phone,
+        hiredOn: b.hired_on,
+      });
+    });
+    return json({ ok: true });
   },
   { idempotent: true },
 );

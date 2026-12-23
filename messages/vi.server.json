@@ -567,7 +567,13 @@
       "khongCoMaNhanVien": "Không có nhân viên mang mã {code}",
       "duLieuDaDoi": "Dữ liệu vừa được người khác thay đổi; hãy tải lại trang rồi thử lại",
       "khacChiNhanh": "Phòng ban cha phải cùng chi nhánh",
-      "tuQuanLyMinh": "Nhân viên không thể là quản lý trực tiếp của chính mình"
+      "tuQuanLyMinh": "Nhân viên không thể là quản lý trực tiếp của chính mình",
+      "khongTuSuaNgayVaoLam": "Không tự sửa ngày vào làm của chính mình, hãy nhờ người khác có quyền quản lý nhân viên",
+      "canNgayVaoLam": "Vui lòng chọn ngày vào làm",
+      "ngayVaoLamSauNgayNghi": "Ngày vào làm không được sau ngày nghỉ việc",
+      "ngayVaoLamSauCa": "Nhân viên đã có ca hoặc lần chấm công trước ngày vào làm này",
+      "hoSoDaAnDanh": "Hồ sơ đã được ẩn danh, không sửa được",
+      "lienHeDaXoaTheoYeuCau": "Email và số điện thoại đã xoá theo yêu cầu của nhân viên, không nhập lại được"
     },
     "privacy": {
       "khongTimThayChuTheTheo": "Không tìm thấy chủ thể theo mã đã nhập",
@@ -901,7 +907,11 @@
     "assign": "Phân công mới",
     "assignIntro": "Phân công hiện tại được đóng vào ngày hiệu lực mới; lịch sử cũ giữ nguyên.",
     "effectiveFrom": "Hiệu lực từ ngày",
-    "assigned": "Đã lưu phân công."
+    "assigned": "Đã lưu phân công.",
+    "edit": "Sửa hồ sơ",
+    "editIntro": "Email công việc chỉ để liên hệ; đổi ở đây không đổi email đăng nhập. Đổi họ tên thì tên hiển thị của tài khoản đổi theo.",
+    "save": "Lưu hồ sơ",
+    "saved": "Đã lưu hồ sơ."
   },
   "account": {
     "title": "Tài khoản",
@@ -1002,7 +1012,8 @@
       "currentPassword": "Vui lòng nhập mật khẩu hiện tại",
       "totp": "Mã xác thực không hợp lệ",
       "newPassword": "Vui lòng nhập mật khẩu mới",
-      "confirmPassword": "Mật khẩu nhập lại chưa khớp"
+      "confirmPassword": "Mật khẩu nhập lại chưa khớp",
+      "version": "Thiếu phiên bản dữ liệu, hãy tải lại trang"
     }
   },
   "shifts": {

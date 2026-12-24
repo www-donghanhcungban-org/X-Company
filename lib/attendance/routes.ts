@@ -20,6 +20,7 @@ import { BUSINESS_TZ } from "../nen/time.ts";
 import { issueWorksiteQr, qrScanSvg } from "./qr-display.ts";
 import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 /** Thân POST /api/app/attendance/events — xuất ra cho hợp đồng OpenAPI (scripts/gen-openapi.ts). */
 export const EventBody = z.object({
@@ -29,7 +30,7 @@ export const EventBody = z.object({
   source: z.enum(["qr", "gps", "kiosk"]),
   queued: z.boolean().optional(),
   device: z.string().max(100).nullish(),
-  worksite_id: z.uuid().nullish(),
+  worksite_id: uuidField().nullish(),
   qr: z.string().max(1000).nullish(),
   geo: z
     .object({
@@ -146,9 +147,8 @@ export const postReview = withActor(
 );
 
 export const getQr = withActor(async (ctx) => {
-  const worksiteId = new URL(ctx.req.url).pathname.split("/").pop() ?? "";
-  if (!z.uuid().safeParse(worksiteId).success)
-    throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayDiaDiem"));
+  const worksiteId = parseUuid(new URL(ctx.req.url).pathname.split("/").pop());
+  if (worksiteId === null) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayDiaDiem"));
   const qr = await issueWorksiteQr(getPool(), ctx.actor, worksiteId);
   return json({
     token: qr.token,

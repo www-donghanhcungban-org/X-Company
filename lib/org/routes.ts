@@ -26,6 +26,7 @@ import {
   updateEmployee,
   updateWorksite,
 } from "./index.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 const requiredText = (max: number, missing: string) =>
   z.string({ error: missing }).trim().min(1, missing).max(max, t("validation.admin.tooLong", { max }));
@@ -39,7 +40,7 @@ const optionalText = (max: number) =>
 const code = requiredText(50, t("validation.admin.code"));
 const name = requiredText(200, t("validation.admin.name"));
 const date = dateField(t("validation.admin.date"));
-const id = (error: string) => z.uuid({ error });
+const id = (error: string) => uuidField(error);
 
 /** Độ thập phân: biểu mẫu gửi chuỗi ("21.0285" hoặc "21,0285"), client khác gửi số. Bỏ trống = không có toạ độ (không phải 0). */
 const degrees = (max: number) => {
@@ -147,9 +148,9 @@ const conflict = () => new AppError("VERSION_CONFLICT", 409, t("err.org.duLieuDa
 
 /** `/…/:id/<hành động>` → id; không phải uuid → 404. */
 function idFromPath(req: Request): string {
-  const v = new URL(req.url).pathname.split("/").at(-2);
-  if (!z.uuid().safeParse(v).success) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
-  return v!;
+  const v = parseUuid(new URL(req.url).pathname.split("/").at(-2));
+  if (v === null) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  return v;
 }
 
 export const postBranch = withActor(

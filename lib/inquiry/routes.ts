@@ -38,6 +38,7 @@ import {
 import { parsePage } from "../nen/pagination.ts";
 import { SLUG_MAX } from "../nen/text.ts";
 import { kb } from "../nen/units.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 export const postInquiry = publicRoute(async ({ req, requestId }) => {
   const ip = clientIp(req);
@@ -68,12 +69,12 @@ export const listApplications = withActor(async (ctx) => {
 });
 
 const invalid = t("err.shared.giaTriKhongHopLe");
-const uuid = z.uuid(invalid);
+const uuid = uuidField(invalid);
 
 /** Đoạn thứ `fromEnd` tính từ cuối đường dẫn (1 = cuối) phải là uuid; không thì 404. */
 function pathId(req: Request, fromEnd: number): string {
-  const id = new URL(req.url).pathname.split("/").at(-fromEnd) ?? "";
-  if (!uuid.safeParse(id).success) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  const id = parseUuid(new URL(req.url).pathname.split("/").at(-fromEnd));
+  if (id === null) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
   return id;
 }
 const actorOf = (ctx: ActorRequestContext) => ({

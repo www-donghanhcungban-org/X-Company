@@ -10,6 +10,7 @@ import { createLeaveType, LEDGER_MAX_EMPLOYEES, postLedgerBatch, updateLeaveType
 import { cancelApprovedLeave } from "./leave.ts";
 import { cancelMyRequest, listMyRequests, myBalances, REQUEST_TYPES } from "./my-requests.ts";
 import { CodeField, NameField, pathId, VersionField } from "./shift-routes.ts";
+import { uuidField } from "../nen/uuid.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
 const flag = z.boolean({ error: t("err.shared.thieuLuaChon") });
@@ -33,10 +34,10 @@ const LEDGER_MAX_MINUTES = 366 * 24 * 60;
 const soPhut = t("err.attendance.soPhutButToan", { max: LEDGER_MAX_MINUTES });
 export const LeaveLedgerBody = z.object({
   employee_ids: z
-    .array(z.uuid(t("err.shared.chonNhanVien")), { error: t("err.shared.chonNhanVien") })
+    .array(uuidField(t("err.shared.chonNhanVien")), { error: t("err.shared.chonNhanVien") })
     .min(1, t("err.shared.chonNhanVien"))
     .max(LEDGER_MAX_EMPLOYEES, t("err.shared.quaNhieuNhanVien", { max: LEDGER_MAX_EMPLOYEES })),
-  leave_type_id: z.uuid(t("err.attendance.loaiPhepKhongTonTai")),
+  leave_type_id: uuidField(t("err.attendance.loaiPhepKhongTonTai")),
   entry_type: z.enum(["accrual", "adjustment"], t("err.attendance.chonLoaiButToan")),
   /** Dương = cộng, âm = trừ (chỉ với điều chỉnh). */
   minutes: z

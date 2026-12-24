@@ -11,6 +11,7 @@ import { t } from "../i18n/index.ts";
 import { dateField } from "../nen/date-field.ts";
 import { ExplainBody, TimesheetBody } from "./schemas.ts";
 import { explainDay, listMyTimesheets, logTime, reconcile } from "./timesheet.ts";
+import { uuidField } from "../nen/uuid.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true }; // ARC-INT-001, BE-API-008
 /** Khoảng đối chiếu tối đa: một kỳ công. Dài hơn phải tính lại công của nhiều tháng trong một request. */
@@ -39,7 +40,7 @@ export const postTimesheet = withActor(async (ctx) => {
   return json({ id }, 201);
 }, IDEMPOTENT);
 
-const Range = z.object({ employee_id: z.uuid(), from: dateField(), to: dateField() });
+const Range = z.object({ employee_id: uuidField(), from: dateField(), to: dateField() });
 
 export const getReconcile = withActor(async (ctx) => {
   const q = new URL(ctx.req.url).searchParams;

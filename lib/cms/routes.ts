@@ -42,6 +42,7 @@ import {
   type Content,
 } from "./index.ts";
 import { getMedia, MAX_MEDIA_BYTES, mediaResponse, uploadMedia } from "./media.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 const invalid = t("err.shared.giaTriKhongHopLe");
 const tooLong = (max: number) => t("err.shared.quaDai", { max });
@@ -66,7 +67,7 @@ const ContentBody = z.object({
   seo_description: text(500),
   canonical_url: text(500),
   /** Ảnh đại diện (id trả về khi tải ảnh lên); bỏ trống = không có. */
-  cover_media_id: z.uuid(t("err.cms.khongTimThayAnh")).nullish(),
+  cover_media_id: uuidField(t("err.cms.khongTimThayAnh")).nullish(),
 });
 export const CreatePageBody = ContentBody.extend({
   type: z.enum(PAGE_TYPES, t("err.cms.loaiTrangKhongHopLe")),
@@ -126,8 +127,8 @@ const needView = async (ctx: ActorRequestContext, object?: { type: string; id?: 
 function target<A extends string>(req: Request, actions: Record<A, unknown>): { id: string; action: A } {
   const parts = new URL(req.url).pathname.split("/");
   const action = parts.pop() ?? "";
-  const id = parts.pop() ?? "";
-  if (!Object.hasOwn(actions, action) || !z.uuid().safeParse(id).success)
+  const id = parseUuid(parts.pop());
+  if (id === null || !Object.hasOwn(actions, action))
     throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
   return { id, action: action as A };
 }
@@ -168,9 +169,9 @@ export const postCmsMedia = withActor(
 
 /** Xem ảnh khi soạn và duyệt, kể cả ảnh chưa công khai. */
 export const getCmsMedia = withActor(async (ctx) => {
-  const id = new URL(ctx.req.url).pathname.split("/").pop() ?? "";
-  await needView(ctx, { type: "cms_media", id });
-  const m = z.uuid().safeParse(id).success ? await getMedia(getPool(), ctx.actor.companyId, id) : null;
+  const id = parseUuid(new URL(ctx.req.url).pathname.split("/").pop());
+  await needView(ctx, { type: "cms_media", id: id ?? undefined });
+  const m = id === null ? null : await getMedia(getPool(), ctx.actor.companyId, id);
   if (m === null) throw new AppError("NOT_FOUND", 404, t("err.cms.khongTimThayAnh"));
   return mediaResponse(ctx.req, m, "private, no-store");
 });

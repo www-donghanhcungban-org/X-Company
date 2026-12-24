@@ -15,6 +15,7 @@ import { pathId } from "./shift-routes.ts";
 import { requestTrip, TRIP_KINDS } from "./trips.ts";
 import { dateField } from "../nen/date-field.ts";
 import { t } from "../i18n/index.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 /** POST ghi nghiệp vụ: bắt buộc Idempotency-Key (ARC-INT-001, BE-API-008). */
 const IDEMPOTENT: GuardOptions = { idempotent: true };
@@ -25,7 +26,7 @@ export const DecisionBody = z.object({ note: z.string().max(1000).nullish() });
 // Trường chỉ server dùng khai ở đây, không ở request-schema.pure.ts, để không vào JS trình duyệt.
 
 /** Nhân viên được tạo hộ đơn; bỏ trống = chính mình. Khác chính mình → cần `attendance.approve` trên người đó. */
-const onBehalf = { employee_id: mini.nullish(mini.uuid(t("err.attendance.khongTimThayNhanVien"))) };
+const onBehalf = { employee_id: mini.nullish(uuidField(t("err.attendance.khongTimThayNhanVien"))) };
 /** Thân POST /api/app/leave-requests. */
 export const LeaveRequestBody = mini.extend(LeaveInput, onBehalf);
 /** Thân POST /api/app/adjustments. */
@@ -45,13 +46,9 @@ export const getApprovals = withActor(async (ctx) =>
 export const postDecision = withActor(async (ctx) => {
   const parts = new URL(ctx.req.url).pathname.split("/");
   const decision = parts.pop();
-  const id = parts.pop() ?? "";
+  const id = parseUuid(parts.pop());
   const type = parts.pop() as ApprovalType;
-  if (
-    !["approve", "reject"].includes(decision ?? "") ||
-    !APPROVAL_TYPES.includes(type) ||
-    !z.uuid().safeParse(id).success
-  )
+  if (id === null || !["approve", "reject"].includes(decision ?? "") || !APPROVAL_TYPES.includes(type))
     throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
   const b = DecisionBody.parse(await readJson(ctx.req));
   await withTx((tx) => decide(tx, ctx.actor, type, id, decision as "approve" | "reject", b.note));
@@ -113,11 +110,11 @@ export const postAdjustment = withActor(async (ctx) => {
 
 /** Thân POST /api/app/trip-requests. */
 export const TripBody = z.object({
-  employee_id: z.uuid(t("err.attendance.khongTimThayNhanVien")).nullish(),
+  employee_id: uuidField(t("err.attendance.khongTimThayNhanVien")).nullish(),
   kind: z.enum(TRIP_KINDS),
   start_date: dateField(t("err.shared.ngayKhongHopLe")),
   end_date: dateField(t("err.shared.ngayKhongHopLe")),
-  responsible_employee_id: z.uuid(t("err.attendance.phuTrachKhongHopLe")),
+  responsible_employee_id: uuidField(t("err.attendance.phuTrachKhongHopLe")),
   reason: z
     .string(t("err.attendance.congTacCanLyDo"))
     .trim()

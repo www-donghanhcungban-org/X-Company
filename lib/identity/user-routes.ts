@@ -30,6 +30,7 @@ import {
   resetPassword,
   type UserActor,
 } from "./users.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 const text = (max: number, missing: string) =>
   z.string({ error: missing }).trim().min(1, missing).max(max, t("validation.admin.tooLong", { max }));
@@ -66,7 +67,7 @@ export const ResetPasswordBody = z.object(reauth);
 /** `company`, `self` (chỉ dữ liệu của chính người đó) hoặc `<branch|department|project>:<id>`. */
 const SCOPE_RE = /^(?:company|self|(?:branch|department|project):[0-9a-f-]{36})$/;
 export const GrantBody = z.object({
-  user_id: z.uuid({ error: t("validation.admin.user") }),
+  user_id: uuidField(t("validation.admin.user")),
   role: z.enum(ROLES, { error: t("validation.admin.role") }),
   scope: z.string({ error: t("validation.admin.scope") }).regex(SCOPE_RE, t("validation.admin.scope")),
   valid_to: z.iso.datetime({ offset: true, error: t("validation.admin.datetime") }).nullish(),
@@ -95,9 +96,9 @@ const reauthOf = (ctx: ActorRequestContext) => ({
 });
 
 function idFromPath(req: Request): string {
-  const v = new URL(req.url).pathname.split("/").at(-2);
-  if (!z.uuid().safeParse(v).success) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
-  return v!;
+  const v = parseUuid(new URL(req.url).pathname.split("/").at(-2));
+  if (v === null) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  return v;
 }
 
 /** Dòng log bảo mật cho thay đổi tài khoản/vai trò (audit có chi tiết; ở đây chỉ id và tên hành động). */

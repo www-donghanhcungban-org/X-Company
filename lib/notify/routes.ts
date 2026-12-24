@@ -16,6 +16,7 @@ import {
   unsubscribePush,
   type PushOwner,
 } from "./push.ts";
+import { uuidField } from "../nen/uuid.ts";
 
 export const getNotifications = withActor(async (ctx) => {
   const page = parsePage(new URL(ctx.req.url).searchParams);
@@ -30,7 +31,7 @@ export const getNotifications = withActor(async (ctx) => {
 
 /** Thân POST /api/app/notifications/read — xuất ra cho hợp đồng OpenAPI. */
 export const ReadBody = z.union([
-  z.strictObject({ ids: z.array(z.uuid()).min(1).max(MARK_READ_MAX_IDS) }),
+  z.strictObject({ ids: z.array(uuidField()).min(1).max(MARK_READ_MAX_IDS) }),
   z.strictObject({ all: z.literal(true) }),
 ]);
 

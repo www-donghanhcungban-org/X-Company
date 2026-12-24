@@ -289,6 +289,7 @@ describe("cho nghỉ việc", () => {
 
   test("S-ID-35: quản trị hệ thống cuối cùng, HR với quản trị hệ thống, tự cho mình nghỉ", async () => {
     assert.equal(await codeOf(await terminate(hr, hr.employeeId, day(5))), "SELF_ACCOUNT");
+    assert.equal(await codeOf(await terminate(hr, hr.employeeId.toUpperCase(), day(5))), "SELF_ACCOUNT");
     const last = await terminate(hr, both.employeeId, day(5));
     assert.equal(last.status, 403, "HR không loại được quản trị hệ thống");
     assert.match(await last.text(), /quản trị hệ thống/);

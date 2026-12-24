@@ -1,12 +1,11 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import { z } from "zod";
 import { AppError } from "@/lib/nen/app-error";
+import { parseUuid } from "@/lib/nen/uuid";
 
 /** Id trên đường dẫn trang; không phải UUID → trang 404 của khu nội bộ. */
 export function idParam(id: string): string {
-  if (!z.uuid().safeParse(id).success) notFound();
-  return id;
+  return parseUuid(id) ?? notFound();
 }
 
 /** Đọc một đối tượng cho trang: lib trả 404 (không tồn tại hoặc không có quyền đọc) → trang 404, lỗi khác giữ nguyên. */

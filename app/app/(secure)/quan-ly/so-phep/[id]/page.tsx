@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { z } from "zod";
 import { DataTable, Pager } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { requirePageAccess } from "@/app/server/session";
@@ -9,6 +8,7 @@ import { listLedger, type LedgerEntry } from "@/lib/attendance/leave-admin";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { idParam } from "@/app/server/load";
 
 export const metadata: Metadata = { title: t("leaveLedger.historyTitle") };
 const TYPE: Record<LedgerEntry["entryType"], string> = {
@@ -26,8 +26,7 @@ export default async function LeaveHistoryPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { actor } = await requirePageAccess("leave.adjust");
-  const { id } = await params;
-  if (!z.uuid().safeParse(id).success) notFound();
+  const id = idParam((await params).id);
   const query = await searchParams;
   const page = await listLedger(getPool(), actor, id, { limit: 50, offset: offsetOf(query.offset) });
   if (!page) notFound();

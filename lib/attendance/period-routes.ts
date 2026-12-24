@@ -13,6 +13,7 @@ import { advancePeriod, createPeriod, explainException, lockPeriod } from "./per
 import { confirmPeriod } from "./period-confirm.ts";
 import { downloadExport, listExceptions, listPeriods, receiveExport } from "./period-view.ts";
 import { carriedNote, setLocationProof } from "./policy.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
 
@@ -78,7 +79,7 @@ export const PeriodConfirmBody = z
     line_hash: z
       .string({ error: t("err.shared.thieuPhienBan") })
       .regex(/^[0-9a-f]{64}$/, t("err.shared.thieuPhienBan")),
-    employee_id: z.uuid(t("err.attendance.khongTimThayNhanVien")).nullish(),
+    employee_id: uuidField(t("err.attendance.khongTimThayNhanVien")).nullish(),
     /** Quản lý: số của lần báo sai đang trả lời; bỏ trống khi nhân viên không báo sai. */
     dispute_id: z
       .number({ error: t("err.shared.giaTriKhongHopLe") })
@@ -120,9 +121,8 @@ export const LocationProofBody = z.object({
 
 /** Id kỳ ở đoạn áp cuối đường dẫn /api/app/periods/:id/<thao tác>. */
 function periodId(req: Request): string {
-  const id = new URL(req.url).pathname.split("/").at(-2) ?? "";
-  if (!z.uuid().safeParse(id).success)
-    throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayKyCong"));
+  const id = parseUuid(new URL(req.url).pathname.split("/").at(-2));
+  if (id === null) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayKyCong"));
   return id;
 }
 

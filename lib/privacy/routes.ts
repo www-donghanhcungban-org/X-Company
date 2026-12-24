@@ -34,6 +34,7 @@ import { phoneRe } from "../inquiry/schema.pure.ts";
 import { rectifySubject } from "./rectify.ts";
 import { SELF_DELETE_CONFIRM } from "./self-delete.pure.ts";
 import { deleteOwnAccount } from "./self-service.ts";
+import { parseUuid } from "../nen/uuid.ts";
 
 export const STATUSES = ["received", "in_progress", "done", "rejected"] as const;
 export const ACTIONS = ["start", "respond", "extend", "complete", "reject"] as const;
@@ -75,8 +76,8 @@ export const postRequest = withActor(
 function idAndAction(req: Request): { id: string; action: string } {
   const parts = new URL(req.url).pathname.split("/");
   const action = parts.pop() ?? "";
-  const id = parts.pop() ?? "";
-  if (!z.uuid().safeParse(id).success) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  const id = parseUuid(parts.pop());
+  if (id === null) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
   return { id, action };
 }
 

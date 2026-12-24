@@ -42,6 +42,7 @@ import {
 } from "./tasks.ts";
 import { sendFeedback } from "./week-plan.ts";
 import { t } from "../i18n/index.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 export const ACTIONS: readonly TaskAction[] = [
   "start",
@@ -114,8 +115,8 @@ export const Body = z.object({
 async function taskAction(ctx: ActorRequestContext): Promise<Response> {
   const parts = new URL(ctx.req.url).pathname.split("/");
   const action = parts.pop() as TaskAction;
-  const id = parts.pop() ?? "";
-  if (!ACTIONS.includes(action) || !z.uuid().safeParse(id).success)
+  const id = parseUuid(parts.pop());
+  if (id === null || !ACTIONS.includes(action))
     throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
   const b = Body.parse(await readJson(ctx.req));
   const version = await withTx((tx) =>
@@ -128,7 +129,7 @@ export const postTaskAction = withActor(taskAction, { idempotent: true }); // AR
 
 /** Bản ghi `task` của hàng chờ ngoại tuyến. Chỉ thao tác của người làm: nghiệm thu, trả lại, mở lại, huỷ là phê duyệt nên cần mạng. */
 const QueuedTask = z.object({
-  task_id: z.uuid(),
+  task_id: uuidField(),
   action: z.enum(["start", "submit", "block", "unblock"]),
   version: Body.shape.version,
   reason: Body.shape.reason,

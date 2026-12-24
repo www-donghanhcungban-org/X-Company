@@ -234,7 +234,11 @@ function PersonReviewCard({
   self: boolean;
 }) {
   const { review, dispute, period } = sheet;
-  const seen = { employee_id: employeeId, line_hash: review?.hash ?? null, dispute_id: dispute?.id ?? null };
+  const seen = {
+    employee_id: sheet.employeeId,
+    line_hash: review?.managerSeen ?? null,
+    dispute_id: dispute?.id ?? null,
+  };
   const action = api(period.id, "confirm");
   return (
     <section className="card" aria-labelledby="bang-cong">

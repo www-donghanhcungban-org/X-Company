@@ -1,6 +1,7 @@
 -- Đối chiếu kỳ công, xác nhận nhận bản xuất và lịch nghỉ lễ (F-006, SPEC-attendance §Kỳ công). Chỉ thêm bảng và cột.
 -- `period_confirmation`: chỉ thêm, dòng mới nhất (id lớn nhất) của mỗi nhân viên và mỗi vai thắng. `line_hash` = SHA-256 các dòng công
--- lúc xác nhận; số liệu đổi thì hash hiện hành khác đi và xác nhận cũ hết giá trị.
+-- lúc xác nhận; số liệu đổi thì hash hiện hành khác đi và xác nhận cũ hết giá trị. `exception_refs` = ngoại lệ quản lý đã thấy lúc ghi
+-- (chỉ vai quản lý): có ngoại lệ mới ngoài tập này thì xác nhận cũng hết giá trị.
 -- `period_receipt`: chỉ thêm, kế toán xác nhận đã nhận đúng phiên bản xuất (phiên bản + SHA-256).
 -- `review_deadline`: hạn HR công bố khi mở đối chiếu, chỉ để thông báo. NULL ở kỳ đã qua bước đối chiếu trước bản này: lúc khoá không đòi
 -- xác nhận hồi tố (lib/attendance/confirmations.ts).
@@ -23,8 +24,10 @@ CREATE TABLE period_confirmation (
   decision text NOT NULL CHECK (decision IN ('confirmed', 'disputed')),
   note text CHECK (char_length(note) <= 1000),
   line_hash text NOT NULL CHECK (line_hash ~ '^[0-9a-f]{64}$'),
+  exception_refs text[],
   actor_user_id uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT period_confirmation_refs_check CHECK ((stage = 'manager') = (exception_refs IS NOT NULL)),
   CONSTRAINT period_confirmation_dispute_note_check CHECK (decision <> 'disputed' OR length(trim(coalesce(note, ''))) > 0),
   CONSTRAINT period_confirmation_period_fkey FOREIGN KEY (company_id, period_id)
     REFERENCES attendance_period (company_id, id) ON DELETE RESTRICT,

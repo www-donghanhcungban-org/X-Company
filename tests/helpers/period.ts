@@ -21,7 +21,7 @@ export async function confirmRequired(approver: ActorContext, periodId: string):
         employeeId: x.employeeId,
         decision: "confirmed",
         note: "Đã đối chiếu",
-        lineHash: x.hash,
+        lineHash: x.managerSeen,
         disputeId: x.employee?.decision === "disputed" ? x.employee.id : null,
       }),
     );

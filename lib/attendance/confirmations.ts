@@ -32,12 +32,20 @@ export function lineHash(lines: readonly Line[]): string {
   return createHash("sha256").update(rows.join("\n"), "utf8").digest("hex");
 }
 
+/** Dấu những gì quản lý đang thấy khi xác nhận: dòng công VÀ tập ngoại lệ (lần chấm cần xác minh, đơn chờ không làm đổi dòng công). */
+const managerStamp = (hash: string, exceptions: readonly PeriodException[]): string =>
+  createHash("sha256")
+    .update([hash, ...exceptions.map((e) => e.ref).sort()].join("\n"), "utf8")
+    .digest("hex");
+
 export interface Mark {
   /** Số thứ tự ghi: lớn hơn = sau. */
   id: number;
   decision: Decision;
   note: string | null;
   lineHash: string;
+  /** Ngoại lệ quản lý đã thấy lúc ghi; rỗng với dòng của nhân viên. */
+  exceptionRefs: readonly string[];
   at: Date;
 }
 
@@ -47,6 +55,8 @@ export type MarkState = "none" | "confirmed" | "disputed" | "stale";
 export interface PersonReview {
   employeeId: string;
   hash: string;
+  /** Dấu quản lý gửi lại khi xác nhận (dòng công và ngoại lệ). */
+  managerSeen: string;
   exceptions: PeriodException[];
   employee: Mark | null;
   manager: Mark | null;
@@ -54,7 +64,7 @@ export interface PersonReview {
   managerState: MarkState;
   /** Đang có người báo sai: lần gần nhất của nhân viên hoặc của quản lý là "báo sai". */
   disputed: boolean;
-  /** Đã có quản lý xác nhận đúng số liệu hiện hành; nếu nhân viên đang báo sai thì xác nhận đó phải đến sau và có ghi chú trả lời. */
+  /** Đã có quản lý xác nhận đúng số liệu và mọi ngoại lệ hiện hành; nếu nhân viên đang báo sai thì xác nhận đó phải đến sau và có ghi chú trả lời. */
   settled: boolean;
 }
 
@@ -72,9 +82,10 @@ async function latestMarks(
     decision: Decision;
     note: string | null;
     line_hash: string;
+    exception_refs: string[] | null;
     created_at: Date;
   }>(
-    `SELECT DISTINCT ON (employee_id, stage) id, employee_id, stage, decision, note, line_hash, created_at
+    `SELECT DISTINCT ON (employee_id, stage) id, employee_id, stage, decision, note, line_hash, exception_refs, created_at
      FROM period_confirmation WHERE company_id = $1 AND period_id = $2 AND ($3::uuid[] IS NULL OR employee_id = ANY($3::uuid[]))
      ORDER BY employee_id, stage, id DESC`,
     [companyId, periodId, employeeIds ?? null],
@@ -88,6 +99,7 @@ async function latestMarks(
       decision: r.decision,
       note: r.note,
       lineHash: r.line_hash,
+      exceptionRefs: r.exception_refs ?? [],
       at: r.created_at,
     };
   }
@@ -98,6 +110,13 @@ const stateOf = (m: Mark | null, hash: string): MarkState => {
   if (m === null) return "none";
   if (m.decision === "disputed") return "disputed";
   return m.lineHash === hash ? "confirmed" : "stale";
+};
+
+/** Như `stateOf`, thêm: có ngoại lệ quản lý chưa thấy lúc xác nhận → `stale`. Bớt ngoại lệ thì xác nhận vẫn còn giá trị. */
+const managerStateOf = (m: Mark | null, hash: string, exceptions: readonly PeriodException[]): MarkState => {
+  const s = stateOf(m, hash);
+  const seen = new Set(m?.exceptionRefs);
+  return s === "confirmed" && exceptions.some((e) => !seen.has(e.ref)) ? "stale" : s;
 };
 
 /**
@@ -122,21 +141,24 @@ export async function reviewPeople(
     ...marks.keys(),
   ])) {
     const hash = lineHash(lines.get(id) ?? []);
+    const open = exceptions.get(id) ?? [];
     const employee = marks.get(id)?.employee ?? null;
     const manager = marks.get(id)?.manager ?? null;
+    const managerState = managerStateOf(manager, hash, open);
     const answered =
       employee?.decision !== "disputed" ||
       (manager !== null && manager.id > employee.id && (manager.note ?? "") !== "");
     out.set(id, {
       employeeId: id,
       hash,
-      exceptions: exceptions.get(id) ?? [],
+      managerSeen: managerStamp(hash, open),
+      exceptions: open,
       employee,
       manager,
       state: stateOf(employee, hash),
-      managerState: stateOf(manager, hash),
+      managerState,
       disputed: employee?.decision === "disputed" || manager?.decision === "disputed",
-      settled: stateOf(manager, hash) === "confirmed" && answered,
+      settled: managerState === "confirmed" && answered,
     });
   }
   return out;

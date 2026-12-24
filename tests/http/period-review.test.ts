@@ -549,7 +549,7 @@ describe("đối chiếu kỳ công (F-006)", () => {
         employee_id: target.employeeId,
         decision: "confirmed",
         note: null,
-        line_hash: s.review!.hash,
+        line_hash: s.review!.managerSeen,
         dispute_id: s.dispute?.id ?? null,
         ...over,
       });
@@ -731,6 +731,37 @@ describe("đối chiếu kỳ công (F-006)", () => {
       assert.equal(s.employeeId, w.emp.employeeId);
       assert.deepEqual([s.exceptions.length, s.review!.settled], [1, true]);
       await blockedBy(await advance(id, "manager_confirmed"), w.hr);
+    });
+
+    test("ngoại lệ mới sau khi quản lý xác nhận → cần xác nhận lại; bớt ngoại lệ thì không; dấu chưa gồm ngoại lệ mới bị từ chối", async () => {
+      const id = await openPeriod("2024-09-01", "2024-09-30");
+      const first = await reviewEvent(w.emp, "2024-09-02");
+      await reviewEvent(w.emp, "2024-09-03");
+      await review(id);
+      const manager = async () =>
+        (await personSheet(w.db.app, await w.actor(w.hr), id, w.emp.employeeId)).review!;
+      const old = (await manager()).managerSeen;
+      assert.equal((await approve(id, w.lead, w.emp)).status, 200);
+      assert.deepEqual([(await manager()).managerState, (await manager()).settled], ["confirmed", true]);
+
+      const reject = "UPDATE attendance_event SET status = 'rejected' WHERE id = $1";
+      await w.db.admin.query(reject, [first]);
+      assert.equal((await manager()).managerState, "confirmed", "bớt ngoại lệ không đòi xác nhận lại");
+
+      await reviewEvent(w.emp, "2024-09-04");
+      assert.deepEqual([(await manager()).managerState, (await manager()).settled], ["stale", false]);
+      await blockedBy(await advance(id, "manager_confirmed"), w.emp);
+      expectError(await approve(id, w.lead, w.emp, { line_hash: old }), 409, "VERSION_CONFLICT");
+      assert.equal((await approve(id, w.lead, w.emp)).status, 200);
+      assert.equal((await advance(id, "manager_confirmed")).status, 200);
+
+      // Cùng cổng ở lúc khoá, kể cả khi HR đã giải trình ngoại lệ mới.
+      assert.equal((await advance(id, "hr_closed")).status, 200);
+      await reviewEvent(w.emp, "2024-09-05");
+      await explainAll(id);
+      await blockedBy(await lock(id), w.emp);
+      assert.equal((await approve(id, w.lead, w.emp)).status, 200);
+      assert.equal((await lock(id)).status, 200);
     });
 
     test("nhiều người còn thiếu: câu lỗi nêu mười mã đầu và số còn lại, chi tiết đủ mã", async () => {

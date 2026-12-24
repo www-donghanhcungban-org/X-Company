@@ -2144,7 +2144,7 @@ export const REGISTRY: Registry = {
       tag: "Kỳ công",
       summary: "Xác nhận hoặc báo sai bảng công của một nhân viên",
       description:
-        "Không có `employee_id`: nhân viên xác nhận công của mình, chỉ khi kỳ ở `employee_review`. Có `employee_id`: quản lý xác nhận, từ `employee_review` tới trước khi khoá; đang trả lời báo sai thì `dispute_id` và `note` bắt buộc. Báo sai phải có `note`. `line_hash` khác số liệu hiện hành, hoặc nhân viên vừa báo lại → 409 `VERSION_CONFLICT`; sai bước → 409 `INVALID_STATE`; tự xác nhận với vai quản lý → 409 `SELF_APPROVAL`.",
+        "Không có `employee_id`: nhân viên xác nhận công của mình, chỉ khi kỳ ở `employee_review`. Có `employee_id`: quản lý xác nhận, từ `employee_review` tới trước khi khoá; đang trả lời báo sai thì `dispute_id` và `note` bắt buộc. Báo sai phải có `note`. `line_hash` của quản lý gồm cả ngoại lệ đang hiện; `line_hash` khác số liệu hiện hành, hoặc nhân viên vừa báo lại → 409 `VERSION_CONFLICT`; sai bước → 409 `INVALID_STATE`; tự xác nhận với vai quản lý → 409 `SELF_APPROVAL`.",
       permission: "Chính nhân viên; hoặc `attendance.approve` trên nhân viên đó.",
       idempotency: "guard",
       params: [idParam("Id kỳ công.")],

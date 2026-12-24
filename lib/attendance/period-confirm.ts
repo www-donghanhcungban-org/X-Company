@@ -31,7 +31,7 @@ export interface ConfirmInput {
   employeeId: string | null;
   decision: Decision;
   note: string | null;
-  /** Dấu số liệu đang hiện trên màn hình (`lineHash`); khác số liệu hiện hành → 409. */
+  /** Dấu số liệu đang hiện trên màn hình (nhân viên: `hash`, quản lý: `managerSeen`); khác hiện hành → 409. */
   lineHash: string;
   /** Quản lý: lần báo sai đang thấy trên màn hình; nhân viên vừa báo sai (hoặc báo lại) → 409 để không trả lời điều chưa đọc. */
   disputeId: number | null;
@@ -70,7 +70,8 @@ export async function confirmPeriod(
     );
   const facts = await periodFacts(tx, actor.companyId, p, [employeeId]);
   const now = (await reviewPeople(tx, actor.companyId, p.id, facts, [employeeId])).get(employeeId)!;
-  if (now.hash !== i.lineHash) throw new AppError("VERSION_CONFLICT", 409, t("err.attendance.bangCongDaDoi"));
+  if (i.lineHash !== (stage === "manager" ? now.managerSeen : now.hash))
+    throw new AppError("VERSION_CONFLICT", 409, t("err.attendance.bangCongDaDoi"));
   if (stage === "manager") {
     const dispute = openDispute(now);
     if ((dispute?.id ?? null) !== i.disputeId)
@@ -79,9 +80,19 @@ export async function confirmPeriod(
       throw new AppError("VALIDATION", 422, t("err.attendance.traLoiBaoSai"));
   }
   await tx.query(
-    `INSERT INTO period_confirmation (company_id, period_id, employee_id, stage, decision, note, line_hash, actor_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [actor.companyId, p.id, employeeId, stage, i.decision, note, now.hash, actor.userId],
+    `INSERT INTO period_confirmation (company_id, period_id, employee_id, stage, decision, note, line_hash, actor_user_id, exception_refs)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      actor.companyId,
+      p.id,
+      employeeId,
+      stage,
+      i.decision,
+      note,
+      now.hash,
+      actor.userId,
+      stage === "manager" ? now.exceptions.map((e) => e.ref) : null,
+    ],
   );
   // Ghi chú là văn bản tự do của người lao động: ở lại bảng xác nhận, không chép vào nhật ký (không xoá được).
   await auditDecision(tx, actor, "period.confirm", "attendance_period", p.id, {

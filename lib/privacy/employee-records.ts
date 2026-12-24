@@ -96,6 +96,18 @@ export async function exportEmployeeRecords(
         [[employeeId], companyId],
       )
     ).rows,
+    // Xác nhận, báo sai bảng công của chủ thể và trả lời của quản lý: không kèm người trả lời.
+    period_confirmations: await many(
+      `SELECT p.code AS period, c.stage, c.decision, c.note, c.created_at
+         FROM period_confirmation c JOIN attendance_period p ON p.id = c.period_id
+        WHERE c.company_id = $1 AND c.employee_id = $2 ORDER BY c.id`,
+    ),
+    // Chỉ tên dịch vụ và lúc bật: địa chỉ đầy đủ và khoá là bí mật để gửi tới máy đó, ai cầm tệp xuất cũng dùng được.
+    push_subscriptions: await many(
+      `SELECT split_part(s.endpoint, '/', 3) AS service, s.created_at
+         FROM push_subscription s JOIN app_user u ON u.id = s.user_id
+        WHERE s.company_id = $1 AND u.employee_id = $2 ORDER BY s.created_at, s.id`,
+    ),
     // Phần do tài khoản của nhân viên viết/tải lên.
     comments: await many(
       `SELECT c.object_type, c.body, c.created_at FROM comment c JOIN app_user u ON u.id = c.author_user_id
@@ -169,4 +181,6 @@ export async function eraseEmployeeFreeText(
       WHERE v.document_id = d.id AND v.version = 1 AND u.employee_id = ANY($1::uuid[])`,
   ])
     await tx.query(sql, [employeeIds, mark]);
+  // Bảng chỉ thêm: ứng dụng không có quyền UPDATE, đi qua hàm hẹp của migration 0053.
+  await tx.query("SELECT period_confirmation_erase_notes($1, $2)", [employeeIds, mark]);
 }

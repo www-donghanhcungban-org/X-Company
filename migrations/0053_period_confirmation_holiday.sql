@@ -40,6 +40,28 @@ CREATE INDEX period_confirmation_employee_idx ON period_confirmation (company_id
 REVOKE UPDATE, DELETE, TRUNCATE ON period_confirmation FROM xc_app_rw;
 COMMENT ON COLUMN period_confirmation.note IS 'PII: ghi chú báo sai công và trả lời, văn bản tự do có thể chứa dữ liệu cá nhân; class=PII; enc=no';
 
+-- Xoá nội dung ghi chú khi hết hạn giữ hồ sơ (lib/privacy/employee-records.ts), cùng khuôn hàm hẹp của 0034: chỉ thay `note` khác NULL
+-- bằng `p_mark`, và chỉ của nhân viên ĐÃ ẩn danh (anonymized_at), nên không dùng để sửa lời của người còn hồ sơ. Người gọi ghi audit.
+CREATE FUNCTION period_confirmation_erase_notes(p_employees uuid[], p_mark text) RETURNS integer
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  n integer;
+BEGIN
+  IF p_employees IS NULL OR length(trim(coalesce(p_mark, ''))) = 0 THEN
+    RAISE EXCEPTION 'period_confirmation_erase_notes: cần nhân viên và chữ thay thế' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  UPDATE public.period_confirmation c SET note = p_mark
+   WHERE c.note IS NOT NULL AND c.employee_id = ANY(p_employees)
+     AND EXISTS (SELECT 1 FROM public.employee e WHERE e.id = c.employee_id AND e.anonymized_at IS NOT NULL);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
+END
+$$;
+REVOKE ALL ON FUNCTION period_confirmation_erase_notes(uuid[], text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION period_confirmation_erase_notes(uuid[], text) TO xc_app_rw;
+
 CREATE TABLE period_receipt (
   company_id uuid NOT NULL,
   period_id uuid NOT NULL,

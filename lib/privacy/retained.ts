@@ -38,6 +38,7 @@ const EMPLOYEE_RETAINED: readonly RetainedCategory[] = [
       "timesheet_entry",
       "reconciliation_note",
       "period_exception_note",
+      "period_confirmation",
     ],
     reason: t("msg.privacy.retained.timesheet.reason"),
   },

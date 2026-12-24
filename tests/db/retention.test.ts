@@ -512,6 +512,7 @@ describe("retention", () => {
         [companyId],
       ),
     ];
+    const other = (await seedUser(companyId)).employeeId!;
     const seed = async (terminated: string) => {
       const u = await seedUser(companyId, { grants: [{ role: "employee", scopeType: "self" }] });
       const emp = u.employeeId!;
@@ -550,6 +551,22 @@ describe("retention", () => {
         "INSERT INTO reconciliation_note (company_id, employee_id, business_date, note, created_by_user_id) VALUES ($1, $2, '2010-01-07', 'BÍ MẬT', $3)",
         [companyId, emp, userId],
       );
+      await db.admin.query(
+        `INSERT INTO attendance_trip (company_id, employee_id, kind, start_date, end_date, reason, responsible_employee_id,
+           created_by_user_id, decision_note) VALUES ($1, $2, 'remote', '2010-01-11', '2010-01-11', 'BÍ MẬT', $3, $4, 'BÍ MẬT')`,
+        [companyId, emp, other, u.userId],
+      );
+      await db.admin.query(
+        `INSERT INTO comment (company_id, object_type, object_id, author_user_id, body)
+         SELECT $1, 'leave_request', $2, $3, 'BÍ MẬT'`,
+        [companyId, leave.id, userId],
+      );
+      await db.admin.query(
+        `INSERT INTO period_confirmation (company_id, period_id, employee_id, stage, decision, note, line_hash, exception_refs, actor_user_id)
+         VALUES ($1, $2, $3, 'employee', 'disputed', 'BÍ MẬT', repeat('b', 64), NULL, $4),
+                ($1, $2, $3, 'manager', 'confirmed', NULL, repeat('b', 64), '{}', $5)`,
+        [companyId, period.id, emp, u.userId, userId],
+      );
       for (const ref of [`line:${emp}:2010-01-08`, `leave:${leave.id}`])
         await db.admin.query(
           "INSERT INTO period_exception_note (period_id, ref, note, created_by_user_id) VALUES ($1, $2, 'BÍ MẬT', $3)",
@@ -575,6 +592,17 @@ describe("retention", () => {
           [x.emp, x.leave, x.userId],
         ),
       );
+    const newer = async (x: Awaited<ReturnType<typeof seed>>) =>
+      (
+        await db.admin.query(
+          `SELECT ARRAY[t.reason, t.decision_note, c.body, p.note, m.note] AS v
+             FROM attendance_trip t JOIN comment c ON c.object_id = $2
+             JOIN period_confirmation p ON p.employee_id = t.employee_id AND p.stage = 'employee'
+             JOIN period_confirmation m ON m.employee_id = t.employee_id AND m.stage = 'manager'
+            WHERE t.employee_id = $1`,
+          [x.emp, x.leave],
+        )
+      ).rows[0].v;
     const [over, exactly] = [await seed("2016-10-17"), await seed("2016-10-18")]; // NOW = 2026-10-18
     const rep = await runRetention({ config: CFG, now: NOW, pool: db.app });
     assert.equal(rep.employeeAnonymized, 1);
@@ -593,6 +621,12 @@ describe("retention", () => {
       [...Array(11).fill(S), `${S}.pdf`, `${S}.pdf`, S, S],
       "đúng 10 năm chưa quá",
     );
+    assert.deepEqual(await newer(over), [A, null, A, A, null]);
+    assert.deepEqual(await newer(exactly), [S, S, S, S, null]);
+    // Đường xoá hẹp: chỉ của người đã ẩn danh, và chỉ thay chữ; ứng dụng vẫn không sửa thẳng được bảng.
+    await db.app.query("SELECT period_confirmation_erase_notes($1, $2)", [[exactly.emp], A]);
+    assert.deepEqual(await newer(exactly), [S, S, S, S, null]);
+    await assert.rejects(db.app.query("UPDATE period_confirmation SET note = 'x'"), { code: "42501" });
     const kept = await one("SELECT minutes, business_date FROM timesheet_entry WHERE employee_id = $1", [
       over.emp,
     ]);

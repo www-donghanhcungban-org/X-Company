@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { APPROVAL_TYPE_LABEL, ApprovalTypeFilter, approvalTypeOf } from "@/app/components/approval-filter";
-import { EmptyState, Pager, StatusBadge } from "@/app/components/ui";
+import {
+  APPROVAL_TYPE_LABEL,
+  ApprovalTypeFilter,
+  approvalTypeOf,
+  NoApprovals,
+} from "@/app/components/approval-filter";
+import { Pager, StatusBadge } from "@/app/components/ui";
 import { dateParam, offsetOf, pageHref, type SearchParams } from "@/app/server/page-params";
 import { requireSession } from "@/app/server/session";
 import { decidedApprovals, type DecidedItem } from "@/lib/attendance/approvals";
@@ -21,6 +26,15 @@ const STATUS: Record<DecidedItem["status"], { label: string; tone: "ok" | "warn"
   cancelled: { label: t("approvals.history.status.cancelled"), tone: "warn" },
 };
 
+const decidedLine = (i: DecidedItem): string => {
+  const p = { name: i.decidedBy ?? EMPTY, time: formatDateTime(i.decidedAt) };
+  return i.status === "cancelled" ? t("approvals.history.cancelledBy", p) : t("approvals.history.decided", p);
+};
+const noteLine = (status: DecidedItem["status"], note: string): string =>
+  status === "cancelled"
+    ? t("approvals.history.cancelNote", { note })
+    : t("approvals.history.note", { note });
+
 export default async function DecidedPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { actor } = await requireSession();
   const params = await searchParams;
@@ -35,6 +49,7 @@ export default async function DecidedPage({ searchParams }: { searchParams: Prom
     { type, from, to },
     { limit: 20, offset: offsetOf(params.offset) },
   );
+  const keep = { loai: type ?? undefined, den: to === today ? undefined : to };
   const at = (den: string) => pageHref(BASE, { loai: type ?? undefined, den }, 0);
   return (
     <>
@@ -56,7 +71,11 @@ export default async function DecidedPage({ searchParams }: { searchParams: Prom
         )}
       </nav>
       {page.items.length === 0 ? (
-        <EmptyState>{t("approvals.history.empty")}</EmptyState>
+        <NoApprovals
+          offset={page.offset}
+          first={pageHref(BASE, keep, 0)}
+          text={t("approvals.history.empty")}
+        />
       ) : (
         <ul className="list">
           {page.items.map((i) => (
@@ -67,27 +86,28 @@ export default async function DecidedPage({ searchParams }: { searchParams: Prom
               {i.summary}
               <br />
               <span className="muted">
-                {t("approvals.history.decided", {
-                  name: i.decidedBy ?? EMPTY,
-                  time: formatDateTime(i.decidedAt),
-                })}
+                {decidedLine(i)}
+                {i.approvedAt !== null && (
+                  <>
+                    <br />
+                    {t("approvals.history.approvedBy", {
+                      name: i.approvedBy ?? EMPTY,
+                      time: formatDateTime(i.approvedAt),
+                    })}
+                  </>
+                )}
               </span>
               {i.note !== null && i.note !== "" && (
                 <>
                   <br />
-                  {t("approvals.history.note", { note: i.note })}
+                  {noteLine(i.status, i.note)}
                 </>
               )}
             </li>
           ))}
         </ul>
       )}
-      <Pager
-        base={BASE}
-        params={{ loai: type ?? undefined, den: to === today ? undefined : to }}
-        page={page}
-        label={t("approvals.history.pager")}
-      />
+      <Pager base={BASE} params={keep} page={page} label={t("approvals.history.pager")} />
     </>
   );
 }

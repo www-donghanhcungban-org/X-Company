@@ -148,7 +148,7 @@ export async function assertSysadminRemains(
   tx: Queryable,
   companyId: string,
   target: { grantId: string } | { userId: string },
-  effectiveAt: Date = new Date(),
+  effectiveAt: Date | "infinity" = new Date(),
 ): Promise<void> {
   await lockSysadminChanges(tx, companyId);
   const byGrant = "grantId" in target;
@@ -208,7 +208,8 @@ export async function endGrant(
   requireAccessManage(actor, companyId, { type: "role_grant", id: grantId });
   if (validTo.getTime() <= Date.now())
     throw new AppError("VALIDATION", 422, t("err.authz.hetHanPhaiOTuongLai"));
-  await assertSysadminRemains(tx, companyId, { grantId }, validTo);
+  // "infinity": phải còn người KHÔNG có ngày hết hạn. So với `validTo` thì hai người lần lượt hẹn hết hạn đều lọt, tới ngày không còn ai.
+  await assertSysadminRemains(tx, companyId, { grantId }, "infinity");
   const { rows } = await tx.query<{ valid_from: Date; valid_to: Date | null }>(
     "SELECT valid_from, valid_to FROM role_grant WHERE company_id = $1 AND id = $2 AND revoked_at IS NULL FOR UPDATE",
     [companyId, grantId],

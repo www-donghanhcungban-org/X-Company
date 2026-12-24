@@ -472,6 +472,8 @@
     "all": "Tất cả",
     "pager": "Trang đơn chờ duyệt",
     "emptyType": "Không có đơn loại này chờ bạn duyệt.",
+    "emptyPage": "Trang này không còn đơn nào.",
+    "firstPage": "Về trang đầu",
     "openHistory": "Xem đơn đã xử lý",
     "history": {
       "title": "Đơn đã xử lý",
@@ -489,7 +491,10 @@
         "cancelled": "Đã huỷ sau khi duyệt"
       },
       "decided": "{name} · {time}",
-      "note": "Ghi chú: {note}"
+      "cancelledBy": "Người huỷ: {name} · {time}",
+      "approvedBy": "Người duyệt: {name} · {time}",
+      "note": "Ghi chú: {note}",
+      "cancelNote": "Lý do huỷ: {note}"
     }
   },
   "contact": {
@@ -1272,7 +1277,7 @@
     "cancelAssignment": "Huỷ phân công chưa tới ngày",
     "cancelAssignmentIntro": "Phân công từ {date} chưa có hiệu lực. Nếu nhập nhầm thì huỷ rồi lưu lại.",
     "cancelAssignmentObject": "{department}, từ {date}",
-    "cancelAssignmentConsequence": "Phân công trước đó tiếp tục có hiệu lực. Vai trò đã hẹn hết hạn theo lịch này không tự khôi phục; hệ thống báo quản trị hệ thống xem lại.",
+    "cancelAssignmentConsequence": "Phân công trước đó tiếp tục có hiệu lực; nếu quản lý trực tiếp ở đó đã nghỉ việc thì ô quản lý để trống từ ngày họ nghỉ. Vai trò đã hẹn hết hạn theo lịch này không tự khôi phục; hệ thống báo quản trị hệ thống xem lại.",
     "cancelAssignmentKeep": "Giữ phân công",
     "cancelAssignmentDone": "Đã huỷ phân công."
   },

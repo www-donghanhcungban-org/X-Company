@@ -170,6 +170,22 @@ describe("hạn xử lý và lịch sử phê duyệt", () => {
     assert.equal(left.rows.length, 0);
   });
 
+  test("S-AT-74 đơn đã quá hạn từ lâu lúc nâng cấp vẫn được nhắc đủ bốn lần, tính từ lúc nâng cấp", async () => {
+    const id = await ot(ago(24 * 60)); // hai tháng trước khi có hạn xử lý
+    const keys = async () =>
+      (
+        await w.db.admin.query<{ job_key: string }>(
+          "SELECT job_key FROM outbox_event WHERE topic = 'approval.overdue' AND payload->>'requestId' = $1 ORDER BY job_key",
+          [id],
+        )
+      ).rows.map((r) => r.job_key.split(":").at(-1));
+    await scanReminders(w.db.app);
+    assert.deepEqual(await keys(), ["0"]);
+    for (const d of [1, 3, 6, 9, 12, 40])
+      await scanReminders(w.db.app, new Date(Date.now() + d * MS_PER_DAY));
+    assert.deepEqual(await keys(), ["0", "1", "2", "3"]);
+  });
+
   test("S-AT-77 người duyệt thấy lý do làm thêm ở hộp duyệt (trang và API cùng một câu tóm tắt)", async () => {
     const id = await ot(ago(1));
     const items = (await w.get(getApprovals, "/approvals", w.lead)).body.items as {
@@ -301,6 +317,22 @@ describe("hạn xử lý và lịch sử phê duyệt", () => {
       reason: "đổi kế hoạch",
     });
     assert.equal(undo.status, 200, JSON.stringify(undo.body));
-    assert.equal((await list(w.lead, { type: "leave" })).items[0]!.status, "cancelled");
+    // Người và lúc của dòng đó là của lần huỷ; người duyệt và lúc duyệt ghi riêng; khoảng ngày lọc theo lúc huỷ.
+    const longAgo = ago(24 * 10);
+    await w.db.admin.query("UPDATE leave_request SET decided_at = $2 WHERE id = $1", [approved, longAgo]);
+    const [x] = (await list(w.lead, { type: "leave", from: today, to: today })).items;
+    assert.deepEqual(
+      [x!.id, x!.status, x!.note, x!.decidedBy, x!.approvedBy, x!.approvedAt],
+      [approved, "cancelled", "đổi kế hoạch", await name(w.lead), await name(w.hr), longAgo],
+    );
+    assert.ok(Date.now() - x!.decidedAt.getTime() < HOUR);
+    const then = localDate(longAgo);
+    assert.deepEqual((await list(w.lead, { type: "leave", from: then, to: then })).items, []);
+    const plain = (await list(w.hr, { type: "leave" })).items.find((i) => i.id === outside)!;
+    assert.deepEqual(
+      [plain.approvedBy, plain.approvedAt],
+      [null, null],
+      "đơn không bị huỷ: không lặp người duyệt",
+    );
   });
 });

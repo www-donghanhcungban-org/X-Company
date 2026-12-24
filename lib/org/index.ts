@@ -562,8 +562,9 @@ export async function assignEmployment(
 }
 
 /**
- * Huỷ phân công chưa tới ngày hiệu lực (nhập nhầm): xoá bản đó và mở lại bản trước. Phân công đã có hiệu lực thì không huỷ được, chỉ
- * phân công tiếp. `authorizeOn`: người gọi kiểm quyền trên hai phòng ban liên quan, SAU khi đã khoá dòng nhân viên.
+ * Huỷ phân công chưa tới ngày hiệu lực (nhập nhầm): xoá bản đó và mở lại bản trước. Quản lý ở bản trước đã nghỉ thì bản trước dừng ở ngày
+ * họ nghỉ, từ đó là bản cùng nơi, không quản lý: từ chối như lúc phân công thì HR kẹt với lịch nhập nhầm. Phân công đã có hiệu lực thì
+ * không huỷ được, chỉ phân công tiếp. `authorizeOn`: người gọi kiểm quyền trên hai phòng ban liên quan, SAU khi đã khoá dòng nhân viên.
  */
 export async function cancelAssignment(
   tx: Queryable,
@@ -597,7 +598,22 @@ export async function cancelAssignment(
   if (cur.valid_from <= localDate(now) || prev?.valid_to !== cur.valid_from)
     throw new AppError("INVALID_STATE", 409, t("err.org.khongHuyDuocPhanCong"));
   await tx.query("DELETE FROM employment_history WHERE id = $1", [cur.id]);
-  await tx.query("UPDATE employment_history SET valid_to = NULL WHERE id = $1", [prev.id]);
+  // Cùng mốc với `assignEmployment`: nghỉ sau ngày của phân công vừa huỷ thì quản lý vẫn hợp lệ.
+  const gone = await tx.query<{ terminated_on: string }>(
+    "SELECT terminated_on FROM employee WHERE company_id = $1 AND id = $2 AND terminated_on <= $3::date",
+    [companyId, prev.manager_employee_id, cur.valid_from],
+  );
+  const managerLeft = gone.rows[0]?.terminated_on ?? null;
+  const split = managerLeft !== null && managerLeft > prev.valid_from;
+  await tx.query(
+    "UPDATE employment_history SET valid_to = $2, manager_employee_id = CASE WHEN $3 THEN NULL ELSE manager_employee_id END WHERE id = $1",
+    [prev.id, split ? managerLeft : null, managerLeft !== null && !split],
+  );
+  if (split)
+    await tx.query(
+      `INSERT INTO employment_history (company_id, employee_id, department_id, title, valid_from) VALUES ($1, $2, $3, $4, $5)`,
+      [companyId, employeeId, prev.department_id, prev.title, managerLeft],
+    );
   await appendAudit(tx, {
     actorUserId: actor.userId,
     companyId,
@@ -605,7 +621,7 @@ export async function cancelAssignment(
     objectType: "employee",
     objectId: employeeId,
     before: cur,
-    after: { reopened: prev.id },
+    after: { reopened: prev.id, managerLeft },
     reason,
     requestId: actor.requestId ?? null,
   });

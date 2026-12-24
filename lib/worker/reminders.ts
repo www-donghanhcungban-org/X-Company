@@ -2,6 +2,7 @@
 // (lib/worker/handlers.ts), nên quyền luôn là quyền hiện tại.
 //  - đơn nghỉ/làm thêm/sửa công/công tác/giờ dự án và baseline chờ duyệt → `approval.requested` cho người duyệt được;
 //  - mục chờ duyệt đã quá hạn → `approval.overdue` cho người duyệt được, tối đa 4 lần, mỗi 3 ngày; không bao giờ tự duyệt hay tự từ chối;
+//    mục đã quá hạn từ trước khi có lời nhắc này (migration 0056) thì tính từ ngày áp 0056, không thì mục tồn lâu nhất lại im lặng;
 //  - làm thêm do người khác tạo hộ, chưa có đồng ý → `approval.consent_needed` cho chính người lao động;
 //  - việc chưa xong có hạn hôm nay/ngày mai → `task.due_soon`, đã quá hạn → `task.overdue` cho người được giao.
 // Chống trùng: `job_key` duy nhất theo mục (và theo hạn, trạng thái, người được giao với việc) — chạy lại hay chạy hai worker vẫn một lần.
@@ -48,7 +49,7 @@ const BASELINE_SLA_HOURS = 168;
 const OVERDUE_EVERY_DAYS = 3;
 const OVERDUE_TIMES = 4;
 
-// Kỳ nhắc n = số lần tròn 3 ngày kể từ hạn. Chỉ ghi trong `windowDays` đầu của mỗi kỳ: sau đó hàng outbox có thể đã bị dọn, ghi lại là trùng.
+// Kỳ nhắc n = số lần tròn 3 ngày kể từ hạn (`since`, không sớm hơn ngày áp 0056). Chỉ ghi trong `windowDays` đầu của mỗi kỳ: sau đó hàng outbox có thể đã bị dọn, ghi lại là trùng.
 const OVERDUE_SQL = `INSERT INTO outbox_event (company_id, topic, payload, job_key)
  SELECT q.company_id, 'approval.overdue', q.payload || jsonb_build_object('requestType', q.type, 'requestId', q.id), k.job_key FROM (
    SELECT company_id, 'leave' AS type, id, '{}'::jsonb AS payload, approval_due_at(created_at, start_at, ($2::int[])[1]) AS due_at
@@ -68,9 +69,11 @@ const OVERDUE_SQL = `INSERT INTO outbox_event (company_id, topic, payload, job_k
    SELECT company_id, 'baseline', id, jsonb_build_object('projectId', project_id), approval_due_at(created_at, NULL, $3::int)
      FROM plan_baseline WHERE status = 'proposed'
  ) q
- CROSS JOIN LATERAL (SELECT floor(extract(day FROM $1::timestamptz - q.due_at) / $4::int)::int AS n) p
+ CROSS JOIN LATERAL (SELECT GREATEST(q.due_at,
+   (SELECT applied_at FROM schema_migrations WHERE name = '0056_approval_followup.sql')) AS since) s
+ CROSS JOIN LATERAL (SELECT floor(extract(day FROM $1::timestamptz - s.since) / $4::int)::int AS n) p
  CROSS JOIN LATERAL (SELECT 'approval-overdue:' || q.type || ':' || q.id || ':' || p.n AS job_key) k
- WHERE q.due_at <= $1 AND p.n < $5::int AND $1::timestamptz - q.due_at < make_interval(days => p.n * $4::int + $6::int)
+ WHERE q.due_at <= $1 AND p.n < $5::int AND $1::timestamptz - s.since < make_interval(days => p.n * $4::int + $6::int)
    AND NOT EXISTS (SELECT 1 FROM outbox_event o WHERE o.job_key = k.job_key)
  ON CONFLICT (job_key) DO NOTHING`;
 

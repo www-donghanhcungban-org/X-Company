@@ -5,12 +5,17 @@ import { getPool } from "@/lib/db";
 import { pendingApprovalsPage, type BlockedReason } from "@/lib/attendance/approvals";
 import { canSomewhere } from "@/lib/authz";
 import { ApiForm } from "@/app/components/api-form";
-import { APPROVAL_TYPE_LABEL, ApprovalTypeFilter, approvalTypeOf } from "@/app/components/approval-filter";
+import {
+  APPROVAL_TYPE_LABEL,
+  ApprovalTypeFilter,
+  approvalTypeOf,
+  NoApprovals,
+} from "@/app/components/approval-filter";
 import { CommentBlock, commentCounts } from "@/app/components/comment-block";
 import { OnBehalfForms } from "@/app/components/onbehalf-forms";
 import { ReviewSection } from "@/app/components/review-section";
-import { EmptyState, Pager, StatusBadge } from "@/app/components/ui";
-import { offsetOf, type SearchParams } from "@/app/server/page-params";
+import { Pager, StatusBadge } from "@/app/components/ui";
+import { offsetOf, pageHref, type SearchParams } from "@/app/server/page-params";
 import { formatDateTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
 
@@ -47,7 +52,11 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
       </p>
       <ApprovalTypeFilter base="/app/approvals" current={type} />
       {items.length === 0 ? (
-        <EmptyState>{type === null ? t("approvals.empty") : t("approvals.emptyType")}</EmptyState>
+        <NoApprovals
+          offset={page.offset}
+          first={pageHref("/app/approvals", params, 0, PAGE_PARAM)}
+          text={type === null ? t("approvals.empty") : t("approvals.emptyType")}
+        />
       ) : (
         <ul className="list">
           {items.map((i) => (

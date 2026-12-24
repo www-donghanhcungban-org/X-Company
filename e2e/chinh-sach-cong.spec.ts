@@ -112,6 +112,32 @@ test("nhân viên gửi làm thêm vượt hạn mức kèm căn cứ → trư�
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Huỷ đơn nghỉ" }).click();
   await expect(row).toHaveCount(0);
+
+  // Lịch sử nói rõ ai huỷ, ai duyệt; chữ "Ghi chú" không gắn lý do huỷ cho người duyệt.
+  await openPage(page, "/app/approvals/da-xu-ly?loai=leave");
+  const past = page
+    .getByRole("listitem")
+    .filter({ hasText: NAME })
+    .filter({ hasText: vn(leaveDate) });
+  await expect(past).toContainText("Đã huỷ sau khi duyệt");
+  await expect(past).toContainText(/Người huỷ: Trần Trưởng Nhóm · /);
+  await expect(past).toContainText(/Người duyệt: Trần Trưởng Nhóm · /);
+  await expect(past).toContainText("Lý do huỷ: Dự án dời lịch");
+  await check(page);
+
+  // Trang vượt trang cuối: không nói "không có đơn" khi trang đầu còn đơn.
+  for (const [url, home] of [
+    ["/app/approvals?don=5000&loai=ot", "/app/approvals?loai=ot"],
+    ["/app/approvals/da-xu-ly?offset=5000", "/app/approvals/da-xu-ly"],
+  ] as const) {
+    await openPage(page, url);
+    await expect(page.getByText("Trang này không còn đơn nào.")).toBeVisible();
+    await expect(page.getByText(/^Không có đơn/)).toHaveCount(0);
+    await check(page);
+    await page.getByRole("link", { name: "Về trang đầu" }).click();
+    await expect(page).toHaveURL(new RegExp(`${home.replace("?", "\\?")}$`));
+    await expect(page.getByRole("listitem").filter({ hasText: NAME }).first()).toBeVisible();
+  }
   await logout(page);
 
   await login(page, "nv3");

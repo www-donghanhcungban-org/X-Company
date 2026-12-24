@@ -154,6 +154,37 @@ describe("điều chuyển nhân viên", () => {
     expectError(await end(admin, id), 404, "NOT_FOUND");
   });
 
+  test("S-ID-68 hẹn hết hạn vai trò quản trị hệ thống: luôn còn một người không có ngày hết hạn, kể cả hai người hẹn cùng lúc", async () => {
+    const second = await w.member([{ role: "sysadmin", scopeType: "company" }]);
+    const grantOf = async (s: Session): Promise<string> =>
+      (
+        await w.db.admin.query("SELECT id FROM role_grant WHERE user_id = $1 AND role = 'sysadmin'", [
+          s.userId,
+        ])
+      ).rows[0].id;
+    const [a, b] = [await grantOf(admin), await grantOf(second)];
+    const end = (s: Session, id: string, at: string) =>
+      w.post(postGrantEnd, `/grants/${id}/end`, s, { valid_to: vn(at, "00:00"), reason: "x" });
+    const reset = () =>
+      w.db.admin.query("UPDATE role_grant SET valid_to = NULL WHERE id = ANY($1::uuid[])", [[a, b]]);
+    try {
+      assert.equal((await end(admin, b, day(10))).status, 200);
+      // Người kia còn hạn tới D+10 nhưng sau đó không còn ai: hết hạn sớm hơn hay muộn hơn đều không được.
+      for (const d of [5, 15]) expectError(await end(admin, a, day(d)), 409, "LAST_SYSADMIN");
+      assert.equal(
+        (await end(admin, b, day(8))).status,
+        200,
+        "rút ngắn tiếp người đã có ngày hết hạn thì được",
+      );
+      await reset();
+      const both = await Promise.all([end(admin, b, day(5)), end(second, a, day(9))]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+    } finally {
+      await reset();
+      await w.db.admin.query("UPDATE role_grant SET revoked_at = now() WHERE id = $1", [b]);
+    }
+  });
+
   test("S-ID-69 huỷ điều chuyển chưa tới ngày: bản trước mở lại, có lý do và audit, nhập lại ngày đúng được", async () => {
     const e = await person();
     assert.equal(
@@ -183,6 +214,44 @@ describe("điều chuyển nhân viên", () => {
       (await assign(w.hr, e.employeeId, { department_id: w.org.deptId, valid_from: day(40) })).status,
       201,
     );
+  });
+
+  test("S-ID-69 huỷ điều chuyển khi quản lý ở bản trước đã nghỉ: giữ quản lý tới ngày nghỉ, sau đó để trống", async () => {
+    const setup = async (left: string | null) => {
+      const [boss, e] = [await person(), await person()];
+      await w.db.admin.query(
+        "UPDATE employment_history SET manager_employee_id = $2, title = 'Kỹ sư' WHERE employee_id = $1",
+        [e.employeeId, boss.employeeId],
+      );
+      await move(e.employeeId, w.org.deptId, day(20));
+      await w.db.admin.query("UPDATE employee SET terminated_on = $2 WHERE id = $1", [boss.employeeId, left]);
+      assert.equal((await cancel(w.hr, e.employeeId)).status, 200);
+      const { rows } = await w.db.admin.query(
+        "SELECT department_id, title, manager_employee_id, valid_from, valid_to FROM employment_history WHERE employee_id = $1 ORDER BY valid_from",
+        [e.employeeId],
+      );
+      const at = { department_id: w.org.otherDeptId, title: "Kỹ sư" };
+      return {
+        rows,
+        boss: { ...at, manager_employee_id: boss.employeeId },
+        none: { ...at, manager_employee_id: null },
+      };
+    };
+    for (const left of [day(-3), day(7), day(20)]) {
+      const { rows, boss, none } = await setup(left);
+      assert.deepEqual(rows, [
+        { ...boss, valid_from: "2026-01-01", valid_to: left },
+        { ...none, valid_from: left, valid_to: null },
+      ]);
+    }
+    // Nghỉ sau ngày của phân công vừa huỷ, hoặc còn làm: như khi phân công, quản lý giữ nguyên.
+    for (const left of [day(21), null]) {
+      const { rows, boss } = await setup(left);
+      assert.deepEqual(rows, [{ ...boss, valid_from: "2026-01-01", valid_to: null }]);
+    }
+    // Quản lý đã nghỉ trước cả ngày bắt đầu của bản trước (dữ liệu cũ): chỉ bỏ quản lý.
+    const { rows, none } = await setup("2025-12-01");
+    assert.deepEqual(rows, [{ ...none, valid_from: "2026-01-01", valid_to: null }]);
   });
 
   test("S-ID-69 không huỷ được phân công đã có hiệu lực (kể cả từ hôm nay) hoặc phân công duy nhất", async () => {

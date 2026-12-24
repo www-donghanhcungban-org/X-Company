@@ -36,7 +36,7 @@ export async function exportEmployeeRecords(
     "reason",
     await many(
       `SELECT r.id, t.name AS leave_type, r.start_at, r.end_at, r.minutes, r.reason, r.reason_enc, r.status, r.decided_at,
-              r.decision_note, r.created_at
+              r.cancelled_at, r.decision_note, r.created_at
          FROM leave_request r JOIN leave_type t ON t.id = r.leave_type_id
         WHERE r.company_id = $1 AND r.employee_id = $2 ORDER BY r.start_at, r.id`,
     ),

@@ -268,10 +268,11 @@ export async function cancelApprovedLeave(
       ],
     );
   }
-  await tx.query("UPDATE leave_request SET status = 'cancelled', decision_note = $2 WHERE id = $1", [
-    requestId,
-    reason,
-  ]);
+  // Người và lúc duyệt giữ nguyên; ghi chú cũ của người duyệt còn trong nhật ký.
+  await tx.query(
+    `UPDATE leave_request SET status = 'cancelled', decision_note = $2, cancelled_at = now(), cancelled_by_user_id = $3 WHERE id = $1`,
+    [requestId, reason, actor.userId],
+  );
   await guard.finish();
   await notifyDecision(tx, actor, "leave", requestId, req.employee_id, "cancel");
   await auditDecision(tx, actor, "leave.cancel", "leave_request", requestId, { reason });

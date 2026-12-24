@@ -71,7 +71,8 @@ const DUE_SOON_HOURS = 12;
  *  $1 công ty · $2 quản lý mọi dự án · $3 id dự án theo grant · $4 nhân viên của người xem · $5/$6/$7 phạm vi `attendance.approve`: cả công
  *  ty, phòng ban (đã gồm cây con), chi nhánh · $8 hôm nay · $9 chỉ một loại đơn (NULL = mọi loại) · $10 múi giờ.
  *  pending: $11 người xem (không duyệt đơn mình tạo, R5) · $12 số giờ hạn theo loại.
- *  decided: $11/$12 khoảng ngày quyết (NULL = không giới hạn).
+ *  decided: $11/$12 khoảng ngày quyết (NULL = không giới hạn). Đơn nghỉ duyệt rồi bị huỷ: `decided_at`, `decided_by_user_id` là lúc và
+ *  người HUỶ; `approved_at`, `approved_by_user_id` là lần duyệt trước đó.
  * Cột `at_from`/`at_to`/`kind` để người duyệt thấy NGÀY của đơn nghỉ và LOẠI/GIỜ của lần chấm muốn thêm hoặc huỷ (`action`;
  * `target_event_id` và `device` là lần chấm bị huỷ).
  */
@@ -82,15 +83,18 @@ function requestsSql(state: "pending" | "decided"): string {
   const waiting = (x: string, open: string) =>
     // sql-interp-allow: bí danh bảng và trạng thái là hằng.
     `${x}.status = '${open}' AND ${x}.created_by_user_id <> $11::uuid`;
-  const settled = (x: string) =>
-    // sql-interp-allow: bí danh bảng là hằng.
+  /** Lúc quyết định sau cùng; chỉ đơn nghỉ huỷ được sau khi duyệt. */
+  const settledAt = (x: string, type: ApprovalType) =>
+    type === "leave" ? `COALESCE(${x}.cancelled_at, ${x}.decided_at)` : `${x}.decided_at`;
+  const settled = (x: string, type: ApprovalType) =>
+    // sql-interp-allow: bí danh bảng và biểu thức thời điểm là hằng.
     `${x}.decided_at IS NOT NULL
-         AND ($11::date IS NULL OR ${x}.decided_at >= $11::date::timestamp AT TIME ZONE $10)
-         AND ($12::date IS NULL OR ${x}.decided_at < ($12::date + 1)::timestamp AT TIME ZONE $10)`;
+         AND ($11::date IS NULL OR ${settledAt(x, type)} >= $11::date::timestamp AT TIME ZONE $10)
+         AND ($12::date IS NULL OR ${settledAt(x, type)} < ($12::date + 1)::timestamp AT TIME ZONE $10)`;
   const where = (x: string, type: ApprovalType, open = "pending") =>
     // sql-interp-allow: bí danh bảng, loại đơn là hằng; điều kiện trạng thái là hai mảnh ngay trên.
     `${x}.company_id = $1 AND ($9::text IS NULL OR $9 = '${type}') AND ${x}.employee_id IS DISTINCT FROM $4::uuid
-         AND ${pending ? waiting(x, open) : settled(x)}`;
+         AND ${pending ? waiting(x, open) : settled(x, type)}`;
   /** Phòng ban của chủ đơn ở ngày `on`. */
   const placed = (x: string, on: string) =>
     // sql-interp-allow: bí danh bảng và biểu thức ngày là hằng.
@@ -102,8 +106,16 @@ function requestsSql(state: "pending" | "decided"): string {
   const tail = (x: string, type: ApprovalType, since: string, starts: string) => {
     const sla = `($12::int[])[${APPROVAL_TYPES.indexOf(type) + 1}]`;
     const due = pending ? `approval_due_at(${since}, ${starts}, ${sla})` : "NULL::timestamptz";
+    const undone = !pending && type === "leave";
+    const who = undone
+      ? `CASE WHEN ${x}.status = 'cancelled' THEN ${x}.cancelled_by_user_id ELSE ${x}.decided_by_user_id END`
+      : `${x}.decided_by_user_id`;
+    const approved = (column: string, cast: string) =>
+      undone ? `CASE WHEN ${x}.status = 'cancelled' THEN ${x}.${column} END` : `NULL::${cast}`;
     return `${due} AS due_at,
-         ${x}.status, ${x}.decided_at, ${x}.decided_by_user_id, ${x}.decision_note, ${x}.created_at, ${x}.created_by_user_id`;
+         ${x}.status, ${settledAt(x, type)} AS decided_at, ${who} AS decided_by_user_id, ${x}.decision_note, ${x}.created_at,
+         ${x}.created_by_user_id, ${approved("decided_at", "timestamptz")} AS approved_at,
+         ${approved("decided_by_user_id", "uuid")} AS approved_by_user_id`;
   };
   // sql-interp-allow: mọi mảnh ghép là hằng dựng ở trên; giá trị đi qua $n.
   return `SELECT 'leave' AS type, r.id, r.employee_id, e.full_name, t.name AS label, r.minutes AS minutes, false AS awaiting_consent,
@@ -146,8 +158,8 @@ export const PENDING_APPROVALS_SQL = `${PENDING_SQL} ORDER BY due_at NULLS LAST,
 // sql-interp-allow: như trên.
 const COUNT_PENDING_SQL = `SELECT count(*)::int AS total, (count(*) FILTER (WHERE q.due_at <= now()))::int AS overdue FROM (${PENDING_SQL}) q`;
 // sql-interp-allow: requestsSql chỉ ghép hằng.
-const DECIDED_SQL = `SELECT q.*, u.display_name AS decided_by FROM (${requestsSql("decided")}) q
-   LEFT JOIN app_user u ON u.id = q.decided_by_user_id ORDER BY q.decided_at DESC, q.id LIMIT $13 OFFSET $14`;
+const DECIDED_SQL = `SELECT q.*, u.display_name AS decided_by, a.display_name AS approved_by FROM (${requestsSql("decided")}) q
+   LEFT JOIN app_user u ON u.id = q.decided_by_user_id LEFT JOIN app_user a ON a.id = q.approved_by_user_id ORDER BY q.decided_at DESC, q.id LIMIT $13 OFFSET $14`;
 
 /** $1..$10 của `requestsSql`. */
 function scopeParams(actor: ActorContext, type: ApprovalType | null): unknown[] {
@@ -356,8 +368,12 @@ export interface DecidedItem {
   summary: string;
   /** `cancelled` = đơn nghỉ đã duyệt rồi bị huỷ; ghi chú khi đó là lý do huỷ. */
   status: "approved" | "rejected" | "cancelled";
+  /** Lúc và người của quyết định sau cùng (đơn bị huỷ: lúc và người huỷ). */
   decidedAt: Date;
   decidedBy: string | null;
+  /** Lần duyệt trước khi bị huỷ; null với đơn không bị huỷ. */
+  approvedAt: Date | null;
+  approvedBy: string | null;
   note: string | null;
 }
 
@@ -376,6 +392,8 @@ export async function decidedApprovals(
       status: DecidedItem["status"];
       decided_at: Date;
       decided_by: string | null;
+      approved_at: Date | null;
+      approved_by: string | null;
       decision_note: string | null;
     }
   >(DECIDED_SQL, [
@@ -394,6 +412,8 @@ export async function decidedApprovals(
       status: r.status,
       decidedAt: r.decided_at,
       decidedBy: r.decided_by,
+      approvedAt: r.approved_at,
+      approvedBy: r.approved_by,
       note: r.decision_note,
     })),
     page,

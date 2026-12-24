@@ -358,6 +358,8 @@
     "all": "Bộ lọc loại đơn ở hộp Phê duyệt và trang Đã xử lý: không lọc.",
     "pager": "Tên vùng phân trang của danh sách đơn chờ duyệt, cho trình đọc màn hình.",
     "emptyType": "Hộp Phê duyệt khi đang lọc theo một loại đơn mà không có đơn nào.",
+    "emptyPage": "Danh sách đơn khi trang đang mở nằm sau trang cuối, ví dụ vừa duyệt hết đơn của trang.",
+    "firstPage": "Liên kết về trang đầu của danh sách đơn, đứng sau câu emptyPage.",
     "openHistory": "Liên kết từ trang Phê duyệt tới lịch sử quyết định.",
     "history": {
       "title": "Tiêu đề trang lịch sử quyết định của người duyệt.",
@@ -375,7 +377,10 @@
         "cancelled": "Kết quả của đơn nghỉ đã duyệt rồi bị người quản lý huỷ."
       },
       "decided": "Người quyết định và lúc quyết định ở lịch sử; {name} là tên hiển thị, {time} là ngày giờ đã định dạng.",
-      "note": "Ghi chú hoặc lý do kèm quyết định ở lịch sử."
+      "cancelledBy": "Người huỷ đơn đã duyệt và lúc huỷ ở lịch sử.",
+      "approvedBy": "Người đã duyệt đơn trước khi đơn bị huỷ và lúc duyệt; đứng dưới dòng người huỷ.",
+      "note": "Ghi chú hoặc lý do kèm quyết định ở lịch sử.",
+      "cancelNote": "Lý do huỷ đơn đã duyệt ở lịch sử."
     }
   },
   "dashboard": {

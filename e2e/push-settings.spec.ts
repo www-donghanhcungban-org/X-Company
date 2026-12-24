@@ -124,10 +124,18 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
 
     await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
     await expect(status).toHaveText("Đang bật trên thiết bị này.");
-    // Lần mở sau máy chủ trả "không còn đăng ký", và chỉ trả lời khi trang đã hiện "đang bật".
-    await page.route("**/api/app/push-subscriptions", async (route) => {
-      await expect(status).toHaveText("Đang bật trên thiết bị này.");
-      await route.fulfill({ json: { subscribed: false } });
+    // Máy chủ không biết đăng ký này (đã gỡ). Giữ lời gọi gia hạn tới khi trang đã hiện "đang bật": đúng thứ tự gây lỗi.
+    await page.evaluate(() =>
+      localStorage.setItem("fake-push", `${localStorage.getItem("fake-push")}-da-go`),
+    );
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = async (...args) => {
+        if (String(args[1]?.body).includes('"refresh":true'))
+          while (!document.body.innerText.includes("Đang bật trên thiết bị này."))
+            await new Promise((r) => setTimeout(r, 20));
+        return real(...args);
+      };
     });
     await page.reload();
     await expect(status).toHaveText("Chưa bật trên thiết bị này.");
@@ -144,11 +152,9 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
     const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
     await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
     await expect(box.getByRole("status")).toHaveText("Đang bật trên thiết bị này.");
-    await page.route("**/api/app/auth/logout", async (route) => {
-      await page.context().clearCookies();
-      await route.fulfill({ status: 401, json: { code: "UNAUTHENTICATED", message: "hết phiên" } });
-    });
     await page.goto("/app/me");
+    await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeEnabled();
+    await page.context().clearCookies(); // máy chủ trả 401 thật
     await page.getByRole("button", { name: "Đăng xuất" }).click();
     await page.waitForURL("**/app/login**");
     expect(await page.evaluate(() => localStorage.getItem("fake-push"))).toBeNull();

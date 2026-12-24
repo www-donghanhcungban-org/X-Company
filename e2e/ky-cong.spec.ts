@@ -153,6 +153,87 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   await logout(page);
 });
 
+// Hai người cùng có ngoại lệ: màn của người sau không được giữ form của người trước (nội dung đang gõ, câu thành công, mã nhân viên).
+test("F-006: quản lý mở bảng công người này rồi chuyển sang người khác → xác nhận ghi đúng người đang xem", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const day = new Date(Date.UTC(2030, 0, 1 + Math.floor(Math.random() * 25_000))).toISOString().slice(0, 10);
+  const code = `E2E-2N-${day}`;
+  for (const user of ["nv3", "nv4"]) {
+    await login(page, user);
+    await page.goto("/app/attendance");
+    const ot = page.locator("form").filter({ has: page.getByRole("heading", { name: "Làm thêm giờ" }) });
+    await ot.getByLabel("Ngày").fill(day);
+    await ot.getByLabel("Lý do").fill("Trực thiết bị");
+    await ot.getByRole("checkbox").check();
+    await ot.getByRole("button", { name: "Gửi đơn OT" }).click();
+    await expect(ot.getByRole("status")).toContainText("Đã gửi đơn");
+    await logout(page);
+  }
+
+  await login(page, "hr");
+  await page.goto("/app/quan-ly/ky-cong");
+  await page.getByLabel("Mã kỳ (bắt buộc)").fill(code);
+  await page.getByLabel("Ngày đầu kỳ (bắt buộc)").fill(day);
+  await page.getByLabel("Ngày cuối kỳ (bắt buộc)").fill(day);
+  await page.getByRole("button", { name: "Mở kỳ mới" }).click();
+  await expect(page.getByText("Đã mở kỳ công.")).toBeVisible();
+  const link = page.getByRole("link", { name: code, exact: true });
+  for (let offset = 0; offset <= 200; offset += 20) {
+    await page.goto(`/app/quan-ly/ky-cong?offset=${offset}`);
+    await expect(page.getByRole("table")).toBeVisible();
+    if ((await link.count()) > 0) break;
+  }
+  await link.click();
+  const today = await page.evaluate(() =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()),
+  );
+  await page.getByLabel("Hạn đối chiếu (bắt buộc)").fill(today);
+  await confirmed(page, "Chuyển sang: Nhân viên rà soát", "Chuyển bước");
+
+  const list = page.locator('section[aria-labelledby="doi-chieu"]');
+  const names = list.getByRole("row").getByRole("link");
+  await expect(names).toHaveCount(2);
+  const [first, second] = await names.allTextContents();
+  const card = page.locator('section[aria-labelledby="bang-cong"]');
+  const rowOf = (name: string) => list.getByRole("row").filter({ hasText: name });
+  await list.getByRole("link", { name: first! }).click();
+  await expect(card.getByRole("heading", { level: 2 })).toContainText(first!);
+  await card.getByLabel("Ghi chú", { exact: true }).fill("Ghi chú dành cho người trước");
+  await list.getByRole("link", { name: second! }).click();
+  await expect(card.getByRole("heading", { level: 2 })).toContainText(second!);
+  await expect(card.getByLabel("Ghi chú", { exact: true })).toHaveValue("");
+  await card.getByRole("button", { name: "Xác nhận bảng công" }).click();
+  await expect(card.getByText(/^Quản lý xác nhận lúc /)).toBeVisible();
+  await expect(rowOf(second!)).toContainText("Đã xác nhận");
+  await expect(rowOf(first!)).toContainText("Cần xác nhận");
+  await list.getByRole("link", { name: first! }).click();
+  await expect(card.getByRole("heading", { level: 2 })).toContainText(first!);
+  await expect(card.getByText("Đã ghi nhận xác nhận.")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Xác nhận bảng công" })).toBeVisible();
+  await expect(list.getByRole("columnheader")).toHaveText([
+    "Nhân viên",
+    "Nhân viên đối chiếu",
+    "Ngoại lệ",
+    "Quản lý xác nhận",
+  ]);
+  await logout(page);
+
+  // Trả hộp duyệt về như cũ.
+  await login(page, "tl");
+  await page.goto("/app/approvals");
+  for (const name of [first!, second!]) {
+    const mine = page.getByRole("listitem").filter({ hasText: name }).filter({ hasText: "Làm thêm" });
+    const left = await mine.count();
+    await mine.first().getByRole("button", { name: "Từ chối" }).click();
+    await page.getByRole("dialog").getByLabel("Lý do từ chối").fill("Đơn thử");
+    await page.getByRole("dialog").getByRole("button", { name: "Từ chối đơn" }).click();
+    await expect(mine).toHaveCount(left - 1);
+  }
+  await logout(page);
+});
+
 test("F-006: HR thêm rồi bỏ một ngày nghỉ lễ", async ({ page }) => {
   test.setTimeout(90_000);
   const day = new Date(Date.UTC(2030, 0, 1 + Math.floor(Math.random() * 25_000))).toISOString().slice(0, 10);

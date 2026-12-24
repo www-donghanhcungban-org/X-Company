@@ -226,11 +226,9 @@ function ManagerBadge({ state, waiting }: { state: MarkState; waiting: boolean }
 /** Bảng công của một nhân viên và phần quản lý xác nhận hoặc trả lời báo sai. */
 function PersonReviewCard({
   sheet,
-  employeeId,
   self,
 }: {
   sheet: Awaited<ReturnType<typeof personSheet>>;
-  employeeId: string;
   self: boolean;
 }) {
   const { review, dispute, period } = sheet;
@@ -429,6 +427,10 @@ export default async function PeriodPage(props: {
   const person = textParam(params.nv);
   const sheet =
     reviewing && person !== "" ? await orNotFound(person, () => personSheet(db, actor, id, person)) : null;
+  // `key` theo người: API của mọi người trong kỳ là một, thiếu nó thì form giữ mã nhân viên và nội dung đang gõ của người mở trước.
+  const personCard = sheet && (
+    <PersonReviewCard key={sheet.employeeId} sheet={sheet} self={sheet.employeeId === actor.employeeId} />
+  );
   return (
     <>
       <h1>{t("period.detailTitle", { code: p.code })}</h1>
@@ -437,9 +439,7 @@ export default async function PeriodPage(props: {
         <StatusBadge tone={p.status === "locked" ? "ok" : "warn"}>{PERIOD_STATUS[p.status]}</StatusBadge>
       </p>
       <ReviewDeadline status={p.status} deadline={p.review_deadline} />
-      {!exceptions && sheet && (
-        <PersonReviewCard sheet={sheet} employeeId={person} self={person === actor.employeeId} />
-      )}
+      {!exceptions && personCard}
       {!exceptions && people && <People p={p} page={people} params={params} />}
       {exceptions && breaks && (
         <>
@@ -447,7 +447,7 @@ export default async function PeriodPage(props: {
             <h2 id="buoc">{t("period.stepHeading")}</h2>
             <Step p={p} open={exceptions.open} waiting={people?.waiting ?? 0} />
           </section>
-          {sheet && <PersonReviewCard sheet={sheet} employeeId={person} self={person === actor.employeeId} />}
+          {personCard}
           {people && <People p={p} page={people} params={params} />}
           <Exceptions p={p} page={exceptions} params={params} />
           <RestWarningList

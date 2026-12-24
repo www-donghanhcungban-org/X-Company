@@ -1,6 +1,7 @@
-// Route chấm công: POST /api/app/attendance/events (Idempotency-Key bắt buộc), GET /api/app/attendance/qr/:worksiteId.
+// Route chấm công: POST /api/app/attendance/events (Idempotency-Key bắt buộc), POST /api/app/attendance/events/:id/review,
+// GET /api/app/attendance/qr/:worksiteId.
 import { z } from "zod";
-import { getPool } from "../db/index.ts";
+import { getPool, withTx } from "../db/index.ts";
 import {
   authorize,
   isValidIdempotencyKey,
@@ -12,6 +13,8 @@ import {
 import { AppError } from "../nen/app-error.ts";
 import { recordEvent } from "./events.ts";
 import { reviewReasonText } from "./labels.ts";
+import { reviewEvent } from "./review.ts";
+import { pathId } from "./shift-routes.ts";
 import { dateTimeField } from "../nen/date-field.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
 import { issueWorksiteQr, qrScanSvg } from "./qr-display.ts";
@@ -101,7 +104,10 @@ export function eventResponseBody(r: Awaited<ReturnType<typeof recordEvent>>) {
     event_id: r.eventId,
     status: r.status,
     review_reason: r.reviewReason,
-    review_text: r.reviewReason && reviewReasonText(r.reviewReason),
+    review_text:
+      r.status === "rejected"
+        ? t("msg.attendance.clockRejected")
+        : r.reviewReason && reviewReasonText(r.reviewReason),
     server_received_at: r.serverReceivedAt.toISOString(),
     shift_assignment_id: r.shiftAssignmentId,
     geo_stored: r.geoStored,
@@ -117,6 +123,26 @@ export const postEvent = withActor(
     return json(eventResponseBody(r), r.replayed ? 200 : 201);
   },
   { rateLimit: EVENT_LIMIT },
+);
+
+/** Thân POST /api/app/attendance/events/:id/review — xuất ra cho hợp đồng OpenAPI. */
+export const ReviewBody = z.object({
+  decision: z.enum(["accept", "reject"]),
+  note: z
+    .string(t("err.attendance.xacMinhCanLyDo"))
+    .trim()
+    .min(1, t("err.attendance.xacMinhCanLyDo"))
+    .max(1000, t("err.attendance.lyDoQuaDai", { max: 1000 })),
+});
+
+export const postReview = withActor(
+  async (ctx) => {
+    const id = pathId(ctx.req, 2);
+    const b = ReviewBody.parse(await readJson(ctx.req));
+    await withTx((tx) => reviewEvent(tx, ctx.actor, id, b.decision, b.note));
+    return json({ ok: true });
+  },
+  { idempotent: true },
 );
 
 export const getQr = withActor(async (ctx) => {

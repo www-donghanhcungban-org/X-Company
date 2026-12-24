@@ -5,7 +5,7 @@ import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import { t as tr } from "../i18n/index.ts";
-import { objectAccess, type ObjectType } from "./index.ts";
+import { objectAccess, type FileObjectType } from "./index.ts";
 
 /** Số phiên bản hiện sẵn dưới mỗi tài liệu; đủ lịch sử ở `documentVersions`. */
 export const LATEST_VERSIONS = 5;
@@ -50,7 +50,7 @@ const toVersion = (r: VersionRow): DocumentVersion => ({
 export async function listDocuments(
   db: Queryable,
   actor: ActorContext,
-  type: ObjectType,
+  type: FileObjectType,
   objectId: string,
   page: PageRequest,
 ): Promise<Page<DocumentRow>> {
@@ -89,7 +89,7 @@ export async function listDocuments(
 export async function documentVersions(
   db: Queryable,
   actor: ActorContext,
-  type: ObjectType,
+  type: FileObjectType,
   objectId: string,
   documentId: string,
   page: PageRequest,

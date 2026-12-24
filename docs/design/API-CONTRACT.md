@@ -55,6 +55,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/users · /users/:id/{disable,reset-password} | `account.manage` trong phạm vi; HR bị chặn với vai trò cao hơn (SPEC-identity-org) |
 | POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
 | POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, source, device_time?, queued?, device?, qr?, geo?, worksite_id?}` (`source` = `qr`, `gps` hoặc `kiosk`) + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
+| POST | /api/app/attendance/events/:id/review (`decision`: `accept` \| `reject`, `note`) | `attendance.approve` trong phạm vi, ≠ chủ lần chấm; chỉ lần chấm đang `needs_review` (khác → 409); kỳ đã khoá → cần `period.manage`; gửi lặp `/attendance/events` sau khi bác → `status: rejected` |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
 | POST | /api/app/attendance/shifts · /shifts/remove · /shifts/:id/remove | `shift.manage` theo phòng ban của nhân viên ở ngày của ca; kỳ đã khoá → 409 `PERIOD_LOCKED`, ca có sự kiện công → 409 `SHIFT_HAS_EVENTS`, chồng giờ → 409 `SHIFT_OVERLAP`, ca của chính mình từ hôm nay về trước → 409 `SELF_APPROVAL`; giao ca trả thêm cảnh báo nghỉ (`rest_note`, `rest_warnings`), không chặn |
@@ -63,10 +64,11 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET · POST | /api/app/attendance/policy · /attendance/ot-policy (POST kèm `tag` lấy từ GET) | `period.manage` — ngưỡng chấm công, hạn mức làm thêm theo ngày hiệu lực; lịch đã đổi → 409 `VERSION_CONFLICT`, ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`, hạn mức cao hơn luật → 422 `OT_POLICY_OVER_LAW` |
 | POST | /api/app/leave-types · /:id (kèm `version`) | `leave.type_manage` (hr) |
 | POST | /api/app/leave-ledger | `leave.adjust` (hr), lý do bắt buộc, không tự ghi cho mình |
-| POST | /api/app/leave-requests · /ot-requests · /adjustments | `self`; đơn làm thêm vượt hạn mức phải kèm `exception_basis`, và chỉ người có `attendance.ot_exception` duyệt được |
+| POST | /api/app/leave-requests · /ot-requests · /adjustments | `self`; `employee_id` của người khác (tạo hộ) → `attendance.approve` trên người đó, người tạo không duyệt được, làm thêm chờ người đó đồng ý (`consent: true` → 422); đơn làm thêm vượt hạn mức phải kèm `exception_basis`, và chỉ người có `attendance.ot_exception` duyệt được |
 | POST | /api/app/leave-requests/:id/cancel | `attendance.approve` trong phạm vi, ≠ chủ đơn và người tạo; lý do bắt buộc, hoàn phép; kỳ đã khoá → cần `period.manage` |
+| POST | /api/app/trip-requests (`kind`: `business_trip` \| `remote`, `start_date`, `end_date`, `reason`, `responsible_employee_id`, `employee_id?`) | `self`, hoặc `attendance.approve` trên nhân viên khi tạo hộ; chồng ngày → 409 `TRIP_OVERLAP`, ngày thuộc kỳ đã khoá → 422 `PERIOD_LOCKED`; duyệt qua `/approvals/trip/:id/:decision` |
 | POST | /api/app/ot-requests/:id/consent | chính chủ, đơn còn chờ và chưa đồng ý; khác → 404 |
-| GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
+| GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo; `blockedReason` nói vì sao người gọi chưa duyệt được |
 | GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
 | POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích, `explain` kèm `previous_note` để chống ghi đè |
 | GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |
@@ -81,7 +83,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET/POST | /api/app/timesheets | giờ của chính mình; duyệt qua `/approvals/timesheet/:id/:decision` (quản lý dự án) |
 | GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |
 | POST · GET | /api/app/files · /api/app/files/:id | quyền đối tượng chứa; `document_id` = phiên bản mới; việc đã đóng → 409, thay tệp bằng chứng: chỉ người thực hiện/phối hợp, và tăng `version` của việc khi đang chờ nghiệm thu |
-| GET/POST | /api/app/comments | quyền đọc đối tượng |
+| GET/POST | /api/app/comments (`object_type`: `task` \| `project` \| `leave_request` \| `ot_request` \| `attendance_adjustment`) | quyền đọc đối tượng; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn, người khác 404; tải tệp lên đơn → 422 |
 | GET/POST | /api/app/cms/pages (`?state=`) | `cms.edit` / `cms.approve` |
 | POST | /api/app/cms/pages/:id/{draft,slug,archive,restore} (thân kèm `tag`) | `cms.edit` cho `draft`, còn lại `cms.approve` |
 | POST | /api/app/cms/revisions/:id/{save,submit,approve,return,publish,unschedule} (thân kèm `tag`) | tác giả / người duyệt khác tác giả |

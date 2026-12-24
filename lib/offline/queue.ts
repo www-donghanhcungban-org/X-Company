@@ -37,7 +37,8 @@ export type ItemResult =
   | {
       id: string;
       ok: true;
-      status: "accepted" | "needs_review";
+      /** `rejected`: máy chủ có lần chấm này nhưng người quản lý đã bác. */
+      status: "accepted" | "needs_review" | "rejected";
       reviewReason?: string | null;
       reviewText?: string | null;
       eventId?: string;
@@ -194,6 +195,10 @@ export async function flush(
         item.nextAttemptAt = now + nextDelayMs(item.attempts, { random });
         item.lastError = t("syncClient.noResult");
         report.retried++;
+      } else if (r.ok && r.status === "rejected") {
+        item.state = "rejected";
+        item.lastError = r.reviewText ?? null;
+        report.rejected++;
       } else if (r.ok) {
         item.state = r.status === "accepted" ? "confirmed" : "needs_review";
         item.reviewReason = r.reviewReason ?? null;

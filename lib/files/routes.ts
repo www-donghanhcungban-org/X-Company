@@ -5,15 +5,7 @@ import { json, readFormCapped, readJson, withActor } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { containsNul } from "../nen/text.ts";
-import {
-  addComment,
-  downloadFile,
-  listComments,
-  MAX_FILE_BYTES,
-  OBJECT_TYPES,
-  uploadFile,
-  type ObjectType,
-} from "./index.ts";
+import { addComment, downloadFile, listComments, MAX_FILE_BYTES, OBJECT_TYPES, uploadFile } from "./index.ts";
 import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
 
@@ -24,7 +16,7 @@ const COMMENT_LIMIT = { bucket: "comments.post", max: 60, windowSec: 60 };
 
 /** Tham chiếu đối tượng (query/thân) — xuất ra cho hợp đồng OpenAPI. */
 export const ObjectRef = z.object({
-  object_type: z.enum(OBJECT_TYPES as [ObjectType, ...ObjectType[]]),
+  object_type: z.enum(OBJECT_TYPES),
   object_id: z.uuid(),
 });
 

@@ -1,4 +1,4 @@
-// Đơn của tôi (F-005): nhân viên xem số dư phép, trạng thái đơn nghỉ/OT/sửa công của CHÍNH MÌNH và huỷ đơn còn chờ duyệt.
+// Đơn của tôi (F-005): nhân viên xem số dư phép, trạng thái đơn nghỉ/OT/sửa công/công tác của CHÍNH MÌNH và huỷ đơn còn chờ duyệt.
 // Mọi truy vấn lọc theo hồ sơ của actor. Lý do nghỉ (mã hoá lúc lưu) không đọc ra ở đây.
 import { can, type Action, type ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
@@ -7,9 +7,10 @@ import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import type { ApprovalType } from "./approvals.ts";
 import { auditDecision } from "./scope.ts";
+import type { TripKind } from "./trips.ts";
 
 /** Loại đơn ở màn hình "Đơn của tôi"; giờ dự án có màn hình riêng (/app/gio-du-an). */
-export const REQUEST_TYPES = ["leave", "ot", "adjustment"] as const satisfies readonly ApprovalType[];
+export const REQUEST_TYPES = ["leave", "ot", "adjustment", "trip"] as const satisfies readonly ApprovalType[];
 export type MyRequestType = (typeof REQUEST_TYPES)[number];
 export const REQUEST_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
@@ -23,8 +24,11 @@ export interface MyRequest {
   start_at: Date | null;
   /** Nghỉ: đến lúc. */
   end_at: Date | null;
-  /** Ngày nghiệp vụ của đơn OT. */
+  /** Ngày nghiệp vụ của đơn OT; ngày đầu của đơn công tác, làm từ xa. */
   business_date: string | null;
+  /** Ngày cuối của đơn công tác, làm từ xa. */
+  end_date: string | null;
+  trip_kind: TripKind | null;
   /** Loại sự kiện (sửa công). */
   event_kind: string | null;
   /** Sửa công: thêm hay huỷ lần chấm; null với nghỉ/OT. */
@@ -47,17 +51,21 @@ export async function listMyRequests(
   if (!actor.employeeId) return toPage([], page);
   const { rows } = await db.query<MyRequest>(
     `SELECT 'leave' AS type, r.id, lt.name AS leave_type, r.start_at, r.end_at, NULL::date AS business_date, NULL::text AS event_kind,
-            NULL::text AS action, r.minutes, false AS awaiting_consent, r.status, r.decision_note, r.created_at
+            NULL::text AS action, r.minutes, false AS awaiting_consent, r.status, r.decision_note, r.created_at,
+            NULL::date AS end_date, NULL::text AS trip_kind
        FROM leave_request r JOIN leave_type lt ON lt.id = r.leave_type_id WHERE r.employee_id = $1 AND r.company_id = $2
      UNION ALL
      SELECT 'ot', o.id, NULL, NULL, NULL, o.business_date, NULL, NULL, o.minutes,
-            o.employee_consent_at IS NULL AND o.status = 'pending', o.status, o.decision_note, o.created_at
+            o.employee_consent_at IS NULL AND o.status = 'pending', o.status, o.decision_note, o.created_at, NULL, NULL
        FROM ot_request o WHERE o.employee_id = $1 AND o.company_id = $2
      UNION ALL
      SELECT 'adjustment', a.id, NULL, COALESCE(a.new_at, v.device_time), NULL, NULL, COALESCE(a.new_kind, v.kind), a.action, NULL, false, a.status,
-            a.decision_note, a.created_at
+            a.decision_note, a.created_at, NULL, NULL
        FROM attendance_adjustment a LEFT JOIN attendance_event v ON v.id = a.target_event_id
       WHERE a.employee_id = $1 AND a.company_id = $2
+     UNION ALL
+     SELECT 'trip', c.id, NULL, NULL, NULL, c.start_date, NULL, NULL, NULL, false, c.status, c.decision_note, c.created_at, c.end_date, c.kind
+       FROM attendance_trip c WHERE c.employee_id = $1 AND c.company_id = $2
      ORDER BY created_at DESC, id LIMIT $3 OFFSET $4`,
     [actor.employeeId, actor.companyId, fetchLimit(page), page.offset],
   );
@@ -120,6 +128,14 @@ const OWN: Record<
       "SELECT status FROM attendance_adjustment WHERE company_id = $1 AND id = $2 AND employee_id = $3 FOR UPDATE",
     cancel: "UPDATE attendance_adjustment SET status = 'cancelled' WHERE id = $1",
     audit: "adjustment.cancel_own",
+  },
+  trip: {
+    action: "trip.request",
+    objectType: "attendance_trip",
+    select:
+      "SELECT status FROM attendance_trip WHERE company_id = $1 AND id = $2 AND employee_id = $3 FOR UPDATE",
+    cancel: "UPDATE attendance_trip SET status = 'cancelled' WHERE id = $1",
+    audit: "trip.cancel_own",
   },
 };
 

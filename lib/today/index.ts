@@ -2,7 +2,7 @@
 // số việc chờ tôi duyệt. Chỉ dữ liệu của chính người dùng.
 import type { ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
-import { pendingApprovals } from "../attendance/approvals.ts";
+import { countPendingApprovals } from "../attendance/approvals.ts";
 import { addDays, shiftWindows } from "../attendance/compute.ts";
 import { localDate } from "../nen/time.ts";
 import { myTasks } from "../work/routes.ts";
@@ -108,11 +108,12 @@ export async function todayView(
     const p = await db.query<{ n: number }>(
       `SELECT (SELECT count(*) FROM leave_request WHERE employee_id = $1 AND status = 'pending')
             + (SELECT count(*) FROM ot_request WHERE employee_id = $1 AND status = 'pending')
-            + (SELECT count(*) FROM attendance_adjustment WHERE employee_id = $1 AND status = 'pending') AS n`,
+            + (SELECT count(*) FROM attendance_adjustment WHERE employee_id = $1 AND status = 'pending')
+            + (SELECT count(*) FROM attendance_trip WHERE employee_id = $1 AND status = 'pending') AS n`,
       [actor.employeeId],
     );
     view.myPending = Number(p.rows[0]?.n ?? 0);
   }
-  view.toApprove = (await pendingApprovals(db, actor)).length;
+  view.toApprove = await countPendingApprovals(db, actor);
   return view;
 }

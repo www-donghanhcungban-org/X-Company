@@ -8,10 +8,16 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import * as prettier from "prettier";
 import * as z from "zod";
-import { EventBody } from "../lib/attendance/routes.ts";
-import { APPROVAL_TYPES } from "../lib/attendance/approvals.ts";
+import { EventBody, ReviewBody } from "../lib/attendance/routes.ts";
+import { APPROVAL_TYPES, BLOCKED_REASONS } from "../lib/attendance/approvals.ts";
 import { AttendancePolicyBody, OtPolicyBody } from "../lib/attendance/policy-routes.ts";
-import { DecisionBody, OtRequestBody } from "../lib/attendance/request-routes.ts";
+import {
+  AdjustmentBody,
+  DecisionBody,
+  LeaveRequestBody,
+  OtRequestBody,
+  TripBody,
+} from "../lib/attendance/request-routes.ts";
 import { PERIOD_FLOW } from "../lib/attendance/period.ts";
 import {
   LocationProofBody,
@@ -19,7 +25,6 @@ import {
   PeriodCreateBody,
   PeriodExplainBody,
 } from "../lib/attendance/period-routes.ts";
-import { AdjustmentInput, LeaveInput } from "../lib/attendance/request-schema.pure.ts";
 import {
   LeaveCancelBody,
   LeaveLedgerBody,
@@ -33,6 +38,7 @@ import {
   ShiftTemplateBody,
   ShiftTemplateUpdateBody,
 } from "../lib/attendance/shift-routes.ts";
+import { FILE_OBJECT_TYPES, OBJECT_TYPES } from "../lib/files/index.ts";
 import { ObjectRef } from "../lib/files/routes.ts";
 import { LoginBody, MfaBody } from "../lib/identity/routes.ts";
 import {
@@ -74,6 +80,7 @@ import { CHECKLIST_OPS } from "../lib/work/checklist.ts";
 import * as work from "../lib/work/schemas.ts";
 import { REF_TYPES as NOTIFICATION_REF_TYPES } from "../lib/notify/index.ts";
 import { ReadBody as NotificationReadBody } from "../lib/notify/routes.ts";
+import { TRIP_KINDS } from "../lib/attendance/trips.ts";
 import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, PAGE_MAX_OFFSET } from "../lib/nen/pagination.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -129,6 +136,11 @@ type Registry = Record<string, Partial<Record<"GET" | "POST", Op>>>;
 const uuid = { type: "string", format: "uuid" };
 const dateTime = { type: "string", format: "date-time" };
 const nullable = (s: Json): Json => ({ ...s, type: [s.type, "null"] });
+const eventStatus = {
+  type: "string",
+  enum: ["accepted", "needs_review", "rejected"],
+  description: "`rejected` chỉ trả khi gửi lặp một lần chấm mà người quản lý đã bác.",
+};
 const idParam = (what: string): Param => ({
   name: "id",
   in: "path",
@@ -448,6 +460,12 @@ const SCHEMAS: Record<string, Json> = {
     employeeName: { type: "string" },
     summary: { type: "string" },
     createdAt: dateTime,
+    blockedReason: {
+      type: ["string", "null"],
+      enum: [...BLOCKED_REASONS, null],
+      description:
+        "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được), xét ở lúc đọc; null = duyệt được.",
+    },
   }),
   ApprovalPage: pageOf("ApprovalItem"),
   ShiftItem: obj({
@@ -494,7 +512,13 @@ const SCHEMAS: Record<string, Json> = {
     leave_type: nullable({ type: "string", description: "Tên loại nghỉ (đơn nghỉ)." }),
     start_at: nullable({ ...dateTime, description: "Nghỉ: từ lúc; sửa công: giờ sự kiện." }),
     end_at: nullable(dateTime),
-    business_date: nullable({ type: "string", format: "date", description: "Ngày của đơn làm thêm." }),
+    business_date: nullable({
+      type: "string",
+      format: "date",
+      description: "Ngày của đơn làm thêm; ngày đầu của đơn công tác, làm từ xa.",
+    }),
+    end_date: nullable({ type: "string", format: "date", description: "Ngày cuối (công tác, từ xa)." }),
+    trip_kind: { type: ["string", "null"], enum: [...TRIP_KINDS, null], description: "Công tác hay từ xa." },
     event_kind: nullable({ type: "string", description: "Loại sự kiện (sửa công)." }),
     action: nullable({
       type: "string",
@@ -524,9 +548,12 @@ const SCHEMAS: Record<string, Json> = {
   },
   EventResult: obj({
     event_id: uuid,
-    status: { type: "string", enum: ["accepted", "needs_review"] },
+    status: eventStatus,
     review_reason: nullable({ type: "string" }),
-    review_text: nullable({ type: "string", description: "Câu tiếng Việt cho review_reason." }),
+    review_text: nullable({
+      type: "string",
+      description: "Câu tiếng Việt cho review_reason; `rejected` thì là câu báo lần chấm không được tính.",
+    }),
     server_received_at: dateTime,
     shift_assignment_id: nullable(uuid),
     geo_stored: { type: "boolean" },
@@ -702,9 +729,9 @@ const SCHEMAS: Record<string, Json> = {
         properties: {
           id: uuid,
           ok: { type: "boolean" },
-          status: { type: "string", enum: ["accepted", "needs_review"] },
+          status: eventStatus,
           reviewReason: nullable({ type: "string" }),
-          reviewText: nullable({ type: "string", description: "Câu tiếng Việt cho reviewReason." }),
+          reviewText: nullable({ type: "string", description: "Như review_text của EventResult." }),
           eventId: uuid,
           httpStatus: { type: "integer" },
           code: { type: "string" },
@@ -771,9 +798,9 @@ function requestSchemas(): Record<string, Json> {
     GrantRequest: fromZod(GrantBody),
     ChangePasswordRequest: fromZod(ChangePasswordBody),
     AttendanceEventRequest: fromZod(EventBody),
-    LeaveRequestInput: fromZod(LeaveInput),
+    LeaveRequestInput: fromZod(LeaveRequestBody),
     OtRequestInput: fromZod(OtRequestBody),
-    AdjustmentRequestInput: fromZod(AdjustmentInput),
+    AdjustmentRequestInput: fromZod(AdjustmentBody),
     ApprovalDecisionRequest: fromZod(DecisionBody),
     ShiftAssignRequest: fromZod(AssignShiftsBody),
     ShiftRangeRequest: fromZod(ShiftRangeBody),
@@ -783,6 +810,8 @@ function requestSchemas(): Record<string, Json> {
     LeaveTypeUpdateRequest: fromZod(LeaveTypeUpdateBody),
     LeaveLedgerRequest: fromZod(LeaveLedgerBody),
     LeaveCancelRequest: fromZod(LeaveCancelBody),
+    TripRequestInput: fromZod(TripBody),
+    EventReviewRequest: fromZod(ReviewBody),
     LocationProofRequest: fromZod(LocationProofBody),
     AttendancePolicyRequest: fromZod(AttendancePolicyBody),
     OtPolicyRequest: fromZod(OtPolicyBody),
@@ -825,6 +854,7 @@ function requestSchemas(): Record<string, Json> {
       required: ["object_type", "object_id", "file"],
       properties: {
         ...refProps,
+        object_type: { type: "string", enum: [...FILE_OBJECT_TYPES] },
         document_id: { ...uuid, description: "Có → thêm phiên bản mới cho tài liệu này." },
         title: { type: "string" },
         file: { type: "string", contentMediaType: "application/octet-stream", description: "Tối đa 20 MB." },
@@ -885,7 +915,8 @@ export const REGISTRY: Registry = {
       operationId: "createAdjustment",
       tag: "Chấm công",
       summary: "Gửi yêu cầu sửa công (thêm/huỷ sự kiện)",
-      permission: "Nhân viên gửi cho chính mình (`self`); tài khoản phải gắn hồ sơ nhân viên.",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
       body: { kind: "json", schema: "AdjustmentRequestInput" },
       ok: created("IdResult", "Đã tạo yêu cầu sửa công"),
@@ -1396,6 +1427,23 @@ export const REGISTRY: Registry = {
       errors: [403, 404],
     },
   },
+  "/api/app/attendance/events/{id}/review": {
+    POST: {
+      source: "lib/attendance/routes.ts#postReview",
+      operationId: "reviewAttendanceEvent",
+      tag: "Chấm công",
+      summary: "Chấp nhận hoặc bác một lần chấm cần xác minh",
+      description:
+        "Chấp nhận: tính vào công; thuộc hoặc đổi số của kỳ đã khoá thì phát hành phiên bản bảng công mới. Bác: không tính, giữ lý do. Đã xử lý hoặc đã huỷ → 409 `INVALID_STATE`; giờ thiết bị ở tương lai → 422.",
+      permission:
+        "`attendance.approve` trong phạm vi, không phải lần chấm của mình (`SELF_APPROVAL` → 409); kỳ đã khoá: `period.manage`.",
+      idempotency: "guard",
+      params: [idParam("Id lần chấm.")],
+      body: { kind: "json", schema: "EventReviewRequest" },
+      ok: idemOk(200, "OkResult", "Đã xử lý lần chấm"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/attendance/shifts": {
     GET: {
       source: "lib/attendance/shift-routes.ts#getShifts",
@@ -1502,6 +1550,22 @@ export const REGISTRY: Registry = {
       errors: [403, 404, 409, 422],
     },
   },
+  "/api/app/trip-requests": {
+    POST: {
+      source: "lib/attendance/request-routes.ts#postTrip",
+      operationId: "requestTrip",
+      tag: "Chấm công",
+      summary: "Gửi đơn công tác hoặc làm từ xa",
+      description:
+        "Tối đa 31 ngày; người phụ trách khác nhân viên của đơn. Đơn duyệt trước lúc máy chủ nhận lần chấm thì lần chấm trong các ngày đó không bị nghi sai địa điểm hay thiếu bằng chứng vị trí. 409 `TRIP_OVERLAP` (chồng đơn chờ hoặc đã duyệt); 422 `PERIOD_LOCKED`.",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "TripRequestInput" },
+      ok: created("IdResult", "Đã gửi đơn"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/leave-ledger": {
     POST: {
       source: "lib/attendance/leave-routes.ts#postLeaveLedger",
@@ -1550,7 +1614,7 @@ export const REGISTRY: Registry = {
       source: "lib/attendance/leave-routes.ts#getMyRequests",
       operationId: "listMyRequests",
       tag: "Nghỉ phép",
-      summary: "Đơn nghỉ, làm thêm, sửa công và số dư phép của tôi",
+      summary: "Đơn nghỉ, làm thêm, sửa công, công tác và số dư phép của tôi",
       permission: "Phiên hợp lệ; chỉ đơn của chính người gọi.",
       idempotency: "none",
       paged: true,
@@ -1691,7 +1755,8 @@ export const REGISTRY: Registry = {
       operationId: "listComments",
       tag: "Tệp và bình luận",
       summary: "Bình luận của một đối tượng",
-      permission: "Ai đọc được đối tượng thì đọc được bình luận.",
+      permission:
+        "Ai đọc được đối tượng thì đọc được bình luận; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
       idempotency: "none",
       paged: true,
       params: [
@@ -1699,7 +1764,7 @@ export const REGISTRY: Registry = {
           name: "object_type",
           in: "query",
           required: true,
-          schema: { type: "string", enum: ["task", "project"] },
+          schema: { type: "string", enum: [...OBJECT_TYPES] },
           description: "Loại đối tượng.",
         },
         { name: "object_id", in: "query", required: true, schema: uuid, description: "Id đối tượng." },
@@ -1712,7 +1777,8 @@ export const REGISTRY: Registry = {
       operationId: "createComment",
       tag: "Tệp và bình luận",
       summary: "Thêm bình luận",
-      permission: "Ai đọc được đối tượng thì bình luận được.",
+      permission:
+        "Ai đọc được đối tượng thì bình luận được; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
       idempotency: "guard",
       rateLimited: true,
       body: { kind: "json", schema: "CommentCreateRequest" },
@@ -1854,7 +1920,8 @@ export const REGISTRY: Registry = {
       operationId: "createLeaveRequest",
       tag: "Chấm công",
       summary: "Gửi đơn nghỉ",
-      permission: "Nhân viên gửi cho chính mình (`self`).",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
       body: { kind: "json", schema: "LeaveRequestInput" },
       ok: created("IdResult", "Đã tạo đơn nghỉ"),
@@ -1965,7 +2032,8 @@ export const REGISTRY: Registry = {
       summary: "Gửi đề nghị làm thêm giờ",
       description:
         "Vượt hạn mức mà thiếu `exception_basis` → 422 `OT_LIMIT_*`. Có căn cứ thì nhận đơn, nhưng chỉ người có `attendance.ot_exception` duyệt được.",
-      permission: "Nhân viên gửi cho chính mình (`self`).",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
       body: { kind: "json", schema: "OtRequestInput" },
       ok: created("IdResult", "Đã tạo đề nghị làm thêm giờ"),

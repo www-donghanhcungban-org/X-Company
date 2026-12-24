@@ -26,41 +26,32 @@ export const DEFAULT_OT_POLICY: OtPolicy = {
   maxYear: LABOR_RULES_V1.otMaxMinutesYear,
 };
 
-export async function otPolicyAt(db: Queryable, companyId: string, date: string): Promise<OtPolicy> {
+/** Hạn mức theo ngày của công ty; đọc một lần cho nhiều ngày. */
+export async function otPolicies(db: Queryable, companyId: string): Promise<(date: string) => OtPolicy> {
   const { rows } = await db.query<{
     id: string;
+    valid_from: string;
     max_ot_day_minutes: number;
     max_total_day_minutes: number;
     max_month_minutes: number;
     max_year_minutes: number;
-  }>(
-    "SELECT * FROM ot_policy WHERE company_id = $1 AND valid_from <= $2::date ORDER BY valid_from DESC LIMIT 1",
-    [companyId, date],
-  );
-  const r = rows[0];
-  return r
-    ? {
-        id: r.id,
-        maxOtDay: r.max_ot_day_minutes,
-        maxTotalDay: r.max_total_day_minutes,
-        maxMonth: r.max_month_minutes,
-        maxYear: r.max_year_minutes,
-      }
-    : DEFAULT_OT_POLICY;
+  }>("SELECT * FROM ot_policy WHERE company_id = $1 ORDER BY valid_from DESC", [companyId]);
+  return (date) => {
+    const r = rows.find((x) => x.valid_from <= date);
+    return r
+      ? {
+          id: r.id,
+          maxOtDay: r.max_ot_day_minutes,
+          maxTotalDay: r.max_total_day_minutes,
+          maxMonth: r.max_month_minutes,
+          maxYear: r.max_year_minutes,
+        }
+      : DEFAULT_OT_POLICY;
+  };
 }
 
-/** Phút làm việc theo ca được giao trong ngày nghiệp vụ (thời lượng ca − nghỉ). */
-async function scheduledMinutes(db: Queryable, employeeId: string, date: string): Promise<number> {
-  const { rows } = await db.query<{ m: string | null }>(
-    `SELECT sum(
-       (EXTRACT(EPOCH FROM (CASE WHEN s.end_time > s.start_time THEN s.end_time - s.start_time
-                               ELSE s.end_time - s.start_time + interval '24 hours' END)) / 60)::int - s.break_minutes
-     ) AS m
-     FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
-     WHERE a.employee_id = $1 AND a.business_date = $2::date`,
-    [employeeId, date],
-  );
-  return Number(rows[0]?.m ?? 0);
+export async function otPolicyAt(db: Queryable, companyId: string, date: string): Promise<OtPolicy> {
+  return (await otPolicies(db, companyId))(date);
 }
 
 export interface LimitCheck {
@@ -69,33 +60,66 @@ export interface LimitCheck {
   total: number;
 }
 
-/** Mọi hạn mức bị vượt nếu thêm `minutes` OT đã duyệt vào ngày `date` (kiểm đồng thời — không dừng ở cái đầu). */
+export interface OtCase {
+  employeeId: string;
+  date: string;
+  minutes: number;
+  policy: OtPolicy;
+  /** Đơn đang xét, không cộng chính nó. */
+  requestId?: string | null;
+}
+
+/**
+ * Với mỗi trường hợp: mọi hạn mức bị vượt nếu thêm `minutes` OT đã duyệt vào ngày `date` (kiểm đồng thời — không dừng ở cái đầu).
+ * Một truy vấn cho cả lô; giờ theo ca = thời lượng ca được giao trong ngày nghiệp vụ − nghỉ.
+ */
+export async function checkOtLimitsFor(db: Queryable, cases: readonly OtCase[]): Promise<LimitCheck[][]> {
+  if (cases.length === 0) return [];
+  const { rows } = await db.query<{ day: string; month: string; year: string; scheduled: string }>(
+    `SELECT o.day, o.month, o.year, w.scheduled
+     FROM unnest($1::uuid[], $2::date[], $3::uuid[]) WITH ORDINALITY AS q(employee_id, date, request_id, n)
+     CROSS JOIN LATERAL (
+       SELECT COALESCE(sum(r.minutes) FILTER (WHERE r.business_date = q.date), 0) AS day,
+              COALESCE(sum(r.minutes) FILTER (WHERE date_trunc('month', r.business_date) = date_trunc('month', q.date)), 0) AS month,
+              COALESCE(sum(r.minutes) FILTER (WHERE date_trunc('year', r.business_date) = date_trunc('year', q.date)), 0) AS year
+       FROM ot_request r WHERE r.employee_id = q.employee_id AND r.status = 'approved' AND r.id IS DISTINCT FROM q.request_id
+     ) o
+     CROSS JOIN LATERAL (
+       SELECT COALESCE(sum(
+         (EXTRACT(EPOCH FROM (CASE WHEN s.end_time > s.start_time THEN s.end_time - s.start_time
+                                 ELSE s.end_time - s.start_time + interval '24 hours' END)) / 60)::int - s.break_minutes
+       ), 0) AS scheduled
+       FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
+       WHERE a.employee_id = q.employee_id AND a.business_date = q.date
+     ) w
+     ORDER BY q.n`,
+    [cases.map((c) => c.employeeId), cases.map((c) => c.date), cases.map((c) => c.requestId ?? null)],
+  );
+  return cases.map(({ minutes, policy }, i) => {
+    const r = rows[i]!;
+    const day = Number(r.day) + minutes;
+    const month = Number(r.month) + minutes;
+    const year = Number(r.year) + minutes;
+    const total = Number(r.scheduled) + day;
+    const out: LimitCheck[] = [];
+    if (day > policy.maxOtDay) out.push({ code: "OT_LIMIT_DAY", limit: policy.maxOtDay, total: day });
+    if (total > policy.maxTotalDay)
+      out.push({ code: "OT_LIMIT_TOTAL_DAY", limit: policy.maxTotalDay, total });
+    if (month > policy.maxMonth) out.push({ code: "OT_LIMIT_MONTH", limit: policy.maxMonth, total: month });
+    if (year > policy.maxYear) out.push({ code: "OT_LIMIT_YEAR", limit: policy.maxYear, total: year });
+    return out;
+  });
+}
+
 export async function checkOtLimits(
   db: Queryable,
   employeeId: string,
   date: string,
   minutes: number,
   policy: OtPolicy,
-  excludeRequestId: string | null = null,
+  requestId: string | null = null,
 ): Promise<LimitCheck[]> {
-  const { rows } = await db.query<{ day: string; month: string; year: string }>(
-    `SELECT
-       COALESCE(sum(minutes) FILTER (WHERE business_date = $2::date), 0) AS day,
-       COALESCE(sum(minutes) FILTER (WHERE date_trunc('month', business_date) = date_trunc('month', $2::date)), 0) AS month,
-       COALESCE(sum(minutes) FILTER (WHERE date_trunc('year', business_date) = date_trunc('year', $2::date)), 0) AS year
-     FROM ot_request WHERE employee_id = $1 AND status = 'approved' AND id IS DISTINCT FROM $3`,
-    [employeeId, date, excludeRequestId],
-  );
-  const day = Number(rows[0]!.day) + minutes;
-  const month = Number(rows[0]!.month) + minutes;
-  const year = Number(rows[0]!.year) + minutes;
-  const total = (await scheduledMinutes(db, employeeId, date)) + day;
-  const out: LimitCheck[] = [];
-  if (day > policy.maxOtDay) out.push({ code: "OT_LIMIT_DAY", limit: policy.maxOtDay, total: day });
-  if (total > policy.maxTotalDay) out.push({ code: "OT_LIMIT_TOTAL_DAY", limit: policy.maxTotalDay, total });
-  if (month > policy.maxMonth) out.push({ code: "OT_LIMIT_MONTH", limit: policy.maxMonth, total: month });
-  if (year > policy.maxYear) out.push({ code: "OT_LIMIT_YEAR", limit: policy.maxYear, total: year });
-  return out;
+  return (await checkOtLimitsFor(db, [{ employeeId, date, minutes, policy, requestId }]))[0]!;
 }
 
 function limitError(v: LimitCheck[], message = t("err.attendance.vuotHanMucLamThemGio")): AppError {
@@ -122,6 +146,8 @@ export async function requestOt(
     type: "employee",
     id: employeeId,
   });
+  // Đồng ý làm thêm chỉ do chính người lao động đưa ra: tạo hộ thì đơn chờ người đó đồng ý.
+  if (!self && r.consent) throw new AppError("VALIDATION", 422, t("err.attendance.khongDongYThay"));
   if (r.reason.trim() === "") throw new AppError("VALIDATION", 422, t("err.attendance.canLyDoLamThem"));
   // Căn cứ là văn bản tự do, nằm ở đơn (xoá được theo yêu cầu dữ liệu); audit chỉ ghi có hay không.
   const { exceptionBasis, ...audited } = r;
@@ -129,8 +155,7 @@ export async function requestOt(
   const policy = await otPolicyAt(tx, actor.companyId, r.businessDate);
   const v = await checkOtLimits(tx, employeeId, r.businessDate, r.minutes, policy);
   if (v.length > 0 && basis === "") throw limitError(v, t("err.attendance.vuotHanMucGuiCanCu"));
-  // Đồng ý chỉ do chính người lao động đưa ra; người khác tạo hộ thì chờ đồng ý.
-  const consentAt = self && r.consent ? new Date() : null;
+  const consentAt = r.consent ? new Date() : null;
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO ot_request (company_id, employee_id, business_date, minutes, reason, employee_consent_at, exception_basis,
        policy_id, created_by_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,

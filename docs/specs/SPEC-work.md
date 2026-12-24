@@ -65,7 +65,7 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 ## Tệp & bình luận (F-010)
 - `file_object` private (lưu qua adapter, khoá ngẫu nhiên, sha256, mime đã dò từ nội dung, kích thước ≤ giới hạn⚙ 20 MB); `document` + `document_version`.
 - Tải về chỉ qua route có xác thực `/api/app/files/:id` → kiểm quyền đối tượng chứa tệp mỗi lần (thu hồi có hiệu lực ngay — §12); không phát URL công khai.
-- `comment(object_type, object_id, author, body, created_at)`; quyền đọc = quyền đọc đối tượng.
+- `comment(object_type, object_id, author, body, created_at)`; quyền đọc = quyền đọc đối tượng. Đơn nghỉ, làm thêm, sửa công chỉ nhận bình luận, không nhận tệp (SPEC-attendance S-AT-67).
 - Trang việc liệt kê tài liệu của việc, mỗi tài liệu có lịch sử phiên bản (số bản, tên tệp, dung lượng, người tải, giờ) và liên kết tải từng bản; bản cũ không bị ghi đè. Phiên bản mới gửi `document_id` tới `/api/app/files`.
 - Việc đã hoàn tất/huỷ không nhận tệp hay phiên bản mới (409 `INVALID_STATE`): hồ sơ đã nghiệm thu không đổi sau lưng người nghiệm thu. Tài liệu đang là bằng chứng chỉ người thực hiện/phối hợp thêm phiên bản được (403 với người khác), cùng luật với thêm bằng chứng. Thay tệp bằng chứng khi việc đang chờ nghiệm thu làm tăng `version` của việc và ghi lịch sử: nghiệm thu theo `version` cũ → 409, người nghiệm thu phải xem lại.
 

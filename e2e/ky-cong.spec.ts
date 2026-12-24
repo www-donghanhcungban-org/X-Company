@@ -91,6 +91,7 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
   await login(page, "tl");
   await page.goto("/app/approvals");
   const mine = page.getByRole("listitem").filter({ hasText: "Bùi Thị Tư" }).filter({ hasText: "Làm thêm" });
+  await expect(mine.first()).toBeVisible(); // như trên: chờ danh sách hiện rồi mới đếm
   const left = await mine.count();
   await mine.first().getByRole("button", { name: "Từ chối" }).click();
   await page.getByRole("dialog").getByLabel("Lý do từ chối").fill("Đơn thử");
@@ -152,6 +153,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
 
   await page.goto("/app/attendance");
   const history = page.getByRole("listitem").filter({ hasText: /Vào ca|Ra ca/ });
+  await expect(history.first()).toBeVisible(); // nội dung trang hiện dần: đếm ngay sau goto có thể ra 0
   const total = await history.count();
   const latest = history.first();
   await latest.getByRole("button", { name: "Huỷ hiệu lực" }).click();

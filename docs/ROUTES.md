@@ -78,6 +78,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/attendance/policy` | `app/api/app/attendance/policy/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/ot-policy` | `app/api/app/attendance/ot-policy/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/leave-requests/[id]/cancel` | `app/api/app/leave-requests/[id]/cancel/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/trip-requests` | `app/api/app/trip-requests/route.ts` | động | Gửi đơn công tác, làm từ xa (của mình hoặc tạo hộ trong phạm vi duyệt), `no-store` |
 | `/api/app/ot-requests/[id]/consent` | `app/api/app/ot-requests/[id]/consent/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/shifts` | `app/api/app/attendance/shifts/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/shifts/remove` | `app/api/app/attendance/shifts/remove/route.ts` | động | API có xác thực, `no-store` |
@@ -102,6 +103,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/approvals/[type]/[id]/[decision]` | `app/api/app/approvals/[type]/[id]/[decision]/route.ts` | động | API có xác thực, `no-store`                              |
 | `/api/app/approvals`                   | `app/api/app/approvals/route.ts`                     | động   | API có xác thực, `no-store`                                |
 | `/api/app/attendance/events`           | `app/api/app/attendance/events/route.ts`             | động   | API có xác thực, `no-store`                                |
+| `/api/app/attendance/events/[id]/review` | `app/api/app/attendance/events/[id]/review/route.ts` | động | Chấp nhận hoặc bác lần chấm cần xác minh (quyền `attendance.approve`), `no-store` |
 | `/api/app/attendance/location-proof` | `app/api/app/attendance/location-proof/route.ts` | động | Bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực (quyền `period.manage`), `no-store` |
 | `/api/app/attendance/qr/[worksiteId]`  | `app/api/app/attendance/qr/[worksiteId]/route.ts`    | động   | Mã QR theo thời điểm, `no-store`                           |
 | `/api/app/auth/login`                  | `app/api/app/auth/login/route.ts`                    | động   | Đặt phiên hoặc trả thử thách TOTP, `no-store`              |

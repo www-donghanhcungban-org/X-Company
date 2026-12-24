@@ -39,7 +39,7 @@ describe("can() — mặc định từ chối (R1, R2)", () => {
 describe("hành động riêng cho đơn của chính mình (AUD-XFEAT-006)", () => {
   test("ot.request / adjustment.request_own: chỉ chủ dữ liệu, không vai trò nào; tên hành động đúng nghiệp vụ", async () => {
     const { readFileSync } = await import("node:fs");
-    for (const name of ["leave.request", "ot.request", "adjustment.request_own"] as const) {
+    for (const name of ["leave.request", "ot.request", "adjustment.request_own", "trip.request"] as const) {
       const p = (PERMISSIONS as Record<string, { roles: readonly string[]; self: boolean }>)[name];
       assert.deepEqual(p, { roles: [], self: true }, name);
       assert.equal(

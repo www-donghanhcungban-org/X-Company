@@ -33,8 +33,8 @@
         "operationId": "createAdjustment",
         "tags": ["Chấm công"],
         "summary": "Gửi yêu cầu sửa công (thêm/huỷ sự kiện)",
-        "description": "Quyền: Nhân viên gửi cho chính mình (`self`); tài khoản phải gắn hồ sơ nhân viên.",
-        "x-permission": "Nhân viên gửi cho chính mình (`self`); tài khoản phải gắn hồ sơ nhân viên.",
+        "description": "Quyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -218,7 +218,7 @@
             "in": "path",
             "required": true,
             "description": "Loại đơn (`timesheet` = giờ dự án, do quản lý dự án duyệt).",
-            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet"] }
+            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet", "trip"] }
           },
           {
             "name": "id",
@@ -297,6 +297,53 @@
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
           "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/attendance/events/{id}/review": {
+      "post": {
+        "operationId": "reviewAttendanceEvent",
+        "tags": ["Chấm công"],
+        "summary": "Chấp nhận hoặc bác một lần chấm cần xác minh",
+        "description": "Chấp nhận: tính vào công; thuộc hoặc đổi số của kỳ đã khoá thì phát hành phiên bản bảng công mới. Bác: không tính, giữ lý do. Đã xử lý hoặc đã huỷ → 409 `INVALID_STATE`; giờ thiết bị ở tương lai → 422.\n\nQuyền: `attendance.approve` trong phạm vi, không phải lần chấm của mình (`SELF_APPROVAL` → 409); kỳ đã khoá: `period.manage`.",
+        "x-permission": "`attendance.approve` trong phạm vi, không phải lần chấm của mình (`SELF_APPROVAL` → 409); kỳ đã khoá: `period.manage`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id lần chấm.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/EventReviewRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã xử lý lần chấm (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -1069,15 +1116,18 @@
         "operationId": "listComments",
         "tags": ["Tệp và bình luận"],
         "summary": "Bình luận của một đối tượng",
-        "description": "Quyền: Ai đọc được đối tượng thì đọc được bình luận.",
-        "x-permission": "Ai đọc được đối tượng thì đọc được bình luận.",
+        "description": "Quyền: Ai đọc được đối tượng thì đọc được bình luận; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
+        "x-permission": "Ai đọc được đối tượng thì đọc được bình luận; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
         "parameters": [
           {
             "name": "object_type",
             "in": "query",
             "required": true,
             "description": "Loại đối tượng.",
-            "schema": { "type": "string", "enum": ["task", "project"] }
+            "schema": {
+              "type": "string",
+              "enum": ["task", "project", "leave_request", "ot_request", "attendance_adjustment"]
+            }
           },
           {
             "name": "object_id",
@@ -1107,8 +1157,8 @@
         "operationId": "createComment",
         "tags": ["Tệp và bình luận"],
         "summary": "Thêm bình luận",
-        "description": "Quyền: Ai đọc được đối tượng thì bình luận được.",
-        "x-permission": "Ai đọc được đối tượng thì bình luận được.",
+        "description": "Quyền: Ai đọc được đối tượng thì bình luận được; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
+        "x-permission": "Ai đọc được đối tượng thì bình luận được; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -1535,8 +1585,8 @@
         "operationId": "createLeaveRequest",
         "tags": ["Chấm công"],
         "summary": "Gửi đơn nghỉ",
-        "description": "Quyền: Nhân viên gửi cho chính mình (`self`).",
-        "x-permission": "Nhân viên gửi cho chính mình (`self`).",
+        "description": "Quyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -1806,7 +1856,7 @@
       "get": {
         "operationId": "listMyRequests",
         "tags": ["Nghỉ phép"],
-        "summary": "Đơn nghỉ, làm thêm, sửa công và số dư phép của tôi",
+        "summary": "Đơn nghỉ, làm thêm, sửa công, công tác và số dư phép của tôi",
         "description": "Quyền: Phiên hợp lệ; chỉ đơn của chính người gọi.",
         "x-permission": "Phiên hợp lệ; chỉ đơn của chính người gọi.",
         "parameters": [
@@ -1839,7 +1889,7 @@
             "in": "path",
             "required": true,
             "description": "Loại đơn.",
-            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment"] }
+            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment", "trip"] }
           },
           {
             "name": "id",
@@ -2362,8 +2412,8 @@
         "operationId": "createOtRequest",
         "tags": ["Chấm công"],
         "summary": "Gửi đề nghị làm thêm giờ",
-        "description": "Vượt hạn mức mà thiếu `exception_basis` → 422 `OT_LIMIT_*`. Có căn cứ thì nhận đơn, nhưng chỉ người có `attendance.ot_exception` duyệt được.\n\nQuyền: Nhân viên gửi cho chính mình (`self`).",
-        "x-permission": "Nhân viên gửi cho chính mình (`self`).",
+        "description": "Vượt hạn mức mà thiếu `exception_basis` → 422 `OT_LIMIT_*`. Có căn cứ thì nhận đơn, nhưng chỉ người có `attendance.ot_exception` duyệt được.\n\nQuyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -3964,6 +4014,42 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/trip-requests": {
+      "post": {
+        "operationId": "requestTrip",
+        "tags": ["Chấm công"],
+        "summary": "Gửi đơn công tác hoặc làm từ xa",
+        "description": "Tối đa 31 ngày; người phụ trách khác nhân viên của đơn. Đơn duyệt trước lúc máy chủ nhận lần chấm thì lần chấm trong các ngày đó không bị nghi sai địa điểm hay thiếu bằng chứng vị trí. 409 `TRIP_OVERLAP` (chồng đơn chờ hoặc đã duyệt); 422 `PERIOD_LOCKED`.\n\nQuyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TripRequestInput" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã gửi đơn (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/users": {
       "post": {
         "operationId": "createUser",
@@ -4931,14 +5017,27 @@
       "ApprovalItem": {
         "type": "object",
         "properties": {
-          "type": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet"] },
+          "type": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet", "trip"] },
           "id": { "type": "string", "format": "uuid" },
           "employeeId": { "type": "string", "format": "uuid" },
           "employeeName": { "type": "string" },
           "summary": { "type": "string" },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "createdAt": { "type": "string", "format": "date-time" },
+          "blockedReason": {
+            "type": ["string", "null"],
+            "enum": [
+              "awaiting_consent",
+              "needs_ot_exception",
+              "ot_limit_no_basis",
+              "leave_balance",
+              "leave_overlap",
+              "locked_period",
+              null
+            ],
+            "description": "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được), xét ở lúc đọc; null = duyệt được."
+          }
         },
-        "required": ["type", "id", "employeeId", "employeeName", "summary", "createdAt"]
+        "required": ["type", "id", "employeeId", "employeeName", "summary", "createdAt", "blockedReason"]
       },
       "ApprovalPage": {
         "type": "object",
@@ -5044,7 +5143,7 @@
       "MyRequest": {
         "type": "object",
         "properties": {
-          "type": { "type": "string", "enum": ["leave", "ot", "adjustment"] },
+          "type": { "type": "string", "enum": ["leave", "ot", "adjustment", "trip"] },
           "id": { "type": "string", "format": "uuid" },
           "leave_type": { "type": ["string", "null"], "description": "Tên loại nghỉ (đơn nghỉ)." },
           "start_at": {
@@ -5056,7 +5155,17 @@
           "business_date": {
             "type": ["string", "null"],
             "format": "date",
-            "description": "Ngày của đơn làm thêm."
+            "description": "Ngày của đơn làm thêm; ngày đầu của đơn công tác, làm từ xa."
+          },
+          "end_date": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Ngày cuối (công tác, từ xa)."
+          },
+          "trip_kind": {
+            "type": ["string", "null"],
+            "enum": ["business_trip", "remote", null],
+            "description": "Công tác hay từ xa."
           },
           "event_kind": { "type": ["string", "null"], "description": "Loại sự kiện (sửa công)." },
           "action": {
@@ -5079,6 +5188,8 @@
           "start_at",
           "end_at",
           "business_date",
+          "end_date",
+          "trip_kind",
           "event_kind",
           "action",
           "minutes",
@@ -5118,9 +5229,16 @@
         "type": "object",
         "properties": {
           "event_id": { "type": "string", "format": "uuid" },
-          "status": { "type": "string", "enum": ["accepted", "needs_review"] },
+          "status": {
+            "type": "string",
+            "enum": ["accepted", "needs_review", "rejected"],
+            "description": "`rejected` chỉ trả khi gửi lặp một lần chấm mà người quản lý đã bác."
+          },
           "review_reason": { "type": ["string", "null"] },
-          "review_text": { "type": ["string", "null"], "description": "Câu tiếng Việt cho review_reason." },
+          "review_text": {
+            "type": ["string", "null"],
+            "description": "Câu tiếng Việt cho review_reason; `rejected` thì là câu báo lần chấm không được tính."
+          },
           "server_received_at": { "type": "string", "format": "date-time" },
           "shift_assignment_id": { "type": ["string", "null"], "format": "uuid" },
           "geo_stored": { "type": "boolean" }
@@ -5566,11 +5684,15 @@
               "properties": {
                 "id": { "type": "string", "format": "uuid" },
                 "ok": { "type": "boolean" },
-                "status": { "type": "string", "enum": ["accepted", "needs_review"] },
+                "status": {
+                  "type": "string",
+                  "enum": ["accepted", "needs_review", "rejected"],
+                  "description": "`rejected` chỉ trả khi gửi lặp một lần chấm mà người quản lý đã bác."
+                },
                 "reviewReason": { "type": ["string", "null"] },
                 "reviewText": {
                   "type": ["string", "null"],
-                  "description": "Câu tiếng Việt cho reviewReason."
+                  "description": "Như review_text của EventResult."
                 },
                 "eventId": { "type": "string", "format": "uuid" },
                 "httpStatus": { "type": "integer" },
@@ -5842,7 +5964,8 @@
           "start_at": { "type": "string", "format": "date-time" },
           "end_at": { "type": "string", "format": "date-time" },
           "minutes": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
-          "reason": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
+          "reason": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] },
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
         },
         "required": ["leave_type_id", "start_at", "end_at", "minutes"]
       },
@@ -5853,6 +5976,7 @@
           "minutes": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
           "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
           "consent": { "type": "boolean" },
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
           "exception_basis": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
         },
         "required": ["business_date", "minutes", "reason", "consent"]
@@ -5864,7 +5988,8 @@
           "target_event_id": { "type": "string", "format": "uuid" },
           "new_kind": { "type": "string", "enum": ["in", "out", "break_start", "break_end"] },
           "new_at": { "type": "string", "format": "date-time" },
-          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
         },
         "required": ["action", "reason"]
       },
@@ -6000,6 +6125,26 @@
         "properties": { "reason": { "type": "string", "minLength": 1, "maxLength": 500 } },
         "required": ["reason"],
         "additionalProperties": false
+      },
+      "TripRequestInput": {
+        "type": "object",
+        "properties": {
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "kind": { "type": "string", "enum": ["business_trip", "remote"] },
+          "start_date": { "type": "string", "format": "date" },
+          "end_date": { "type": "string", "format": "date" },
+          "responsible_employee_id": { "type": "string", "format": "uuid" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["kind", "start_date", "end_date", "responsible_employee_id", "reason"]
+      },
+      "EventReviewRequest": {
+        "type": "object",
+        "properties": {
+          "decision": { "type": "string", "enum": ["accept", "reject"] },
+          "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["decision", "note"]
       },
       "LocationProofRequest": {
         "type": "object",
@@ -6311,7 +6456,10 @@
         "type": "object",
         "required": ["object_type", "object_id", "body"],
         "properties": {
-          "object_type": { "type": "string", "enum": ["task", "project"] },
+          "object_type": {
+            "type": "string",
+            "enum": ["task", "project", "leave_request", "ot_request", "attendance_adjustment"]
+          },
           "object_id": { "type": "string", "format": "uuid" },
           "body": { "type": "string", "maxLength": 4000 }
         }

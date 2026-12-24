@@ -13,6 +13,12 @@ const EXCEPTION_NOTE_OF = `(split_part(n.ref, ':', 1) = 'line' AND split_part(n.
     UNION ALL SELECT 'ot:' || id FROM ot_request WHERE employee_id = ANY($1::uuid[])
     UNION ALL SELECT 'adjustment:' || id FROM attendance_adjustment WHERE employee_id = ANY($1::uuid[])))`;
 
+/** Bình luận trên đơn nghỉ, làm thêm, sửa công của các nhân viên $1 (uuid[]). */
+const COMMENT_ON_REQUEST_OF = `(c.object_type, c.object_id) IN (
+    SELECT 'leave_request', id FROM leave_request WHERE employee_id = ANY($1::uuid[])
+    UNION ALL SELECT 'ot_request', id FROM ot_request WHERE employee_id = ANY($1::uuid[])
+    UNION ALL SELECT 'attendance_adjustment', id FROM attendance_adjustment WHERE employee_id = ANY($1::uuid[]))`;
+
 /**
  * Các nhóm dữ liệu của MỘT nhân viên cho bản xuất DSAR. Không kèm id/tên người khác (người duyệt, người ghi). Ghi chú duyệt và giải
  * trình là lời người khác viết VỀ chủ thể nên có trong bản xuất; người gửi bản xuất đọc lại trước khi gửi (nhắc ở màn hình HR).
@@ -67,6 +73,10 @@ export async function exportEmployeeRecords(
          FROM attendance_adjustment j LEFT JOIN attendance_event e ON e.id = j.target_event_id
         WHERE j.company_id = $1 AND j.employee_id = $2 ORDER BY j.created_at, j.id`,
     ),
+    attendance_trips: await many(
+      `SELECT kind, start_date, end_date, reason, status, decided_at, decision_note, created_at
+         FROM attendance_trip WHERE company_id = $1 AND employee_id = $2 ORDER BY start_date, id`,
+    ),
     timesheet_entries: await many(
       `SELECT p.name AS project, k.title AS task, s.business_date, s.minutes, s.note, s.status, s.decided_at, s.decision_note,
               s.created_at
@@ -91,6 +101,16 @@ export async function exportEmployeeRecords(
       `SELECT c.object_type, c.body, c.created_at FROM comment c JOIN app_user u ON u.id = c.author_user_id
         WHERE c.company_id = $1 AND u.employee_id = $2 ORDER BY c.created_at, c.id`,
     ),
+    // Lời người khác viết trên đơn của chủ thể: chỉ nội dung và giờ, không kèm người viết.
+    request_comments: (
+      await tx.query(
+        // sql-interp-allow: COMMENT_ON_REQUEST_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
+        `SELECT c.object_type, c.body, c.created_at FROM comment c JOIN app_user u ON u.id = c.author_user_id
+          WHERE c.company_id = $2 AND COALESCE(u.employee_id <> ALL($1::uuid[]), true) AND ${COMMENT_ON_REQUEST_OF}
+          ORDER BY c.created_at, c.id`,
+        [[employeeId], companyId],
+      )
+    ).rows,
     task_evidence: await many(
       `SELECT k.title AS task, v.kind, v.ref, v.added_at
          FROM task_evidence v JOIN app_user u ON u.id = v.added_by_user_id JOIN task k ON k.id = v.task_id
@@ -137,6 +157,9 @@ export async function eraseEmployeeFreeText(
   for (const sql of [
     "UPDATE ot_request SET reason = $2, exception_basis = NULL, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
     "UPDATE attendance_adjustment SET reason = $2, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    "UPDATE attendance_trip SET reason = $2, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    // sql-interp-allow: COMMENT_ON_REQUEST_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
+    `UPDATE comment c SET body = $2 WHERE ${COMMENT_ON_REQUEST_OF}`,
     "UPDATE reconciliation_note SET note = $2 WHERE employee_id = ANY($1::uuid[])",
     // sql-interp-allow: EXCEPTION_NOTE_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
     `UPDATE period_exception_note n SET note = $2 WHERE ${EXCEPTION_NOTE_OF}`,

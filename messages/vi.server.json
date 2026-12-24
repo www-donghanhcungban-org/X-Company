@@ -356,7 +356,8 @@
       "leave": "Nghỉ phép",
       "ot": "Làm thêm",
       "adjustment": "Sửa công",
-      "timesheet": "Giờ dự án"
+      "timesheet": "Giờ dự án",
+      "trip": "Công tác, từ xa"
     },
     "approve": "Duyệt",
     "reject": "Từ chối",
@@ -366,7 +367,15 @@
     "rejectConfirm": "Từ chối đơn",
     "rejectCancel": "Không từ chối",
     "approved": "Đã duyệt đơn.",
-    "rejected": "Đã từ chối đơn."
+    "rejected": "Đã từ chối đơn.",
+    "blocked": {
+      "awaiting_consent": "Chưa duyệt được: {name} cần bấm Đồng ý ở Đơn của tôi trước.",
+      "needs_ot_exception": "Đơn vượt hạn mức làm thêm: chỉ Nhân sự duyệt được.",
+      "ot_limit_no_basis": "Đơn vượt hạn mức làm thêm mà không có căn cứ nên không duyệt được. Hãy từ chối để gửi lại kèm căn cứ.",
+      "leave_balance": "Số dư phép không đủ nên chưa duyệt được.",
+      "leave_overlap": "Trùng thời gian với đơn nghỉ đã duyệt nên không duyệt được.",
+      "locked_period": "Ngày của đơn thuộc kỳ công đã khoá: chỉ Nhân sự duyệt được."
+    }
   },
   "contact": {
     "title": "Liên hệ"
@@ -480,7 +489,17 @@
       "soTrongKhoang": "Nhập số nguyên từ {min} đến {max}",
       "canNguonCanCu": "Nêu nguồn căn cứ, ví dụ số quyết định hoặc nội quy",
       "nguonQuaDai": "Nguồn căn cứ tối đa {max} ký tự",
-      "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó"
+      "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó",
+      "khongTimThayLanCham": "Không tìm thấy lần chấm",
+      "xacMinhCanLyDo": "Cần ghi căn cứ khi xác minh lần chấm",
+      "lanChamDaDuocXuLy": "Lần chấm đã được xử lý",
+      "khongNhanGioTuongLai": "Giờ của lần chấm ở tương lai nên không chấp nhận được; hãy bác và gửi đề nghị sửa công",
+      "khongDongYThay": "Không đồng ý làm thêm thay nhân viên được; nhân viên tự bấm Đồng ý ở Đơn của tôi",
+      "donCongTacChongNgay": "Đã có đơn công tác hoặc làm từ xa chờ duyệt hay đã duyệt trùng ngày",
+      "congTacCanLyDo": "Cần lý do đi công tác hoặc làm từ xa",
+      "phuTrachLaChinhMinh": "Người phụ trách phải là người khác",
+      "phuTrachKhongHopLe": "Người phụ trách không có trong công ty hoặc đã nghỉ việc",
+      "congTacKyDaKhoa": "Kỳ công {code} đã khoá nên không nhận đơn cho những ngày này"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -561,7 +580,8 @@
       "duoiTepKhongDuocChapNhan": "Đuôi tệp không được chấp nhận (pdf, png, jpg, webp, docx, xlsx)",
       "tenTepCoDuoiKepKhong": "Tên tệp có đuôi kép không được chấp nhận",
       "duoiTepKhongKhopNoiDung": "Đuôi tệp không khớp nội dung tệp",
-      "thieuTep": "Thiếu tệp"
+      "thieuTep": "Thiếu tệp",
+      "donChiNhanBinhLuan": "Đơn chỉ nhận bình luận, không nhận tệp đính kèm"
     },
     "http": {
       "duLieuQuaLon": "Dữ liệu quá lớn",
@@ -780,7 +800,9 @@
       "leavePeriodRef": "nghỉ {id}",
       "leaveCancelPeriodRef": "huỷ nghỉ {id}",
       "leaveTakenLedger": "đơn nghỉ được duyệt",
-      "adjustmentPeriodRef": "điều chỉnh {id}"
+      "adjustmentPeriodRef": "điều chỉnh {id}",
+      "reviewPeriodRef": "xác minh lần chấm {id}",
+      "clockRejected": "người quản lý đã bác, lần chấm này không được tính vào công"
     },
     "approvals": {
       "summaryLeave": "{name} · {from} – {to} · {minutes} phút",
@@ -791,7 +813,8 @@
       "summaryAdjustmentVoid": "Sửa công: huỷ {kind} lúc {at} · {reason}",
       "summaryTimesheet": "{work} · {date} · {minutes} phút",
       "summaryTimesheetNote": "{work} · {date} · {minutes} phút · {note}",
-      "summaryOtException": "{text} · Có căn cứ vượt hạn mức: {basis}"
+      "summaryOtException": "{text} · Có căn cứ vượt hạn mức: {basis}",
+      "summaryTrip": "{kind} · {from} – {to} · phụ trách: {responsible} · {reason}"
     },
     "cms": {
       "imageMissingAlt": "Ảnh {src} thiếu văn bản thay thế"
@@ -1323,7 +1346,8 @@
     "consented": "Đã ghi nhận đồng ý.",
     "consentTitle": "Đồng ý làm thêm giờ?",
     "consentConsequence": "Hệ thống ghi lại thời điểm bạn đồng ý. Nếu đổi ý trước khi đơn được duyệt, hãy huỷ đơn.",
-    "consentCancel": "Để sau"
+    "consentCancel": "Để sau",
+    "trip": "{kind}: {from} – {to}"
   },
   "notifications": {
     "request": {
@@ -2167,5 +2191,95 @@
     "loadHint": "Giờ ca đã trừ nghỉ giữa ca và nghỉ đã duyệt. Ước lượng chỉ tính việc bạn thực hiện, không tính việc phối hợp.",
     "unlisted": "Việc của người ngoài danh sách",
     "unlistedHint": "Việc đang mở, đến hạn trong tuần, nhưng người thực hiện không có trong phần Từng người (đã nghỉ việc hoặc ngoài phạm vi của bạn)."
+  },
+  "reviews": {
+    "title": "Chấm công cần xác minh",
+    "empty": "Không có lần chấm nào cần xác minh.",
+    "item": "{kind} · {time}",
+    "reason": "Lý do: {reason}",
+    "receivedAt": "Máy chủ nhận lúc {time}",
+    "locked": "Lần chấm này đổi số của kỳ công đã khoá: chỉ Nhân sự xử lý được.",
+    "lockedAccept": "Chấp nhận sẽ đổi số của kỳ công đã khoá liền kề: chỉ Nhân sự chấp nhận được. Bạn vẫn bác được.",
+    "accept": "Chấp nhận",
+    "acceptTitle": "Chấp nhận lần chấm?",
+    "acceptConsequence": "Lần chấm được tính vào bảng công. Không hoàn tác được ở đây; muốn bỏ thì gửi đề nghị sửa công.",
+    "accepted": "Đã chấp nhận lần chấm.",
+    "reject": "Bác",
+    "rejectTitle": "Bác lần chấm?",
+    "rejectConsequence": "Lần chấm không được tính vào bảng công, vẫn lưu lại để đối soát. Không hoàn tác được.",
+    "rejected": "Đã bác lần chấm.",
+    "object": "{name}: {kind} · {time}",
+    "note": "Căn cứ",
+    "keep": "Để sau",
+    "pager": "Trang chấm công cần xác minh"
+  },
+  "onBehalf": {
+    "title": "Tạo hộ nhân viên",
+    "intro": "Đơn đứng tên nhân viên và do người khác duyệt: bạn không duyệt được đơn mình tạo.",
+    "empty": "Không có nhân viên nào trong phạm vi của bạn.",
+    "choose": "Chọn nhân viên",
+    "employee": "Nhân viên",
+    "sent": "Đã gửi đơn, chờ người khác duyệt.",
+    "pager": "Trang danh sách nhân viên",
+    "adjustment": {
+      "title": "Thêm lần chấm quên",
+      "kind": "Loại",
+      "at": "Thời điểm",
+      "reason": "Lý do",
+      "submit": "Gửi đề nghị sửa công"
+    },
+    "leave": {
+      "title": "Đơn nghỉ",
+      "noType": "Công ty chưa có loại nghỉ nào đang dùng.",
+      "type": "Loại nghỉ",
+      "from": "Từ lúc",
+      "to": "Đến lúc",
+      "minutes": "Tổng số phút làm việc nghỉ",
+      "reason": "Lý do",
+      "submit": "Gửi đơn nghỉ hộ"
+    },
+    "ot": {
+      "title": "Đơn làm thêm",
+      "date": "Ngày làm thêm",
+      "minutes": "Số phút",
+      "reason": "Lý do",
+      "basis": "Căn cứ vượt hạn mức",
+      "basisHint": "Chỉ điền khi vượt hạn mức làm thêm.",
+      "submit": "Gửi đơn làm thêm hộ",
+      "sent": "Đã gửi đơn. Nhân viên cần bấm Đồng ý ở Đơn của tôi thì đơn mới duyệt được."
+    },
+    "trip": {
+      "title": "Đơn công tác, làm từ xa",
+      "submit": "Gửi đơn công tác, từ xa hộ"
+    }
+  },
+  "trips": {
+    "title": "Công tác, làm từ xa",
+    "intro": "Khi đơn được duyệt, lần chấm trong các ngày đó không bị nghi sai địa điểm. Bạn vẫn chấm vào, ra như thường.",
+    "noResponsible": "Phòng ban của bạn chưa có ai khác để làm người phụ trách. Hãy nhờ Nhân sự gửi hộ đơn.",
+    "kindLabel": "Hình thức",
+    "kind": {
+      "business_trip": "Công tác",
+      "remote": "Làm từ xa"
+    },
+    "from": "Từ ngày",
+    "to": "Đến hết ngày",
+    "toHint": "Tối đa 31 ngày một đơn.",
+    "responsible": "Người phụ trách",
+    "responsibleHint": "Người theo dõi công việc trong những ngày này.",
+    "reason": "Lý do",
+    "submit": "Gửi đơn công tác, từ xa",
+    "sent": "Đã gửi đơn, chờ duyệt."
+  },
+  "requestComments": {
+    "open": "Bình luận ({count})",
+    "title": "Bình luận về đơn",
+    "empty": "Chưa có bình luận.",
+    "pager": "Trang bình luận của đơn",
+    "body": "Nội dung",
+    "hint": "Người gửi đơn và người có quyền duyệt đều đọc được. Đừng ghi thông tin sức khoẻ.",
+    "submit": "Gửi bình luận",
+    "done": "Đã gửi bình luận.",
+    "close": "Đóng bình luận"
   }
 }

@@ -98,6 +98,29 @@ describe("hàng chờ ngoại tuyến (T-021)", () => {
     assert.deepEqual(sent.sort(), ["m", "x"]);
   });
 
+  test("máy chủ trả rejected (lần chấm đã bị bác) → bị từ chối kèm câu của máy chủ, không phải chờ xác minh", async () => {
+    const s = memoryStore();
+    await s.put(item("b"));
+    const rep = await flush(
+      s,
+      async () => [
+        {
+          id: "b",
+          ok: true,
+          status: "rejected",
+          reviewReason: "FUTURE_TIME",
+          reviewText: "đã bị bác",
+          eventId: "e1",
+          receivedAt: new Date(T0).toISOString(),
+        },
+      ],
+      T0,
+    );
+    assert.deepEqual([rep.needsReview, rep.rejected], [0, 1]);
+    const [b] = await s.all();
+    assert.deepEqual([b!.state, b!.lastError, b!.sentAt], ["rejected", "đã bị bác", undefined]);
+  });
+
   test("gửi theo thứ tự tạo, chia lô 50", async () => {
     const s = memoryStore();
     for (let i = 0; i < 120; i++) await s.put(item(`i${String(i).padStart(3, "0")}`, T0 + (119 - i) * 1000));

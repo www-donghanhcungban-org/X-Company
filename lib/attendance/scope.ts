@@ -52,7 +52,11 @@ export async function requireOn(
 }
 
 /** R5: người tạo đơn / chủ đơn không tự duyệt. */
-export function requireNotSelf(actor: ActorContext, creatorUserId: string, ownerEmployeeId: string): void {
+export function requireNotSelf(
+  actor: ActorContext,
+  creatorUserId: string | null,
+  ownerEmployeeId: string,
+): void {
   if (
     isSelfApproval(actor, { userId: creatorUserId }) ||
     isSelfApproval(actor, { employeeId: ownerEmployeeId })

@@ -1202,6 +1202,8 @@
       "adjustmentRejected": "Câu thông báo: đề nghị sửa công bị từ chối.",
       "timesheetApproved": "Câu thông báo: giờ dự án đã khai được duyệt.",
       "timesheetRejected": "Câu thông báo: giờ dự án đã khai bị từ chối.",
+      "tripApproved": "Câu thông báo cho người gửi: đơn công tác hoặc làm từ xa đã được duyệt.",
+      "tripRejected": "Câu thông báo cho người gửi: đơn công tác hoặc làm từ xa bị từ chối.",
       "openTimesheets": "Liên kết tới trang Giờ dự án từ thông báo kết quả duyệt giờ.",
       "open": "Nút mở trang Đơn của tôi từ thông báo.",
       "leaveCancelled": "Thông báo cho nhân viên khi người duyệt huỷ đơn nghỉ đã duyệt."
@@ -1213,6 +1215,7 @@
       "ot": "Câu thông báo cho người duyệt: có đơn làm thêm mới (người lao động đã đồng ý).",
       "adjustment": "Câu thông báo cho người duyệt: có đề nghị sửa công mới.",
       "timesheet": "Câu thông báo cho quản lý dự án: có giờ dự án mới khai.",
+      "trip": "Câu thông báo cho người duyệt: có đơn công tác hoặc làm từ xa mới.",
       "baseline": "Câu thông báo cho lãnh đạo: có baseline (kế hoạch gốc) mới được đề xuất.",
       "consent": "Câu thông báo cho người lao động khi người khác tạo đơn làm thêm hộ và còn thiếu đồng ý.",
       "open": "Liên kết tới hộp phê duyệt từ thông báo có đơn mới.",

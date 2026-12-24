@@ -363,9 +363,9 @@ export function RequestForms({
               text.adj.kind,
               "kind",
               {
-                children: (["in", "out"] as const).map((k) => (
+                children: Object.entries(KIND_LABEL).map(([k, label]) => (
                   <option key={k} value={k}>
-                    {KIND_LABEL[k]}
+                    {label}
                   </option>
                 )),
               },

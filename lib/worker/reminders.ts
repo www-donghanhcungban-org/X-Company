@@ -1,6 +1,6 @@
 // Nhắc việc định kỳ (chạy bằng `runEvery` ở scripts/worker.ts): quét mục đang chờ rồi ghi sự kiện outbox; người nhận tính lúc worker xử lý
 // (lib/worker/handlers.ts), nên quyền luôn là quyền hiện tại.
-//  - đơn nghỉ/làm thêm/sửa công/giờ dự án và baseline chờ duyệt → `approval.requested` cho người duyệt được;
+//  - đơn nghỉ/làm thêm/sửa công/công tác/giờ dự án và baseline chờ duyệt → `approval.requested` cho người duyệt được;
 //  - làm thêm do người khác tạo hộ, chưa có đồng ý → `approval.consent_needed` cho chính người lao động;
 //  - việc chưa xong có hạn hôm nay/ngày mai → `task.due_soon`, đã quá hạn → `task.overdue` cho người được giao.
 // Chống trùng: `job_key` duy nhất theo mục (và theo hạn, trạng thái, người được giao với việc) — chạy lại hay chạy hai worker vẫn một lần.
@@ -21,6 +21,9 @@ const APPROVALS_SQL = `INSERT INTO outbox_event (company_id, topic, payload, job
    UNION ALL
    SELECT company_id, 'approval.requested', jsonb_build_object('requestType', 'adjustment', 'requestId', id), 'approval-new:adjustment:' || id
      FROM attendance_adjustment WHERE status = 'pending' AND created_at > $1
+   UNION ALL
+   SELECT company_id, 'approval.requested', jsonb_build_object('requestType', 'trip', 'requestId', id), 'approval-new:trip:' || id
+     FROM attendance_trip WHERE status = 'pending' AND created_at > $1
    UNION ALL
    SELECT company_id, 'approval.requested', jsonb_build_object('requestType', 'ot', 'requestId', id), 'approval-new:ot:' || id
      FROM ot_request WHERE status = 'pending' AND employee_consent_at > $1

@@ -5534,7 +5534,8 @@
               "ot_request",
               "attendance_adjustment",
               "timesheet_entry",
-              "project"
+              "project",
+              "attendance_trip"
             ]
           },
           "ref_id": { "type": "string", "format": "uuid" },

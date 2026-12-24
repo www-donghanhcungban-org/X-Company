@@ -96,3 +96,24 @@ test("S-PWA-10: thiết bị dùng chung → không ghi nháp, không hiện câ
   await expect(ot(page).getByLabel("Lý do")).toHaveValue("");
   await logout(page);
 });
+
+test("sửa công: chọn được giờ nghỉ giữa ca, nháp giữ đúng loại, đơn gửi đi ghi đúng loại", async ({
+  page,
+}) => {
+  await login(page, "nv3");
+  await page.goto("/app/attendance");
+  const adj = form(page, "Đề nghị sửa công");
+  const kind = adj.getByLabel("Loại");
+  await expect(kind.getByRole("option")).toHaveText(["Vào ca", "Ra ca", "Bắt đầu nghỉ", "Hết nghỉ"]);
+  await kind.selectOption({ label: "Hết nghỉ" });
+  await adj.getByLabel("Ngày").fill("2026-02-02");
+  await adj.getByLabel("Giờ").fill("13:00");
+  await adj.getByLabel("Lý do").fill("Quên bấm hết nghỉ trưa");
+  await page.reload();
+  await expect(kind).toHaveValue("break_end");
+  await adj.getByRole("button", { name: "Gửi đề nghị" }).click();
+  await expect(adj.getByRole("status")).toContainText("Đã gửi đơn");
+  await page.goto("/app/don-cua-toi");
+  await expect(page.getByText(/Hết nghỉ/).first()).toBeVisible();
+  await logout(page);
+});

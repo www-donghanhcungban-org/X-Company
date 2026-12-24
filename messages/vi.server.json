@@ -426,6 +426,14 @@
       "submit": "Gửi phản hồi",
       "done": "Đã gửi phản hồi cho quản lý dự án.",
       "pending": "{kind}, chờ xử lý: {reason}"
+    },
+    "status": {
+      "todo": "Chưa làm",
+      "in_progress": "Đang làm",
+      "blocked": "Bị chặn",
+      "awaiting_acceptance": "Chờ nghiệm thu",
+      "done": "Hoàn tất",
+      "cancelled": "Đã huỷ"
     }
   },
   "approvals": {
@@ -1515,6 +1523,8 @@
       "adjustmentRejected": "Đề nghị sửa công của bạn bị từ chối",
       "timesheetApproved": "Giờ dự án của bạn đã được duyệt",
       "timesheetRejected": "Giờ dự án của bạn bị từ chối",
+      "tripApproved": "Đơn công tác hoặc làm từ xa của bạn đã được duyệt",
+      "tripRejected": "Đơn công tác hoặc làm từ xa của bạn bị từ chối",
       "openTimesheets": "Xem giờ dự án",
       "open": "Xem đơn của tôi",
       "leaveCancelled": "Đơn nghỉ đã duyệt của bạn đã bị huỷ, phép được hoàn lại"
@@ -1549,6 +1559,7 @@
       "ot": "Có đơn làm thêm mới chờ bạn duyệt",
       "adjustment": "Có đề nghị sửa công mới chờ bạn duyệt",
       "timesheet": "Có giờ dự án mới chờ bạn duyệt",
+      "trip": "Có đơn công tác hoặc làm từ xa mới chờ bạn duyệt",
       "baseline": "Có kế hoạch gốc mới của dự án chờ bạn duyệt",
       "consent": "Có đơn làm thêm tạo cho bạn, cần bạn đồng ý",
       "open": "Mở hộp duyệt",

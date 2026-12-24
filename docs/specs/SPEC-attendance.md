@@ -66,8 +66,8 @@ Trạng thái: Approved for implementation (D-006)
 - Loại nghỉ (`leave.type_manage`): không xoá, chỉ ngừng dùng; loại ngừng dùng không xin mới được, đơn đang chờ và sổ cũ giữ nguyên.
 - Ghi sổ (`leave.adjust`): lý do bắt buộc, một lần tối đa 200 nhân viên, không tự ghi cho mình (409 `SELF_APPROVAL`), điều chỉnh không được làm số dư âm (422 `INSUFFICIENT_BALANCE`).
 - Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt trong phạm vi huỷ ở `/app/quan-ly/don-nghi`: lý do bắt buộc, hoàn phép bằng bút toán `reversal`, không huỷ đơn của mình hoặc do mình tạo, kỳ đã khoá thì chỉ `period.manage` và phát hành lại bảng công. Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
-- Duyệt/từ chối đơn nghỉ, OT, sửa công, giờ dự án → sự kiện outbox `request.approved|request.rejected` (huỷ đơn nghỉ đã duyệt: `request.cancelled`) cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
-- Đơn mới (nghỉ, OT, sửa công) → trong khoảng một phút, mọi người **đang** duyệt được đơn đó nhận một thông báo dẫn tới hộp duyệt, trừ người tạo và chủ đơn; đơn đã xử lý xong trước đó thì không báo. OT tạo hộ còn thiếu đồng ý → báo người lao động trước, có đồng ý mới báo người duyệt.
+- Duyệt/từ chối đơn nghỉ, OT, sửa công, công tác, giờ dự án → sự kiện outbox `request.approved|request.rejected` (huỷ đơn nghỉ đã duyệt: `request.cancelled`) cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
+- Đơn mới (nghỉ, OT, sửa công, công tác) → trong khoảng một phút, mọi người **đang** duyệt được đơn đó nhận một thông báo dẫn tới hộp duyệt, trừ người tạo và chủ đơn; đơn đã xử lý xong trước đó thì không báo. OT tạo hộ còn thiếu đồng ý → báo người lao động trước, có đồng ý mới báo người duyệt.
 
 ## Tạo hộ
 - Người có `attendance.approve` trên nhân viên gửi được đơn nghỉ, làm thêm, sửa công đứng tên nhân viên (`employee_id`), ở mục Tạo hộ nhân viên của `/app/approvals`. Người tạo không duyệt được (R5). Làm thêm tạo hộ chưa có đồng ý: chính nhân viên đồng ý ở Đơn của tôi.
@@ -141,7 +141,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-30: vào 22:00 ngày 30/9, duyệt thêm giờ ra 14:00 ngày 1/10 → cả hai kỳ đã khoá có phiên bản mới; người không có `period.manage` → 403.
 - S-AT-31: trưởng nhóm giao ca cho nhân viên phòng mình cả tuần → tạo đủ ca, gửi lại thì bỏ qua; nhân viên phòng khác, hoặc chuyển sang phòng khác giữa khoảng → 403, không tạo ca nào.
 - S-AT-32: giao hoặc bỏ ca ở ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ca đêm hôm trước chồng giờ ca sáng → 409 `SHIFT_OVERLAP`.
-- S-AT-33: bỏ ca đã có sự kiện công (gắn ca, chấm trước khi giao ca, hoặc ca giữa của một cặp vào–ra vắt ba ca) → 409 `SHIFT_HAS_EVENTS`, không ca nào bị bỏ. Trưởng nhóm tự bỏ ca đã qua hoặc hôm nay của mình → 409 `SELF_APPROVAL`, dòng vắng còn nguyên; bỏ ca ngày mai của mình thì được.
+- S-AT-33: bỏ ca đã có sự kiện công (gắn ca, chấm trước khi giao ca, hoặc ca giữa của một cặp vào–ra vắt ba ca) → 409 `SHIFT_HAS_EVENTS`, không ca nào bị bỏ. Trưởng nhóm tự bỏ ca đã qua hoặc hôm nay của mình → 409 `SELF_APPROVAL`, dòng vắng còn nguyên, kể cả khi gửi mã nhân viên viết HOA; bỏ ca ngày mai của mình thì được.
 - S-AT-34: HR cộng 960', trừ 1.000' → 422; loại nghỉ có quản số dư sau khi cộng thì duyệt được; HR tự cộng cho mình → 409.
 - S-AT-35: nhân viên huỷ đơn chờ → `cancelled`, không còn trong hộp duyệt; đơn của người khác → 404; đơn đã duyệt → 409.
 - S-AT-36: duyệt/từ chối đơn hoặc giờ dự án → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.

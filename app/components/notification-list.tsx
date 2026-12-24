@@ -33,6 +33,10 @@ const REQUEST_TEXT: Record<string, { approved: string; rejected: string; cancell
     approved: t("notifications.request.timesheetApproved"),
     rejected: t("notifications.request.timesheetRejected"),
   },
+  attendance_trip: {
+    approved: t("notifications.request.tripApproved"),
+    rejected: t("notifications.request.tripRejected"),
+  },
 };
 
 const APPROVAL_TEXT: Record<string, string> = {
@@ -40,6 +44,7 @@ const APPROVAL_TEXT: Record<string, string> = {
   ot_request: t("notifications.approval.ot"),
   attendance_adjustment: t("notifications.approval.adjustment"),
   timesheet_entry: t("notifications.approval.timesheet"),
+  attendance_trip: t("notifications.approval.trip"),
   project: t("notifications.approval.baseline"),
 };
 

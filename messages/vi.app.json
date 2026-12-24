@@ -61,14 +61,6 @@
     }
   },
   "tasks": {
-    "status": {
-      "todo": "Chưa làm",
-      "in_progress": "Đang làm",
-      "blocked": "Bị chặn",
-      "awaiting_acceptance": "Chờ nghiệm thu",
-      "done": "Hoàn tất",
-      "cancelled": "Đã huỷ"
-    },
     "action": {
       "start": "Bắt đầu",
       "submit": "Gửi nghiệm thu",

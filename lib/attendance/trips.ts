@@ -6,7 +6,7 @@ import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { localDate } from "../nen/time.ts";
 import { MS_PER_DAY } from "../nen/units.ts";
-import { auditDecision, employeeResource, requireNotSelf, requireOn } from "./scope.ts";
+import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
 import { lockEmployees } from "./shifts.ts";
 
 export const TRIP_KINDS = ["business_trip", "remote"] as const;
@@ -107,6 +107,7 @@ export async function decideTrip(
     `UPDATE attendance_trip SET status = $2, decided_by_user_id = $3, decided_at = clock_timestamp(), decision_note = $4 WHERE id = $1`,
     [id, decision === "approve" ? "approved" : "rejected", actor.userId, note ?? null],
   );
+  await notifyDecision(tx, actor, "trip", id, trip.employee_id, decision);
   await auditDecision(tx, actor, `trip.${decision}`, "attendance_trip", id, { reason: note ?? null });
 }
 

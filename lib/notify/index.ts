@@ -19,6 +19,7 @@ export const REF_TYPES = [
   "attendance_adjustment",
   "timesheet_entry",
   "project",
+  "attendance_trip",
 ] as const;
 export type RefType = (typeof REF_TYPES)[number];
 

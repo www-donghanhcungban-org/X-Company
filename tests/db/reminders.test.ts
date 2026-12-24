@@ -3,7 +3,9 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { requestLeave } from "../../lib/attendance/leave.ts";
+import { cancelMyRequest } from "../../lib/attendance/my-requests.ts";
 import { giveOtConsent, requestOt } from "../../lib/attendance/ot.ts";
+import { decideTrip, requestTrip } from "../../lib/attendance/trips.ts";
 import { SYSTEM_ACTOR, type ActorContext } from "../../lib/authz/index.ts";
 import { loadActor } from "../../lib/authz/load.ts";
 import { withTx } from "../../lib/db/index.ts";
@@ -72,6 +74,7 @@ describe("nhắc duyệt và nhắc hạn", () => {
     await db.admin.query("DELETE FROM timesheet_entry");
     await db.admin.query("DELETE FROM leave_request");
     await db.admin.query("DELETE FROM ot_request");
+    await db.admin.query("DELETE FROM attendance_trip");
     await db.admin.query("DELETE FROM plan_baseline");
     await db.admin.query("DELETE FROM task_history");
     await db.admin.query("DELETE FROM task");
@@ -174,6 +177,55 @@ describe("nhắc duyệt và nhắc hạn", () => {
     await scanReminders(db.app);
     await work();
     assert.deepEqual(await notes(), [[hr.userId, "approval.requested", "ot_request", id]]);
+  });
+
+  const trip = (actor: ActorContext, from: number, employeeId = actor.employeeId!) =>
+    withTx((tx) =>
+      requestTrip(tx, actor, {
+        employeeId,
+        kind: "business_trip",
+        startDate: dayFrom(from),
+        endDate: dayFrom(from + 1),
+        reason: "Khảo sát",
+        responsibleEmployeeId: pm.employeeId!,
+      }),
+    );
+
+  test("đơn công tác mới → trưởng nhóm đúng phòng và HR, một lần; tạo hộ thì không báo người tạo; đã huỷ thì không báo ai", async () => {
+    const id = await trip(dev, 3);
+    const both = await Promise.all([scanReminders(db.app), scanReminders(db.app)]);
+    assert.equal(both[0].approvals + both[1].approvals, 1);
+    await work();
+    assert.deepEqual(
+      await notes(),
+      [lead, hr].map((a) => [a.userId, "approval.requested", "attendance_trip", id]).sort(),
+    );
+    assert.equal((await scanReminders(db.app)).approvals, 0);
+    await clear();
+    await db.admin.query("DELETE FROM attendance_trip");
+    const onBehalf = await trip(lead, 3, dev.employeeId!);
+    const gone = await trip(dev, 6);
+    await scanReminders(db.app);
+    await withTx((tx) => cancelMyRequest(tx, dev, "trip", gone));
+    await work();
+    assert.deepEqual(await notes(), [[hr.userId, "approval.requested", "attendance_trip", onBehalf]]);
+  });
+
+  test("đơn công tác được duyệt hoặc bị từ chối → báo chủ đơn, không báo người quyết; sự kiện không chép lý do", async () => {
+    const [ok, no] = [await trip(dev, 3), await trip(dev, 6)];
+    await withTx((tx) => decideTrip(tx, lead, ok, "approve"));
+    await withTx((tx) => decideTrip(tx, hr, no, "reject", "Trùng lịch riêng"));
+    const { rows } = await db.admin.query("SELECT payload FROM outbox_event WHERE topic LIKE 'request.%'");
+    assert.equal(rows.length, 2);
+    assert.doesNotMatch(JSON.stringify(rows), /Trùng lịch riêng|Khảo sát/);
+    await work();
+    assert.deepEqual(
+      await notes(),
+      [
+        [dev.userId, "request.approved", "attendance_trip", ok],
+        [dev.userId, "request.rejected", "attendance_trip", no],
+      ].sort(),
+    );
   });
 
   test("giờ dự án → quản lý dự án; baseline → lãnh đạo, dẫn tới dự án", async () => {

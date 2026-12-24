@@ -114,7 +114,7 @@ const DECISION_TOPIC = {
 export async function notifyDecision(
   tx: Queryable,
   actor: ActorContext,
-  requestType: "leave" | "ot" | "adjustment" | "timesheet",
+  requestType: "leave" | "ot" | "adjustment" | "timesheet" | "trip",
   requestId: string,
   employeeId: string,
   decision: keyof typeof DECISION_TOPIC,

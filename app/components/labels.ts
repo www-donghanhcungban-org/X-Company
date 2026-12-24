@@ -13,11 +13,3 @@ export const EVENT_STATUS: Record<string, { label: string; cls: string }> = {
   needs_review: { label: t("attendance.eventStatus.needs_review"), cls: "warn" },
   rejected: { label: t("attendance.eventStatus.rejected"), cls: "err" },
 };
-export const TASK_STATUS: Record<string, string> = {
-  todo: t("tasks.status.todo"),
-  in_progress: t("tasks.status.in_progress"),
-  blocked: t("tasks.status.blocked"),
-  awaiting_acceptance: t("tasks.status.awaiting_acceptance"),
-  done: t("tasks.status.done"),
-  cancelled: t("tasks.status.cancelled"),
-};

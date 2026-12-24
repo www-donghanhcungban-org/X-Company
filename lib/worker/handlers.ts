@@ -80,9 +80,9 @@ export const TaskNotice = z.object({
   byUserId: z.uuid().optional(),
 });
 
-/** Đơn nghỉ/OT/sửa công/giờ dự án đã được quyết định, hoặc đơn đã duyệt bị huỷ → báo người lao động (lib/attendance/scope.ts notifyDecision). */
+/** Đơn nghỉ/OT/sửa công/giờ dự án/công tác đã được quyết định, hoặc đơn đã duyệt bị huỷ → báo người lao động (lib/attendance/scope.ts notifyDecision). */
 export const RequestDecided = z.object({
-  requestType: z.enum(["leave", "ot", "adjustment", "timesheet"]),
+  requestType: z.enum(["leave", "ot", "adjustment", "timesheet", "trip"]),
   requestId: z.uuid(),
   employeeId: z.uuid(),
   byUserId: z.uuid(),

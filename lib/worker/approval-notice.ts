@@ -6,7 +6,7 @@ import type { Queryable } from "../db/index.ts";
 import { usersOfEmployees, usersWhoCan, type RefType } from "../notify/index.ts";
 
 export const ApprovalRequested = z.discriminatedUnion("requestType", [
-  z.object({ requestType: z.enum(["leave", "ot", "adjustment", "timesheet"]), requestId: z.uuid() }),
+  z.object({ requestType: z.enum(["leave", "ot", "adjustment", "timesheet", "trip"]), requestId: z.uuid() }),
   z.object({ requestType: z.literal("baseline"), requestId: z.uuid(), projectId: z.uuid() }),
 ]);
 export type ApprovalRequested = z.output<typeof ApprovalRequested>;
@@ -18,6 +18,7 @@ export const REQUEST_REF: Record<EmployeeRequest, RefType> = {
   ot: "ot_request",
   adjustment: "attendance_adjustment",
   timesheet: "timesheet_entry",
+  trip: "attendance_trip",
 };
 
 /** Mục còn chờ: chủ đơn, người tạo; `on_date` = ngày xét phạm vi như hàm quyết định (làm thêm: ngày của đơn; còn lại: hôm nay). */
@@ -31,6 +32,8 @@ const PENDING_SQL: Record<ApprovalRequested["requestType"], string> = {
   timesheet: `SELECT s.employee_id, s.created_by_user_id AS creator, NULL::text AS on_date, s.project_id, p.manager_employee_id AS manager_id
             FROM timesheet_entry s JOIN project p ON p.id = s.project_id
            WHERE s.company_id = $1 AND s.id = $2 AND s.status = 'submitted'`,
+  trip: `SELECT employee_id, created_by_user_id AS creator, NULL::text AS on_date, NULL::uuid AS project_id, NULL::uuid AS manager_id
+            FROM attendance_trip WHERE company_id = $1 AND id = $2 AND status = 'pending'`,
   baseline: `SELECT NULL::uuid AS employee_id, proposed_by_user_id AS creator, NULL::text AS on_date, project_id, NULL::uuid AS manager_id
             FROM plan_baseline WHERE company_id = $1 AND id = $2 AND status = 'proposed'`,
 };

@@ -4,7 +4,7 @@ import type { SearchParams } from "@/app/server/page-params";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { myTasksPage } from "@/lib/work/routes";
-import { TASK_STATUS } from "@/app/components/labels";
+import { taskStatus } from "@/app/components/work-ui";
 import { SyncStatus } from "@/app/components/sync-status";
 import { TaskActions } from "@/app/components/task-actions";
 import { TaskView, TaskViewNav, viewOf } from "@/app/components/task-views";
@@ -45,7 +45,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                 {task.title}
               </Link>
               <span className="muted">
-                {task.project_name} · {TASK_STATUS[task.status] ?? task.status}
+                {task.project_name} · {taskStatus(task.status)}
                 {task.due_date && <> · {t("tasks.due", { date: formatDate(task.due_date) })}</>}
                 {task.role === "reviewer" && <> · {t("tasks.youReview")}</>}
               </span>

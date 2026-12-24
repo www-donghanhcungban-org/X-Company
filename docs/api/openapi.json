@@ -2789,6 +2789,55 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/privacy/requests/{id}/rectify": {
+      "post": {
+        "operationId": "rectifyPrivacySubject",
+        "tags": ["Quyền riêng tư"],
+        "summary": "Sửa dữ liệu khách liên hệ hoặc ứng viên theo yêu cầu chỉnh sửa",
+        "description": "Gửi đủ mọi trường. Yêu cầu chuyển sang đang xử lý, chưa đóng. `version` cũ → 409 `VERSION_CONFLICT`; yêu cầu khác loại, đã đóng hoặc hồ sơ đã ẩn danh → 409 `INVALID_STATE`. Phản hồi chỉ có tên trường đã sửa.\n\nQuyền: `privacy.manage` (HR).",
+        "x-permission": "`privacy.manage` (HR).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id yêu cầu.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PrivacyRectifyRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã sửa (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PrivacyRectifyResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/privacy/requests/{id}/{action}": {
       "get": {
         "operationId": "exportPrivacyRequest",
@@ -5504,6 +5553,27 @@
         },
         "required": ["reason", "version"],
         "additionalProperties": false
+      },
+      "PrivacyRectifyRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "email": {
+            "anyOf": [{ "type": "string", "maxLength": 254, "format": "email" }, { "type": "null" }]
+          },
+          "phone": {
+            "anyOf": [{ "type": "string", "pattern": "^\\+?[0-9][0-9 .-]{6,18}[0-9]$" }, { "type": "null" }]
+          },
+          "text": { "anyOf": [{ "type": "string", "maxLength": 8000 }, { "type": "null" }] }
+        },
+        "required": ["version", "name", "email", "phone", "text"],
+        "additionalProperties": false
+      },
+      "PrivacyRectifyResult": {
+        "type": "object",
+        "properties": { "corrected_fields": { "type": "array", "items": { "type": "string" } } },
+        "required": ["corrected_fields"]
       },
       "EmployeeTerminateResult": {
         "type": "object",

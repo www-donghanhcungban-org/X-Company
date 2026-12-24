@@ -601,7 +601,9 @@
       "requestBusy": "Yêu cầu xoá đang được xử lý — thử lại sau ít phút",
       "canLyDoGiaHan": "Cần nêu lý do gia hạn (1–1000 ký tự)",
       "daGiaHanMotLan": "Yêu cầu này đã gia hạn một lần; luật chỉ cho gia hạn tối đa một lần",
-      "quaHanKhongGiaHan": "Yêu cầu đã quá hạn xử lý nên không gia hạn được; hãy hoàn tất hoặc từ chối và nêu căn cứ"
+      "quaHanKhongGiaHan": "Yêu cầu đã quá hạn xử lý nên không gia hạn được; hãy hoàn tất hoặc từ chối và nêu căn cứ",
+      "khongPhaiYeuCauSua": "Chỉ sửa được dữ liệu khách liên hệ và ứng viên qua yêu cầu chỉnh sửa. Dữ liệu nhân viên sửa ở hồ sơ nhân viên",
+      "yeuCauDaDong": "Yêu cầu đã đóng. Cần sửa thêm thì ghi nhận yêu cầu mới"
     },
     "rum": {
       "khongTimThay": "Không tìm thấy",
@@ -772,7 +774,8 @@
           "reason": "Nhật ký chỉ thêm, đã che theo tên khoá; không chứa nội dung liên hệ"
         }
       },
-      "stopObjectRequest": "yêu cầu phản đối xử lý của chủ thể"
+      "stopObjectRequest": "yêu cầu phản đối xử lý của chủ thể",
+      "rectified": "Đã sửa thông tin theo yêu cầu của khách. Xem lại trước khi liên hệ."
     }
   },
   "mfa": {
@@ -1840,8 +1843,8 @@
     "exportEmployeeHint": "Đọc lại ghi chú duyệt và giải trình trong tệp trước khi gửi, vì có thể nhắc tới người khác. Lượt chấm công chỉ có tổng số theo tháng; tệp không gồm vị trí GPS, việc được giao và nhật ký đăng nhập.",
     "effect": {
       "access": "Chỉ hoàn tất sau khi đã gửi bản dữ liệu cho người yêu cầu.",
-      "rectify": "Hệ thống chưa có chỗ sửa hồ sơ nhân viên. Trước khi hoàn tất, hãy chuyển yêu cầu cho người quản trị hệ thống sửa dữ liệu, rồi mở hồ sơ kiểm lại đã đúng.",
-      "rectifyPublic": "Hệ thống chưa có chỗ sửa thông tin khách liên hệ và ứng viên. Trước khi hoàn tất, hãy đề nghị họ gửi lại biểu mẫu với thông tin đúng, rồi xoá hồ sơ cũ bằng yêu cầu “Xoá dữ liệu”.",
+      "rectify": "Chỉ hoàn tất sau khi đã sửa ở hồ sơ nhân viên và xem lại đã đúng. Sau khi hoàn tất, muốn sửa thêm thì ghi nhận yêu cầu mới.",
+      "rectifyPublic": "Chỉ hoàn tất sau khi đã bấm “Sửa dữ liệu” và xem lại đã đúng. Sau khi hoàn tất, muốn sửa thêm thì ghi nhận yêu cầu mới.",
       "delete": "Dữ liệu cá nhân bị xoá ngay và không khôi phục được; phần phải giữ theo luật vẫn giữ.",
       "withdraw_consent": "Hệ thống ghi nhận rút đồng ý và dừng xử lý phần dữ liệu liên quan.",
       "restrict": "Hồ sơ bị khoá xử lý, chỉ còn xem được.",
@@ -1860,7 +1863,29 @@
     },
     "talentHeading": "Chỉ rút đồng ý kho nhân tài",
     "talentIntro": "Ứng viên vẫn được xét tuyển; công ty không giữ hồ sơ lâu hơn cho đợt sau.",
-    "talentSubmit": "Ghi nhận rút kho nhân tài"
+    "talentSubmit": "Ghi nhận rút kho nhân tài",
+    "rectify": {
+      "open": "Sửa dữ liệu",
+      "openEmployee": "Mở hồ sơ nhân viên để sửa",
+      "title": "Sửa dữ liệu theo yêu cầu",
+      "back": "Về danh sách yêu cầu",
+      "intro": "Chỉ sửa đúng phần người yêu cầu báo sai. Nhật ký ghi trường nào đã sửa, không ghi giá trị cũ và mới.",
+      "save": "Lưu dữ liệu đã sửa",
+      "saved": "Đã lưu. Xem lại rồi về danh sách yêu cầu để hoàn tất.",
+      "anonymized": "Dữ liệu cá nhân của hồ sơ này đã được ẩn danh nên không còn gì để sửa. Hãy từ chối yêu cầu và nêu căn cứ này.",
+      "done": "Đã sửa: {fields}",
+      "none": "Chưa ghi nhận trường nào được sửa trong hệ thống.",
+      "field": {
+        "name": "Họ tên",
+        "email": "Email",
+        "phone": "Số điện thoại",
+        "message": "Nhu cầu",
+        "cover_letter": "Thư ứng tuyển",
+        "work_email": "Email công việc",
+        "hired_on": "Ngày vào làm"
+      },
+      "contactHint": "Cần ít nhất email hoặc số điện thoại."
+    }
   },
   "errorsAdmin": {
     "title": "Kho lỗi",

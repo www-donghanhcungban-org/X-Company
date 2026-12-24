@@ -57,6 +57,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/quan-ly/noi-dung/phien-ban/[id]` | `app/app/(secure)/quan-ly/noi-dung/phien-ban/[id]/page.tsx` | động | Soạn, duyệt, xem trước một phiên bản CMS, quyền `cms.edit`/`cms.approve` |
 | `/app/quan-ly/noi-dung/[id]` | `app/app/(secure)/quan-ly/noi-dung/[id]/page.tsx` | động | Trang CMS và lịch sử phiên bản, quyền `cms.edit`/`cms.approve` |
 | `/app/quan-ly/noi-dung` | `app/app/(secure)/quan-ly/noi-dung/page.tsx` | động | Danh sách trang CMS, quyền `cms.edit`/`cms.approve` |
+| `/app/quan-ly/quyen-du-lieu/[id]` | `app/app/(secure)/quan-ly/quyen-du-lieu/[id]/page.tsx` | động | Sửa dữ liệu khách liên hệ/ứng viên theo yêu cầu chỉnh sửa, quyền `privacy.manage` |
 | `/app/quan-ly/quyen-du-lieu` | `app/app/(secure)/quan-ly/quyen-du-lieu/page.tsx` | động | Yêu cầu quyền dữ liệu, quyền `privacy.manage` |
 | `/app/quan-ly/ung-vien/[id]` | `app/app/(secure)/quan-ly/ung-vien/[id]/page.tsx` | động | Một hồ sơ ứng viên, quyền `application.read` |
 | `/app/quan-ly/ung-vien` | `app/app/(secure)/quan-ly/ung-vien/page.tsx` | động | Danh sách hồ sơ ứng viên, quyền `application.read` |
@@ -121,6 +122,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/periods/[id]/export` | `app/api/app/periods/[id]/export/route.ts` | động | Tải CSV bảng công theo phiên bản (đọc được kỳ + `export.sensitive`), `private, no-store` |
 | `/api/app/periods/[id]/lock` | `app/api/app/periods/[id]/lock/route.ts` | động | Khoá kỳ, phát hành phiên bản 1 (quyền `period.manage`), `no-store` |
 | `/api/app/periods` | `app/api/app/periods/route.ts` | động | Danh sách/mở kỳ công (`period.manage`; `period.read_locked` chỉ thấy kỳ đã khoá), `no-store` |
+| `/api/app/privacy/requests/[id]/rectify` | `app/api/app/privacy/requests/[id]/rectify/route.ts` | động | Sửa dữ liệu theo yêu cầu chỉnh sửa (quyền `privacy.manage`), `no-store` |
 | `/api/app/privacy/requests/[id]/[action]` | `app/api/app/privacy/requests/[id]/[action]/route.ts` | động | Xử lý/xuất dữ liệu yêu cầu chủ thể (quyền `privacy.manage`), `no-store` |
 | `/api/app/privacy/requests` | `app/api/app/privacy/requests/route.ts` | động | Danh sách/tạo yêu cầu chủ thể (quyền `privacy.manage`), `no-store` |
 | `/api/app/sync`                        | `app/api/app/sync/route.ts`                          | động   | Đồng bộ hàng chờ offline, `no-store`                       |

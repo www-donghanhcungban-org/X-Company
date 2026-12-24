@@ -22,6 +22,7 @@ import {
   type ConsentPurpose,
   type SubjectType,
 } from "./consent.ts";
+import { correctedFields } from "./rectify.ts";
 import { RETAINED_BY_SUBJECT } from "./retained.ts";
 import {
   computeDeadlines,
@@ -408,8 +409,9 @@ export async function completeRequest(
       result = { delivered_via: "export" };
       break;
     case "rectify":
-      // Chỉnh sửa dữ liệu do người phụ trách thực hiện bằng màn hình nghiệp vụ tương ứng (có audit riêng); ở đây đóng yêu cầu.
-      result = { handled_by: "manual" };
+      // Đã sửa trước đó bằng `rectifySubject` hoặc hồ sơ nhân viên (audit riêng); ở đây đóng yêu cầu kèm tên trường đã sửa. Không có
+      // trường nào = xử lý ngoài hệ thống (vd tệp CV gửi lại).
+      result = await rectifyResult(tx, actor.companyId, cur);
       break;
     case "withdraw_consent":
       result = await executeWithdraw(tx, actor, cur, now);
@@ -432,6 +434,11 @@ export async function completeRequest(
   );
   await audit(tx, actor, "privacy.request.complete", cur, { status: cur.status }, { status: "done", result });
   return rows[0]!;
+}
+
+async function rectifyResult(tx: Queryable, companyId: string, r: RequestRow) {
+  const fields = await correctedFields(tx, companyId, r);
+  return fields.length > 0 ? { corrected_fields: fields } : { handled_by: "manual" };
 }
 
 /** Dừng xử lý: trạng thái nghiệp vụ của chủ thể (inquiry → processing_stopped, ứng viên → withdrawn). */

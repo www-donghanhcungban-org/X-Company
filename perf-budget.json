@@ -176,6 +176,10 @@
       "max_js_gzip_kb": 200,
       "max_requests": 15
     },
+    "/app/quan-ly/quyen-du-lieu/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
     "/app/quan-ly/quyen-du-lieu": {
       "max_js_gzip_kb": 200,
       "max_requests": 15

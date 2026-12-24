@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Filters, pick } from "@/app/components/admin-parts";
 import { ApiForm } from "@/app/components/api-form";
-import { completeConsequence } from "@/app/components/dsar-parts";
+import { completeConsequence, correctedLabel } from "@/app/components/dsar-parts";
 import { EmptyState, Field, Pager, StatusBadge } from "@/app/components/ui";
 import { canCompany } from "@/app/server/modules";
 import { offsetOf, pageHref, type SearchParams } from "@/app/server/page-params";
@@ -108,6 +109,22 @@ function RequestCard({ r, now }: { r: RequestRow & Overdue; now: Date }) {
           </a>
           {r.subject_type === "employee" && <p className="muted">{t("dsar.exportEmployeeHint")}</p>}
         </>
+      )}
+      {r.kind === "rectify" && open && (
+        <p>
+          {r.subject_type === "employee" ? (
+            <Link className="btn" href={`/app/quan-ly/nhan-vien/${r.subject_id}`}>
+              {t("dsar.rectify.openEmployee")}
+            </Link>
+          ) : (
+            <Link className="btn" href={`${BASE}/${r.id}`}>
+              {t("dsar.rectify.open")}
+            </Link>
+          )}
+        </p>
+      )}
+      {r.kind === "rectify" && r.status !== "rejected" && !(open && r.subject_type === "employee") && (
+        <p>{correctedLabel(r.result)}</p>
       )}
       {r.status === "received" && (
         <ApiForm action={action("start")} submit={t("dsar.start")} success={t("dsar.started")} />

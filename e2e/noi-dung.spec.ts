@@ -247,6 +247,48 @@ test.describe("hộp tiếp nhận và quyền dữ liệu @desktop", () => {
   });
 });
 
+test.describe("chỉnh sửa dữ liệu theo yêu cầu của chủ thể @desktop", () => {
+  test.use({ viewport: NARROW });
+
+  test("HR: ghi nhận yêu cầu, sửa dữ liệu ứng viên, hoàn tất", async ({ page, request }) => {
+    const res = await request.post("/api/public/applications", {
+      headers: ownClientIp(),
+      data: {
+        submission_id: randomUUID(),
+        name: "Tên Gõ Sai",
+        email: "ung.vien.sua@example.test",
+        cover_letter: "Thư của tôi.",
+        consent: true,
+        elapsed_ms: 9000,
+      },
+    });
+    expect(res.status()).toBe(201);
+    const { code } = (await res.json()) as { code: string };
+    await login(page, "hr");
+    await page.goto("/app/quan-ly/quyen-du-lieu");
+    const create = page.getByRole("form", { name: "Ghi nhận yêu cầu mới" });
+    await create.getByLabel("Dữ liệu của ai").selectOption("job_application");
+    await create.getByLabel("Mã hồ sơ").fill(code);
+    await create.getByLabel("Loại yêu cầu").selectOption("rectify");
+    await create.getByRole("button", { name: "Ghi nhận yêu cầu" }).click();
+    const item = page.getByRole("main").getByRole("listitem").filter({ hasText: code });
+    await expect(item).toContainText("Chưa ghi nhận trường nào được sửa");
+    await item.getByRole("link", { name: "Sửa dữ liệu" }).click();
+    const form = page.getByRole("form", { name: "Sửa dữ liệu theo yêu cầu" });
+    await expect(form.getByLabel("Họ tên")).toHaveValue("Tên Gõ Sai");
+    await checkHere(page);
+    await form.getByLabel("Họ tên").fill("Tên Đã Đúng");
+    await form.getByRole("button", { name: "Lưu dữ liệu đã sửa" }).click();
+    await expect(form.getByRole("status")).toContainText("Đã lưu");
+    await page.getByRole("link", { name: "Về danh sách yêu cầu" }).click();
+    await expect(item).toContainText("Đã sửa: Họ tên");
+    await confirm(page, item, "Hoàn tất");
+    await expect(item).toContainText("Hoàn tất");
+    await expect(item.getByRole("link", { name: "Sửa dữ liệu" })).toHaveCount(0);
+    await logout(page);
+  });
+});
+
 test.describe("kho lỗi và quyền vào trang", () => {
   test.use({ viewport: NARROW });
 

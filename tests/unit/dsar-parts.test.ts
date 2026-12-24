@@ -1,7 +1,7 @@
 // Hộp thoại "Hoàn tất" yêu cầu quyền dữ liệu phải nói đúng tác dụng thật theo loại yêu cầu VÀ chủ thể.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { completeConsequence } from "../../app/components/dsar-parts.ts";
+import { completeConsequence, correctedLabel } from "../../app/components/dsar-parts.ts";
 import { KINDS } from "../../lib/privacy/index.ts";
 
 describe("hậu quả khi hoàn tất yêu cầu quyền dữ liệu", () => {
@@ -13,14 +13,21 @@ describe("hậu quả khi hoàn tất yêu cầu quyền dữ liệu", () => {
     }
   });
 
-  test("chỉnh sửa của liên hệ và ứng viên: nói rõ chưa có chỗ sửa và cách thay thế", () => {
+  test("chỉnh sửa: chỉ đúng chỗ sửa của từng loại chủ thể, không còn nói hệ thống chưa có chỗ sửa", () => {
     for (const s of ["inquiry", "job_application"] as const)
-      assert.match(completeConsequence("rectify", s), /chưa có chỗ sửa.*gửi lại biểu mẫu/);
-    assert.match(
-      completeConsequence("rectify", "employee"),
-      /chưa có chỗ sửa hồ sơ nhân viên.*quản trị hệ thống/,
+      assert.match(completeConsequence("rectify", s), /sau khi đã bấm “Sửa dữ liệu”/);
+    assert.match(completeConsequence("rectify", "employee"), /sau khi đã sửa ở hồ sơ nhân viên/);
+    for (const s of ["inquiry", "job_application", "employee"] as const)
+      assert.doesNotMatch(completeConsequence("rectify", s), /chưa có chỗ sửa/);
+  });
+
+  test("kết quả chỉnh sửa hiện tên trường tiếng Việt; chưa sửa gì thì nói rõ", () => {
+    assert.equal(
+      correctedLabel({ corrected_fields: ["name", "cover_letter"] }),
+      "Đã sửa: Họ tên, Thư ứng tuyển",
     );
-    assert.doesNotMatch(completeConsequence("rectify", "employee"), /Xoá dữ liệu/);
+    for (const none of [null, { handled_by: "manual" }, { corrected_fields: [] }])
+      assert.match(correctedLabel(none), /Chưa ghi nhận trường nào/);
   });
 
   test("mọi loại yêu cầu và chủ thể đều có câu", () => {

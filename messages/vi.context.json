@@ -790,7 +790,9 @@
       "requestBusy": "Lỗi 409 khi nhân viên tự xoá tài khoản đúng lúc HR đang giữ yêu cầu xoá của họ (khoá NOWAIT) — thử lại.",
       "canLyDoGiaHan": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền privacy: gia hạn yêu cầu quyền dữ liệu thiếu lý do.",
       "daGiaHanMotLan": "Thông báo lỗi nghiệp vụ trả client (AppError EXTENSION_ALREADY_USED 409); miền privacy: gia hạn lần hai bị từ chối.",
-      "quaHanKhongGiaHan": "Thông báo lỗi nghiệp vụ trả client (AppError EXTENSION_TOO_LATE 409); miền privacy: gia hạn sau khi đã quá hạn."
+      "quaHanKhongGiaHan": "Thông báo lỗi nghiệp vụ trả client (AppError EXTENSION_TOO_LATE 409); miền privacy: gia hạn sau khi đã quá hạn.",
+      "khongPhaiYeuCauSua": "Sửa dữ liệu chủ thể qua một yêu cầu không phải loại chỉnh sửa, hoặc của nhân viên.",
+      "yeuCauDaDong": "Sửa dữ liệu chủ thể khi yêu cầu chỉnh sửa đã hoàn tất hoặc bị từ chối."
     },
     "rum": {
       "khongTimThay": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền rum, khi cờ RUM_ENABLED tắt. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -961,7 +963,8 @@
           "reason": "Căn cứ hiển thị cho chủ thể vì sao nhật ký kiểm toán được giữ lại."
         }
       },
-      "stopObjectRequest": "Lý do mặc định của lệnh hạn chế xử lý khi chủ thể phản đối xử lý mà yêu cầu không có ghi chú."
+      "stopObjectRequest": "Lý do mặc định của lệnh hạn chế xử lý khi chủ thể phản đối xử lý mà yêu cầu không có ghi chú.",
+      "rectified": "Dòng lịch sử của yêu cầu liên hệ sau khi sửa dữ liệu theo yêu cầu chỉnh sửa; không nêu giá trị."
     }
   },
   "notFound": {
@@ -2036,8 +2039,8 @@
     "exportEmployeeHint": "Nhắc HR dưới liên kết tải, chỉ với chủ thể là nhân viên: đọc lại văn bản tự do trước khi gửi và bản xuất không gồm những gì.",
     "effect": {
       "access": "Hậu quả khi hoàn tất yêu cầu truy cập/cung cấp bản sao.",
-      "rectify": "Hậu quả khi hoàn tất yêu cầu chỉnh sửa của nhân viên: nêu rõ hệ thống chưa có chỗ sửa và ai xử lý.",
-      "rectifyPublic": "Như trên, với khách liên hệ hoặc ứng viên: nêu cách xử lý thay thế.",
+      "rectify": "Hậu quả khi hoàn tất yêu cầu chỉnh sửa của nhân viên: nêu chỗ sửa.",
+      "rectifyPublic": "Hậu quả khi hoàn tất yêu cầu chỉnh sửa của khách liên hệ hoặc ứng viên: nêu chỗ sửa.",
       "delete": "Hậu quả khi hoàn tất yêu cầu xoá.",
       "withdraw_consent": "Hậu quả khi hoàn tất yêu cầu rút đồng ý.",
       "restrict": "Hậu quả khi hoàn tất yêu cầu hạn chế/phản đối của khách liên hệ hoặc ứng viên.",
@@ -2056,7 +2059,29 @@
     },
     "talentHeading": "Tiêu đề biểu mẫu rút riêng kho nhân tài.",
     "talentIntro": "Giải thích biểu mẫu rút riêng.",
-    "talentSubmit": "Nút của biểu mẫu rút riêng."
+    "talentSubmit": "Nút của biểu mẫu rút riêng.",
+    "rectify": {
+      "open": "Liên kết từ thẻ yêu cầu chỉnh sửa tới biểu mẫu sửa dữ liệu của khách liên hệ hoặc ứng viên.",
+      "openEmployee": "Liên kết từ thẻ yêu cầu chỉnh sửa của nhân viên tới hồ sơ nhân viên.",
+      "title": "Tiêu đề trang sửa dữ liệu của khách liên hệ hoặc ứng viên.",
+      "back": "Liên kết từ trang sửa dữ liệu về danh sách yêu cầu quyền dữ liệu.",
+      "intro": "Hướng dẫn trên trang sửa dữ liệu.",
+      "save": "Nút lưu biểu mẫu sửa dữ liệu của chủ thể.",
+      "saved": "Thông báo sau khi lưu dữ liệu đã sửa; yêu cầu vẫn chưa đóng.",
+      "anonymized": "Trang sửa dữ liệu khi hồ sơ đã ẩn danh.",
+      "done": "Dòng trên thẻ yêu cầu chỉnh sửa, liệt kê tên các trường đã sửa.",
+      "none": "Dòng trên thẻ yêu cầu chỉnh sửa khi chưa có lần sửa nào.",
+      "field": {
+        "name": "Tên trường họ tên của khách liên hệ hoặc ứng viên.",
+        "email": "Tên trường email của khách liên hệ hoặc ứng viên.",
+        "phone": "Tên trường số điện thoại của chủ thể dữ liệu.",
+        "message": "Tên trường nội dung khách viết ở biểu mẫu liên hệ.",
+        "cover_letter": "Tên trường thư của ứng viên.",
+        "work_email": "Tên trường email công việc của nhân viên.",
+        "hired_on": "Tên trường ngày vào làm của nhân viên."
+      },
+      "contactHint": "Gợi ý ô email khi sửa dữ liệu khách liên hệ."
+    }
   },
   "errorsAdmin": {
     "title": "Tiêu đề phân hệ kho lỗi.",

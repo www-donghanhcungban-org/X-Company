@@ -88,6 +88,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET | /api/app/applications · /api/app/applications/:id/files/:fileId | `application.read` (`hr`) |
 | POST | /api/app/applications/:id/status (kèm `from`) | `application.manage` (`hr`) |
 | GET/POST | /api/app/privacy/requests · POST /privacy/requests/:id/{start,respond,extend,complete,reject} · GET /privacy/requests/:id/export | `privacy.manage` |
+| POST | /api/app/privacy/requests/:id/rectify (kèm `version`) | `privacy.manage` (`hr`); chỉ yêu cầu `rectify` đang mở của khách liên hệ/ứng viên, sai trạng thái → 409 `INVALID_STATE` |
 | GET | /api/app/errors | `errors.read` |
 | POST | /api/app/sync | đồng bộ lô hàng chờ (`kind`: `attendance`, `task` — chỉ start/submit/block/unblock kèm `version`): `[{id, kind, payload, created_at}]` → `[{id, status, result|error}]` |
 
@@ -96,4 +97,4 @@ Phân loại kiểm quyền của mọi route nội bộ ở `tests/http/authz-c
 ## Chưa có route (không gọi được qua HTTP)
 - Cấp đồng ý vị trí `geo_attendance` cho nhân viên (cổng GPS đòi đồng ý này).
 - Đổi email đăng nhập; mở lại tài khoản đã vô hiệu; nhận lại người đã nghỉ việc.
-- Sửa nội dung yêu cầu liên hệ, hồ sơ ứng viên — chỉ đổi trạng thái, người phụ trách, ghi chú.
+- Sửa nội dung yêu cầu liên hệ, hồ sơ ứng viên ngoài một yêu cầu chỉnh sửa của chủ thể — chỉ đổi trạng thái, người phụ trách, ghi chú.

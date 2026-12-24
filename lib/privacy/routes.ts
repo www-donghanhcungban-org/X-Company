@@ -30,6 +30,8 @@ import {
   type PrivacyActor,
 } from "./index.ts";
 import { t } from "../i18n/index.ts";
+import { phoneRe } from "../inquiry/schema.pure.ts";
+import { rectifySubject } from "./rectify.ts";
 import { SELF_DELETE_CONFIRM } from "./self-delete.pure.ts";
 import { deleteOwnAccount } from "./self-service.ts";
 
@@ -97,6 +99,45 @@ export const postRequestAction = withActor(
       return rejectRequest(tx, actor, id, body.reason);
     });
     return json({ request: row });
+  },
+  { idempotent: true },
+);
+
+const blankToNull = (v: string | null | undefined) => (v === undefined || v === "" ? null : v);
+/** Dữ liệu ĐÚNG của khách liên hệ/ứng viên: gửi đủ mọi trường (biểu mẫu nạp sẵn), không vá từng phần. */
+export const RectifyBody = z.strictObject({
+  version: z.int({ error: t("validation.admin.version") }).positive(t("validation.admin.version")),
+  name: z
+    .string({ error: t("validation.inquiry.name") })
+    .trim()
+    .min(1, t("validation.inquiry.name"))
+    .max(120, t("err.shared.quaDai", { max: 120 })),
+  email: z
+    .email({ error: t("validation.inquiry.emailInvalid") })
+    .max(254, t("err.shared.quaDai", { max: 254 }))
+    .nullable(),
+  phone: z
+    .string({ error: t("validation.inquiry.phoneInvalid") })
+    .trim()
+    .regex(phoneRe, t("validation.inquiry.phoneInvalid"))
+    .nullable(),
+  /** Nhu cầu (liên hệ, tối đa 4000) hoặc thư ứng tuyển (ứng viên, tối đa 8000). */
+  text: z
+    .string({ error: t("err.shared.giaTriKhongHopLe") })
+    .trim()
+    .max(8000, t("err.shared.quaDai", { max: 8000 }))
+    .nullable()
+    .transform(blankToNull),
+});
+
+/** Sửa dữ liệu khách liên hệ/ứng viên của một yêu cầu chỉnh sửa đang mở. Phản hồi chỉ có tên trường (bản lưu idempotency không có PII). */
+export const postRectify = withActor(
+  async (ctx) => {
+    const { id } = idAndAction(ctx.req);
+    await guard(ctx);
+    const { version, ...fields } = RectifyBody.parse(await readJson(ctx.req, kb(48)));
+    const corrected = await withTx((tx) => rectifySubject(tx, actorOf(ctx), id, version, fields));
+    return json({ corrected_fields: corrected });
   },
   { idempotent: true },
 );

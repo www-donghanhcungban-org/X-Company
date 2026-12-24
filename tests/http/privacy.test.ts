@@ -5,12 +5,16 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { meHandler } from "../../lib/identity/routes.ts";
 import { base32Decode, hotp } from "../../lib/identity/totp.pure.ts";
-import { InquiryInput, submitInquiry } from "../../lib/inquiry/index.ts";
+import { ApplicationInput, InquiryInput, submitApplication, submitInquiry } from "../../lib/inquiry/index.ts";
+import { getApplication, getInquiry, inquiryHistory } from "../../lib/inquiry/inbox.ts";
+import { postEmployeeUpdate } from "../../lib/org/routes.ts";
+import { getRectify } from "../../lib/privacy/rectify.ts";
 import { SELF_DELETE_CONFIRM } from "../../lib/privacy/self-delete.pure.ts";
 import {
   getRequestExport,
   getRequests,
   postDeleteOwnAccount,
+  postRectify,
   postRequest,
   postRequestAction,
 } from "../../lib/privacy/routes.ts";
@@ -288,6 +292,198 @@ describe("API quyền chủ thể dữ liệu (T-040)", () => {
     );
     assert.equal(listed.respond_overdue, false);
     assert.equal(listed.overdue, false);
+  });
+
+  /** Hồ sơ công khai mới + một yêu cầu đang mở của nó. */
+  const subject = async (type: "inquiry" | "job_application", kind = "rectify") => {
+    const base = {
+      submission_id: randomUUID(),
+      name: "Nguyễn Văn Sai",
+      email: "sai@example.test",
+      phone: "0900000000",
+      consent: true,
+      elapsed_ms: 9000,
+    };
+    const meta = { ip: `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+    const { code: ref } =
+      type === "inquiry"
+        ? await submitInquiry(
+            db.app,
+            companyId,
+            InquiryInput.parse({ ...base, message: "Nội dung cũ" }),
+            meta,
+          )
+        : await submitApplication(
+            db.app,
+            companyId,
+            ApplicationInput.parse({ ...base, cover_letter: "Thư cũ" }),
+            meta,
+          );
+    const r = await create(hr, { subject_type: type, subject_ref: ref, kind });
+    assert.equal(r.status, 201);
+    const row = (await r.json()).request as { id: string; subject_id: string };
+    return { requestId: row.id, id: row.subject_id, ref };
+  };
+  const right = {
+    name: "Nguyễn Văn Đúng",
+    email: "Dung@example.test",
+    phone: null as string | null,
+    text: "Nội dung đúng" as string | null,
+    version: 1,
+  };
+  const rectify = (s: S | null, id: string, patch: object = {}) =>
+    postRectify(
+      req("POST", `${BASE}/${id}/rectify`, {
+        cookie: s?.cookie,
+        csrf: s?.csrf,
+        body: { ...right, ...patch },
+      }),
+    );
+  const requestRow = async (id: string) =>
+    (await db.admin.query("SELECT status, result FROM data_subject_request WHERE id = $1", [id])).rows[0];
+
+  test("S-WEB-30: HR sửa dữ liệu khách liên hệ và ứng viên theo yêu cầu; audit và kết quả chỉ có tên trường", async () => {
+    const q = await subject("inquiry");
+    const seen = await inquiryHistory(db.app, companyId, q.id, { limit: 20, offset: 0 });
+    const r = await rectify(hr, q.requestId);
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual(await r.json(), { corrected_fields: ["name", "email", "phone", "message"] });
+    const now = (await getInquiry(db.app, companyId, q.id))!;
+    assert.deepEqual(
+      [now.name, now.email, now.phone, now.message],
+      ["Nguyễn Văn Đúng", "dung@example.test", null, "Nội dung đúng"],
+    );
+    const bidx = await db.admin.query("SELECT phone_enc, phone_bidx, version FROM inquiry WHERE id = $1", [
+      q.id,
+    ]);
+    assert.deepEqual(bidx.rows[0], { phone_enc: null, phone_bidx: null, version: 2 });
+    const history = await inquiryHistory(db.app, companyId, q.id, { limit: 20, offset: 0 });
+    assert.equal(history.total, seen.total + 1, "người đang xử lý thấy thông tin vừa đổi");
+
+    // Sửa lần hai trong cùng yêu cầu: gộp tên trường; lưu y nguyên thì không ghi thêm.
+    assert.equal((await rectify(hr, q.requestId, { version: 2, phone: "0900000000" })).status, 200);
+    assert.deepEqual(await (await rectify(hr, q.requestId, { version: 3, phone: "0900000000" })).json(), {
+      corrected_fields: [],
+    });
+    const fields = ["name", "email", "phone", "message"];
+    assert.deepEqual(await requestRow(q.requestId), {
+      status: "in_progress",
+      result: { corrected_fields: fields },
+    });
+    const done = await act(hr, q.requestId, "complete");
+    assert.equal(done.status, 200);
+    assert.deepEqual((await requestRow(q.requestId)).result, { corrected_fields: fields });
+
+    const a = await subject("job_application");
+    assert.equal((await rectify(hr, a.requestId, { text: "" })).status, 200);
+    const app = (await getApplication(db.app, companyId, a.id))!;
+    assert.deepEqual([app.name, app.email, app.cover_letter], ["Nguyễn Văn Đúng", "dung@example.test", null]);
+
+    const log = await db.admin.query<{ action: string; before: object; after: object; j: string }>(
+      `SELECT action, before, after, row_to_json(v)::text AS j FROM audit_event v
+        WHERE object_id = ANY($1::text[]) OR object_id = ANY($2::text[]) ORDER BY seq`,
+      [
+        [q.id, a.id],
+        [q.requestId, a.requestId],
+      ],
+    );
+    const edits = log.rows.filter((x) => x.action === "privacy.rectify");
+    assert.equal(edits.length, 3);
+    assert.deepEqual(edits[2]!.before, {
+      name: "[đã che]",
+      email: "[đã che]",
+      phone: "[đã che]",
+      cover_letter: "[đã che]",
+    });
+    assert.deepEqual(edits[2]!.after, {
+      name: "[đã che]",
+      email: "[đã che]",
+      phone: null,
+      cover_letter: null,
+      request_id: a.requestId,
+    });
+    const stored = await db.admin.query("SELECT row_to_json(i)::text AS j FROM idempotency_record i");
+    for (const x of [...log.rows, ...stored.rows])
+      assert.doesNotMatch(x.j, /Văn Sai|Văn Đúng|sai@example|dung@example|0900000000|Nội dung đúng/i);
+  });
+
+  test("api5-bfla api1-bola POST /api/app/privacy/requests/[id]/rectify: S-WEB-31 sai quyền, công ty, loại, trạng thái, phiên bản → dữ liệu giữ nguyên", async () => {
+    const q = await subject("inquiry");
+    assert.equal((await rectify(null, q.requestId)).status, 401);
+    assert.equal((await rectify(emp, q.requestId)).status, 403);
+    assert.equal((await rectify(hr2, q.requestId)).status, 404);
+    assert.equal(await getRectify(db.app, randomUUID(), q.requestId), null, "trang của công ty khác");
+    assert.equal((await rectify(hr, "khong-phai-uuid")).status, 404);
+    const codeOf = async (r: Response) => ((await r.json()) as { code: string }).code;
+    assert.equal(await codeOf(await rectify(hr, q.requestId, { version: 7 })), "VERSION_CONFLICT");
+    const other = await subject("inquiry", "access");
+    assert.equal(await codeOf(await rectify(hr, other.requestId)), "INVALID_STATE");
+    assert.equal(await getRectify(db.app, companyId, other.requestId), null);
+    // Hai người cùng lưu một phiên bản: đúng một người thành công.
+    const both = await Promise.all([rectify(hr, q.requestId), rectify(hr, q.requestId, { name: "Bản B" })]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+    const closed = await subject("job_application");
+    assert.equal((await act(hr, closed.requestId, "reject", { reason: "Không xác minh được" })).status, 200);
+    assert.equal(await codeOf(await rectify(hr, closed.requestId)), "INVALID_STATE");
+    assert.equal((await getApplication(db.app, companyId, closed.id))!.name, "Nguyễn Văn Sai");
+    const anon = await subject("inquiry");
+    await db.admin.query("UPDATE inquiry SET name = '[đã ẩn danh]', anonymized_at = now() WHERE id = $1", [
+      anon.id,
+    ]);
+    assert.equal(await codeOf(await rectify(hr, anon.requestId, { version: 2 })), "INVALID_STATE");
+    assert.equal((await getRectify(db.app, companyId, anon.requestId))!.anonymized, true);
+  });
+
+  test("S-WEB-32: luật của biểu mẫu công khai vẫn áp; hồ sơ đang bị hạn chế xử lý vẫn sửa được", async () => {
+    const q = await subject("inquiry");
+    for (const [patch, status] of [
+      [{ email: null, phone: null }, 422],
+      [{ text: "  " }, 422],
+      [{ text: "x".repeat(4001) }, 422],
+      [{ name: " " }, 400],
+      [{ email: "khong-phai-email" }, 400],
+      [{ phone: "abc" }, 400],
+      [{ status: "closed" }, 400],
+    ] as const)
+      assert.equal(
+        (await rectify(hr, q.requestId, patch)).status,
+        status,
+        JSON.stringify(patch).slice(0, 60),
+      );
+    const a = await subject("job_application");
+    assert.equal((await rectify(hr, a.requestId, { email: null, phone: "0900000000" })).status, 422);
+    assert.equal((await rectify(hr, a.requestId, { text: "x".repeat(8000) })).status, 200);
+    const limit = await create(hr, body("restrict", q.ref));
+    const { id } = (await limit.json()).request;
+    assert.equal((await act(hr, id, "complete")).status, 200);
+    assert.equal((await rectify(hr, q.requestId)).status, 200);
+  });
+
+  test("S-WEB-33: yêu cầu của nhân viên — sửa ở hồ sơ, hoàn tất ghi tên trường đã sửa kể từ khi nhận", async () => {
+    const u = await seedUser(companyId, { grants: [{ role: "employee", scopeType: "self" }] });
+    let version = 0;
+    const edit = (patch: object) =>
+      postEmployeeUpdate(
+        req("POST", `/api/app/org/employees/${u.employeeId}/update`, {
+          cookie: hr.cookie,
+          csrf: hr.csrf,
+          body: {
+            full_name: "Tên cũ",
+            work_email: null,
+            phone: null,
+            hired_on: "2026-01-01",
+            version: ++version,
+            ...patch,
+          },
+        }),
+      );
+    assert.equal((await edit({})).status, 200); // trước khi nhận yêu cầu: không tính
+    const r = await create(hr, { subject_type: "employee", subject_ref: u.employeeId, kind: "rectify" });
+    const { id } = (await r.json()).request;
+    assert.equal((await rectify(hr, id)).status, 409, "nhân viên không sửa qua đường này");
+    assert.equal((await edit({ work_email: "moi@example.test" })).status, 200);
+    assert.equal((await act(hr, id, "complete")).status, 200);
+    assert.deepEqual((await requestRow(id)).result, { corrected_fields: ["work_email"] });
   });
 });
 

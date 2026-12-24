@@ -66,6 +66,7 @@ import {
   ACTIONS as PRIVACY_ACTIONS,
   ActionBody,
   DeleteOwnAccountBody,
+  RectifyBody,
   STATUSES,
 } from "../lib/privacy/routes.ts";
 import { ACTIONS as TASK_ACTIONS, Body as TaskActionBody } from "../lib/work/routes.ts";
@@ -759,6 +760,8 @@ function requestSchemas(): Record<string, Json> {
     EmployeeUpdateRequest: fromZod(EmployeeUpdateBody),
     EmployeeTerminateRequest: fromZod(TerminateBody),
     EmployeeTerminateCancelRequest: fromZod(TerminateCancelBody),
+    PrivacyRectifyRequest: fromZod(RectifyBody),
+    PrivacyRectifyResult: obj({ corrected_fields: { type: "array", items: { type: "string" } } }),
     EmployeeTerminateResult: obj({ closed: { type: "boolean" } }),
     AssignmentRequest: fromZod(AssignmentBody),
     UserCreateRequest: fromZod(CreateUserBody),
@@ -2133,6 +2136,22 @@ export const REGISTRY: Registry = {
       idempotency: "guard",
       body: { kind: "json", schema: "PrivacyRequestCreate" },
       ok: created("PrivacyRequestResult", "Đã ghi nhận yêu cầu"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/privacy/requests/{id}/rectify": {
+    POST: {
+      source: "lib/privacy/routes.ts#postRectify",
+      operationId: "rectifyPrivacySubject",
+      tag: "Quyền riêng tư",
+      summary: "Sửa dữ liệu khách liên hệ hoặc ứng viên theo yêu cầu chỉnh sửa",
+      description:
+        "Gửi đủ mọi trường. Yêu cầu chuyển sang đang xử lý, chưa đóng. `version` cũ → 409 `VERSION_CONFLICT`; yêu cầu khác loại, đã đóng hoặc hồ sơ đã ẩn danh → 409 `INVALID_STATE`. Phản hồi chỉ có tên trường đã sửa.",
+      permission: "`privacy.manage` (HR).",
+      idempotency: "guard",
+      params: [idParam("Id yêu cầu.")],
+      body: { kind: "json", schema: "PrivacyRectifyRequest" },
+      ok: idemOk(200, "PrivacyRectifyResult", "Đã sửa"),
       errors: [403, 404, 409, 422],
     },
   },

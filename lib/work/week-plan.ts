@@ -62,7 +62,7 @@ async function pendingFeedback(
        AND ($1::uuid[] IS NULL OR t.id = ANY($1::uuid[])) AND ($2::uuid[] IS NULL OR t.project_id = ANY($2::uuid[]))
        AND ($3::uuid IS NULL OR h.actor_user_id = $3)
        AND NOT EXISTS (SELECT 1 FROM task_history n WHERE n.task_id = h.task_id AND n.id > h.id AND n.action = 'update'
-                         AND n.changes->'before' <> '{}'::jsonb)
+                         AND (n.changes->'before' <> '{}'::jsonb OR n.changes->'after' ? 'descriptionChanged'))
      ORDER BY h.id DESC LIMIT $4`,
     [f.taskIds, f.projectIds, f.userId, fetchLimit(page)],
   );

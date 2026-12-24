@@ -312,10 +312,19 @@ describe("kế hoạch tuần (F-007)", () => {
       200,
     );
     assert.deepEqual(await pending(), [[], 0]);
+    // Trả lời "thiếu điều kiện" bằng cách bổ sung mô tả cũng là đã xử lý.
+    await expect(feedback(dev, late, { kind: "missing_condition", reason: "Chưa có bản vẽ" }), 201);
+    assert.equal((await pending())[1], 1);
+    const answer = { version: 1, description: "Bản vẽ ở kho tài liệu", reason: "Bổ sung" };
+    await expect(post(pm, work.postTaskUpdate, `tasks/${late}/update`, answer), 200);
+    assert.deepEqual(await pending(), [[], 0]);
     const data = await exportEmployeeRecords(db.app, org.companyId, dev.employeeId);
     assert.deepEqual(
       (data.task_feedback as { kind: string; reason: string }[]).map((r) => [r.kind, r.reason]),
-      [["overload", "Trùng hai công trình"]],
+      [
+        ["overload", "Trùng hai công trình"],
+        ["missing_condition", "Chưa có bản vẽ"],
+      ],
     );
   });
 

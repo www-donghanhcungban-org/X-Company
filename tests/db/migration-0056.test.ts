@@ -1,4 +1,4 @@
-// 0056 chạy trên dữ liệu có sẵn (SPEC-attendance S-AT-75, S-AT-76): ngày công của đơn sửa công đã gửi và người huỷ của đơn nghỉ đã huỷ trước bản này.
+// 0056 và 0057 chạy trên dữ liệu có sẵn (SPEC-attendance S-AT-75, S-AT-76): ngày công của đơn sửa công đã gửi và người huỷ của đơn nghỉ đã huỷ trước bản này.
 import assert from "node:assert/strict";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,7 +14,67 @@ import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
 setTestEnv();
 type Kind = "in" | "out" | "break_start" | "break_end";
 
-describe("migration 0056 trên dữ liệu cũ", () => {
+const NEW = ["0056_approval_followup.sql", "0057_adjustment_scope_date.sql"];
+
+/** Thư mục tạm chỉ có các migration trước 0056; người gọi xoá. */
+function before0056(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "xc-mig-"));
+  for (const f of readdirSync(MIGRATIONS_DIR).filter((x) => x.endsWith(".sql") && x < "0056"))
+    copyFileSync(path.join(MIGRATIONS_DIR, f), path.join(dir, f));
+  return dir;
+}
+
+// Migration chạy lúc ứng dụng bản trước còn phục vụ. Ứng dụng khoá hai bảng theo CẢ HAI chiều nên một giao dịch migration giữ cả hai bảng thì
+// chiều nào cũng có thể khoá chéo: mỗi bảng phải ở một tệp (một giao dịch) riêng.
+describe("0056, 0057 không khoá chéo với giao dịch của ứng dụng đang chạy", () => {
+  for (const [name, first, second] of [
+    ["khoá kỳ, tính ngoại lệ: đọc đơn nghỉ rồi đơn sửa công", "leave_request", "attendance_adjustment"],
+    [
+      "duyệt sửa công ở kỳ đã khoá: giữ đơn sửa công rồi đọc đơn nghỉ",
+      "attendance_adjustment",
+      "leave_request",
+    ],
+    ["gửi đơn làm thêm: đếm đơn sửa công rồi ghi đơn làm thêm", "attendance_adjustment", "ot_request"],
+  ] as const)
+    test(name, async () => {
+      const db = await emptyDb();
+      const dir = before0056();
+      try {
+        await runMigrations(db.pool, dir);
+        const app = await db.pool.connect();
+        try {
+          await app.query("BEGIN");
+          await app.query(`LOCK TABLE ${first} IN ROW SHARE MODE`); // như SELECT … FOR UPDATE
+          const applied = runMigrations(db.pool).then(
+            (names) => names,
+            (e: unknown) => e,
+          );
+          let waiting = 0;
+          for (let i = 0; i < 200 && waiting === 0; i++) {
+            await new Promise((r) => setTimeout(r, 20));
+            waiting = (
+              await app.query(
+                "SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND relation = $1::regclass",
+                [first],
+              )
+            ).rows[0].n;
+          }
+          assert.equal(waiting, 1, `migration đang chờ khoá ${first}`);
+          const mode = second === "ot_request" ? "ROW EXCLUSIVE" : "ACCESS SHARE";
+          await app.query(`LOCK TABLE ${second} IN ${mode} MODE`);
+          await app.query("COMMIT");
+          assert.deepEqual(await applied, NEW);
+        } finally {
+          app.release();
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+        await db.close();
+      }
+    });
+});
+
+describe("migration 0056, 0057 trên dữ liệu cũ", () => {
   let db: Awaited<ReturnType<typeof emptyDb>>;
   let dir: string;
   let companyId: string;
@@ -26,9 +86,7 @@ describe("migration 0056 trên dữ liệu cũ", () => {
 
   before(async () => {
     db = await emptyDb();
-    dir = mkdtempSync(path.join(tmpdir(), "xc-mig-"));
-    for (const f of readdirSync(MIGRATIONS_DIR).filter((x) => x.endsWith(".sql") && x < "0056"))
-      copyFileSync(path.join(MIGRATIONS_DIR, f), path.join(dir, f));
+    dir = before0056();
     await runMigrations(db.pool, dir);
     setPool(db.pool);
     ({ companyId } = await seedCompany());
@@ -144,32 +202,7 @@ describe("migration 0056 trên dữ liệu cũ", () => {
       await log("leave.cancel", "duyệt rồi huỷ", boss);
       await log("leave.cancel_own", "tự huỷ", me.userId);
     });
-    // Một giao dịch của ứng dụng đang chạy đọc leave_request rồi attendance_adjustment (như lúc gửi đơn). Migration phải xin khoá theo đúng
-    // thứ tự đó: giữ attendance_adjustment mà chờ leave_request thì hai bên khoá chéo và một bên bị huỷ.
-    const app = await db.pool.connect();
-    try {
-      await app.query("BEGIN");
-      await app.query("SELECT count(*) FROM leave_request");
-      const applied = runMigrations(db.pool).then(
-        (names) => names,
-        (e: unknown) => e,
-      );
-      let waiting = 0;
-      for (let i = 0; i < 200 && waiting === 0; i++) {
-        await new Promise((r) => setTimeout(r, 20));
-        waiting = (
-          await app.query(
-            "SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND relation = 'leave_request'::regclass",
-          )
-        ).rows[0].n;
-      }
-      assert.equal(waiting, 1, "migration đang chờ khoá leave_request");
-      await app.query("SELECT count(*) FROM attendance_adjustment");
-      await app.query("COMMIT");
-      assert.deepEqual(await applied, ["0056_approval_followup.sql"]);
-    } finally {
-      app.release();
-    }
+    assert.deepEqual(await runMigrations(db.pool), NEW);
   });
   after(async () => {
     setPool(undefined);

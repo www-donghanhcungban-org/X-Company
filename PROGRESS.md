@@ -1,7 +1,7 @@
 # PROGRESS.md — X-Company
 ## Đang làm
 - 2026-12-23/24: audit toàn diện + hoàn thiện hệ thống. ĐÃ MERGE #130, #122, #132, #133, #134, #135, #136, #142 (#137–#141 đóng vì nằm trọn trong #142).
-  - PR #143 (chờ người merge): các màn hình còn thiếu, thông báo email/Web Push, lưu nháp, 16 vấn đề rà vận hành. Migration 0052–0056.
+  - PR #143 (chờ người merge): các màn hình còn thiếu, thông báo email/Web Push, lưu nháp, 16 vấn đề rà vận hành. Migration 0052–0057.
   - #79 (Release PR 0.4.0): chủ dự án quyết; merge = gắn tag phát hành.
 - 2026-11-05 → 11-07: pha harden lát 20–28 ĐÃ MERGE (#88–#100; `docs/autopilot/PLAN-harden-2026-11-05.md`, D-070…D-078). MUST CMP-AUDIT-007/CMP-VN-004/WF-TEAM-003/SEC-TM-006 chờ phần người; AUD-DATA-011 🟠 chờ bản phát hành.
 - Trước đó: lát 14–19 ĐÃ MERGE (#73–#78, #80–#82): TOTP, form ứng tuyển, thông báo tự host, sàn tuổi xoá GPS, autovacuum, `check:github`, `check:lib-writes`, bộ đếm sai bỏ qua IP quen.

@@ -49,7 +49,7 @@ export interface PendingItem {
 
 /**
  * Số giờ người duyệt có để xử lý, theo loại đơn ⚙ (giờ đồng hồ, kể cả ngày nghỉ). Hạn chỉ để nhắc và làm nổi: hệ thống không bao giờ tự
- * duyệt hay tự từ chối. Công thức ở hàm `approval_due_at` (migration 0056).
+ * duyệt hay tự từ chối. Công thức ở hàm `approval_due_at` (migration 0057).
  */
 export const APPROVAL_SLA_HOURS: Record<ApprovalType, number> = {
   leave: 48,

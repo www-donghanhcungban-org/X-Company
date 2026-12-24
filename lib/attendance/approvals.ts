@@ -24,7 +24,7 @@ import { projectScope } from "../work/project-read.ts";
 import { decideTimesheet } from "../work/timesheet.ts";
 import { t } from "../i18n/index.ts";
 
-export type { BlockedReason } from "./approval-blocks.ts";
+export { BLOCKED_REASONS, type BlockedReason } from "./approval-blocks.ts";
 
 export const APPROVAL_TYPES = ["leave", "ot", "adjustment", "timesheet", "trip"] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];

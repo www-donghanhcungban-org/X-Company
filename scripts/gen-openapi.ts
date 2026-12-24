@@ -9,8 +9,7 @@ import path from "node:path";
 import * as prettier from "prettier";
 import * as z from "zod";
 import { EventBody, ReviewBody } from "../lib/attendance/routes.ts";
-import { BLOCKED_REASONS } from "../lib/attendance/approval-blocks.ts";
-import { APPROVAL_TYPES } from "../lib/attendance/approvals.ts";
+import { APPROVAL_TYPES, BLOCKED_REASONS } from "../lib/attendance/approvals.ts";
 import { AttendancePolicyBody, OtPolicyBody } from "../lib/attendance/policy-routes.ts";
 import {
   AdjustmentBody,

@@ -1,6 +1,7 @@
-/* Thanh .app-nav cố định ở đáy che ô đang focus khi trình duyệt cuộn tới (WCAG 2.4.11): chừa chỗ ≥ chiều cao nav + lề. */
+/* Thanh .app-nav cố định ở đáy che ô đang focus khi trình duyệt cuộn tới (WCAG 2.4.11): chừa chỗ ≥ chiều cao nav + lề.
+   Với textarea, trình duyệt chỉ cuộn tới con trỏ ở dòng đầu: chừa thêm phần còn lại của ô 2–3 dòng. */
 html {
-  scroll-padding-bottom: 5rem;
+  scroll-padding-bottom: 8rem;
   scroll-padding-top: 3rem; /* chừa chỗ cho dải ngoại tuyến cố định ở đỉnh (WCAG 2.4.11) */
 }
 .app-shell {

@@ -22,6 +22,7 @@ import {
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { walkToHrClosed } from "../helpers/period.ts";
 
 setTestEnv(); // recordEvent băm nội dung gửi bằng khoá dẫn từ SESSION_SECRET
 
@@ -48,10 +49,6 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
       "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, $3, $4)",
       [org.companyId, employeeId, date, tpl],
     );
-  }
-  async function walkToHrClosed(periodId: string) {
-    for (const s of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-      await withTx((tx) => advancePeriod(tx, hr, periodId, s));
   }
 
   before(async () => {
@@ -152,7 +149,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
       withTx((tx) => lockPeriod(tx, hr, sep)),
       isCode("INVALID_STATE"),
     );
-    await walkToHrClosed(sep);
+    await walkToHrClosed(hr, sep);
     await assert.rejects(
       withTx((tx) => advancePeriod(tx, hr, sep, "locked")),
       isCode("INVALID_STATE"),
@@ -240,6 +237,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
       endDate: "2026-09-30",
       status: "hr_closed",
       currentVersion: 0,
+      reviewDeadline: null,
     });
     assert.ok(pend.some((x) => x.ref === `adjustment:${id}`));
     await assert.rejects(
@@ -393,7 +391,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
     const oct = await withTx((tx) =>
       createPeriod(tx, hr, { code: "2026-10", startDate: "2026-10-01", endDate: "2026-10-31" }),
     );
-    await walkToHrClosed(oct);
+    await walkToHrClosed(hr, oct);
     await assert.rejects(
       withTx((tx) => lockPeriod(tx, hr, oct)),
       isCode("PERIOD_HAS_EXCEPTIONS"),

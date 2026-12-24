@@ -39,11 +39,18 @@ export const PeriodCreateBody = z
   });
 
 /** `to` là bước người dùng đang thấy là kế tiếp; kỳ đã được người khác chuyển → 409. */
-export const PeriodAdvanceBody = z.object({
-  to: z.enum(["employee_review", "manager_confirmed", "hr_closed"], {
-    error: t("err.attendance.buocKhongHopLe"),
-  }),
-});
+export const PeriodAdvanceBody = z
+  .object({
+    to: z.enum(["employee_review", "manager_confirmed", "hr_closed"], {
+      error: t("err.attendance.buocKhongHopLe"),
+    }),
+    /** Hạn đối chiếu: bắt buộc khi `to` là employee_review, không nhận ở bước khác. */
+    review_deadline: date.nullish(),
+  })
+  .refine((b) => (b.to === "employee_review") === (b.review_deadline != null), {
+    message: t("err.attendance.hanDoiChieuKhiMo"),
+    path: ["review_deadline"],
+  });
 
 export const PeriodExplainBody = z.object({
   ref: z.string({ error: t("err.attendance.ngoaiLeKhongCon") }).max(100, t("err.attendance.ngoaiLeKhongCon")),
@@ -84,7 +91,7 @@ export const postPeriod = withActor(async (ctx) => {
 export const postAdvance = withActor(async (ctx) => {
   const id = periodId(ctx.req);
   const b = PeriodAdvanceBody.parse(await readJson(ctx.req));
-  await withTx((tx) => advancePeriod(tx, ctx.actor, id, b.to));
+  await withTx((tx) => advancePeriod(tx, ctx.actor, id, b.to, b.review_deadline));
   return json({ ok: true });
 }, IDEMPOTENT);
 

@@ -56,6 +56,10 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
 
+  const today = await page.evaluate(() =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()),
+  );
+  await page.getByLabel("Hạn đối chiếu (bắt buộc)").fill(today);
   for (const step of ["Nhân viên rà soát", "Quản lý đã xác nhận", "HR đã chốt"]) {
     await confirmed(page, `Chuyển sang: ${step}`, "Chuyển bước");
     await expect(page.locator(".badge", { hasText: step })).toBeVisible();

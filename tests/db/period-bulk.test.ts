@@ -3,15 +3,10 @@ import { after, before, describe, test } from "node:test";
 import { withTx, type Queryable } from "../../lib/db/index.ts";
 import { loadActor } from "../../lib/authz/load.ts";
 import type { ActorContext } from "../../lib/authz/index.ts";
-import {
-  advancePeriod,
-  computeLines,
-  createPeriod,
-  getExport,
-  lockPeriod,
-} from "../../lib/attendance/period.ts";
+import { computeLines, createPeriod, getExport, lockPeriod } from "../../lib/attendance/period.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser } from "../helpers/fixtures.ts";
+import { walkToHrClosed } from "../helpers/period.ts";
 
 // AUD-PERF-001: chốt kỳ ghi dòng công theo lô (unnest), không một INSERT mỗi dòng.
 // Lô 200 nhân viên × 31 ngày: dòng ghi ra phải trùng từng cột với computeLines, đúng thứ tự, và số câu SQL không tăng theo số dòng.
@@ -76,8 +71,7 @@ describe("chốt kỳ công theo lô (AUD-PERF-001)", () => {
     periodId = await withTx((tx) =>
       createPeriod(tx, hr, { code: "2026-10", startDate: START, endDate: END }),
     );
-    for (const s of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-      await withTx((tx) => advancePeriod(tx, hr, periodId, s));
+    await walkToHrClosed(hr, periodId);
   });
   after(async () => {
     await db.close();

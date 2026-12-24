@@ -480,7 +480,9 @@
       "soTrongKhoang": "Nhập số nguyên từ {min} đến {max}",
       "canNguonCanCu": "Nêu nguồn căn cứ, ví dụ số quyết định hoặc nội quy",
       "nguonQuaDai": "Nguồn căn cứ tối đa {max} ký tự",
-      "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó"
+      "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó",
+      "hanDoiChieuKhiMo": "Chọn hạn đối chiếu khi mở bước nhân viên rà soát",
+      "hanDoiChieuDaQua": "Hạn đối chiếu phải từ hôm nay trở đi"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -1422,7 +1424,11 @@
       "MISSING_CHECKIN": "Thiếu giờ vào",
       "NEEDS_REVIEW": "Lần chấm cần xác minh",
       "PENDING_REQUEST": "Đơn chờ duyệt"
-    }
+    },
+    "deadline": "Hạn đối chiếu",
+    "deadlineHint": "Nhân viên thấy ngày này ở trang Bảng công của tôi. Quá hạn, kỳ vẫn mở tới khi bạn chuyển bước.",
+    "deadlineValue": "Hạn đối chiếu: {date}",
+    "overdue": "Quá hạn"
   },
   "qr": {
     "title": "Mã QR chấm công",

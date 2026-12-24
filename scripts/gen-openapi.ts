@@ -578,6 +578,11 @@ const SCHEMAS: Record<string, Json> = {
     status: { type: "string", enum: [...PERIOD_FLOW] },
     current_version: { type: "integer", minimum: 0, description: "0 = chưa khoá." },
     locked_at: nullable(dateTime),
+    review_deadline: nullable({
+      type: "string",
+      format: "date",
+      description: "Hạn đối chiếu HR công bố; chỉ để thông báo.",
+    }),
   }),
   PeriodPage: pageOf("PeriodItem"),
   PeriodExceptionItem: obj({
@@ -2015,12 +2020,14 @@ export const REGISTRY: Registry = {
       operationId: "advancePeriod",
       tag: "Kỳ công",
       summary: "Chuyển kỳ sang bước kế tiếp",
+      description:
+        "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này.",
       permission: "`period.manage` (HR) ở phạm vi công ty.",
       idempotency: "guard",
       params: [idParam("Id kỳ công.")],
       body: { kind: "json", schema: "PeriodAdvanceRequest" },
       ok: idemOk(200, "OkResult", "Đã chuyển bước"),
-      errors: [403, 404, 409],
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/periods/{id}/exceptions": {

@@ -2498,7 +2498,7 @@
         "operationId": "advancePeriod",
         "tags": ["Kỳ công"],
         "summary": "Chuyển kỳ sang bước kế tiếp",
-        "description": "Quyền: `period.manage` (HR) ở phạm vi công ty.",
+        "description": "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
         "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
         "parameters": [
           {
@@ -5298,9 +5298,23 @@
             "enum": ["open", "employee_review", "manager_confirmed", "hr_closed", "locked"]
           },
           "current_version": { "type": "integer", "minimum": 0, "description": "0 = chưa khoá." },
-          "locked_at": { "type": ["string", "null"], "format": "date-time" }
+          "locked_at": { "type": ["string", "null"], "format": "date-time" },
+          "review_deadline": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Hạn đối chiếu HR công bố; chỉ để thông báo."
+          }
         },
-        "required": ["id", "code", "start_date", "end_date", "status", "current_version", "locked_at"]
+        "required": [
+          "id",
+          "code",
+          "start_date",
+          "end_date",
+          "status",
+          "current_version",
+          "locked_at",
+          "review_deadline"
+        ]
       },
       "PeriodPage": {
         "type": "object",
@@ -6072,7 +6086,8 @@
       "PeriodAdvanceRequest": {
         "type": "object",
         "properties": {
-          "to": { "type": "string", "enum": ["employee_review", "manager_confirmed", "hr_closed"] }
+          "to": { "type": "string", "enum": ["employee_review", "manager_confirmed", "hr_closed"] },
+          "review_deadline": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] }
         },
         "required": ["to"]
       },

@@ -6,6 +6,7 @@ import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { EXCEPTION_KIND, PERIOD_STATUS } from "@/app/server/period-labels";
 import { RestWarningList } from "@/app/server/rest-warning-list";
+import { ReviewDeadline } from "@/app/server/review-deadline";
 import { reviewReasonText } from "@/lib/attendance/labels";
 import { orNotFound, requirePageAccess } from "@/app/server/session";
 import { PERIOD_FLOW } from "@/lib/attendance/period";
@@ -23,6 +24,7 @@ import type { ActorContext } from "@/lib/authz";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { EMPTY, formatDate, formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { localDate } from "@/lib/nen/time";
 
 export const metadata: Metadata = { title: t("period.title") };
 const BASE = "/app/quan-ly/ky-cong";
@@ -63,7 +65,18 @@ function Step({ p, open }: { p: PeriodRow; open: number }) {
         confirmLabel: t("period.advanceConfirm"),
         cancelLabel: t("period.cancel"),
       }}
-    />
+    >
+      {next === "employee_review" ? (
+        <Field
+          name="review_deadline"
+          label={t("period.deadline")}
+          hint={t("period.deadlineHint")}
+          type="date"
+          min={localDate(new Date())}
+          required
+        />
+      ) : undefined}
+    </ApiForm>
   );
 }
 
@@ -191,6 +204,7 @@ export default async function PeriodPage(props: {
         {t("period.rangeValue", { start: formatDate(p.start_date), end: formatDate(p.end_date) })} ·{" "}
         <StatusBadge tone={p.status === "locked" ? "ok" : "warn"}>{PERIOD_STATUS[p.status]}</StatusBadge>
       </p>
+      <ReviewDeadline status={p.status} deadline={p.review_deadline} />
       {exceptions ? (
         <>
           <section className="card" aria-labelledby="buoc">

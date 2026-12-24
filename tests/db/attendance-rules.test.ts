@@ -10,7 +10,6 @@ import { assignEmployment } from "../../lib/org/index.ts";
 import { requestLeave } from "../../lib/attendance/leave.ts";
 import { findAssignment, recordEvent, type EventInput } from "../../lib/attendance/events.ts";
 import {
-  advancePeriod,
   computeLines,
   createPeriod,
   decideAdjustment,
@@ -25,6 +24,7 @@ import { todayView } from "../../lib/today/index.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { walkToHrClosed } from "../helpers/period.ts";
 
 setTestEnv();
 const isCode = (code: string) => (e: unknown) => e instanceof AppError && e.code === code;
@@ -87,8 +87,7 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     ]);
   async function hrClosed(startDate: string, endDate: string): Promise<string> {
     const id = await withTx((tx) => createPeriod(tx, hr, { code: startDate, startDate, endDate }));
-    for (const s of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-      await withTx((tx) => advancePeriod(tx, hr, id, s));
+    await walkToHrClosed(hr, id);
     return id;
   }
   const ask = (a: ActorContext, x: Omit<AdjustmentInput, "employeeId" | "reason">) =>

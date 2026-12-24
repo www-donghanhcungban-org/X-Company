@@ -28,6 +28,8 @@ export interface Period {
   endDate: string;
   status: PeriodStatus;
   currentVersion: number;
+  /** Hạn đối chiếu HR công bố; null = chưa mở đối chiếu, hoặc đã qua bước đó trước khi có hạn. */
+  reviewDeadline: string | null;
 }
 
 export interface Line {
@@ -92,6 +94,7 @@ async function loadPeriod(db: Queryable, companyId: string, periodId: string, lo
     end_date: string;
     status: PeriodStatus;
     current_version: number;
+    review_deadline: string | null;
   }>(
     // sql-interp-allow: `lock` là boolean nội bộ, chỉ chọn giữa "FOR UPDATE" và rỗng.
     `SELECT * FROM attendance_period WHERE company_id = $1 AND id = $2 ${lock ? "FOR UPDATE" : ""}`,
@@ -106,6 +109,7 @@ async function loadPeriod(db: Queryable, companyId: string, periodId: string, lo
     endDate: r.end_date,
     status: r.status,
     currentVersion: r.current_version,
+    reviewDeadline: r.review_deadline,
   };
 }
 
@@ -408,8 +412,17 @@ export async function explainException(
 
 // ---- Chuyển trạng thái, khoá, xuất -------------------------------------------------------------------------------
 
-/** Chuyển kỳ sang bước KẾ TIẾP (không nhảy, không lùi). Bước cuối (khoá) dùng `lockPeriod`. */
-export async function advancePeriod(tx: Queryable, actor: ActorContext, periodId: string, to: PeriodStatus) {
+/**
+ * Chuyển kỳ sang bước KẾ TIẾP (không nhảy, không lùi). Bước cuối (khoá) dùng `lockPeriod`. Mở đối chiếu phải kèm hạn
+ * `reviewDeadline` (từ hôm nay); hạn chỉ để thông báo, không tự chuyển bước.
+ */
+export async function advancePeriod(
+  tx: Queryable,
+  actor: ActorContext,
+  periodId: string,
+  to: PeriodStatus,
+  reviewDeadline: string | null = null,
+) {
   requireHr(actor, periodId);
   const p = await loadPeriod(tx, actor.companyId, periodId, true);
   const next = PERIOD_FLOW[PERIOD_FLOW.indexOf(p.status) + 1];
@@ -423,10 +436,22 @@ export async function advancePeriod(tx: Queryable, actor: ActorContext, periodId
         next: next ?? tr("err.attendance.noNextStep"),
       }),
     );
-  await tx.query("UPDATE attendance_period SET status = $2 WHERE id = $1", [periodId, to]);
+  const today = localDate(new Date());
+  if (to === "employee_review" && (reviewDeadline === null || reviewDeadline < today))
+    throw new AppError("VALIDATION", 422, tr("err.attendance.hanDoiChieuDaQua"));
+  // Kỳ mở đối chiếu trước khi có cột hạn: ghi ngày đóng đối chiếu, để lúc khoá không nhầm với kỳ được miễn xác nhận hồi tố.
+  const deadline =
+    to === "employee_review"
+      ? reviewDeadline
+      : (p.reviewDeadline ?? (to === "manager_confirmed" ? today : null));
+  await tx.query("UPDATE attendance_period SET status = $2, review_deadline = $3 WHERE id = $1", [
+    periodId,
+    to,
+    deadline,
+  ]);
   await auditDecision(tx, actor, "period.advance", "attendance_period", periodId, {
     before: { status: p.status },
-    after: { status: to },
+    after: { status: to, reviewDeadline: deadline },
   });
 }
 

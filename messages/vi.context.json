@@ -669,7 +669,9 @@
       "soTrongKhoang": "Lỗi dưới ô số của biểu mẫu chính sách. {min}, {max}: khoảng cho phép.",
       "canNguonCanCu": "Lỗi khi bỏ trống nguồn căn cứ của chính sách.",
       "nguonQuaDai": "Lỗi khi nguồn căn cứ quá dài. {max}: số ký tự tối đa.",
-      "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ."
+      "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ.",
+      "hanDoiChieuKhiMo": "Lỗi 400 khi mở đối chiếu kỳ công mà thiếu hạn, hoặc gửi hạn ở bước khác.",
+      "hanDoiChieuDaQua": "Lỗi 422 khi HR đặt hạn đối chiếu kỳ công ở ngày đã qua."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1618,7 +1620,11 @@
       "MISSING_CHECKIN": "Loại ngoại lệ của bảng công.",
       "NEEDS_REVIEW": "Loại ngoại lệ của bảng công.",
       "PENDING_REQUEST": "Loại ngoại lệ: đơn nghỉ, làm thêm hoặc sửa công chưa duyệt."
-    }
+    },
+    "deadline": "Nhãn ô ngày HR đặt khi mở bước nhân viên rà soát kỳ công.",
+    "deadlineHint": "Gợi ý dưới ô hạn đối chiếu ở trang chi tiết kỳ công.",
+    "deadlineValue": "Dòng hạn đối chiếu của kỳ công; {date} là ngày.",
+    "overdue": "Nhãn trạng thái khi kỳ còn ở bước nhân viên rà soát mà đã qua hạn đối chiếu."
   },
   "qr": {
     "title": "Tiêu đề trang danh sách địa điểm để mở màn hình QR.",

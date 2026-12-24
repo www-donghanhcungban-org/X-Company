@@ -42,6 +42,7 @@ export interface PeriodRow {
   status: PeriodStatus;
   current_version: number;
   locked_at: Date | null;
+  review_deadline: string | null;
 }
 
 /** Kỳ mới nhất trước. Người chỉ có quyền đọc bảng đã khoá không thấy kỳ đang xử lý. */
@@ -52,7 +53,7 @@ export async function listPeriods(
 ): Promise<Page<PeriodRow>> {
   await requireRead(db, actor, null);
   const { rows } = await db.query<PeriodRow>(
-    `SELECT id, code, start_date, end_date, status, current_version, locked_at FROM attendance_period WHERE company_id = $1 AND ($2 OR status = 'locked')
+    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline FROM attendance_period WHERE company_id = $1 AND ($2 OR status = 'locked')
      ORDER BY start_date DESC, id LIMIT $3 OFFSET $4`,
     [actor.companyId, canManagePeriods(actor), fetchLimit(page), page.offset],
   );
@@ -63,7 +64,7 @@ export async function listPeriods(
 export async function getPeriod(db: Queryable, actor: ActorContext, id: string): Promise<PeriodRow> {
   await requireRead(db, actor, id);
   const { rows } = await db.query<PeriodRow>(
-    `SELECT id, code, start_date, end_date, status, current_version, locked_at FROM attendance_period WHERE company_id = $1 AND id = $2 AND ($3 OR status = 'locked')`,
+    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline FROM attendance_period WHERE company_id = $1 AND id = $2 AND ($3 OR status = 'locked')`,
     [actor.companyId, id, canManagePeriods(actor)],
   );
   if (!rows[0]) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayKyCong"));
@@ -109,6 +110,7 @@ export async function listExceptions(
     endDate: r.end_date,
     status: r.status,
     currentVersion: r.current_version,
+    reviewDeadline: r.review_deadline,
   };
   const all = r.status === "locked" ? [] : await periodExceptions(db, actor.companyId, p);
   const emp = await db.query<{ id: string; code: string; full_name: string }>(

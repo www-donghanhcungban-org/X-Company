@@ -383,6 +383,16 @@ pii:
     copies: "audit_event.reason (chỉ thêm, giữ theo thời hạn nhật ký kiểm toán); sao lưu DB"
     recipients: "HR"
     status: implemented
+  - table: period_confirmation
+    column: note
+    class: thuong
+    subject: nhan_vien
+    purpose: "ghi chú của nhân viên khi báo sai bảng công và trả lời của quản lý (văn bản tự do, có thể chứa dữ liệu cá nhân)"
+    legal_basis: "thực hiện hợp đồng lao động / nghĩa vụ pháp lý (pháp chế xác nhận)"
+    retention: "hồ sơ lao động/chấm công: 10 năm kể từ chấm dứt hợp đồng (D-030; nguồn luật mức B, chờ xác nhận pháp chế); ứng dụng không sửa, xoá được dòng nên việc xoá nội dung khi hết hạn cần đường riêng"
+    copies: "sao lưu DB; không chép vào audit_event"
+    recipients: "chính nhân viên, người duyệt công trong phạm vi, HR"
+    status: implemented
   - table: file_object
     column: original_name
     class: thuong
@@ -571,6 +581,8 @@ linked_tables:
     note: "đề nghị làm thêm giờ theo nhân viên; lý do, căn cứ vượt hạn mức, ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên"
   - table: period_line
     note: "dòng bảng công theo nhân viên"
+  - table: period_receipt
+    note: "xác nhận nhận bản xuất bảng công theo tài khoản: phiên bản, mã kiểm, thời điểm; chỉ thêm, không nội dung tự do"
   - table: timesheet_entry
     note: "giờ dự án theo nhân viên; ghi chú và ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên"
   - table: attendance_adjustment

@@ -11,7 +11,6 @@ import { computeShift } from "../../lib/attendance/compute.ts";
 import { decideOt, requestOt } from "../../lib/attendance/ot.ts";
 import { decideLeave, requestLeave, cancelApprovedLeave } from "../../lib/attendance/leave.ts";
 import {
-  advancePeriod,
   computeLines,
   createPeriod,
   decideAdjustment,
@@ -27,6 +26,7 @@ import { getCookie } from "../../lib/http/index.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { PASSWORD, seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { walkToHrClosed } from "../helpers/period.ts";
 
 setTestEnv();
 const isCode = (code: string) => (e: unknown) => e instanceof AppError && e.code === code;
@@ -50,10 +50,7 @@ describe("hồi quy review PR #8", () => {
       "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, $3, $4)",
       [org.companyId, employeeId, date, template],
     );
-  const toHrClosed = async (id: string) => {
-    for (const s of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-      await withTx((tx) => advancePeriod(tx, hr, id, s));
-  };
+  const toHrClosed = (id: string) => walkToHrClosed(hr, id);
 
   before(async () => {
     db = await freshDb();

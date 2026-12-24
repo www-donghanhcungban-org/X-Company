@@ -22,6 +22,7 @@ import {
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { walkToHrClosed } from "../helpers/period.ts";
 
 setTestEnv(); // recordEvent băm nội dung gửi bằng khoá dẫn từ SESSION_SECRET
 
@@ -48,10 +49,6 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
       "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, $3, $4)",
       [org.companyId, employeeId, date, tpl],
     );
-  }
-  async function walkToHrClosed(periodId: string) {
-    for (const s of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-      await withTx((tx) => advancePeriod(tx, hr, periodId, s));
   }
 
   before(async () => {
@@ -152,7 +149,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
       withTx((tx) => lockPeriod(tx, hr, sep)),
       isCode("INVALID_STATE"),
     );
-    await walkToHrClosed(sep);
+    await walkToHrClosed(hr, sep);
     await assert.rejects(
       withTx((tx) => advancePeriod(tx, hr, sep, "locked")),
       isCode("INVALID_STATE"),
@@ -240,6 +237,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
       endDate: "2026-09-30",
       status: "hr_closed",
       currentVersion: 0,
+      reviewDeadline: null,
     });
     assert.ok(pend.some((x) => x.ref === `adjustment:${id}`));
     await assert.rejects(
@@ -285,10 +283,12 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
     assert.equal(ex.rowCount, 3);
     assert.equal(ex.checksum, createHash("sha256").update(ex.content, "utf8").digest("hex"));
     assert.ok(
-      ex.content.startsWith("﻿ma_nv,ho_ten,ngay,trang_thai,co_mat_phut,ot_duyet_phut,nghi_phep_phut\r\n"),
+      ex.content.startsWith(
+        "﻿ma_nv,ho_ten,ngay,trang_thai,co_mat_phut,ot_duyet_phut,nghi_phep_phut,loai_ngay\r\n",
+      ),
     );
-    assert.match(ex.content, /,2026-09-02,ok,480,0,0\r\n/);
-    assert.match(ex.content, /,2026-09-03,absent,,0,0\r\n/);
+    assert.match(ex.content, /,2026-09-02,ok,480,0,0,\r\n/);
+    assert.match(ex.content, /,2026-09-03,absent,,0,0,\r\n/);
     // Log đến muộn của ngày thuộc kỳ đã khoá.
     const late = await event(emp, "in", vn("2026-09-03", "08:00"));
     assert.equal(late.status, "needs_review");
@@ -342,7 +342,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
     );
     const v3 = await getExport(db.app, hr, sep);
     assert.equal(v3.version, 3);
-    assert.match(v3.content, /,2026-09-03,ok,480,0,0\r\n/);
+    assert.match(v3.content, /,2026-09-03,ok,480,0,0,\r\n/);
     assert.notEqual(v3.checksum, v1.checksum);
     assert.equal((await getExport(db.app, hr, sep, 1)).checksum, v1.checksum, "phiên bản 1 không đổi");
     await assert.rejects(getExport(db.app, hr, sep, 9), isCode("NOT_FOUND"));
@@ -393,7 +393,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
     const oct = await withTx((tx) =>
       createPeriod(tx, hr, { code: "2026-10", startDate: "2026-10-01", endDate: "2026-10-31" }),
     );
-    await walkToHrClosed(oct);
+    await walkToHrClosed(hr, oct);
     await assert.rejects(
       withTx((tx) => lockPeriod(tx, hr, oct)),
       isCode("PERIOD_HAS_EXCEPTIONS"),
@@ -418,7 +418,7 @@ describe("kỳ công & sửa công (T-014, AT06)", () => {
     await withTx((tx) => lockPeriod(tx, hr, oct));
     const ex = await getExport(db.app, hr, oct);
     assert.ok(ex.content.includes(`"'=HYPERLINK(""http://x"",""bấm"")"`), ex.content);
-    assert.match(ex.content, /,2026-10-01,incomplete,0,0,0\r\n/);
+    assert.match(ex.content, /,2026-10-01,incomplete,0,0,0,\r\n/);
     await assert.rejects(getExport(db.app, hr, randomUUID()), isCode("NOT_FOUND"));
   });
 });

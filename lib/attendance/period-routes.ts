@@ -1,5 +1,5 @@
-// Route kỳ công (F-006): GET/POST /api/app/periods, POST /periods/:id/{advance,lock,explain}, GET /periods/:id/{exceptions,export};
-// và POST /api/app/attendance/location-proof (cờ "cần bằng chứng vị trí" có ngày hiệu lực). Quyền kiểm trong hàm nghiệp vụ.
+// Route kỳ công (F-006): GET/POST /api/app/periods, POST /periods/:id/{advance,confirm,lock,explain,receipt}, GET /periods/:id/{exceptions,export};
+// POST /api/app/holidays[/remove] (lịch nghỉ lễ); và POST /api/app/attendance/location-proof (cờ "cần bằng chứng vị trí" có ngày hiệu lực). Quyền kiểm trong hàm nghiệp vụ.
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
 import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
@@ -8,8 +8,10 @@ import { dateField } from "../nen/date-field.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { addDays } from "./compute.ts";
+import { addHoliday, removeHoliday } from "./holidays.ts";
 import { advancePeriod, createPeriod, explainException, lockPeriod } from "./period.ts";
-import { downloadExport, listExceptions, listPeriods } from "./period-view.ts";
+import { confirmPeriod } from "./period-confirm.ts";
+import { downloadExport, listExceptions, listPeriods, receiveExport } from "./period-view.ts";
 import { carriedNote, setLocationProof } from "./policy.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
@@ -39,11 +41,18 @@ export const PeriodCreateBody = z
   });
 
 /** `to` là bước người dùng đang thấy là kế tiếp; kỳ đã được người khác chuyển → 409. */
-export const PeriodAdvanceBody = z.object({
-  to: z.enum(["employee_review", "manager_confirmed", "hr_closed"], {
-    error: t("err.attendance.buocKhongHopLe"),
-  }),
-});
+export const PeriodAdvanceBody = z
+  .object({
+    to: z.enum(["employee_review", "manager_confirmed", "hr_closed"], {
+      error: t("err.attendance.buocKhongHopLe"),
+    }),
+    /** Hạn đối chiếu: bắt buộc khi `to` là employee_review, không nhận ở bước khác. */
+    review_deadline: date.nullish(),
+  })
+  .refine((b) => (b.to === "employee_review") === (b.review_deadline != null), {
+    message: t("err.attendance.hanDoiChieuKhiMo"),
+    path: ["review_deadline"],
+  });
 
 export const PeriodExplainBody = z.object({
   ref: z.string({ error: t("err.attendance.ngoaiLeKhongCon") }).max(100, t("err.attendance.ngoaiLeKhongCon")),
@@ -55,6 +64,54 @@ export const PeriodExplainBody = z.object({
   /** Giải trình đang hiện trên màn hình (null = chưa có): khác bản hiện tại → 409. */
   previous_note: z.string().max(1000).nullable(),
 });
+
+/** Nhân viên xác nhận công của mình, hoặc (có `employee_id`) quản lý xác nhận công của nhân viên đó. */
+export const PeriodConfirmBody = z
+  .object({
+    decision: z.enum(["confirmed", "disputed"], { error: t("err.attendance.chonDungHoacSai") }),
+    note: z
+      .string({ error: t("err.shared.giaTriKhongHopLe") })
+      .trim()
+      .max(1000, t("err.shared.quaDai", { max: 1000 }))
+      .nullish(),
+    /** Dấu số liệu đang hiện trên màn hình; khác hiện hành → 409. */
+    line_hash: z
+      .string({ error: t("err.shared.thieuPhienBan") })
+      .regex(/^[0-9a-f]{64}$/, t("err.shared.thieuPhienBan")),
+    employee_id: z.uuid(t("err.attendance.khongTimThayNhanVien")).nullish(),
+    /** Quản lý: số của lần báo sai đang trả lời; bỏ trống khi nhân viên không báo sai. */
+    dispute_id: z
+      .number({ error: t("err.shared.giaTriKhongHopLe") })
+      .int()
+      .positive()
+      .nullish(),
+  })
+  .refine((b) => b.decision !== "disputed" || !!b.note, {
+    message: t("err.attendance.baoSaiCanGhiChu"),
+    path: ["note"],
+  });
+
+/** Kế toán gửi lại đúng phiên bản và mã kiểm SHA-256 của tệp đã nhận. */
+export const PeriodReceiptBody = z.object({
+  version: z
+    .number({ error: t("err.attendance.phienBanKhongHopLe") })
+    .int(t("err.attendance.phienBanKhongHopLe"))
+    .min(1, t("err.attendance.phienBanKhongHopLe"))
+    .max(999_999_999, t("err.attendance.phienBanKhongHopLe")),
+  checksum: z
+    .string({ error: t("err.attendance.maKiemSaiDang") })
+    .regex(/^[0-9a-f]{64}$/, t("err.attendance.maKiemSaiDang")),
+});
+
+export const HolidayBody = z.object({
+  holiday_date: date,
+  name: z
+    .string({ error: t("err.shared.tenKhongHopLe") })
+    .trim()
+    .min(1, t("err.shared.tenKhongHopLe"))
+    .max(100, t("err.shared.tenKhongHopLe")),
+});
+export const HolidayRemoveBody = z.object({ holiday_date: date });
 
 export const LocationProofBody = z.object({
   require: z.boolean({ error: t("err.attendance.chonBatHoacTat") }),
@@ -84,7 +141,7 @@ export const postPeriod = withActor(async (ctx) => {
 export const postAdvance = withActor(async (ctx) => {
   const id = periodId(ctx.req);
   const b = PeriodAdvanceBody.parse(await readJson(ctx.req));
-  await withTx((tx) => advancePeriod(tx, ctx.actor, id, b.to));
+  await withTx((tx) => advancePeriod(tx, ctx.actor, id, b.to, b.review_deadline));
   return json({ ok: true });
 }, IDEMPOTENT);
 
@@ -122,6 +179,40 @@ export const getPeriodExport = withActor(async (ctx) => {
     },
   });
 });
+
+export const postConfirm = withActor(async (ctx) => {
+  const id = periodId(ctx.req);
+  const b = PeriodConfirmBody.parse(await readJson(ctx.req));
+  await withTx((tx) =>
+    confirmPeriod(tx, ctx.actor, id, {
+      employeeId: b.employee_id ?? null,
+      decision: b.decision,
+      note: b.note ?? null,
+      lineHash: b.line_hash,
+      disputeId: b.dispute_id ?? null,
+    }),
+  );
+  return json({ ok: true });
+}, IDEMPOTENT);
+
+export const postReceipt = withActor(async (ctx) => {
+  const id = periodId(ctx.req);
+  const b = PeriodReceiptBody.parse(await readJson(ctx.req));
+  await withTx((tx) => receiveExport(tx, ctx.actor, id, b.version, b.checksum));
+  return json({ ok: true });
+}, IDEMPOTENT);
+
+export const postHoliday = withActor(async (ctx) => {
+  const b = HolidayBody.parse(await readJson(ctx.req));
+  await withTx((tx) => addHoliday(tx, ctx.actor, b.holiday_date, b.name));
+  return json({ ok: true }, 201);
+}, IDEMPOTENT);
+
+export const postHolidayRemove = withActor(async (ctx) => {
+  const b = HolidayRemoveBody.parse(await readJson(ctx.req));
+  await withTx((tx) => removeHoliday(tx, ctx.actor, b.holiday_date));
+  return json({ ok: true });
+}, IDEMPOTENT);
 
 export const postLocationProof = withActor(async (ctx) => {
   const b = LocationProofBody.parse(await readJson(ctx.req));

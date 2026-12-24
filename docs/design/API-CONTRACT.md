@@ -69,9 +69,12 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/trip-requests (`kind`: `business_trip` \| `remote`, `start_date`, `end_date`, `reason`, `responsible_employee_id`, `employee_id?`) | `self`, hoặc `attendance.approve` trên nhân viên khi tạo hộ; chồng ngày → 409 `TRIP_OVERLAP`, ngày thuộc kỳ đã khoá → 422 `PERIOD_LOCKED`; duyệt qua `/approvals/trip/:id/:decision` |
 | POST | /api/app/ot-requests/:id/consent | chính chủ, đơn còn chờ và chưa đồng ý; khác → 404 |
 | GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo; `blockedReason` nói vì sao người gọi chưa duyệt được |
-| GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
-| POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích, `explain` kèm `previous_note` để chống ghi đè |
+| POST | /api/app/holidays · /holidays/remove | `period.manage`; ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED` |
+| GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `attendance.approve` chỉ GET, chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
+| POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích (mở đối chiếu kèm `review_deadline` từ hôm nay), `explain` kèm `previous_note` để chống ghi đè; còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận → `advance` sang `manager_confirmed` và `lock` trả 409 `PERIOD_NOT_CONFIRMED` (mã nhân viên ở `details.employees`) |
 | GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |
+| POST | /api/app/periods/:id/confirm | chính chủ khi kỳ ở `employee_review`; kèm `employee_id` → `attendance.approve` trên nhân viên đó, ≠ chính mình, tới trước khi khoá; `line_hash` cũ (với quản lý: gồm cả ngoại lệ đang hiện) → 409 `VERSION_CONFLICT` |
+| POST | /api/app/periods/:id/receipt | cùng quyền với tải bản xuất; kèm `version` + `checksum`, lệch → 409 `CHECKSUM_MISMATCH`; gửi lại không đổi gì |
 | GET/POST | /api/app/projects · POST /projects/:id/{update,members,work-packages,milestones,baselines} · /projects/:id/members/:employeeId/remove · /milestones/:id/update | đọc: thành viên hoặc `project.read`; tạo: `project.create`; ghi: quản lý dự án (`update` kèm `version` + lý do) |
 | GET | /api/app/projects/:id/progress | ai đọc được dự án |
 | POST | /api/app/baselines/:id/{approve,reject} | `project.approve_baseline`, khác người đề xuất |

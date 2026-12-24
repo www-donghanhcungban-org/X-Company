@@ -19,9 +19,9 @@ export async function employeeResource(
   companyId: string,
   employeeId: string,
   date: string = localDate(new Date()),
-): Promise<Resource> {
-  const { rows } = await db.query<{ department_id: string | null; branch_id: string | null }>(
-    `SELECT h.department_id, d.branch_id FROM employee e
+): Promise<Resource & { ownerEmployeeId: string }> {
+  const { rows } = await db.query<{ id: string; department_id: string | null; branch_id: string | null }>(
+    `SELECT e.id, h.department_id, d.branch_id FROM employee e
      LEFT JOIN employment_history h ON h.employee_id = e.id AND h.valid_from <= $3::date AND (h.valid_to IS NULL OR h.valid_to > $3::date)
      LEFT JOIN department d ON d.id = h.department_id
      WHERE e.company_id = $1 AND e.id = $2`,
@@ -30,7 +30,8 @@ export async function employeeResource(
   if (!rows[0]) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayNhanVien"));
   return {
     companyId,
-    ownerEmployeeId: employeeId,
+    // Mã đọc từ DB: đầu vào viết hoa vẫn là cùng một người khi so với `actor.employeeId`, khi khoá và khi tra Map.
+    ownerEmployeeId: rows[0].id,
     departmentId: rows[0].department_id,
     branchId: rows[0].branch_id,
   };

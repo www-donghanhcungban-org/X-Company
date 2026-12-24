@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { recordEvent } from "../../lib/attendance/events.ts";
 import { listBalances } from "../../lib/attendance/leave-admin.ts";
-import { advancePeriod, createPeriod, lockPeriod } from "../../lib/attendance/period.ts";
+import { createPeriod, lockPeriod } from "../../lib/attendance/period.ts";
 import { postShifts } from "../../lib/attendance/shift-routes.ts";
 import { grantRole } from "../../lib/authz/grants.ts";
 import { SYSTEM_ACTOR, type ActorContext, type Role, type ScopeType } from "../../lib/authz/index.ts";
@@ -45,6 +45,7 @@ import {
   setTestEnv,
   totpStateOf,
 } from "../helpers/fixtures.ts";
+import { walkToHrClosed } from "../helpers/period.ts";
 
 setTestEnv();
 interface S {
@@ -716,8 +717,7 @@ describe("cho nghỉ việc", () => {
     const periodId = await withTx((tx) =>
       createPeriod(tx, by, { code: "2026-09", startDate: "2026-09-01", endDate: "2026-09-30" }),
     );
-    for (const to of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-      await withTx((tx) => advancePeriod(tx, by, periodId, to));
+    await walkToHrClosed(by, periodId);
     await withTx((tx) => lockPeriod(tx, by, periodId));
     const lines = await db.admin.query(
       "SELECT business_date, status, present_minutes, ot_approved_minutes, leave_minutes FROM period_line WHERE period_id = $1 AND employee_id = $2",

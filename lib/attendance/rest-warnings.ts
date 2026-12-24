@@ -10,6 +10,7 @@ import { daysToMs } from "../nen/units.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
 import { addDays, zonedToUtc } from "./compute.ts";
 import { restViolations, rulesAt, type RestCode } from "./labor-rules.ts";
+import type { Line } from "./period.ts";
 import { actionScope } from "./scope.ts";
 
 export interface RestWarning {
@@ -131,6 +132,37 @@ export async function restWarnings(
   const key = (w: RestWarning) => `${w.businessDate}|${w.employeeCode}|${w.code}`;
   return out.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
+
+export interface ShortBreak {
+  employeeId: string;
+  businessDate: string;
+  shiftName: string;
+  actualMinutes: number;
+  requiredMinutes: number;
+}
+
+/**
+ * Ca đủ dài để bắt buộc nghỉ (từ 6 giờ) có chấm nghỉ, mà số phút nghỉ ghi được ngắn hơn phút nghỉ của mẫu ca. Chỉ cảnh báo: số phút
+ * công vẫn trừ đúng phần đã ghi (C2). Ca thiếu giờ ra chưa có khoảng có mặt để so nên bỏ qua (đã là ngoại lệ).
+ */
+export const shortBreaks = (lines: readonly Line[]): ShortBreak[] =>
+  lines.flatMap((l) =>
+    l.shift !== null &&
+    l.status === "ok" &&
+    l.breakRecorded &&
+    l.shift.minutes >= rulesAt(l.businessDate).breakRequiredFromMinutes &&
+    l.breakMinutes < l.shift.breakMinutes
+      ? [
+          {
+            employeeId: l.employeeId,
+            businessDate: l.businessDate,
+            shiftName: l.shift.name,
+            actualMinutes: l.breakMinutes,
+            requiredMinutes: l.shift.breakMinutes,
+          },
+        ]
+      : [],
+  );
 
 /** Cắt một trang từ danh sách đã tính. */
 export function pageOfWarnings(all: readonly RestWarning[], page: PageRequest): Page<RestWarning> {

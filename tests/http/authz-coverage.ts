@@ -39,6 +39,8 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "POST /api/app/attendance/ot-policy": { bfla: true },
   "POST /api/app/leave-requests/[id]/cancel": { bola: true, bfla: true },
   "POST /api/app/ot-requests/[id]/consent": { bola: true },
+  "POST /api/app/holidays": { bfla: true },
+  "POST /api/app/holidays/remove": { bola: true, bfla: true },
   "GET /api/app/periods": { bola: true, bfla: true },
   "POST /api/app/periods": { bfla: true },
   "POST /api/app/periods/[id]/advance": { bola: true, bfla: true },
@@ -46,6 +48,8 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "POST /api/app/periods/[id]/explain": { bola: true, bfla: true },
   "GET /api/app/periods/[id]/export": { bola: true, bfla: true },
   "POST /api/app/periods/[id]/lock": { bola: true, bfla: true },
+  "POST /api/app/periods/[id]/confirm": { bola: true, bfla: true },
+  "POST /api/app/periods/[id]/receipt": { bola: true, bfla: true },
   "POST /api/app/auth/login": {
     public: "đăng nhập: chưa có phiên; kiểm Origin + giới hạn thử ở tests/http/auth.test.ts",
   },

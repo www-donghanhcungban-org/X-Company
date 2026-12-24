@@ -1393,6 +1393,79 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/holidays": {
+      "post": {
+        "operationId": "addHoliday",
+        "tags": ["Kỳ công"],
+        "summary": "Thêm một ngày vào lịch nghỉ lễ",
+        "description": "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày đã có → 409 `DUPLICATE`. Không đổi số phút công và hệ số trả lương.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HolidayRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã thêm ngày lễ (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/holidays/remove": {
+      "post": {
+        "operationId": "removeHoliday",
+        "tags": ["Kỳ công"],
+        "summary": "Bỏ một ngày khỏi lịch nghỉ lễ",
+        "description": "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/HolidayRemoveRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã bỏ ngày lễ (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/inquiries": {
       "get": {
         "operationId": "listInquiries",
@@ -2488,8 +2561,8 @@
         "operationId": "listPeriods",
         "tags": ["Kỳ công"],
         "summary": "Danh sách kỳ công",
-        "description": "Quyền: `period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
-        "x-permission": "`period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
+        "description": "Quyền: `period.manage` thấy mọi kỳ; `attendance.approve` chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ thấy kỳ đã khoá.",
+        "x-permission": "`period.manage` thấy mọi kỳ; `attendance.approve` chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ thấy kỳ đã khoá.",
         "parameters": [
           { "$ref": "#/components/parameters/Limit" },
           { "$ref": "#/components/parameters/Offset" }
@@ -2548,7 +2621,7 @@
         "operationId": "advancePeriod",
         "tags": ["Kỳ công"],
         "summary": "Chuyển kỳ sang bước kế tiếp",
-        "description": "Quyền: `period.manage` (HR) ở phạm vi công ty.",
+        "description": "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này. Sang `manager_confirmed` khi còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`, mã nhân viên ở `details.employees`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
         "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
         "parameters": [
           {
@@ -2569,6 +2642,53 @@
         "responses": {
           "200": {
             "description": "Đã chuyển bước (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/periods/{id}/confirm": {
+      "post": {
+        "operationId": "confirmPeriod",
+        "tags": ["Kỳ công"],
+        "summary": "Xác nhận hoặc báo sai bảng công của một nhân viên",
+        "description": "Không có `employee_id`: nhân viên xác nhận công của mình, chỉ khi kỳ ở `employee_review`. Có `employee_id`: quản lý xác nhận, từ `employee_review` tới trước khi khoá; đang trả lời báo sai thì `dispute_id` và `note` bắt buộc. Báo sai phải có `note`. `line_hash` của quản lý gồm cả ngoại lệ đang hiện; `line_hash` khác số liệu hiện hành, hoặc nhân viên vừa báo lại → 409 `VERSION_CONFLICT`; sai bước → 409 `INVALID_STATE`; tự xác nhận với vai quản lý → 409 `SELF_APPROVAL`.\n\nQuyền: Chính nhân viên; hoặc `attendance.approve` trên nhân viên đó.",
+        "x-permission": "Chính nhân viên; hoặc `attendance.approve` trên nhân viên đó.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PeriodConfirmRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã ghi nhận (cũng là mã của bản phát lại).",
             "headers": {
               "Idempotent-Replayed": {
                 "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
@@ -2723,7 +2843,7 @@
         "operationId": "lockPeriod",
         "tags": ["Kỳ công"],
         "summary": "Khoá kỳ, phát hành bảng công phiên bản 1",
-        "description": "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "description": "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`; còn người chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
         "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
         "parameters": [
           {
@@ -2753,6 +2873,53 @@
           "403": { "$ref": "#/components/responses/Problem403" },
           "404": { "$ref": "#/components/responses/Problem404" },
           "409": { "$ref": "#/components/responses/Problem409" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/periods/{id}/receipt": {
+      "post": {
+        "operationId": "receivePeriodExport",
+        "tags": ["Kỳ công"],
+        "summary": "Xác nhận đã nhận đúng phiên bản xuất",
+        "description": "`checksum` khác mã kiểm của phiên bản → 409 `CHECKSUM_MISMATCH`; kỳ chưa khoá → 409 `INVALID_STATE` (404 với người chỉ đọc kỳ đã khoá). Gửi lại không đổi gì.\n\nQuyền: Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+        "x-permission": "Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PeriodReceiptRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã ghi nhận (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
@@ -5416,9 +5583,23 @@
             "enum": ["open", "employee_review", "manager_confirmed", "hr_closed", "locked"]
           },
           "current_version": { "type": "integer", "minimum": 0, "description": "0 = chưa khoá." },
-          "locked_at": { "type": ["string", "null"], "format": "date-time" }
+          "locked_at": { "type": ["string", "null"], "format": "date-time" },
+          "review_deadline": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Hạn đối chiếu HR công bố; chỉ để thông báo."
+          }
         },
-        "required": ["id", "code", "start_date", "end_date", "status", "current_version", "locked_at"]
+        "required": [
+          "id",
+          "code",
+          "start_date",
+          "end_date",
+          "status",
+          "current_version",
+          "locked_at",
+          "review_deadline"
+        ]
       },
       "PeriodPage": {
         "type": "object",
@@ -6217,7 +6398,8 @@
       "PeriodAdvanceRequest": {
         "type": "object",
         "properties": {
-          "to": { "type": "string", "enum": ["employee_review", "manager_confirmed", "hr_closed"] }
+          "to": { "type": "string", "enum": ["employee_review", "manager_confirmed", "hr_closed"] },
+          "review_deadline": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }] }
         },
         "required": ["to"]
       },
@@ -6229,6 +6411,43 @@
           "previous_note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
         },
         "required": ["ref", "note", "previous_note"]
+      },
+      "PeriodReceiptRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+          "checksum": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "required": ["version", "checksum"]
+      },
+      "PeriodConfirmRequest": {
+        "type": "object",
+        "properties": {
+          "decision": { "type": "string", "enum": ["confirmed", "disputed"] },
+          "note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] },
+          "line_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "dispute_id": {
+            "anyOf": [
+              { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["decision", "line_hash"]
+      },
+      "HolidayRequest": {
+        "type": "object",
+        "properties": {
+          "holiday_date": { "type": "string", "format": "date" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "required": ["holiday_date", "name"]
+      },
+      "HolidayRemoveRequest": {
+        "type": "object",
+        "properties": { "holiday_date": { "type": "string", "format": "date" } },
+        "required": ["holiday_date"]
       },
       "TaskActionRequest": {
         "type": "object",

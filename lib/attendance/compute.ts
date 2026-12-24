@@ -39,7 +39,11 @@ export interface ShiftResult {
   presentMinutes: number | null;
   breakMinutesApplied: number;
   breakMode: "recorded" | "fixed" | "none";
+  /** Khoảng làm việc, đã trừ nghỉ có chấm. */
   intervals: Interval[];
+  /** Hai đầu khoảng có mặt CHƯA trừ nghỉ (mốc tính đi muộn, về sớm); null khi không có khoảng nào. */
+  arrivedAt: Date | null;
+  leftAt: Date | null;
   segments: { calendarDate: string; minutes: number }[];
   exceptions: { code: ShiftException; eventId?: string }[];
 }
@@ -426,6 +430,8 @@ function settle(
       breakMinutesApplied: 0,
       breakMode: "none",
       intervals: [],
+      arrivedAt: null,
+      leftAt: null,
       segments: [],
       exceptions: [],
     };
@@ -476,6 +482,8 @@ function settle(
     breakMinutesApplied: breakApplied,
     breakMode,
     intervals: worked,
+    arrivedAt: presence[0]?.from ?? null,
+    leftAt: presence.at(-1)?.to ?? null,
     segments,
     exceptions,
   };

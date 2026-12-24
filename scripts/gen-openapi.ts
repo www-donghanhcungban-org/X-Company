@@ -24,6 +24,10 @@ import {
   PeriodAdvanceBody,
   PeriodCreateBody,
   PeriodExplainBody,
+  HolidayBody,
+  HolidayRemoveBody,
+  PeriodReceiptBody,
+  PeriodConfirmBody,
 } from "../lib/attendance/period-routes.ts";
 import {
   LeaveCancelBody,
@@ -605,6 +609,11 @@ const SCHEMAS: Record<string, Json> = {
     status: { type: "string", enum: [...PERIOD_FLOW] },
     current_version: { type: "integer", minimum: 0, description: "0 = chưa khoá." },
     locked_at: nullable(dateTime),
+    review_deadline: nullable({
+      type: "string",
+      format: "date",
+      description: "Hạn đối chiếu HR công bố; chỉ để thông báo.",
+    }),
   }),
   PeriodPage: pageOf("PeriodItem"),
   PeriodExceptionItem: obj({
@@ -818,6 +827,10 @@ function requestSchemas(): Record<string, Json> {
     PeriodCreateRequest: fromZod(PeriodCreateBody),
     PeriodAdvanceRequest: fromZod(PeriodAdvanceBody),
     PeriodExplainRequest: fromZod(PeriodExplainBody),
+    PeriodReceiptRequest: fromZod(PeriodReceiptBody),
+    PeriodConfirmRequest: fromZod(PeriodConfirmBody),
+    HolidayRequest: fromZod(HolidayBody),
+    HolidayRemoveRequest: fromZod(HolidayRemoveBody),
     TaskActionRequest: fromZod(TaskActionBody),
     ProjectCreateRequest: fromZod(work.ProjectCreateBody),
     ProjectUpdateRequest: fromZod(work.ProjectUpdateBody),
@@ -2053,13 +2066,43 @@ export const REGISTRY: Registry = {
       errors: [403, 404],
     },
   },
+  "/api/app/holidays": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postHoliday",
+      operationId: "addHoliday",
+      tag: "Kỳ công",
+      summary: "Thêm một ngày vào lịch nghỉ lễ",
+      description:
+        "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày đã có → 409 `DUPLICATE`. Không đổi số phút công và hệ số trả lương.",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "HolidayRequest" },
+      ok: created("OkResult", "Đã thêm ngày lễ"),
+      errors: [403, 409],
+    },
+  },
+  "/api/app/holidays/remove": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postHolidayRemove",
+      operationId: "removeHoliday",
+      tag: "Kỳ công",
+      summary: "Bỏ một ngày khỏi lịch nghỉ lễ",
+      description: "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`.",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "HolidayRemoveRequest" },
+      ok: idemOk(200, "OkResult", "Đã bỏ ngày lễ"),
+      errors: [403, 404, 409],
+    },
+  },
   "/api/app/periods": {
     GET: {
       source: "lib/attendance/period-routes.ts#getPeriods",
       operationId: "listPeriods",
       tag: "Kỳ công",
       summary: "Danh sách kỳ công",
-      permission: "`period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
+      permission:
+        "`period.manage` thấy mọi kỳ; `attendance.approve` chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ thấy kỳ đã khoá.",
       idempotency: "none",
       paged: true,
       ok: { 200: { description: "Một trang kỳ công, mới nhất trước.", schema: "PeriodPage" } },
@@ -2083,12 +2126,14 @@ export const REGISTRY: Registry = {
       operationId: "advancePeriod",
       tag: "Kỳ công",
       summary: "Chuyển kỳ sang bước kế tiếp",
+      description:
+        "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này. Sang `manager_confirmed` khi còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`, mã nhân viên ở `details.employees`.",
       permission: "`period.manage` (HR) ở phạm vi công ty.",
       idempotency: "guard",
       params: [idParam("Id kỳ công.")],
       body: { kind: "json", schema: "PeriodAdvanceRequest" },
       ok: idemOk(200, "OkResult", "Đã chuyển bước"),
-      errors: [403, 404, 409],
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/periods/{id}/exceptions": {
@@ -2160,13 +2205,46 @@ export const REGISTRY: Registry = {
       errors: [400, 403, 404, 409],
     },
   },
+  "/api/app/periods/{id}/confirm": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postConfirm",
+      operationId: "confirmPeriod",
+      tag: "Kỳ công",
+      summary: "Xác nhận hoặc báo sai bảng công của một nhân viên",
+      description:
+        "Không có `employee_id`: nhân viên xác nhận công của mình, chỉ khi kỳ ở `employee_review`. Có `employee_id`: quản lý xác nhận, từ `employee_review` tới trước khi khoá; đang trả lời báo sai thì `dispute_id` và `note` bắt buộc. Báo sai phải có `note`. `line_hash` của quản lý gồm cả ngoại lệ đang hiện; `line_hash` khác số liệu hiện hành, hoặc nhân viên vừa báo lại → 409 `VERSION_CONFLICT`; sai bước → 409 `INVALID_STATE`; tự xác nhận với vai quản lý → 409 `SELF_APPROVAL`.",
+      permission: "Chính nhân viên; hoặc `attendance.approve` trên nhân viên đó.",
+      idempotency: "guard",
+      params: [idParam("Id kỳ công.")],
+      body: { kind: "json", schema: "PeriodConfirmRequest" },
+      ok: idemOk(200, "OkResult", "Đã ghi nhận"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/periods/{id}/receipt": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postReceipt",
+      operationId: "receivePeriodExport",
+      tag: "Kỳ công",
+      summary: "Xác nhận đã nhận đúng phiên bản xuất",
+      description:
+        "`checksum` khác mã kiểm của phiên bản → 409 `CHECKSUM_MISMATCH`; kỳ chưa khoá → 409 `INVALID_STATE` (404 với người chỉ đọc kỳ đã khoá). Gửi lại không đổi gì.",
+      permission: "Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+      idempotency: "guard",
+      params: [idParam("Id kỳ công.")],
+      body: { kind: "json", schema: "PeriodReceiptRequest" },
+      ok: idemOk(200, "OkResult", "Đã ghi nhận"),
+      errors: [403, 404, 409],
+    },
+  },
   "/api/app/periods/{id}/lock": {
     POST: {
       source: "lib/attendance/period-routes.ts#postLock",
       operationId: "lockPeriod",
       tag: "Kỳ công",
       summary: "Khoá kỳ, phát hành bảng công phiên bản 1",
-      description: "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`.",
+      description:
+        "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`; còn người chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`.",
       permission: "`period.manage` (HR) ở phạm vi công ty.",
       idempotency: "guard",
       params: [idParam("Id kỳ công.")],

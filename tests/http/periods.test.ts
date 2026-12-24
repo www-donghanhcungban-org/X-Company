@@ -25,6 +25,7 @@ import { postSync } from "../../lib/offline/sync-route.ts";
 import { createBranch, createWorksite } from "../../lib/org/index.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { cookieFrom, loginThrough, req, seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { confirmRequired } from "../helpers/period.ts";
 
 setTestEnv();
 process.env.QR_SIGNING_KEYS = "k1:old-key-0123456789abcdef0123456789abcdef";
@@ -65,9 +66,14 @@ describe("kỳ công, QR và bằng chứng vị trí qua HTTP", () => {
     return ((await r.json()) as { id: string }).id;
   }
   async function toHrClosed(id: string) {
-    for (const to of ["employee_review", "manager_confirmed", "hr_closed"])
-      assert.equal((await send(postAdvance, `/periods/${id}/advance`, hr, { to })).status, 200);
+    for (const to of ["employee_review", "manager_confirmed", "hr_closed"]) {
+      assert.equal((await send(postAdvance, `/periods/${id}/advance`, hr, step(to))).status, 200);
+      if (to === "employee_review") await confirmRequired((await loadActor(db.app, hr.userId))!, id);
+    }
   }
+  /** Thân yêu cầu chuyển bước; mở đối chiếu kèm hạn là hôm nay. */
+  const step = (to: string) =>
+    to === "employee_review" ? { to, review_deadline: localDate(new Date()) } : { to };
   /** Một sự kiện đã lưu của nhân viên, chèn thẳng (giờ quá khứ). */
   async function event(employeeId: string, at: string, status: "accepted" | "needs_review" = "accepted") {
     const { rows } = await db.admin.query<{ id: string }>(
@@ -223,7 +229,7 @@ describe("kỳ công, QR và bằng chứng vị trí qua HTTP", () => {
 
   test("hai người cùng chuyển bước: người sau nhận 409; nhảy bước hay khoá sớm cũng 409", async () => {
     const id = await openPeriod("2025-09", "2025-09-01", "2025-09-30");
-    const adv = (to: string) => send(postAdvance, `/periods/${id}/advance`, hr, { to });
+    const adv = (to: string) => send(postAdvance, `/periods/${id}/advance`, hr, step(to));
     const both = await Promise.all([adv("employee_review"), adv("employee_review")]);
     assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
     assert.equal((await adv("hr_closed")).status, 409);
@@ -258,7 +264,7 @@ describe("kỳ công, QR và bằng chứng vị trí qua HTTP", () => {
     for (const s of [emp, acc]) {
       assert.equal((await get(getExceptions, `/periods/${id}/exceptions`, s)).status, 403);
       assert.equal(
-        (await send(postAdvance, `/periods/${id}/advance`, s, { to: "employee_review" })).status,
+        (await send(postAdvance, `/periods/${id}/advance`, s, step("employee_review"))).status,
         403,
       );
       assert.equal((await send(postExplain, `/periods/${id}/explain`, s, explain)).status, 403);
@@ -289,7 +295,7 @@ describe("kỳ công, QR và bằng chứng vị trí qua HTTP", () => {
     assert.deepEqual(mine.items, []);
     assert.equal((await get(getExceptions, `/periods/${id}/exceptions`, foreignHr)).status, 404);
     assert.equal((await get(getExport, `/periods/${id}/export`, foreignHr)).status, 404);
-    const to = { to: "employee_review" };
+    const to = step("employee_review");
     assert.equal((await send(postAdvance, `/periods/${id}/advance`, foreignHr, to)).status, 404);
     const explain = { ref: "line:x", note: "y", previous_note: null };
     assert.equal((await send(postExplain, `/periods/${id}/explain`, foreignHr, explain)).status, 404);

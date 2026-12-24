@@ -962,6 +962,11 @@
     "sync": {
       "invalidRecord": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (400 VALIDATION): bản ghi không qua kiểm tra schema.",
       "internalRetry": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (500 INTERNAL): ứng dụng sẽ tự gửi lại sau."
+    },
+    "notify": {
+      "dangKyKhongHopLe": "Lỗi khi endpoint hoặc khoá Web Push trình duyệt gửi lên không dùng được.",
+      "kenhChuaBat": "Lỗi khi bật thông báo đẩy mà quản trị chưa cấu hình khoá VAPID.",
+      "mayDungChung": "Lỗi khi bật thông báo đẩy trong phiên đăng nhập máy dùng chung."
     }
   },
   "msg": {
@@ -1116,6 +1121,12 @@
       "consent": "Câu thông báo cho người lao động khi người khác tạo đơn làm thêm hộ và còn thiếu đồng ý.",
       "open": "Liên kết tới hộp phê duyệt từ thông báo có đơn mới.",
       "openBaseline": "Liên kết tới trang kế hoạch dự án từ thông báo có baseline mới."
+    },
+    "digest": {
+      "mailSubject": "Tiêu đề email bản gộp thông báo; không nêu nội dung cụ thể.",
+      "mailBody": "Thân email bản gộp (văn bản thuần); {count} là số chưa đọc, {url} là địa chỉ trang Thông báo.",
+      "pushTitle": "Tiêu đề thông báo đẩy trên thiết bị; chung chung vì có thể hiện ở màn hình khoá.",
+      "pushBody": "Dòng phụ của thông báo đẩy trên thiết bị."
     }
   },
   "accountDelete": {

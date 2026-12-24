@@ -279,6 +279,29 @@ export const SERVER_SPEC = {
       .optional(),
     { secret: true, requiredWhen: (s) => rawOf(s, "FILE_STORAGE") === "s3" },
   ),
+  // Email SMTP và Web Push (D-005), chỉ worker gửi. Không đặt = kênh tắt. smtp:// bắt buộc nâng lên TLS (adapters/smtp.ts), chỉ loopback
+  // được miễn. Khoá VAPID sinh một cặp (lệnh ở docs/ops/RUNBOOK.md); đổi khoá thì mọi trình duyệt phải bật lại.
+  SMTP_URL: field(url(/^smtps?$/, "smtp(s)").optional(), {
+    secret: true,
+    requiredWhen: (s) => rawOf(s, "SMTP_FROM") !== undefined,
+  }),
+  SMTP_FROM: field(z.email({ error: "phải là địa chỉ email (không kèm tên)" }).optional(), {
+    requiredWhen: (s) => rawOf(s, "SMTP_URL") !== undefined,
+  }),
+  VAPID_PUBLIC_KEY: field(
+    z
+      .string()
+      .regex(/^B[A-Za-z0-9_-]{86}$/, { error: "phải là khoá P-256 công khai base64url (87 ký tự)" })
+      .optional(),
+    { requiredWhen: (s) => rawOf(s, "VAPID_PRIVATE_KEY") !== undefined },
+  ),
+  VAPID_PRIVATE_KEY: field(
+    z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{43}$/, { error: "phải là khoá P-256 riêng base64url (43 ký tự)" })
+      .optional(),
+    { secret: true, requiredWhen: (s) => rawOf(s, "VAPID_PUBLIC_KEY") !== undefined },
+  ),
   SITE_COMPANY_ID: field(z.uuid().optional()),
   LOG_LEVEL: field(z.enum(["debug", "info", "warn", "error", "fatal", "silent"]).default("info")),
   APP_VERSION: field(z.string().max(64).optional()),

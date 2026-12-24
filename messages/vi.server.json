@@ -773,6 +773,11 @@
     "sync": {
       "invalidRecord": "Dữ liệu bản ghi không hợp lệ",
       "internalRetry": "Lỗi hệ thống, sẽ thử lại"
+    },
+    "notify": {
+      "dangKyKhongHopLe": "Trình duyệt gửi đăng ký nhận thông báo không hợp lệ",
+      "kenhChuaBat": "Máy chủ chưa bật thông báo đẩy",
+      "mayDungChung": "Không bật thông báo đẩy trên máy dùng chung"
     }
   },
   "msg": {
@@ -1373,6 +1378,12 @@
       "consent": "Có đơn làm thêm tạo cho bạn, cần bạn đồng ý",
       "open": "Mở hộp duyệt",
       "openBaseline": "Xem kế hoạch dự án"
+    },
+    "digest": {
+      "mailSubject": "Bạn có thông báo mới trong ứng dụng nội bộ",
+      "mailBody": "Bạn có {count} thông báo chưa đọc.\n\nMở ứng dụng để xem: {url}\n\nThư này gửi tự động, không cần trả lời.",
+      "pushTitle": "Bạn có thông báo mới",
+      "pushBody": "Mở ứng dụng để xem."
     }
   },
   "period": {

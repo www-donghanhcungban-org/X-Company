@@ -73,7 +73,11 @@ import { ACTIONS as TASK_ACTIONS, Body as TaskActionBody } from "../lib/work/rou
 import { CHECKLIST_OPS } from "../lib/work/checklist.ts";
 import * as work from "../lib/work/schemas.ts";
 import { REF_TYPES as NOTIFICATION_REF_TYPES } from "../lib/notify/index.ts";
-import { ReadBody as NotificationReadBody } from "../lib/notify/routes.ts";
+import {
+  PushSubscribeBody,
+  PushUnsubscribeBody,
+  ReadBody as NotificationReadBody,
+} from "../lib/notify/routes.ts";
 import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, PAGE_MAX_OFFSET } from "../lib/nen/pagination.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -440,6 +444,9 @@ const SCHEMAS: Record<string, Json> = {
   NotificationReadResult: obj({
     updated: { type: "integer", minimum: 0, description: "Số thông báo vừa chuyển sang đã đọc." },
     unread: { type: "integer", minimum: 0 },
+  }),
+  PushSubscriptionState: obj({
+    subscribed: { type: "boolean", description: "Trình duyệt này còn đăng ký ở máy chủ hay không." },
   }),
   ApprovalItem: obj({
     type: { type: "string", enum: [...APPROVAL_TYPES] },
@@ -815,6 +822,8 @@ function requestSchemas(): Record<string, Json> {
     TimesheetRequest: fromZod(work.TimesheetBody),
     ReconcileExplainRequest: fromZod(work.ExplainBody),
     NotificationReadRequest: fromZod(NotificationReadBody),
+    PushSubscribeRequest: fromZod(PushSubscribeBody),
+    PushUnsubscribeRequest: fromZod(PushUnsubscribeBody),
     CommentCreateRequest: {
       type: "object",
       required: ["object_type", "object_id", "body"],
@@ -1955,6 +1964,35 @@ export const REGISTRY: Registry = {
       idempotency: "none",
       body: { kind: "json", schema: "NotificationReadRequest" },
       ok: { 200: { description: "Kết quả đánh dấu.", schema: "NotificationReadResult" } },
+    },
+  },
+  "/api/app/push-subscriptions": {
+    POST: {
+      source: "lib/notify/routes.ts#postPushSubscription",
+      operationId: "subscribePush",
+      tag: "Thông báo",
+      summary: "Bật Web Push trên trình duyệt đang dùng",
+      description:
+        "Thân = `PushSubscription.toJSON()`. Đăng ký gắn với phiên: đăng xuất là mất. Endpoint phải là https tới tên miền công khai, không thì 422. `refresh: true` (ứng dụng tự gọi lúc mở) chỉ chuyển đăng ký của mình sang phiên hiện tại; `subscribed: false` → trình duyệt huỷ đăng ký. Chưa cấu hình VAPID → 409 `PUSH_DISABLED`; máy dùng chung → 409 `SHARED_DEVICE`.",
+      permission: "Phiên hợp lệ; chỉ đăng ký của chính người gọi.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "PushSubscribeRequest" },
+      ok: idemOk(200, "PushSubscriptionState", "Trạng thái đăng ký"),
+      errors: [409, 422, 429],
+    },
+  },
+  "/api/app/push-subscriptions/delete": {
+    POST: {
+      source: "lib/notify/routes.ts#postPushUnsubscribe",
+      operationId: "unsubscribePush",
+      tag: "Thông báo",
+      summary: "Tắt Web Push trên trình duyệt đang dùng",
+      description: "Không có đăng ký hoặc đăng ký của người khác → vẫn 200, không đổi gì (không lộ tồn tại).",
+      permission: "Phiên hợp lệ; chỉ đăng ký của chính người gọi.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "PushUnsubscribeRequest" },
+      ok: idemOk(200, "PushSubscriptionState", "Trạng thái đăng ký"),
+      errors: [429],
     },
   },
   "/api/app/ot-requests": {

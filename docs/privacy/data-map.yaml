@@ -457,12 +457,12 @@ pii:
     column: endpoint
     class: thuong
     subject: nguoi_dung
-    purpose: "Web Push (VAPID, D-005)"
+    purpose: "Web Push (VAPID, D-005): địa chỉ trình duyệt đã tự bật nhận thông báo đẩy"
     legal_basis: "thực hiện hợp đồng lao động; an ninh hệ thống (pháp chế xác nhận)"
-    retention: "theo vòng đời tài khoản; chưa chốt — HR/pháp chế"
-    copies: "chưa có"
+    retention: "theo phiên đã bật: xoá khi đăng xuất, tắt, vô hiệu/xoá tài khoản, dịch vụ báo 404/410, hoặc dọn phiên hết hạn (30 ngày)"
+    copies: "sao lưu DB"
     recipients: "dịch vụ Web Push"
-    status: planned
+    status: implemented
   - table: data_subject_request
     column: note
     class: thuong

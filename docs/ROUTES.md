@@ -117,6 +117,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/me/delete` | `app/api/app/me/delete/route.ts` | động | Tự xoá tài khoản của chính mình, xác thực lại (quyền `account.delete_own`), `no-store` |
 | `/api/app/notifications/read` | `app/api/app/notifications/read/route.ts` | động | Đánh dấu đã đọc thông báo của chính mình, `no-store` |
 | `/api/app/notifications` | `app/api/app/notifications/route.ts` | động | Thông báo trong ứng dụng của chính mình, `no-store` |
+| `/api/app/push-subscriptions/delete` | `app/api/app/push-subscriptions/delete/route.ts` | động | Tắt Web Push trên trình duyệt đang dùng, `no-store` |
+| `/api/app/push-subscriptions` | `app/api/app/push-subscriptions/route.ts` | động | Bật Web Push trên trình duyệt đang dùng (chỉ của chính mình), `no-store` |
 | `/api/app/ot-requests`                 | `app/api/app/ot-requests/route.ts`                   | động   | API có xác thực, `no-store`                                |
 | `/api/app/periods/[id]/advance` | `app/api/app/periods/[id]/advance/route.ts` | động | Chuyển kỳ sang bước kế tiếp (quyền `period.manage`), `no-store` |
 | `/api/app/periods/[id]/exceptions` | `app/api/app/periods/[id]/exceptions/route.ts` | động | Ngoại lệ của kỳ (quyền `period.manage`), `no-store` |

@@ -3298,6 +3298,86 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/push-subscriptions": {
+      "post": {
+        "operationId": "subscribePush",
+        "tags": ["Thông báo"],
+        "summary": "Bật Web Push trên trình duyệt đang dùng",
+        "description": "Thân = `PushSubscription.toJSON()`. Đăng ký gắn với phiên: đăng xuất là mất. Endpoint phải là https tới tên miền công khai, không thì 422. `refresh: true` (ứng dụng tự gọi lúc mở) chỉ chuyển đăng ký của mình sang phiên hiện tại; `subscribed: false` → trình duyệt huỷ đăng ký. Chưa cấu hình VAPID → 409 `PUSH_DISABLED`; máy dùng chung → 409 `SHARED_DEVICE`.\n\nQuyền: Phiên hợp lệ; chỉ đăng ký của chính người gọi.",
+        "x-permission": "Phiên hợp lệ; chỉ đăng ký của chính người gọi.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PushSubscribeRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trạng thái đăng ký (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PushSubscriptionState" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/push-subscriptions/delete": {
+      "post": {
+        "operationId": "unsubscribePush",
+        "tags": ["Thông báo"],
+        "summary": "Tắt Web Push trên trình duyệt đang dùng",
+        "description": "Không có đăng ký hoặc đăng ký của người khác → vẫn 200, không đổi gì (không lộ tồn tại).\n\nQuyền: Phiên hợp lệ; chỉ đăng ký của chính người gọi.",
+        "x-permission": "Phiên hợp lệ; chỉ đăng ký của chính người gọi.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PushUnsubscribeRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trạng thái đăng ký (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PushSubscriptionState" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/reconcile": {
       "get": {
         "operationId": "getReconciliation",
@@ -4929,6 +5009,16 @@
         },
         "required": ["updated", "unread"]
       },
+      "PushSubscriptionState": {
+        "type": "object",
+        "properties": {
+          "subscribed": {
+            "type": "boolean",
+            "description": "Trình duyệt này còn đăng ký ở máy chủ hay không."
+          }
+        },
+        "required": ["subscribed"]
+      },
       "ApprovalItem": {
         "type": "object",
         "properties": {
@@ -6307,6 +6397,27 @@
             "additionalProperties": false
           }
         ]
+      },
+      "PushSubscribeRequest": {
+        "type": "object",
+        "properties": {
+          "endpoint": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "keys": {
+            "type": "object",
+            "properties": {
+              "p256dh": { "type": "string", "maxLength": 200 },
+              "auth": { "type": "string", "maxLength": 100 }
+            },
+            "required": ["p256dh", "auth"]
+          },
+          "refresh": { "type": "boolean" }
+        },
+        "required": ["endpoint", "keys"]
+      },
+      "PushUnsubscribeRequest": {
+        "type": "object",
+        "properties": { "endpoint": { "type": "string", "minLength": 1, "maxLength": 1000 } },
+        "required": ["endpoint"]
       },
       "CommentCreateRequest": {
         "type": "object",

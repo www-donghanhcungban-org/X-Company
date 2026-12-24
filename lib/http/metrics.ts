@@ -76,6 +76,8 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "/api/app/projects/[id]/update",
   "/api/app/projects/[id]/work-packages",
   "/api/app/projects",
+  "/api/app/push-subscriptions",
+  "/api/app/push-subscriptions/delete",
   "/api/app/reconcile",
   "/api/app/sync",
   "/api/app/tasks/[id]/checklist/[itemId]/[op]",

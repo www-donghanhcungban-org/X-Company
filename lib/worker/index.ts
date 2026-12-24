@@ -17,7 +17,16 @@ import { msToSeconds } from "../nen/units.ts";
 
 export { DEFAULT_MAX_ATTEMPTS, nextAttemptDelay } from "./backoff.pure.ts";
 export { ChannelDisabledError, PermanentJobError, logChannel } from "./channels.ts";
-export type { Channel, DeliveryMessage } from "./channels.ts";
+export type {
+  Channel,
+  DeliveryMessage,
+  MailMessage,
+  MailSender,
+  OutboundChannels,
+  PushSender,
+  PushTarget,
+} from "./channels.ts";
+export { registerDigests } from "./digest-handlers.ts";
 export { BLOB_DELETE_TOPIC, defaultRegistry, Registry } from "./handlers.ts";
 export type { Handler, JobEvent } from "./handlers.ts";
 export { REMINDER_WINDOW_DAYS, scanReminders } from "./reminders.ts";

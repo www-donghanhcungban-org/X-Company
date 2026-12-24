@@ -661,7 +661,7 @@
       "trangThaiUngVienKhongHopLe": "Không chuyển được hồ sơ sang trạng thái này",
       "khongCoThayDoi": "Chưa có thay đổi nào: hãy đổi trạng thái, đổi người phụ trách hoặc ghi chú",
       "daCoDuAn": "Yêu cầu này đã có dự án",
-      "chiChuyenYeuCauDuDieuKien": "Chỉ chuyển được yêu cầu ở trạng thái đủ điều kiện"
+      "chiChuyenYeuCauDuDieuKien": "Chỉ tạo được dự án từ yêu cầu ở trạng thái Có tiềm năng"
     },
     "org": {
       "maDaTonTai": "Mã đã tồn tại",

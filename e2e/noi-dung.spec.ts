@@ -90,6 +90,65 @@ test.describe("CMS @desktop", () => {
     await logout(page);
   });
 
+  test("ảnh: tải lên, làm ảnh đại diện và chèn vào nội dung; nháp chỉ xem trước được, xuất bản thì khách xem được", async ({
+    page,
+  }) => {
+    const slug = `co-anh-${randomUUID().slice(0, 8)}`;
+    const alt = `Trạm điện [${slug}]`;
+    await login(page, "ed");
+    await page.goto("/app/quan-ly/noi-dung");
+    // JPEG thật do trình duyệt tạo: bỏ metadata xong vẫn phải giải mã được.
+    const buffer = await page.screenshot({ type: "jpeg", clip: { x: 0, y: 0, width: 160, height: 90 } });
+    const upload = page.getByRole("form", { name: "Tải ảnh lên" });
+    await upload.getByLabel("Tệp ảnh").setInputFiles({ name: "tram.jpg", mimeType: "image/jpeg", buffer });
+    await upload.getByLabel("Mô tả ảnh").fill(alt);
+    await upload.getByRole("button", { name: "Tải ảnh lên" }).click();
+    const snippet = page.getByRole("region", { name: "Ảnh", exact: true }).locator("code").first();
+    await expect(snippet).toContainText(slug);
+    const markdown = await snippet.innerText();
+    const url = /\((\/api\/public\/media\/[0-9a-f-]{36})\)$/.exec(markdown)![1]!;
+    await checkHere(page);
+
+    const create = page.getByRole("form", { name: "Tạo trang" });
+    await create.getByLabel("Loại trang").selectOption("page");
+    await create.getByLabel("Đường dẫn").fill(slug);
+    await create.getByLabel("Tiêu đề (bắt buộc)").fill(slug);
+    await create.getByLabel("Nội dung (Markdown)").fill(markdown);
+    await create.getByLabel("Ảnh đại diện").selectOption({ index: 1 });
+    await create.getByRole("button", { name: "Tạo trang" }).click();
+    await page.getByRole("link", { name: slug }).click();
+    await page.getByRole("link", { name: "Mở bản 1" }).click();
+    const shown = (scope: Page | Locator) =>
+      expect
+        .poll(() =>
+          scope.locator("img").evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth)),
+        )
+        .toEqual([160, 160]);
+    await shown(page.getByRole("region", { name: "Xem trước bản đã lưu" }));
+    await expect(page.getByRole("img", { name: alt })).toBeVisible();
+    expect((await page.request.get(url)).status()).toBe(404);
+    await checkHere(page);
+    await confirm(page, page, "Gửi duyệt");
+    await expect(page.getByText("Bạn là người viết bản này nên cần người khác duyệt.")).toBeVisible();
+    const revision = page.url();
+    await logout(page);
+
+    await login(page, "ed2");
+    await page.goto(revision);
+    await page.getByRole("button", { name: "Duyệt", exact: true }).click();
+    await expect(page.getByLabel("Hẹn giờ (giờ Việt Nam)")).toBeVisible();
+    await confirm(page, page, "Xuất bản");
+    await expect(page.getByText("Đang hiện", { exact: true })).toBeVisible();
+    await logout(page);
+
+    await page.goto(`/${slug}`);
+    await shown(page.getByRole("article"));
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", new RegExp(`${url}$`));
+    await checkHere(page);
+    const image = await page.request.get(url);
+    expect([image.status(), image.headers()["content-type"]]).toEqual([200, "image/jpeg"]);
+  });
+
   test("gỡ trang chính sách dữ liệu: khách vẫn thấy bản mặc định trung thực, không 404; khôi phục thì về bản của công ty", async ({
     page,
   }) => {

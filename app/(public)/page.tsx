@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { resolvePath, sectionPages } from "@/app/components/site-data";
+import { PageCover } from "@/app/components/cover-image";
 import { cmsMetadata, pageMetadata } from "@/app/server/page-metadata";
 import { pathFor } from "@/lib/cms";
 import { t } from "@/lib/i18n";
@@ -23,6 +24,7 @@ export default async function HomePage() {
         <article className="prose">
           <h1>{home.page.title}</h1>
           {home.page.summary && <p className="muted">{home.page.summary}</p>}
+          <PageCover page={home.page} />
           {/* eslint-disable-next-line react/no-danger -- html chỉ do lib/web/safe-html.ts (markdown-it html:false + safeUrl) sinh từ bản đã duyệt qua lib/site */}
           <div dangerouslySetInnerHTML={{ __html: home.html }} />
         </article>

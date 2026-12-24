@@ -61,7 +61,9 @@ import {
   DepartmentMoveBody,
   EmployeeBody,
   EmployeeUpdateBody,
+  UnitUpdateBody,
   WorksiteBody,
+  WorksiteUpdateBody,
 } from "../lib/org/routes.ts";
 import { ApplicationInput, InquiryInput } from "../lib/inquiry/index.ts";
 import { ApplicationStatusBody, InquiryRouteBody, InquiryUpdateBody } from "../lib/inquiry/routes.ts";
@@ -168,6 +170,10 @@ const pageOf = (item: string): Json =>
     offset: { type: "integer", minimum: 0, maximum: PAGE_MAX_OFFSET },
     next_offset: { type: ["integer", "null"], description: "Offset của trang kế; null khi đã hết." },
   });
+
+/** Một nhóm kết quả tìm kiếm: tối đa 20 mục, `more` = còn nữa. */
+const foundOf = (props: Record<string, Json>): Json =>
+  obj({ items: { type: "array", items: obj(props) }, more: { type: "boolean" } });
 
 const ref = (name: string): Json => ({ $ref: `#/components/schemas/${name}` });
 /** Một trang phiên bản chính sách, kèm dấu của lịch để gửi lại khi đổi. */
@@ -335,6 +341,27 @@ const SCHEMAS: Record<string, Json> = {
     added_at: dateTime,
   }),
   EvidencePage: pageOf("EvidenceItem"),
+  SearchResult: obj({
+    tasks: foundOf({
+      id: uuid,
+      title: { type: "string" },
+      status: { type: "string" },
+      project_name: { type: "string" },
+    }),
+    projects: foundOf({
+      id: uuid,
+      code: { type: "string" },
+      name: { type: "string" },
+      status: { type: "string", enum: ["active", "on_hold", "closed"] },
+    }),
+    documents: foundOf({
+      id: uuid,
+      title: { type: "string" },
+      object_type: { type: "string", enum: ["task", "project"] },
+      object_id: uuid,
+      object_name: { type: "string" },
+    }),
+  }),
   ProjectItem: obj({
     id: uuid,
     code: { type: "string" },
@@ -792,6 +819,9 @@ function requestSchemas(): Record<string, Json> {
     BranchRequest: fromZod(BranchBody),
     DepartmentRequest: fromZod(DepartmentBody),
     DepartmentMoveRequest: fromZod(DepartmentMoveBody),
+    BranchUpdateRequest: fromZod(UnitUpdateBody),
+    DepartmentUpdateRequest: fromZod(UnitUpdateBody),
+    WorksiteUpdateRequest: fromZod(WorksiteUpdateBody),
     WorksiteRequest: fromZod(WorksiteBody),
     EmployeeRequest: fromZod(EmployeeBody),
     EmployeeUpdateRequest: fromZod(EmployeeUpdateBody),
@@ -884,6 +914,14 @@ function requestSchemas(): Record<string, Json> {
     InquiryUpdateRequest: fromZod(InquiryUpdateBody),
     InquiryRouteRequest: fromZod(InquiryRouteBody),
     ApplicationStatusRequest: fromZod(ApplicationStatusBody),
+    CmsMediaRequest: {
+      type: "object",
+      required: ["file", "alt"],
+      properties: {
+        file: { type: "string", contentMediaType: "image/*", description: "Tối đa 5 MB." },
+        alt: { type: "string", maxLength: 300, description: "Mô tả ảnh cho người không nhìn thấy ảnh." },
+      },
+    },
     CmsPageCreateRequest: fromZod(CreatePageBody),
     CmsPageActionRequest: anyOfActions(PAGE_ACTIONS),
     CmsRevisionActionRequest: anyOfActions(REVISION_ACTIONS),
@@ -981,6 +1019,41 @@ export const REGISTRY: Registry = {
             type: "application/octet-stream",
             schema: { type: "string", contentMediaType: "application/octet-stream" },
           },
+        },
+      },
+      errors: [403, 404],
+    },
+  },
+  "/api/app/cms/media": {
+    POST: {
+      source: "lib/cms/routes.ts#postCmsMedia",
+      operationId: "uploadCmsMedia",
+      tag: "Nội dung",
+      summary: "Tải ảnh lên cho website",
+      description:
+        "PNG, JPEG, WebP theo nội dung, tối đa 5 MB; SVG và loại khác → 422. EXIF, GPS và metadata khác bị bỏ trước khi lưu.",
+      permission: "`cms.edit` (biên tập viên).",
+      idempotency: "guard",
+      rateLimited: true,
+      body: { kind: "multipart", schema: "CmsMediaRequest" },
+      ok: created("IdResult", "Đã lưu ảnh"),
+      errors: [403, 413, 422],
+    },
+  },
+  "/api/app/cms/media/{id}": {
+    GET: {
+      source: "lib/cms/routes.ts#getCmsMedia",
+      operationId: "getCmsMedia",
+      tag: "Nội dung",
+      summary: "Xem ảnh khi soạn, duyệt",
+      permission: "`cms.edit` hoặc `cms.approve`.",
+      idempotency: "none",
+      params: [idParam("Id ảnh.")],
+      ok: {
+        200: {
+          description: "Nội dung ảnh.",
+          raw: { type: "image/*", schema: { type: "string", contentMediaType: "image/*" } },
+          headers: { ETag: { description: "sha256 của nội dung.", schema: { type: "string" } } },
         },
       },
       errors: [403, 404],
@@ -1145,6 +1218,55 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "WorksiteRequest" },
       ok: created("IdResult", "Đã tạo địa điểm"),
       errors: [403, 409, 422],
+    },
+  },
+  "/api/app/org/branches/{id}/update": {
+    POST: {
+      source: "lib/org/routes.ts#postBranchUpdate",
+      operationId: "updateBranch",
+      tag: "Tổ chức",
+      summary: "Sửa hoặc ngừng dùng chi nhánh",
+      description:
+        "Mã không đổi được. `version` cũ → 409 `VERSION_CONFLICT`; ngừng dùng khi còn được dùng → 409 `IN_USE`.",
+      permission: "`org.manage` phạm vi toàn công ty.",
+      idempotency: "guard",
+      params: [idParam("Id chi nhánh.")],
+      body: { kind: "json", schema: "BranchUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/departments/{id}/update": {
+    POST: {
+      source: "lib/org/routes.ts#postDepartmentUpdate",
+      operationId: "updateDepartment",
+      tag: "Tổ chức",
+      summary: "Sửa hoặc ngừng dùng phòng ban",
+      description:
+        "Mã không đổi được. `version` cũ → 409 `VERSION_CONFLICT`; ngừng dùng khi còn được dùng → 409 `IN_USE`.",
+      permission: "`org.manage` tại phòng ban cha, hoặc tại chi nhánh khi không có cha.",
+      idempotency: "guard",
+      params: [idParam("Id phòng ban.")],
+      body: { kind: "json", schema: "DepartmentUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/worksites/{id}/update": {
+    POST: {
+      source: "lib/org/routes.ts#postWorksiteUpdate",
+      operationId: "updateWorksite",
+      tag: "Tổ chức",
+      summary: "Sửa hoặc ngừng dùng địa điểm",
+      description:
+        "Mã không đổi được. `version` cũ → 409 `VERSION_CONFLICT`; ngừng dùng khi còn được dùng → 409 `IN_USE`.",
+      permission:
+        "`org.manage` tại chi nhánh hiện tại và chi nhánh mới; không chi nhánh → phạm vi toàn công ty.",
+      idempotency: "guard",
+      params: [idParam("Id địa điểm.")],
+      body: { kind: "json", schema: "WorksiteUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu"),
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/org/employees": {
@@ -1886,6 +2008,22 @@ export const REGISTRY: Registry = {
       errors: [403],
     },
   },
+  "/api/app/inquiries/{id}/convert": {
+    POST: {
+      source: "lib/inquiry/routes.ts#postInquiryConvert",
+      operationId: "convertInquiry",
+      tag: "Liên hệ",
+      summary: "Chuyển yêu cầu liên hệ thành dự án",
+      description:
+        "Chỉ yêu cầu ở trạng thái `qualified`, mỗi yêu cầu một dự án. Không chép dữ liệu của khách sang dự án.",
+      permission: "Cả `inquiry.manage` và `project.create`.",
+      idempotency: "guard",
+      params: [idParam("Id yêu cầu.")],
+      body: { kind: "json", schema: "ProjectCreateRequest" },
+      ok: created("IdResult", "Đã tạo dự án"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/inquiries/{id}/update": {
     POST: {
       source: "lib/inquiry/routes.ts#postInquiryUpdate",
@@ -2526,6 +2664,30 @@ export const REGISTRY: Registry = {
       errors: [403, 404, 422],
     },
   },
+  "/api/app/search": {
+    GET: {
+      source: "lib/search/routes.ts#getSearch",
+      operationId: "search",
+      tag: "Công việc",
+      summary: "Tìm việc, dự án, tiêu đề tài liệu",
+      description:
+        "Khớp một phần, không phân biệt hoa thường; `%`, `_` khớp theo nghĩa đen. Tối đa 20 mục mỗi loại.",
+      permission: "Chỉ trả mục thuộc dự án người gọi đọc được.",
+      idempotency: "none",
+      rateLimited: true,
+      params: [
+        {
+          name: "q",
+          in: "query",
+          required: true,
+          schema: { type: "string", minLength: 2, maxLength: 100 },
+          description: "Từ khoá.",
+        },
+      ],
+      ok: { 200: { description: "Kết quả theo loại.", schema: "SearchResult" } },
+      errors: [400],
+    },
+  },
   "/api/app/sync": {
     POST: {
       source: "lib/offline/sync-route.ts#postSync",
@@ -2580,6 +2742,21 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "TaskDependencyRequest" },
       ok: idemOk(200, "OkResult", "Đã thêm phụ thuộc"),
       errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/tasks/{id}/dependencies/remove": {
+    POST: {
+      source: "lib/work/routes.ts#postDependencyRemove",
+      operationId: "removeTaskDependency",
+      tag: "Công việc",
+      summary: "Gỡ việc đi trước",
+      description: "Không có phụ thuộc này → 404.",
+      permission: "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+      idempotency: "guard",
+      params: [idParam("Id công việc.")],
+      body: { kind: "json", schema: "TaskDependencyRequest" },
+      ok: idemOk(200, "OkResult", "Đã gỡ phụ thuộc"),
+      errors: [403, 404, 409],
     },
   },
   "/api/app/tasks/{id}/evidence": {
@@ -2830,6 +3007,27 @@ export const REGISTRY: Registry = {
         201: { description: "Đã tạo yêu cầu.", schema: "CodeResult" },
       },
       errors: [413, 429],
+    },
+  },
+  "/api/public/media/{id}": {
+    GET: {
+      source: "lib/site/routes.ts#getSiteMedia",
+      operationId: "getSiteMedia",
+      tag: "Công khai",
+      summary: "Ảnh của website",
+      description:
+        "404 khi không có trang đang hiện nào dùng ảnh (bản nháp, hẹn giờ, đã gỡ). Hỗ trợ `If-None-Match`.",
+      auth: "public",
+      idempotency: "none",
+      params: [idParam("Id ảnh.")],
+      ok: {
+        200: {
+          description: "Nội dung ảnh.",
+          raw: { type: "image/*", schema: { type: "string", contentMediaType: "image/*" } },
+          headers: { ETag: { description: "sha256 của nội dung.", schema: { type: "string" } } },
+        },
+      },
+      errors: [404],
     },
   },
   "/api/public/rum": {

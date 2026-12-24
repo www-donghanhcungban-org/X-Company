@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { t } from "@/lib/i18n/client-site";
 import { API_FETCH_TIMEOUT_MS } from "@/lib/nen/timeouts";
 import { focusOnMount } from "./focus";
@@ -34,8 +34,21 @@ const INPUTS: ReadonlySet<string> = new Set(["name", "email", "phone", "message"
 export const contactResult = (status: number, text: string): ContactState =>
   intakeResult(status, text, INPUTS);
 
-/** Biểu mẫu liên hệ (SPEC-website-cms): submission_id sinh khi mở form → gửi lại không tạo hồ sơ trùng. */
-export function ContactForm() {
+/** Thân gửi đi từ các ô của biểu mẫu; ô dịch vụ bỏ trống (hoặc trang không có ô này) = null. */
+export const contactPayload = (f: FormData, meta: Record<string, unknown>) => ({
+  ...meta,
+  name: f.get("name"),
+  email: textOrNull(f.get("email")),
+  phone: textOrNull(f.get("phone")),
+  message: f.get("message"),
+  service: textOrNull(f.get("service")),
+  consent: f.get("consent") === "on",
+  website: textOrNull(f.get("website")) ?? "",
+});
+
+/** Biểu mẫu liên hệ (SPEC-website-cms): submission_id sinh khi mở form → gửi lại không tạo hồ sơ trùng.
+ *  `children`: ô chọn dịch vụ do trang dựng ở máy chủ (service-field.tsx), không tốn JS. */
+export function ContactForm({ children }: { children?: ReactNode }) {
   const base = useId();
   const [state, setState] = useState<ContactState>({ kind: "idle" });
   const focusFirstInvalid = useFocusFirstInvalid();
@@ -49,18 +62,11 @@ export function ContactForm() {
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    const f = new FormData(form);
-    const payload = {
+    const payload = contactPayload(new FormData(form), {
       submission_id: submissionId.current,
-      name: f.get("name"),
-      email: textOrNull(f.get("email")),
-      phone: textOrNull(f.get("phone")),
-      message: f.get("message"),
-      consent: f.get("consent") === "on",
-      website: textOrNull(f.get("website")) ?? "",
       elapsed_ms: Date.now() - openedAt.current,
       source: inquirySource(window.location.pathname, window.location.search),
-    };
+    });
     // Cùng schema với server (lib/inquiry/schema.pure.ts): sai thì báo theo ô, không gửi. Nạp động lúc gửi để zod
     // không vào JS tải đầu của trang công khai (FE-PERF-004); nạp lỗi (mất mạng) → bỏ kiểm phía client, server vẫn kiểm.
     const schema = await import("@/lib/inquiry/schema.pure").then((m) => m.InquiryInput).catch(() => null);
@@ -90,7 +96,11 @@ export function ContactForm() {
     }
   }
 
-  return <ContactFormView base={base} state={state} onSubmit={onSubmit} />;
+  return (
+    <ContactFormView base={base} state={state} onSubmit={onSubmit}>
+      {children}
+    </ContactFormView>
+  );
 }
 
 /** Phần hiển thị thuần (test được bằng renderToStaticMarkup — FE-TEST-001). */
@@ -98,10 +108,12 @@ export function ContactFormView({
   base,
   state,
   onSubmit,
+  children,
 }: {
   base: string;
   state: ContactState;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
+  children?: ReactNode;
 }) {
   const id = (n: string) => `${base}-${n}`;
   if (state.kind === "done") {
@@ -173,6 +185,7 @@ export function ContactFormView({
           {t("contact.phoneHint")}
         </small>
       </p>
+      {children}
       <p>
         <label htmlFor={id("message")}>{t("contact.message")}</label>
         <br />

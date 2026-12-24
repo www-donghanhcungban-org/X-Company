@@ -22,7 +22,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 - **Phạm vi khoá**: `(company_id, user_id, key)` — khoá của người này vô nghĩa với người khác. `request_hash` = HMAC-SHA256(khoá dẫn từ `SESSION_SECRET`; method + route + body chuẩn hoá: khoá JSON sắp xếp; multipart băm trường + nội dung tệp) — có khoá vì body có thể chứa mật khẩu (xác thực lại).
 - **Kết quả**: thiếu/sai định dạng → 400 `IDEMPOTENCY_KEY_REQUIRED` · cùng khoá + cùng hash → phát lại đúng status/body đã lưu (header `Idempotent-Replayed: true`), không ghi lần hai · cùng khoá khác hash (payload hoặc route) → 422 `IDEMPOTENCY_KEY_REUSED` · đang xử lý → 409 `IDEMPOTENCY_IN_PROGRESS` (`Retry-After: 1`). Chỉ phản hồi 2xx được lưu; lỗi nhả khoá để sửa payload rồi gửi lại. Lưu 24 giờ (`expires_at`; hàng hết hạn coi như không có, job dọn: T-029). `processing` quá 120 giây (tiến trình chết) cho chạy lại.
 - **Giới hạn**: phản hồi lưu ở giao dịch riêng ngay sau commit nghiệp vụ (handler tự mở giao dịch); tiến trình chết đúng giữa hai commit có thể ghi trùng một lần sau khi hết 120 giây.
-- **Giới hạn tần suất** theo `user_id`, cửa sổ cố định 60 giây, đếm ở DB (đúng khi nhiều instance): `/files` và `/tasks/:id/evidence-file` (chung nhóm đếm) 60, `/comments` 60, `/sync` 60, `/attendance/events` 60 lượt/phút (bucket riêng; lượt bị từ chối vì body sai vẫn được đếm) → 429 `RATE_LIMITED` + `Retry-After` (giây tới hết cửa sổ).
+- **Giới hạn tần suất** theo `user_id`, cửa sổ cố định 60 giây, đếm ở DB (đúng khi nhiều instance): `/files` và `/tasks/:id/evidence-file` (chung nhóm đếm) 60, `/comments` 60, `/search` 60, `/sync` 60, `/attendance/events` 60 lượt/phút (bucket riêng; lượt bị từ chối vì body sai vẫn được đếm) → 429 `RATE_LIMITED` + `Retry-After` (giây tới hết cửa sổ).
 - **Client** (`app/components/api.ts`): mỗi POST tự sinh khoá; lỗi mạng/timeout/5xx/409/429 giữ khoá cho lần gửi lại cùng route + cùng nội dung; thành công hoặc 4xx rõ ràng thì bỏ khoá. Nút gửi vô hiệu + `aria-busy` khi đang gửi.
 
 ## Công khai (không xác thực)
@@ -30,6 +30,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 |---|---|---|
 | POST | /api/public/inquiries | Gửi liên hệ → 201 `{code}` (S-WEB-01), gửi lại cùng `submission_id` → 200; `source` dài quá 300 ký tự được cắt, không từ chối |
 | POST | /api/public/applications | Nộp hồ sơ tuyển dụng → 201 `{code}`; `job_slug` không phải tin đang công khai (lạ, nháp, hẹn giờ, đã gỡ) → 404 |
+| GET | /api/public/media/:id | Ảnh của website; không trang đang hiện nào dùng → 404 |
 | POST | /api/public/errors | Beacon lỗi phía trình duyệt vào kho lỗi tự host |
 | POST | /api/public/rum | Beacon web-vitals; `RUM_ENABLED` tắt → 404 |
 
@@ -78,15 +79,20 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET/POST | /api/app/projects · POST /projects/:id/{update,members,work-packages,milestones,baselines} · /projects/:id/members/:employeeId/remove · /milestones/:id/update | đọc: thành viên hoặc `project.read`; tạo: `project.create`; ghi: quản lý dự án (`update` kèm `version` + lý do) |
 | GET | /api/app/projects/:id/progress | ai đọc được dự án |
 | POST | /api/app/baselines/:id/{approve,reject} | `project.approve_baseline`, khác người đề xuất |
-| GET/POST | /api/app/tasks (việc của tôi · tạo) · POST /tasks/:id/{update,dependencies} | tạo/sửa: quản lý dự án; `update` kèm `version`, chỉ khoá có trong thân được đổi; người thực hiện chỉ gửi `reported_pct` |
+| GET/POST | /api/app/tasks (việc của tôi · tạo) · POST /tasks/:id/{update,dependencies,dependencies/remove} | tạo/sửa: quản lý dự án; `update` kèm `version`, chỉ khoá có trong thân được đổi; người thực hiện chỉ gửi `reported_pct` |
 | POST | /api/app/tasks/:id/{start,submit,block,unblock,accept,return,reopen,cancel} | theo SPEC-work |
 | GET/POST | /api/app/tasks/:id/evidence · POST /tasks/:id/evidence-file (multipart) | đọc: ai đọc được dự án; ghi: người thực hiện/phối hợp |
 | POST | /api/app/tasks/:id/feedback (`kind`: `overload` \| `missing_condition`, `reason`, `version`) | người thực hiện/phối hợp, khi việc còn mở; báo quản lý dự án, không đổi `version` |
 | POST | /api/app/tasks/:id/checklist · /tasks/:id/checklist/:itemId/{check,uncheck,up,down,remove} (`version` của mục) | người thực hiện/phối hợp/quản lý dự án, khi việc còn mở; không đổi việc |
+| POST | /api/app/org/{branches,departments,worksites}/:id/update | `org.manage` như lúc tạo; kèm `version`; `active: false` = ngừng dùng, còn được dùng → 409 `IN_USE`; mã không đổi được |
+| POST | /api/app/inquiries/:id/convert | Cả `inquiry.manage` và `project.create`; chỉ yêu cầu `qualified`, lần hai 409; không chép dữ liệu của khách |
+| GET | /api/app/search?q= (2–100 ký tự) | việc, dự án, tiêu đề tài liệu của dự án người gọi đọc được; tối đa 20 mục mỗi loại; `q` không ghi log |
 | GET/POST | /api/app/timesheets | giờ của chính mình; duyệt qua `/approvals/timesheet/:id/:decision` (quản lý dự án) |
 | GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |
 | POST · GET | /api/app/files · /api/app/files/:id | quyền đối tượng chứa; `document_id` = phiên bản mới; việc đã đóng → 409, thay tệp bằng chứng: chỉ người thực hiện/phối hợp, và tăng `version` của việc khi đang chờ nghiệm thu |
 | GET/POST | /api/app/comments (`object_type`: `task` \| `project` \| `leave_request` \| `ot_request` \| `attendance_adjustment`) | quyền đọc đối tượng; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn, người khác 404; tải tệp lên đơn → 422 |
+| POST | /api/app/cms/media (multipart `file`, `alt`) | `cms.edit`; PNG/JPEG/WebP ≤ 5 MB, metadata bị bỏ, loại khác 422 |
+| GET | /api/app/cms/media/:id | `cms.edit` / `cms.approve` |
 | GET/POST | /api/app/cms/pages (`?state=`) | `cms.edit` / `cms.approve` |
 | POST | /api/app/cms/pages/:id/{draft,slug,archive,restore} (thân kèm `tag`) | `cms.edit` cho `draft`, còn lại `cms.approve` |
 | POST | /api/app/cms/revisions/:id/{save,submit,approve,return,publish,unschedule} (thân kèm `tag`) | tác giả / người duyệt khác tác giả |

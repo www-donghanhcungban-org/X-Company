@@ -13,7 +13,13 @@ import {
   resolveConfirm,
 } from "../../app/components/confirm-dialog.tsx";
 import { ApplicationFormView, applicationResult } from "../../app/components/application-form.tsx";
-import { ContactFormView, contactResult, inquirySource } from "../../app/components/contact-form.tsx";
+import {
+  ContactFormView,
+  contactPayload,
+  contactResult,
+  inquirySource,
+} from "../../app/components/contact-form.tsx";
+import { ServiceField } from "../../app/components/service-field.tsx";
 import {
   notificationTarget,
   notificationText,
@@ -226,6 +232,33 @@ describe("FE-FORM-001/002: biểu mẫu lỗi theo từng ô", () => {
     const marked = invalidInput([{ path: ["name"], message: "Vui lòng nhập họ tên" }], inputs);
     assert.ok(marked.kind === "error" && /đánh dấu/.test(marked.message));
     assert.deepEqual(marked.fields, { name: "Vui lòng nhập họ tên" });
+  });
+
+  test("S-WEB-40 liên hệ: ô dịch vụ là danh sách đang công khai, điền sẵn theo mã đã biết, gửi kèm khi được chọn", () => {
+    const services = [
+      { slug: "dien", title: "Thi công điện" },
+      { slug: "nuoc", title: "Thi công nước" },
+    ];
+    const view = (selected?: string | string[]) =>
+      html(
+        <ContactFormView base="c" state={{ kind: "idle" }}>
+          <ServiceField services={services} selected={selected} />
+        </ContactFormView>,
+      );
+    assert.match(view(), /<option value="" selected="">Chưa chọn<\/option>/);
+    assert.match(view("nuoc"), /<option value="nuoc" selected="">Thi công nước<\/option>/);
+    for (const odd of ["la-lam", ["dien", "nuoc"]])
+      assert.match(view(odd), /<option value="" selected="">/, "mã lạ thì để trống");
+    assert.equal(html(<ServiceField services={[]} />), "", "chưa có dịch vụ thì không có ô");
+
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ name: "Khách", email: "k@x.test", message: "Cần", consent: "on" }))
+      f.set(k, v);
+    const send = () =>
+      InquiryInput.parse(contactPayload(f, { submission_id: "3f2b1c9e-8d4a-4f6e-9b1a-2c3d4e5f6a7b" }));
+    assert.equal(send().service, null);
+    f.set("service", "dien");
+    assert.equal(send().service, "dien");
   });
 
   test("liên hệ: ô điện thoại giữ gợi ý trong aria-describedby cùng lỗi", () => {

@@ -209,7 +209,9 @@
       "predecessor": "Nhãn ô chọn việc đi trước.",
       "hint": "Gợi ý dưới ô chọn việc đi trước.",
       "submit": "Nút thêm phụ thuộc.",
-      "done": "Thông báo sau khi thêm phụ thuộc."
+      "done": "Thông báo sau khi thêm phụ thuộc.",
+      "remove": "Nút gỡ một việc đi trước khỏi việc đang xem.",
+      "removed": "Thông báo sau khi gỡ việc đi trước."
     },
     "comments": {
       "heading": "Tiêu đề phần bình luận.",
@@ -241,7 +243,8 @@
       "no": "Giá trị sai của trường có/không trong lịch sử.",
       "feedback": "Dòng lịch sử: người làm phản hồi kế hoạch.",
       "checklist": "Dòng lịch sử: thay đổi checklist của việc.",
-      "evidenceReplace": "Dòng lịch sử: tệp bằng chứng có phiên bản mới khi việc chờ nghiệm thu."
+      "evidenceReplace": "Dòng lịch sử: tệp bằng chứng có phiên bản mới khi việc chờ nghiệm thu.",
+      "dependencyRemove": "Tên thao tác gỡ việc đi trước trong lịch sử việc."
     },
     "queued": "Thay cho các nút của một việc khi thao tác đã vào hàng chờ vì mất mạng; {action} là nhãn nút vừa bấm.",
     "view": {
@@ -375,6 +378,12 @@
         "MISSING_CHECKOUT": "Nhãn cảnh báo: thiếu giờ ra ca.",
         "MISSING_CHECKIN": "Nhãn cảnh báo: thiếu giờ vào ca (chỉ có giờ ra)."
       }
+    },
+    "progress": {
+      "heading": "Tiêu đề bảng tiến độ các dự án ở bảng điều hành.",
+      "hint": "Giải thích cách tính bảng tiến độ dự án.",
+      "outside": "Cột số việc không nằm trong hạng mục nào của baseline.",
+      "empty": "Trạng thái rỗng của bảng tiến độ dự án."
     }
   },
   "me": {
@@ -521,6 +530,11 @@
       "news": "Tiêu đề trang danh mục tin tức.",
       "jobs": "Tiêu đề trang danh mục tuyển dụng.",
       "empty": "Thông báo khi một danh mục chưa có bài nào."
+    },
+    "contactService": {
+      "label": "Nhãn ô chọn dịch vụ ở biểu mẫu liên hệ công khai.",
+      "none": "Lựa chọn trống của ô dịch vụ quan tâm.",
+      "ask": "Liên kết ở trang dịch vụ, mở biểu mẫu liên hệ đã chọn sẵn dịch vụ."
     }
   },
   "validation": {
@@ -575,7 +589,8 @@
       "newPassword": "Lỗi khi thiếu mật khẩu mới.",
       "confirmPassword": "Lỗi khi hai lần nhập mật khẩu mới khác nhau.",
       "version": "Thân yêu cầu không có số phiên bản để chống ghi đè.",
-      "terminatedOn": "Thiếu hoặc sai ngày nghỉ việc."
+      "terminatedOn": "Thiếu hoặc sai ngày nghỉ việc.",
+      "active": "Lỗi khi trạng thái đang dùng của đơn vị thiếu hoặc sai kiểu."
     }
   },
   "err": {
@@ -764,7 +779,12 @@
       "chiTacGiaDuocGuiDuyet": "Lỗi khi người khác gửi duyệt bản nháp không phải của mình.",
       "chiHuyLichBanChuaToiHan": "Lỗi khi huỷ lịch bản đã công khai hoặc chưa hẹn giờ.",
       "gioHenKhongHopLe": "Lỗi dưới ô hẹn giờ xuất bản khi giá trị không đọc được.",
-      "gioHenPhaiOTuongLai": "Lỗi khi hẹn giờ xuất bản ở quá khứ."
+      "gioHenPhaiOTuongLai": "Lỗi khi hẹn giờ xuất bản ở quá khứ.",
+      "canMoTaAnh": "Lỗi khi tải ảnh lên mà thiếu văn bản thay thế.",
+      "anhVuot5Mb": "Lỗi khi ảnh tải lên quá lớn.",
+      "chiNhanAnh": "Lỗi khi tệp tải lên không phải loại ảnh được phép (vd SVG).",
+      "anhHong": "Lỗi khi cấu trúc tệp ảnh sai nên không bỏ được metadata.",
+      "khongTimThayAnh": "Lỗi khi ảnh không tồn tại, thuộc công ty khác hoặc chưa công khai."
     },
     "errors": {
       "guiQuaNhieu": "Thông báo lỗi nghiệp vụ trả client (AppError RATE_LIMITED 429); miền errors (kho lỗi tự host), beacon lỗi gửi quá nhiều. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -866,7 +886,9 @@
       "khongTimThayHoSo": "Lỗi 404 của hồ sơ ứng viên.",
       "maDichVuKhongHopLe": "Lỗi dưới ô mã dịch vụ của quy tắc phân công.",
       "trangThaiUngVienKhongHopLe": "Lỗi khi chuyển trạng thái tuyển dụng sai luồng.",
-      "khongCoThayDoi": "Lỗi khi bấm lưu mà không đổi gì."
+      "khongCoThayDoi": "Lỗi khi bấm lưu mà không đổi gì.",
+      "daCoDuAn": "Lỗi khi chuyển một yêu cầu liên hệ thành dự án lần thứ hai.",
+      "chiChuyenYeuCauDuDieuKien": "Lỗi khi chuyển yêu cầu liên hệ chưa đủ điều kiện hoặc đã đóng thành dự án."
     },
     "org": {
       "maDaTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE 409); miền org. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -884,7 +906,15 @@
       "ngayVaoLamSauNgayNghi": "Ngày vào làm mới nằm sau ngày nghỉ việc đã ghi.",
       "ngayVaoLamSauCa": "Ngày vào làm mới muộn hơn ca hoặc lần chấm công đã có.",
       "hoSoDaAnDanh": "Sửa hồ sơ nhân viên đã hết hạn lưu và bị ẩn danh.",
-      "lienHeDaXoaTheoYeuCau": "Nhập lại liên hệ cho nhân viên đã được xoá dữ liệu theo yêu cầu quyền dữ liệu."
+      "lienHeDaXoaTheoYeuCau": "Nhập lại liên hệ cho nhân viên đã được xoá dữ liệu theo yêu cầu quyền dữ liệu.",
+      "chiNhanhNgungDung": "Lỗi khi gắn phòng ban hoặc địa điểm vào chi nhánh đã ngừng dùng.",
+      "phongBanNgungDung": "Lỗi khi phân công hoặc gắn vào phòng ban đã ngừng dùng.",
+      "khongTimThayChiNhanh": "Lỗi 404 khi sửa chi nhánh.",
+      "khongTimThayDiaDiem": "Lỗi 404 khi sửa địa điểm làm việc.",
+      "chiNhanhConDung": "Lỗi khi ngừng dùng chi nhánh còn đơn vị bên trong.",
+      "phongBanConCapDuoi": "Lỗi khi ngừng dùng phòng ban còn phòng ban con.",
+      "phongBanConNguoi": "Lỗi khi ngừng dùng phòng ban còn phân công đang mở.",
+      "diaDiemConCa": "Lỗi khi ngừng dùng địa điểm còn ca đã giao."
     },
     "privacy": {
       "khongTimThayChuTheTheo": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -987,7 +1017,8 @@
         "weights": "Lỗi khi đề xuất baseline không có trọng số."
       },
       "khongTimThayMucChecklist": "Lỗi 404 khi mục checklist không còn hoặc không thuộc việc này.",
-      "checklistDay": "Lỗi 422 khi thêm quá số mục checklist."
+      "checklistDay": "Lỗi 422 khi thêm quá số mục checklist.",
+      "khongCoPhuThuoc": "Lỗi khi gỡ phụ thuộc giữa hai việc mà phụ thuộc không tồn tại (có thể người khác vừa gỡ)."
     },
     "audit": {
       "chainBroken": "Mô tả sự cố khi kiểm tra chuỗi băm nhật ký: liên kết với bản ghi trước bị đứt (báo cho quản trị).",
@@ -999,6 +1030,25 @@
     "sync": {
       "invalidRecord": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (400 VALIDATION): bản ghi không qua kiểm tra schema.",
       "internalRetry": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (500 INTERNAL): ứng dụng sẽ tự gửi lại sau."
+    },
+    "search": {
+      "tuKhoa": "Lỗi ô từ khoá tìm kiếm quá ngắn, quá dài hoặc có ký tự không hợp lệ."
+    },
+    "import": {
+      "khongCoMa": "Lỗi một dòng nhập CSV: mã tra cứu không tồn tại; {column} = tên cột, không nêu giá trị.",
+      "thieuCot": "Lỗi một dòng nhập CSV: ô bắt buộc bị trống; {column} = tên cột.",
+      "soDuAm": "Lỗi một dòng nhập số dư phép.",
+      "trungDong": "Lỗi khi tệp CSV có hai dòng cùng khoá tự nhiên.",
+      "tepQuaLon": "Lỗi khi tệp nhập quá lớn.",
+      "khongPhaiUtf8": "Lỗi khi tệp nhập sai bảng mã.",
+      "csvHong": "Lỗi khi tệp CSV sai cú pháp.",
+      "saiTieuDe": "Lỗi khi dòng tiêu đề CSV thiếu hoặc thừa cột; {columns} = danh sách tên cột.",
+      "khongCoDong": "Lỗi khi tệp CSV chỉ có tiêu đề.",
+      "quaNhieuDong": "Lỗi khi tệp CSV có quá nhiều dòng.",
+      "saiSoO": "Lỗi khi một dòng CSV thiếu hoặc thừa ô; {line} = số dòng.",
+      "maLo": "Lỗi khi mã lô nhập sai dạng.",
+      "maLoDaDung": "Lỗi khi dùng lại mã lô với nội dung khác.",
+      "khongCoNguoiChay": "Lỗi khi email người chạy nhập dữ liệu không hợp lệ."
     }
   },
   "msg": {
@@ -1035,8 +1085,8 @@
       "milestoneNext": "Việc tiếp theo cho cảnh báo mốc trễ/nguy cơ trễ.",
       "attendanceReview": "Tiêu đề cảnh báo bản ghi chấm công cần xác minh; {name} = tên nhân viên, {reason} = lý do cần xác minh.",
       "attendanceNext": "Việc tiếp theo cho cảnh báo chấm công cần xác minh.",
-      "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {date} = ngày YYYY-MM-DD.",
-      "missingCheckin": "Tiêu đề cảnh báo chỉ có giờ ra, thiếu giờ vào; {date} = ngày YYYY-MM-DD.",
+      "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {name} = họ tên nhân viên, {date} = ngày công.",
+      "missingCheckin": "Tiêu đề cảnh báo thiếu giờ vào; {name} = họ tên nhân viên, {date} = ngày công.",
       "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra hoặc thiếu giờ vào."
     },
     "identity": {
@@ -1085,6 +1135,9 @@
       },
       "stopObjectRequest": "Lý do mặc định của lệnh hạn chế xử lý khi chủ thể phản đối xử lý mà yêu cầu không có ghi chú.",
       "rectified": "Dòng lịch sử của yêu cầu liên hệ sau khi sửa dữ liệu theo yêu cầu chỉnh sửa; không nêu giá trị."
+    },
+    "import": {
+      "leaveReason": "Lý do bút toán sổ phép do nhập dữ liệu ban đầu tạo; {batch} = mã lô."
     }
   },
   "notFound": {
@@ -1268,7 +1321,17 @@
     "radius": "Nhãn cột/ô bán kính cho phép chấm công quanh địa điểm.",
     "noLocation": "Ô bán kính khi địa điểm chưa khai toạ độ.",
     "createWorksite": "Tiêu đề và nút của biểu mẫu tạo địa điểm.",
-    "worksiteCreated": "Thông báo sau khi tạo địa điểm."
+    "worksiteCreated": "Thông báo sau khi tạo địa điểm.",
+    "edit": "Tiêu đề biểu mẫu sửa một chi nhánh, phòng ban hoặc địa điểm; {name} = tên đơn vị.",
+    "editLink": "Liên kết mở biểu mẫu sửa trên một dòng danh sách đơn vị.",
+    "editLinkFor": "Tên đọc cho trình đọc màn hình của liên kết Sửa; {name} = tên đơn vị.",
+    "action": "Tiêu đề cột thao tác của danh sách đơn vị.",
+    "save": "Nút lưu biểu mẫu sửa đơn vị.",
+    "saved": "Thông báo sau khi sửa đơn vị.",
+    "activeField": "Ô tích: đơn vị còn đang dùng.",
+    "activeBranchHint": "Gợi ý ô đang dùng của chi nhánh.",
+    "activeDepartmentHint": "Gợi ý ô đang dùng của phòng ban.",
+    "activeWorksiteHint": "Gợi ý ô đang dùng của địa điểm."
   },
   "employee": {
     "title": "Tiêu đề trang danh sách nhân viên.",
@@ -1881,7 +1944,8 @@
       "range": "Khi công ty có hơn 200 người: khoảng tên đang có trong ô chọn nhân viên.",
       "pager": "Tên vùng phân trang danh sách nhân viên để chọn (trình đọc màn hình).",
       "empty": "Trạng thái rỗng khi mọi nhân viên đã là thành viên."
-    }
+    },
+    "sourceInquiry": "Đứng trước mã yêu cầu liên hệ mà dự án bắt nguồn."
   },
   "timesheets": {
     "title": "Tiêu đề trang khai giờ và đối chiếu với công.",
@@ -1980,7 +2044,11 @@
       "bodyHint": "Hướng dẫn cú pháp Markdown ngắn dưới ô nội dung.",
       "seoTitle": "Ô tiêu đề SEO, tuỳ chọn.",
       "seoDescription": "Ô mô tả SEO, tuỳ chọn.",
-      "canonical": "Ô canonical URL, tuỳ chọn."
+      "canonical": "Ô canonical URL, tuỳ chọn.",
+      "cover": "Ô chọn ảnh đầu trang; cũng là mô tả của ảnh đó ở bản xem trước.",
+      "coverHint": "Gợi ý dưới ô ảnh đại diện.",
+      "noCover": "Lựa chọn không dùng ảnh đại diện.",
+      "currentCover": "Lựa chọn giữ ảnh đại diện cũ không còn trong danh sách ảnh mới."
     },
     "back": "Liên kết về danh sách CMS.",
     "address": "Đường dẫn công khai của trang.",
@@ -2050,6 +2118,18 @@
       "preview": "Tiêu đề khối xem trước.",
       "previewEmpty": "Khối xem trước khi nội dung rỗng.",
       "warnings": "Tiêu đề danh sách cảnh báo nội dung."
+    },
+    "media": {
+      "title": "Tiêu đề khu ảnh của website.",
+      "intro": "Hướng dẫn dùng ảnh trong nội dung.",
+      "empty": "Trạng thái rỗng của danh sách ảnh.",
+      "pager": "Tên vùng phân trang danh sách ảnh cho trình đọc màn hình.",
+      "upload": "Tiêu đề và nút của biểu mẫu tải ảnh.",
+      "uploaded": "Thông báo sau khi tải ảnh lên.",
+      "file": "Nhãn ô chọn tệp ảnh.",
+      "fileHint": "Gợi ý ô chọn tệp ảnh.",
+      "alt": "Nhãn ô văn bản thay thế của ảnh.",
+      "altHint": "Gợi ý ô mô tả ảnh."
     }
   },
   "inbox": {
@@ -2114,6 +2194,14 @@
       "scopeHint": "Gợi ý phạm vi quy tắc.",
       "allSet": "Khi không còn phạm vi nào để thêm quy tắc.",
       "noHandlers": "Khi không có ứng viên người nhận."
+    },
+    "convert": {
+      "title": "Tiêu đề khu chuyển yêu cầu liên hệ thành dự án.",
+      "intro": "Giải thích phần dữ liệu không được chép sang dự án.",
+      "nameHint": "Gợi ý ô tên dự án khi tạo từ yêu cầu liên hệ.",
+      "submit": "Nút tạo dự án từ yêu cầu liên hệ.",
+      "done": "Thông báo sau khi tạo dự án từ yêu cầu liên hệ.",
+      "linked": "Đứng trước mã dự án đã tạo từ yêu cầu liên hệ này."
     }
   },
   "candidates": {
@@ -2628,5 +2716,17 @@
     "disputeHint": "Gợi ý dưới ô mô tả chỗ sai.",
     "disputeSubmit": "Nút gửi báo sai bảng công.",
     "disputed": "Thông báo sau khi báo sai bảng công."
+  },
+  "search": {
+    "title": "Tiêu đề trang tìm kiếm và liên kết ở đầu trang nội bộ.",
+    "query": "Nhãn ô nhập từ khoá tìm kiếm.",
+    "hint": "Gợi ý dưới ô từ khoá tìm kiếm.",
+    "submit": "Nút gửi biểu mẫu tìm kiếm.",
+    "tasks": "Tiêu đề nhóm kết quả là công việc.",
+    "projects": "Tiêu đề nhóm kết quả là dự án.",
+    "documents": "Tiêu đề nhóm kết quả là tài liệu.",
+    "empty": "Trạng thái rỗng của một nhóm kết quả tìm kiếm.",
+    "more": "Câu báo kết quả bị cắt; {count} = số mục tối đa mỗi nhóm.",
+    "in": "Nơi chứa kết quả; {name} = tên dự án hoặc tên việc."
   }
 }

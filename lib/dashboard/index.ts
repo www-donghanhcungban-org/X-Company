@@ -33,6 +33,18 @@ export interface Alert {
   ownerEmployeeId: string | null;
   nextAction: string;
   since: string | null;
+  /** Màn hình xử lý, luôn là trang người xem mở được. */
+  href: string;
+}
+
+/** Tiến độ một dự án, cùng cách tính với trang dự án (`projectProgress`); chưa có baseline → ba con số null. */
+export interface ProgressRow {
+  projectId: string;
+  projectName: string;
+  plannedPct: number | null;
+  reportedPct: number | null;
+  acceptedPct: number | null;
+  tasksOutside: number;
 }
 
 export interface MilestoneRow {
@@ -67,11 +79,13 @@ export async function dashboard(
   actor: ActorContext,
   today: string,
   now: Date = new Date(),
-): Promise<{ alerts: Alert[]; milestones: MilestoneRow[] }> {
+): Promise<{ alerts: Alert[]; milestones: MilestoneRow[]; progress: ProgressRow[] }> {
   const alerts: Alert[] = [];
   const projects = await readableProjects(db, actor);
   const ids = projects.map((p) => p.id);
   const managerOf = new Map(projects.map((p) => [p.id, p.manager]));
+  const progressOf = new Map<string, Awaited<ReturnType<typeof projectProgress>>>();
+  for (const id of ids) progressOf.set(id, await projectProgress(db, id, today));
 
   if (ids.length > 0) {
     const overdue = await db.query<{
@@ -93,6 +107,7 @@ export async function dashboard(
         ownerEmployeeId: t.responsible_employee_id,
         nextAction: tr("msg.dashboard.overdueNext"),
         since: t.due_date,
+        href: `/app/tasks/${t.id}`,
       });
     const blocked = await db.query<{
       id: string;
@@ -115,6 +130,7 @@ export async function dashboard(
         ownerEmployeeId: managerOf.get(t.project_id) ?? null,
         nextAction: tr("msg.dashboard.blockedNext"),
         since: t.blocked_at.toISOString(),
+        href: `/app/tasks/${t.id}`,
       });
   }
 
@@ -128,7 +144,6 @@ export async function dashboard(
       baseline_due_date: string | null;
       achieved_at: Date | null;
     }>("SELECT * FROM milestone WHERE project_id = ANY($1::uuid[]) ORDER BY due_date", [ids]);
-    const progress = new Map<string, Awaited<ReturnType<typeof projectProgress>>>();
     for (const m of ms.rows) {
       const p = projects.find((x) => x.id === m.project_id)!;
       const slip = m.baseline_due_date
@@ -145,9 +160,7 @@ export async function dashboard(
         slipDays: slip,
       });
       if (m.achieved_at || m.due_date > addDays(today, MILESTONE_HORIZON_DAYS)) continue;
-      if (!progress.has(m.project_id))
-        progress.set(m.project_id, await projectProgress(db, m.project_id, today));
-      const pr = progress.get(m.project_id)!;
+      const pr = progressOf.get(m.project_id)!;
       const gap = pr.plannedPct !== null && pr.acceptedPct !== null ? pr.plannedPct - pr.acceptedPct : null;
       if (m.due_date < today || (gap !== null && gap > MILESTONE_RISK_POINTS))
         alerts.push({
@@ -166,6 +179,7 @@ export async function dashboard(
           ownerEmployeeId: p.manager,
           nextAction: tr("msg.dashboard.milestoneNext"),
           since: m.due_date,
+          href: `/app/du-an/${m.project_id}/ke-hoach`,
         });
     }
   }
@@ -206,25 +220,39 @@ export async function dashboard(
         ownerEmployeeId: actor.employeeId,
         nextAction: tr("msg.dashboard.attendanceNext"),
         since: r.device_time.toISOString(),
+        href: "/app/approvals#can-xac-minh",
       });
   const lines = await computeLines(db, actor.companyId, addDays(today, -7), addDays(today, -1));
+  const names = new Map(
+    (
+      await db.query<{ id: string; full_name: string }>(
+        "SELECT id, full_name FROM employee WHERE company_id = $1 AND id = ANY($2::uuid[])",
+        [actor.companyId, [...new Set(lines.map((l) => l.employeeId))]],
+      )
+    ).rows.map((e) => [e.id, e.full_name]),
+  );
   for (const l of lines) {
     // Ca đêm hôm qua còn trong cửa sổ chấm công: nhân viên đang làm, chưa phải thiếu giờ.
     if (l.status !== "incomplete" || (l.windowEnd && now <= l.windowEnd)) continue;
     if (!(await inScope(l.employeeId))) continue;
     const checkin = l.missing === "checkin";
+    const at = { name: names.get(l.employeeId) ?? "", date: l.businessDate };
     alerts.push({
       code: checkin ? "MISSING_CHECKIN" : "MISSING_CHECKOUT",
       objectType: "employee",
       objectId: l.employeeId,
-      title: checkin
-        ? tr("msg.dashboard.missingCheckin", { date: l.businessDate })
-        : tr("msg.dashboard.missingCheckout", { date: l.businessDate }),
+      title: checkin ? tr("msg.dashboard.missingCheckin", at) : tr("msg.dashboard.missingCheckout", at),
       ownerEmployeeId: l.employeeId,
       nextAction: tr("msg.dashboard.missingCheckoutNext"),
       since: l.businessDate,
+      // Người có quyền duyệt công cũng có quyền giao ca (cùng vai trò, cùng phạm vi): lịch ca đúng tuần đó.
+      href: `/app/quan-ly/ca?tuan=${l.businessDate}`,
     });
   }
 
-  return { alerts, milestones };
+  const progress = projects.map((p) => {
+    const { plannedPct, reportedPct, acceptedPct, tasksOutside } = progressOf.get(p.id)!;
+    return { projectId: p.id, projectName: p.name, plannedPct, reportedPct, acceptedPct, tasksOutside };
+  });
+  return { alerts, milestones, progress };
 }

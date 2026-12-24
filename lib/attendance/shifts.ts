@@ -254,6 +254,27 @@ export async function shiftWorksites(
   return rows;
 }
 
+/**
+ * Địa điểm còn ca phải chấm công: ca từ hôm nay, hoặc ca hôm trước còn trong giờ nhận chấm ra (cùng cửa sổ với `findAssignment`).
+ * Lùi hai ngày: ca dài gần 24 giờ cộng phần trễ tối đa 12 giờ kết thúc ở ngày thứ ba.
+ */
+export async function worksiteHasOpenShifts(
+  tx: Queryable,
+  companyId: string,
+  worksiteId: string,
+  now: Date,
+): Promise<boolean> {
+  const today = localDate(now);
+  const { rows } = await tx.query(
+    `SELECT 1 FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
+      WHERE a.company_id = $1 AND a.worksite_id = $2 AND a.business_date >= $3::date AND (a.business_date >= $4::date
+        OR (a.business_date + s.end_time + CASE WHEN s.end_time <= s.start_time THEN interval '1 day' ELSE interval '0' END)
+             AT TIME ZONE s.tz + make_interval(mins => s.late_grace_minutes) >= $5::timestamptz) LIMIT 1`,
+    [companyId, worksiteId, addDays(today, -2), today, now],
+  );
+  return rows.length > 0;
+}
+
 /** Quyền trên TỪNG cặp (nhân viên, ngày): chuyển phòng giữa khoảng thì ngày ở phòng khác bị từ chối. Nhân viên lạ → 404. */
 async function requireEmployeesOn(
   tx: Queryable,
@@ -383,10 +404,11 @@ export async function assignShifts(
   );
   if (!tpl.rows[0]?.active) throw invalid(t("err.attendance.mauCaKhongDungDuoc"));
   if (i.worksiteId) {
-    const w = await tx.query("SELECT 1 FROM worksite WHERE company_id = $1 AND id = $2 AND active", [
-      actor.companyId,
-      i.worksiteId,
-    ]);
+    // Giữ dòng tới hết giao dịch: ngừng dùng địa điểm cùng lúc phải chờ rồi thấy ca vừa giao (`updateWorksite`).
+    const w = await tx.query(
+      "SELECT 1 FROM worksite WHERE company_id = $1 AND id = $2 AND active FOR KEY SHARE",
+      [actor.companyId, i.worksiteId],
+    );
     if (w.rows.length === 0) throw invalid(t("err.attendance.diaDiemKhongDungDuoc"));
   }
   // Khoá TRƯỚC khi đọc ngày nghỉ việc: cho nghỉ việc giữ cùng khoá lúc bỏ ca, nên không ca nào lọt lại sau ngày nghỉ.

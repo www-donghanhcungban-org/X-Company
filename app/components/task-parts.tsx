@@ -1,7 +1,8 @@
-// Khối server của trang việc (0 KB JS): checklist, tài liệu có phiên bản, phản hồi kế hoạch. Tệp nạp chuỗi server: không import từ
+// Khối server của trang việc và trang dự án (0 KB JS): checklist, tài liệu có phiên bản, bình luận, phản hồi kế hoạch. Tệp nạp chuỗi server: không import từ
 // client component. Luật: SPEC-work §Checklist, §Tệp, §Kế hoạch tuần; mọi quyền do API kiểm lại.
 import Link from "next/link";
 import { pageHref, type SearchParams } from "@/app/server/page-params";
+import type { listComments, ObjectType } from "@/lib/files";
 import type { DocumentRow, DocumentVersion } from "@/lib/files/documents";
 import { t } from "@/lib/i18n";
 import { EMPTY, formatDateTime, formatNumber } from "@/lib/i18n/format";
@@ -131,31 +132,36 @@ const Version = ({ v, latest }: { v: DocumentVersion; latest: boolean }) => (
 );
 
 /** Ô ẩn thay cho `values`: form có tệp gửi multipart nên hằng số phải nằm trong biểu mẫu. */
-const TaskRef = ({ taskId, documentId }: { taskId: string; documentId?: string }) => (
+const ObjectRef = ({ type, id, documentId }: { type: ObjectType; id: string; documentId?: string }) => (
   <>
-    <input type="hidden" name="object_type" value="task" />
-    <input type="hidden" name="object_id" value={taskId} />
+    <input type="hidden" name="object_type" value={type} />
+    <input type="hidden" name="object_id" value={id} />
     {documentId && <input type="hidden" name="document_id" value={documentId} />}
   </>
 );
 
-export function TaskDocuments({
-  taskId,
+export function ObjectDocuments({
+  type,
+  id,
+  base,
   params,
   docs,
   history,
   canAttach,
-  canAddEvidence,
+  canAddEvidence = false,
 }: {
-  taskId: string;
+  type: ObjectType;
+  id: string;
+  /** Trang đang hiện khối này, để phân trang và quay lại. */
+  base: string;
   params: SearchParams;
   docs: Page<DocumentRow>;
   /** Đang xem đủ lịch sử của một tài liệu (`?tai-lieu=<id>`). */
   history: { title: string; versions: Page<DocumentVersion> } | null;
   canAttach: boolean;
-  canAddEvidence: boolean;
+  /** Chỉ việc mới có bằng chứng. */
+  canAddEvidence?: boolean;
 }) {
-  const base = `/app/tasks/${taskId}`;
   if (history)
     return (
       <section className="card" aria-labelledby="tai-lieu">
@@ -218,7 +224,7 @@ export function TaskDocuments({
                   plain
                   reset
                 >
-                  <TaskRef taskId={taskId} documentId={d.id} />
+                  <ObjectRef type={type} id={id} documentId={d.id} />
                   <Field
                     name="file"
                     label={t("tasks.evidence.file")}
@@ -243,7 +249,7 @@ export function TaskDocuments({
             labelledBy="them-tai-lieu"
             reset
           >
-            <TaskRef taskId={taskId} />
+            <ObjectRef type={type} id={id} />
             <Field
               name="title"
               label={t("tasks.docs.titleField")}
@@ -260,6 +266,50 @@ export function TaskDocuments({
           </ApiForm>
         </>
       )}
+    </section>
+  );
+}
+
+/** Bình luận của một việc hoặc dự án: ai đọc được đối tượng thì đọc và gửi được. */
+export function ObjectComments({
+  type,
+  id,
+  base,
+  params,
+  comments,
+}: {
+  type: ObjectType;
+  id: string;
+  base: string;
+  params: SearchParams;
+  comments: Awaited<ReturnType<typeof listComments>>;
+}) {
+  return (
+    <section className="card" aria-labelledby="binh-luan">
+      <h2 id="binh-luan">{t("tasks.comments.heading")}</h2>
+      {comments.items.length === 0 ? (
+        <EmptyState>{t("tasks.comments.empty")}</EmptyState>
+      ) : (
+        <ul className="list" aria-labelledby="binh-luan">
+          {comments.items.map((c) => (
+            <li key={c.id}>
+              <strong>{c.display_name}</strong> <span className="muted">{formatDateTime(c.created_at)}</span>
+              <p className="pre">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager base={base} params={params} page={comments} name="comments" label={t("tasks.comments.pager")} />
+      <ApiForm
+        action="/api/app/comments"
+        submit={t("tasks.comments.submit")}
+        success={t("tasks.comments.done")}
+        values={{ object_type: type, object_id: id }}
+        labelledBy="binh-luan"
+        reset
+      >
+        <Field name="body" label={t("tasks.comments.body")} rows={3} required maxLength={4000} />
+      </ApiForm>
     </section>
   );
 }

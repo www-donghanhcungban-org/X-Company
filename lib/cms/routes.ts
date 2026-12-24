@@ -1,14 +1,21 @@
-// Route CMS nội bộ (day-du-7): GET/POST /api/app/cms/pages; POST /api/app/cms/pages/:id/{draft,slug,archive,restore};
+// Route CMS nội bộ (day-du-7): POST /api/app/cms/media, GET /api/app/cms/media/:id (ảnh); GET/POST /api/app/cms/pages; POST /api/app/cms/pages/:id/{draft,slug,archive,restore};
 // POST /api/app/cms/revisions/:id/{save,submit,approve,return,publish,unschedule}. Quyền trên tài nguyên công ty: cms.edit (soạn),
 // cms.approve (duyệt, xuất bản, gỡ, khôi phục, đổi đường dẫn). Mọi thao tác trên trang/phiên bản có sẵn gửi `tag` của bản đang xem.
 import { z } from "zod";
 import { can } from "../authz/index.ts";
 import { getPool, withTx } from "../db/index.ts";
-import { authorize, json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
+import {
+  authorize,
+  json,
+  readFormCapped,
+  readJson,
+  withActor,
+  type ActorRequestContext,
+} from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
-import { SLUG_MAX } from "../nen/text.ts";
-import { mb } from "../nen/units.ts";
+import { containsNul, SLUG_MAX } from "../nen/text.ts";
+import { kb, mb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
 import {
   contentOfVersion,
@@ -34,6 +41,7 @@ import {
   type CmsActor,
   type Content,
 } from "./index.ts";
+import { getMedia, MAX_MEDIA_BYTES, mediaResponse, uploadMedia } from "./media.ts";
 
 const invalid = t("err.shared.giaTriKhongHopLe");
 const tooLong = (max: number) => t("err.shared.quaDai", { max });
@@ -57,6 +65,8 @@ const ContentBody = z.object({
   seo_title: text(200),
   seo_description: text(500),
   canonical_url: text(500),
+  /** Ảnh đại diện (id trả về khi tải ảnh lên); bỏ trống = không có. */
+  cover_media_id: z.uuid(t("err.cms.khongTimThayAnh")).nullish(),
 });
 export const CreatePageBody = ContentBody.extend({
   type: z.enum(PAGE_TYPES, t("err.cms.loaiTrangKhongHopLe")),
@@ -93,6 +103,7 @@ const contentOf = (b: z.output<typeof ContentBody>): Content => ({
   seoTitle: b.seo_title,
   seoDescription: b.seo_description,
   canonicalUrl: b.canonical_url,
+  coverMediaId: b.cover_media_id,
 });
 
 const actorOf = (ctx: ActorRequestContext): CmsActor => ({
@@ -106,6 +117,11 @@ const need = (
   object: { type: string; id?: string } = { type: "cms_page" },
 ) => authorize(ctx, action, { companyId: ctx.actor.companyId }, object);
 
+/** Người soạn và người duyệt (giám đốc không có cms.edit) đều xem được. */
+const needView = async (ctx: ActorRequestContext, object?: { type: string; id?: string }) => {
+  if (!can(ctx.actor, "cms.approve", { companyId: ctx.actor.companyId })) await need(ctx, "cms.edit", object);
+};
+
 /** `/…/:id/:action` → id là uuid và action thuộc bảng, không thì 404. */
 function target<A extends string>(req: Request, actions: Record<A, unknown>): { id: string; action: A } {
   const parts = new URL(req.url).pathname.split("/");
@@ -117,13 +133,46 @@ function target<A extends string>(req: Request, actions: Record<A, unknown>): { 
 }
 
 export const getCmsPages = withActor(async (ctx) => {
-  // Người duyệt không có cms.edit (giám đốc) vẫn xem được danh sách.
-  if (!can(ctx.actor, "cms.approve", { companyId: ctx.actor.companyId })) await need(ctx, "cms.edit");
+  await needView(ctx);
   const q = new URL(ctx.req.url).searchParams;
   const state = q.get("state");
   if (state !== null && !(PAGE_FILTERS as readonly string[]).includes(state))
     throw new AppError("VALIDATION", 400, invalid);
   return json(await listAdminPages(getPool(), ctx.actor.companyId, state as PageFilter | null, parsePage(q)));
+});
+
+// Băm, bỏ metadata, mã hoá và ghi kho cho mỗi ảnh: đắt hơn route ghi thường.
+const MEDIA_LIMIT = { bucket: "cms.media.post", max: 30, windowSec: 60 };
+
+export const postCmsMedia = withActor(
+  async (ctx) => {
+    await need(ctx, "cms.edit", { type: "cms_media" });
+    const form = await readFormCapped(ctx.req, MAX_MEDIA_BYTES + kb(64)).catch((e: unknown) => {
+      if (e instanceof AppError && e.code === "PAYLOAD_TOO_LARGE")
+        throw new AppError("PAYLOAD_TOO_LARGE", 413, t("err.cms.anhVuot5Mb"));
+      throw e;
+    });
+    const file = form.get("file");
+    const alt = form.get("alt");
+    if (!(file instanceof File)) throw new AppError("VALIDATION", 422, t("err.files.thieuTep"));
+    if (typeof alt === "string" && containsNul(alt))
+      throw new AppError("VALIDATION", 400, t("err.shared.kyTuNul"));
+    const id = await uploadMedia(getPool(), actorOf(ctx), {
+      alt: typeof alt === "string" ? alt : "",
+      data: Buffer.from(await file.arrayBuffer()),
+    });
+    return json({ id }, 201);
+  },
+  { idempotent: true, rateLimit: MEDIA_LIMIT },
+);
+
+/** Xem ảnh khi soạn và duyệt, kể cả ảnh chưa công khai. */
+export const getCmsMedia = withActor(async (ctx) => {
+  const id = new URL(ctx.req.url).pathname.split("/").pop() ?? "";
+  await needView(ctx, { type: "cms_media", id });
+  const m = z.uuid().safeParse(id).success ? await getMedia(getPool(), ctx.actor.companyId, id) : null;
+  if (m === null) throw new AppError("NOT_FOUND", 404, t("err.cms.khongTimThayAnh"));
+  return mediaResponse(ctx.req, m, "private, no-store");
 });
 
 export const postCmsPage = withActor(

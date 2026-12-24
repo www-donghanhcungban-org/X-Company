@@ -42,6 +42,7 @@ const BY_ROLE: [string, string[]][] = [
       "/app/cham-qr",
       "/app/du-an",
       "/app/gio-du-an",
+      "/app/tim-kiem",
     ],
   ],
   [
@@ -168,7 +169,9 @@ test.describe("trạng thái lỗi, hộp thoại và bảng dashboard (AUD-A11Y
       test("bảng dashboard có dữ liệu mốc: có <caption>, axe 0 vi phạm", async ({ page }) => {
         await login(page, "exec");
         await page.goto("/app/dashboard");
-        const table = page.getByRole("table");
+        // getByRole lấy tên bảng từ <caption>: thiếu caption thì không tìm thấy.
+        await expect(page.getByRole("table", { name: "Tiến độ dự án" })).toBeVisible();
+        const table = page.getByRole("table", { name: "Mốc bàn giao" });
         await expect(table).toBeVisible();
         await expect(table.locator("caption")).toHaveCount(1);
         await expect(table.getByRole("row")).toHaveCount(3); // tiêu đề + 2 mốc seed

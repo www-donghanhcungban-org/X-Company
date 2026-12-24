@@ -35,6 +35,12 @@
         "MISSING_CHECKOUT": "Thiếu giờ ra",
         "MISSING_CHECKIN": "Thiếu giờ vào"
       }
+    },
+    "progress": {
+      "heading": "Tiến độ dự án",
+      "hint": "Tính trên các hạng mục của baseline đã duyệt. Dự án chưa có baseline thì chưa có số.",
+      "outside": "Việc ngoài baseline",
+      "empty": "Không có dự án đang chạy nào bạn xem được."
     }
   },
   "me": {
@@ -130,6 +136,11 @@
       "news": "Tin tức",
       "jobs": "Tuyển dụng",
       "empty": "Nội dung đang được cập nhật."
+    },
+    "contactService": {
+      "label": "Dịch vụ quan tâm (không bắt buộc)",
+      "none": "Chưa chọn",
+      "ask": "Gửi yêu cầu về dịch vụ này"
     }
   },
   "attendance": {
@@ -238,7 +249,9 @@
       "predecessor": "Việc đi trước",
       "hint": "Việc này nên bắt đầu sau khi việc đi trước xong.",
       "submit": "Thêm phụ thuộc",
-      "done": "Đã thêm phụ thuộc."
+      "done": "Đã thêm phụ thuộc.",
+      "remove": "Gỡ phụ thuộc",
+      "removed": "Đã gỡ phụ thuộc."
     },
     "comments": {
       "heading": "Bình luận",
@@ -270,7 +283,8 @@
       "no": "Không",
       "feedback": "Phản hồi kế hoạch",
       "checklist": "Checklist",
-      "evidenceReplace": "Thay tệp bằng chứng"
+      "evidenceReplace": "Thay tệp bằng chứng",
+      "dependencyRemove": "Gỡ phụ thuộc"
     },
     "view": {
       "label": "Kiểu xem",
@@ -575,7 +589,12 @@
       "chiTacGiaDuocGuiDuyet": "Chỉ tác giả được gửi duyệt bản nháp này",
       "chiHuyLichBanChuaToiHan": "Chỉ huỷ được lịch của bản chưa tới giờ xuất bản",
       "gioHenKhongHopLe": "Giờ hẹn không hợp lệ",
-      "gioHenPhaiOTuongLai": "Giờ hẹn phải ở tương lai; để trống nếu muốn xuất bản ngay"
+      "gioHenPhaiOTuongLai": "Giờ hẹn phải ở tương lai; để trống nếu muốn xuất bản ngay",
+      "canMoTaAnh": "Nhập mô tả ảnh",
+      "anhVuot5Mb": "Ảnh vượt 5 MB",
+      "chiNhanAnh": "Chỉ nhận ảnh PNG, JPEG hoặc WebP",
+      "anhHong": "Tệp ảnh bị hỏng, không đọc được",
+      "khongTimThayAnh": "Không tìm thấy ảnh"
     },
     "errors": {
       "guiQuaNhieu": "Gửi quá nhiều lần, vui lòng thử lại sau",
@@ -677,7 +696,9 @@
       "khongTimThayHoSo": "Không tìm thấy hồ sơ ứng viên",
       "maDichVuKhongHopLe": "Mã dịch vụ chỉ gồm chữ thường không dấu, số và gạch nối",
       "trangThaiUngVienKhongHopLe": "Không chuyển được hồ sơ sang trạng thái này",
-      "khongCoThayDoi": "Chưa có thay đổi nào: hãy đổi trạng thái, đổi người phụ trách hoặc ghi chú"
+      "khongCoThayDoi": "Chưa có thay đổi nào: hãy đổi trạng thái, đổi người phụ trách hoặc ghi chú",
+      "daCoDuAn": "Yêu cầu này đã có dự án",
+      "chiChuyenYeuCauDuDieuKien": "Chỉ tạo được dự án từ yêu cầu ở trạng thái Có tiềm năng"
     },
     "org": {
       "maDaTonTai": "Mã đã tồn tại",
@@ -695,7 +716,15 @@
       "ngayVaoLamSauNgayNghi": "Ngày vào làm không được sau ngày nghỉ việc",
       "ngayVaoLamSauCa": "Nhân viên đã có ca hoặc lần chấm công trước ngày vào làm này",
       "hoSoDaAnDanh": "Hồ sơ đã được ẩn danh, không sửa được",
-      "lienHeDaXoaTheoYeuCau": "Email và số điện thoại đã xoá theo yêu cầu của nhân viên, không nhập lại được"
+      "lienHeDaXoaTheoYeuCau": "Email và số điện thoại đã xoá theo yêu cầu của nhân viên, không nhập lại được",
+      "chiNhanhNgungDung": "Chi nhánh này đã ngừng dùng",
+      "phongBanNgungDung": "Phòng ban này đã ngừng dùng",
+      "khongTimThayChiNhanh": "Không tìm thấy chi nhánh",
+      "khongTimThayDiaDiem": "Không tìm thấy địa điểm",
+      "chiNhanhConDung": "Chưa ngừng được: chi nhánh còn phòng ban hoặc địa điểm đang dùng. Ngừng dùng chúng trước.",
+      "phongBanConCapDuoi": "Chưa ngừng được: còn phòng ban con đang dùng. Chuyển hoặc ngừng dùng chúng trước.",
+      "phongBanConNguoi": "Chưa ngừng được: còn nhân viên được phân công ở phòng ban này. Chuyển họ sang phòng ban khác trước.",
+      "diaDiemConCa": "Chưa ngừng được: còn ca từ hôm nay trở đi ở địa điểm này. Bỏ hoặc đổi địa điểm các ca đó trước."
     },
     "privacy": {
       "khongTimThayChuTheTheo": "Không tìm thấy chủ thể theo mã đã nhập",
@@ -798,7 +827,8 @@
         "weights": "Nhập trọng số cho ít nhất một hạng mục."
       },
       "khongTimThayMucChecklist": "Không tìm thấy mục checklist",
-      "checklistDay": "Mỗi việc có tối đa {max} mục checklist"
+      "checklistDay": "Mỗi việc có tối đa {max} mục checklist",
+      "khongCoPhuThuoc": "Phụ thuộc này không còn. Tải lại trang để xem danh sách mới."
     },
     "audit": {
       "chainBroken": "đứt chuỗi (prev_hash không khớp)",
@@ -810,6 +840,25 @@
     "sync": {
       "invalidRecord": "Dữ liệu bản ghi không hợp lệ",
       "internalRetry": "Lỗi hệ thống, sẽ thử lại"
+    },
+    "search": {
+      "tuKhoa": "Từ khoá cần từ {min} đến {max} ký tự"
+    },
+    "import": {
+      "khongCoMa": "{column}: mã không có trong hệ thống",
+      "thieuCot": "{column}: không được để trống",
+      "soDuAm": "minutes: số dư ban đầu phải lớn hơn 0",
+      "trungDong": "Trùng khoá với một dòng phía trên trong tệp",
+      "tepQuaLon": "Tệp vượt 5 MB",
+      "khongPhaiUtf8": "Tệp không phải UTF-8. Lưu lại dạng CSV UTF-8.",
+      "csvHong": "CSV hỏng: dấu ngoặc kép không khép đúng",
+      "saiTieuDe": "Dòng tiêu đề phải có đúng các cột: {columns}",
+      "khongCoDong": "Tệp không có dòng dữ liệu nào",
+      "quaNhieuDong": "Mỗi lô tối đa {max} dòng. Tách tệp thành nhiều lô.",
+      "saiSoO": "Dòng {line}: số ô không khớp dòng tiêu đề",
+      "maLo": "Mã lô chỉ gồm chữ không dấu, số, dấu . _ - và tối đa 50 ký tự",
+      "maLoDaDung": "Mã lô này đã dùng cho một tệp khác. Đặt mã lô mới.",
+      "khongCoNguoiChay": "Không có tài khoản đang hoạt động với email này"
     }
   },
   "msg": {
@@ -838,7 +887,7 @@
     },
     "dashboard": {
       "overdue": "Quá hạn: {title}",
-      "overdueNext": "Hoàn thành hoặc xin đổi hạn kèm lý do",
+      "overdueNext": "Hoàn thành việc, hoặc gửi phản hồi Quá tải/Thiếu điều kiện hay bình luận trên trang việc để quản lý dự án đổi hạn",
       "blocked": "Bị chặn > {days} ngày: {title} ({reason})",
       "blockedNext": "Gỡ trở ngại hoặc điều chỉnh kế hoạch",
       "milestoneLate": "Mốc đã trễ: {name} ({project})",
@@ -846,8 +895,8 @@
       "milestoneNext": "Lập phương án bù tiến độ hoặc đề xuất baseline mới",
       "attendanceReview": "Chấm công cần xác minh: {name} ({reason})",
       "attendanceNext": "Xác minh với nhân viên; đề nghị sửa công nếu cần",
-      "missingCheckout": "Thiếu giờ ra ngày {date}",
-      "missingCheckin": "Thiếu giờ vào ngày {date}",
+      "missingCheckout": "{name} thiếu giờ ra ngày {date}",
+      "missingCheckin": "{name} thiếu giờ vào ngày {date}",
       "missingCheckoutNext": "Nhân viên gửi đề nghị sửa công; quản lý duyệt"
     },
     "identity": {
@@ -896,6 +945,9 @@
       },
       "stopObjectRequest": "yêu cầu phản đối xử lý của chủ thể",
       "rectified": "Đã sửa thông tin theo yêu cầu của khách. Xem lại trước khi liên hệ."
+    },
+    "import": {
+      "leaveReason": "Số dư ban đầu (lô {batch})"
     }
   },
   "mfa": {
@@ -1003,7 +1055,17 @@
     "radius": "Bán kính chấm công (mét)",
     "noLocation": "Chưa có toạ độ",
     "createWorksite": "Tạo địa điểm",
-    "worksiteCreated": "Đã tạo địa điểm."
+    "worksiteCreated": "Đã tạo địa điểm.",
+    "edit": "Sửa: {name}",
+    "editLink": "Sửa",
+    "editLinkFor": "Sửa {name}",
+    "action": "Thao tác",
+    "save": "Lưu thay đổi",
+    "saved": "Đã lưu thay đổi.",
+    "activeField": "Đang dùng",
+    "activeBranchHint": "Bỏ tích để ngừng dùng. Chi nhánh không được còn phòng ban hoặc địa điểm đang dùng.",
+    "activeDepartmentHint": "Bỏ tích để ngừng dùng: phòng ban ẩn khỏi ô chọn, lịch sử giữ nguyên. Không được còn nhân viên hoặc phòng ban con đang dùng.",
+    "activeWorksiteHint": "Bỏ tích để ngừng dùng: địa điểm ẩn khỏi ô chọn và không phát mã QR. Không được còn ca từ hôm nay trở đi."
   },
   "employee": {
     "title": "Nhân viên",
@@ -1190,7 +1252,8 @@
       "newPassword": "Vui lòng nhập mật khẩu mới",
       "confirmPassword": "Mật khẩu nhập lại chưa khớp",
       "version": "Thiếu phiên bản dữ liệu, hãy tải lại trang",
-      "terminatedOn": "Vui lòng chọn ngày nghỉ việc"
+      "terminatedOn": "Vui lòng chọn ngày nghỉ việc",
+      "active": "Chọn đang dùng hoặc ngừng dùng"
     }
   },
   "shifts": {
@@ -1685,7 +1748,8 @@
       "range": "Đang chọn trong nhóm từ {from} đến {to}.",
       "pager": "Phân trang nhân viên",
       "empty": "Không còn nhân viên nào để chọn."
-    }
+    },
+    "sourceInquiry": "Từ yêu cầu liên hệ:"
   },
   "timesheets": {
     "title": "Giờ dự án",
@@ -1784,7 +1848,11 @@
       "bodyHint": "## tiêu đề, **đậm**, - danh sách, [chữ](đường dẫn), ![mô tả ảnh](đường dẫn ảnh). Thẻ HTML hiện nguyên văn.",
       "seoTitle": "Tiêu đề cho công cụ tìm kiếm",
       "seoDescription": "Mô tả cho công cụ tìm kiếm",
-      "canonical": "Địa chỉ gốc (nếu nội dung đăng lại)"
+      "canonical": "Địa chỉ gốc (nếu nội dung đăng lại)",
+      "cover": "Ảnh đại diện",
+      "coverHint": "Hiện ở đầu trang và khi chia sẻ liên kết. Tải ảnh lên ở trang Nội dung website.",
+      "noCover": "Không có",
+      "currentCover": "Ảnh đang dùng"
     },
     "back": "Về danh sách trang",
     "address": "Địa chỉ: {path}",
@@ -1854,6 +1922,18 @@
       "preview": "Xem trước bản đã lưu",
       "previewEmpty": "Bản này chưa có nội dung.",
       "warnings": "Cần xem lại trước khi xuất bản"
+    },
+    "media": {
+      "title": "Ảnh",
+      "intro": "Chép dòng dưới ảnh vào ô Nội dung để chèn ảnh. Khách chỉ xem được ảnh khi trang dùng ảnh đó đang hiện.",
+      "empty": "Chưa có ảnh nào.",
+      "pager": "Phân trang ảnh",
+      "upload": "Tải ảnh lên",
+      "uploaded": "Đã tải ảnh lên.",
+      "file": "Tệp ảnh",
+      "fileHint": "PNG, JPEG hoặc WebP, tối đa 5 MB. Vị trí chụp và thông tin máy ảnh được bỏ trước khi lưu.",
+      "alt": "Mô tả ảnh",
+      "altHint": "Cho người không nhìn thấy ảnh, ví dụ: Kỹ sư kiểm tra tủ điện."
     }
   },
   "inbox": {
@@ -1915,9 +1995,17 @@
       "deleteConsequence": "Yêu cầu mới sẽ theo quy tắc còn lại, hoặc chờ người nhận xử lý.",
       "add": "Thêm quy tắc",
       "scope": "Áp dụng cho",
-      "scopeHint": "Quy tắc theo dịch vụ chỉ khớp khi yêu cầu có ghi dịch vụ; biểu mẫu Liên hệ hiện chưa có ô này.",
+      "scopeHint": "Quy tắc theo dịch vụ khớp khi khách chọn dịch vụ đó ở biểu mẫu Liên hệ. Yêu cầu không chọn dịch vụ theo quy tắc mặc định.",
       "allSet": "Mọi phạm vi đã có quy tắc.",
       "noHandlers": "Chưa có ai có quyền xử lý liên hệ. Hãy nhờ quản trị hệ thống cấp quyền kinh doanh."
+    },
+    "convert": {
+      "title": "Tạo dự án",
+      "intro": "Dự án không chép họ tên, liên hệ hay nội dung khách gửi. Hai bên nối nhau bằng mã yêu cầu.",
+      "nameHint": "Không ghi tên hay liên hệ của khách: nhiều người đọc được dự án.",
+      "submit": "Tạo dự án",
+      "done": "Đã tạo dự án.",
+      "linked": "Đã tạo dự án:"
     }
   },
   "candidates": {
@@ -2405,5 +2493,17 @@
     "disputeHint": "Ghi ngày và giờ đúng. Muốn sửa giờ vào, giờ ra, hãy gửi thêm đề nghị sửa công ở trang Chấm công.",
     "disputeSubmit": "Gửi báo sai",
     "disputed": "Đã gửi báo sai tới quản lý."
+  },
+  "search": {
+    "title": "Tìm kiếm",
+    "query": "Từ khoá",
+    "hint": "Tên việc, tên hoặc mã dự án, tên tài liệu. Ít nhất 2 ký tự.",
+    "submit": "Tìm",
+    "tasks": "Công việc",
+    "projects": "Dự án",
+    "documents": "Tài liệu",
+    "empty": "Không tìm thấy mục nào bạn xem được.",
+    "more": "Chỉ hiện {count} mục đầu. Gõ từ khoá cụ thể hơn để thu hẹp.",
+    "in": "Thuộc: {name}"
   }
 }

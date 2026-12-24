@@ -30,6 +30,7 @@ const CMS = [
   "export async function getPublished() {}",
   "export async function listPublished() {}",
   "export async function findRedirect() {}",
+  "export async function mediaInUse() {}",
   "export async function publish() {}",
 ].join("\n");
 const AUTH = [

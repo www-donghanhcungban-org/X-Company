@@ -61,10 +61,10 @@ psql "$DATABASE_URL" -At -c "select distinct payload->>'storageKey' from outbox_
 ```
 
 ### Blob không còn chủ (sau khôi phục từ bản chụp cũ)
-Khoá có trong DB: `select storage_key from file_object union select storage_key from subject_file`. Đối tượng nằm trong bản chụp mà không có trong danh sách này là blob của hồ sơ đã xoá/ẩn danh sau lúc chụp (hoặc tệp mồ côi do ghi DB lỗi) — xoá khỏi kho sau khi người phụ trách dữ liệu xác nhận:
+Khoá có trong DB: `select storage_key from file_object union select storage_key from subject_file union select storage_key from cms_media`. Đối tượng nằm trong bản chụp mà không có trong danh sách này là blob của hồ sơ đã xoá/ẩn danh sau lúc chụp (hoặc tệp mồ côi do ghi DB lỗi) — xoá khỏi kho sau khi người phụ trách dữ liệu xác nhận:
 ```bash
 set -euo pipefail                                             # thiếu manifest/thư mục phải dừng, không bị đọc nhầm thành "không có blob mồ côi"
-psql "$DATABASE_URL" -At -c "select storage_key from file_object union select storage_key from subject_file" | LC_ALL=C sort >trong-db.txt
+psql "$DATABASE_URL" -At -c "select storage_key from file_object union select storage_key from subject_file union select storage_key from cms_media" | LC_ALL=C sort >trong-db.txt
 ```
 Rồi chạy đúng MỘT khối theo loại kho đang dùng; số khoá in ra ở dòng `wc` phải khớp số tệp của kho (0 là đang trỏ sai chỗ).
 
@@ -84,9 +84,9 @@ LC_ALL=C comm -23 trong-kho-dia.txt trong-db.txt              # khoá cần rà
 ```
 
 ## Xác minh (so với DB)
-Kho S3: `files-manifest.json` có `plain_sha256` theo `key`; đối chiếu với `select storage_key, sha256 from file_object` (thiếu đối tượng cho dòng DB = tệp tải lên sau thời điểm chụp hoặc mất). Kho đĩa (tệp đã mã hoá cần đọc qua ứng dụng; vòng dưới chỉ đúng cho tệp bản rõ cũ):
+Kho S3: `files-manifest.json` có `plain_sha256` theo `key`; đối chiếu với `select storage_key, sha256 from file_object union all select storage_key, sha256 from cms_media` (thiếu đối tượng cho dòng DB = tệp tải lên sau thời điểm chụp hoặc mất). Kho đĩa (tệp đã mã hoá cần đọc qua ứng dụng; vòng dưới chỉ đúng cho tệp bản rõ cũ):
 ```bash
-psql "$DATABASE_URL" -At -F ' ' -c "select storage_key, sha256 from file_object" | while read -r key sum; do
+psql "$DATABASE_URL" -At -F ' ' -c "select storage_key, sha256 from file_object union all select storage_key, sha256 from cms_media" | while read -r key sum; do
   [ "$(sha256sum "$FILE_STORAGE_DIR/$key" 2>/dev/null | cut -d' ' -f1)" = "$sum" ] || echo "LỖI: $key"
 done
 ```

@@ -96,6 +96,11 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   await mk("sales", "Đỗ Kinh Doanh", [{ role: "sales", scopeType: "company" }]);
   // Người nhận thứ hai để đổi quy tắc phân công (e2e/noi-dung.spec.ts); không ai đăng nhập.
   await mk("sales2", "Tô Bán Hàng", [{ role: "sales", scopeType: "company" }]);
+  // Vừa nhận liên hệ vừa tạo được dự án (e2e/org-search.spec.ts).
+  await mk("kdda", "Lương Dự Án", [
+    { role: "sales", scopeType: "company" },
+    { role: "project_manager", scopeType: "company" },
+  ]);
   await mk("hr", "Ngô Nhân Sự", [{ role: "hr", scopeType: "company" }]);
   await mk("exec", "Vũ Giám Đốc", [{ role: "executive", scopeType: "company" }]);
   // Quản trị viên CHƯA đăng ký TOTP: e2e luồng đăng ký lần đầu (T-087) — mỗi project một người, chỉ đăng nhập một lần.
@@ -141,7 +146,13 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
       "Chúng tôi **thiết kế, thi công và bảo trì** hệ thống cơ điện.",
     );
     await pub("about", "", "Giới thiệu X-Company", "Thành lập năm 2010.");
-    await pub("service", "tu-van-thiet-ke", "Tư vấn thiết kế", "Khảo sát, thiết kế, dự toán.");
+    // Tên dài như thật: ô chọn dịch vụ ở /lien-he không được đẩy trang cuộn ngang ở 320 px.
+    await pub(
+      "service",
+      "tu-van-thiet-ke",
+      "Tư vấn thiết kế, giám sát và thi công hệ thống điện trung thế",
+      "Khảo sát, thiết kế, dự toán.",
+    );
     await pub("job", "ky-su-co-dien", "Kỹ sư cơ điện", "Thiết kế và giám sát thi công hệ thống cơ điện.");
     await pub("page", "chinh-sach-du-lieu", "Chính sách dữ liệu cá nhân", "Mục đích, căn cứ, thời hạn lưu.");
     await createPage(

@@ -766,7 +766,8 @@
       "duoiTepKhongDuocChapNhan": "Thông báo lỗi nghiệp vụ trả client (AppError UNSUPPORTED_TYPE 415); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "tenTepCoDuoiKepKhong": "Thông báo lỗi nghiệp vụ trả client (AppError UNSUPPORTED_TYPE 415); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "duoiTepKhongKhopNoiDung": "Thông báo lỗi nghiệp vụ trả client (AppError UNSUPPORTED_TYPE 415); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
-      "thieuTep": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có."
+      "thieuTep": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "donChiNhanBinhLuan": "Lỗi 422 khi tải tệp lên đơn nghỉ, làm thêm hoặc sửa công."
     },
     "http": {
       "duLieuQuaLon": "Thông báo lỗi nghiệp vụ trả client (AppError PAYLOAD_TOO_LARGE 413); miền http. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -2487,5 +2488,16 @@
     "reason": "Nhãn ô lý do đi công tác hoặc làm từ xa.",
     "submit": "Nút gửi đơn công tác hoặc làm từ xa.",
     "sent": "Thông báo sau khi gửi đơn công tác hoặc làm từ xa."
+  },
+  "requestComments": {
+    "open": "Liên kết mở bình luận của một đơn; {count} là số bình luận đang có.",
+    "title": "Tiêu đề khối bình luận của một đơn đang mở.",
+    "empty": "Hiện khi đơn chưa có bình luận nào.",
+    "pager": "Tên vùng phân trang bình luận (cho trình đọc màn hình).",
+    "body": "Nhãn ô viết bình luận về đơn.",
+    "hint": "Gợi ý dưới ô viết bình luận về đơn.",
+    "submit": "Nút gửi bình luận về đơn.",
+    "done": "Thông báo sau khi gửi bình luận về đơn.",
+    "close": "Liên kết đóng khối bình luận của đơn."
   }
 }

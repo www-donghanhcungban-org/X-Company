@@ -4,6 +4,7 @@ import { getPool } from "@/lib/db";
 import { pendingApprovals, type BlockedReason } from "@/lib/attendance/approvals";
 import { canSomewhere } from "@/lib/authz";
 import { ApiForm } from "@/app/components/api-form";
+import { CommentBlock, commentCounts } from "@/app/components/comment-block";
 import { OnBehalfForms } from "@/app/components/onbehalf-forms";
 import { ReviewSection } from "@/app/components/review-section";
 import type { SearchParams } from "@/app/server/page-params";
@@ -29,6 +30,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
   const { actor } = await requireSession();
   const params = await searchParams;
   const items = await pendingApprovals(getPool(), actor);
+  const counts = await commentCounts(actor, items);
   return (
     <>
       <h1>{t("approvals.title")}</h1>
@@ -69,6 +71,14 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                   }}
                 />
               </div>
+              <CommentBlock
+                actor={actor}
+                base="/app/approvals"
+                params={params}
+                type={i.type}
+                id={i.id}
+                counts={counts}
+              />
             </li>
           ))}
         </ul>

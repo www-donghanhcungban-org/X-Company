@@ -38,6 +38,7 @@ import {
   ShiftTemplateBody,
   ShiftTemplateUpdateBody,
 } from "../lib/attendance/shift-routes.ts";
+import { FILE_OBJECT_TYPES, OBJECT_TYPES } from "../lib/files/index.ts";
 import { ObjectRef } from "../lib/files/routes.ts";
 import { LoginBody, MfaBody } from "../lib/identity/routes.ts";
 import {
@@ -844,6 +845,7 @@ function requestSchemas(): Record<string, Json> {
       required: ["object_type", "object_id", "file"],
       properties: {
         ...refProps,
+        object_type: { type: "string", enum: [...FILE_OBJECT_TYPES] },
         document_id: { ...uuid, description: "Có → thêm phiên bản mới cho tài liệu này." },
         title: { type: "string" },
         file: { type: "string", contentMediaType: "application/octet-stream", description: "Tối đa 20 MB." },
@@ -1744,7 +1746,8 @@ export const REGISTRY: Registry = {
       operationId: "listComments",
       tag: "Tệp và bình luận",
       summary: "Bình luận của một đối tượng",
-      permission: "Ai đọc được đối tượng thì đọc được bình luận.",
+      permission:
+        "Ai đọc được đối tượng thì đọc được bình luận; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
       idempotency: "none",
       paged: true,
       params: [
@@ -1752,7 +1755,7 @@ export const REGISTRY: Registry = {
           name: "object_type",
           in: "query",
           required: true,
-          schema: { type: "string", enum: ["task", "project"] },
+          schema: { type: "string", enum: [...OBJECT_TYPES] },
           description: "Loại đối tượng.",
         },
         { name: "object_id", in: "query", required: true, schema: uuid, description: "Id đối tượng." },
@@ -1765,7 +1768,8 @@ export const REGISTRY: Registry = {
       operationId: "createComment",
       tag: "Tệp và bình luận",
       summary: "Thêm bình luận",
-      permission: "Ai đọc được đối tượng thì bình luận được.",
+      permission:
+        "Ai đọc được đối tượng thì bình luận được; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
       idempotency: "guard",
       rateLimited: true,
       body: { kind: "json", schema: "CommentCreateRequest" },

@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import type pg from "pg";
 import { appendAudit } from "../audit/index.ts";
-import type { ActorContext } from "../authz/index.ts";
+import { employeeResource } from "../attendance/scope.ts";
+import { can, type ActorContext } from "../authz/index.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { log } from "../nen/log.ts";
@@ -16,12 +17,49 @@ import { mb } from "../nen/units.ts";
 import { t as tr } from "../i18n/index.ts";
 
 export const MAX_FILE_BYTES = mb(20);
-export type ObjectType = "task" | "project";
-export const OBJECT_TYPES: readonly ObjectType[] = ["task", "project"];
+/** Đối tượng có tài liệu đính kèm (và bình luận). */
+export const FILE_OBJECT_TYPES = ["task", "project"] as const;
+/** Đơn của nhân viên: CHỈ bình luận, không nhận tệp (S-AT-67). */
+export const REQUEST_OBJECT_TYPES = ["leave_request", "ot_request", "attendance_adjustment"] as const;
+export const OBJECT_TYPES = [...FILE_OBJECT_TYPES, ...REQUEST_OBJECT_TYPES] as const;
+export type FileObjectType = (typeof FILE_OBJECT_TYPES)[number];
+export type RequestObjectType = (typeof REQUEST_OBJECT_TYPES)[number];
+export type ObjectType = (typeof OBJECT_TYPES)[number];
+
+const includes = <T extends string>(all: readonly T[], v: string): v is T =>
+  (all as readonly string[]).includes(v);
 
 export interface ObjectAccess {
   canRead: boolean;
   canWrite: boolean;
+}
+
+/** Chủ đơn và ngày xét phạm vi người duyệt: làm thêm theo ngày nghiệp vụ, đơn khác theo hôm nay — cùng ngày với hộp Phê duyệt. */
+const REQUEST_SQL: Record<RequestObjectType, string> = {
+  leave_request:
+    "SELECT employee_id, NULL::date AS on_date FROM leave_request WHERE company_id = $1 AND id = $2",
+  ot_request:
+    "SELECT employee_id, business_date AS on_date FROM ot_request WHERE company_id = $1 AND id = $2",
+  attendance_adjustment:
+    "SELECT employee_id, NULL::date AS on_date FROM attendance_adjustment WHERE company_id = $1 AND id = $2",
+};
+
+/** Đọc và viết bình luận trên đơn: chủ đơn, hoặc người có `attendance.approve` trên chủ đơn. */
+async function requestAccess(
+  db: Queryable,
+  actor: ActorContext,
+  type: RequestObjectType,
+  id: string,
+): Promise<boolean> {
+  const { rows } = await db.query<{ employee_id: string; on_date: string | null }>(REQUEST_SQL[type], [
+    actor.companyId,
+    id,
+  ]);
+  const r = rows[0];
+  if (!r) return false;
+  if (r.employee_id === actor.employeeId) return true;
+  const scope = await employeeResource(db, actor.companyId, r.employee_id, r.on_date ?? undefined);
+  return can(actor, "attendance.approve", scope);
 }
 
 /** Quyền trên đối tượng chứa tệp/bình luận. Không tồn tại hoặc không đọc được → 404 (không lộ sự tồn tại). */
@@ -31,6 +69,11 @@ export async function objectAccess(
   type: ObjectType,
   id: string,
 ): Promise<ObjectAccess> {
+  if (includes(REQUEST_OBJECT_TYPES, type)) {
+    if (!(await requestAccess(db, actor, type, id)))
+      throw new AppError("NOT_FOUND", 404, tr("err.files.khongTimThayDoiTuong"));
+    return { canRead: true, canWrite: false };
+  }
   if (type === "project") {
     const a = await projectAccess(db, actor, id).catch(() => null);
     if (!a?.canRead) throw new AppError("NOT_FOUND", 404, tr("err.files.khongTimThayDoiTuong"));
@@ -82,7 +125,9 @@ export async function uploadFile(
   u: UploadInput,
   requestId?: string,
 ): Promise<UploadResult> {
-  if (!OBJECT_TYPES.includes(u.objectType))
+  if (includes(REQUEST_OBJECT_TYPES, u.objectType))
+    throw new AppError("VALIDATION", 422, tr("err.files.donChiNhanBinhLuan"));
+  if (!includes(FILE_OBJECT_TYPES, u.objectType))
     throw new AppError("VALIDATION", 422, tr("err.files.loaiDoiTuongKhongHopLe"));
   const access = await objectAccess(pool, actor, u.objectType, u.objectId);
   if (!access.canWrite)
@@ -210,7 +255,7 @@ export async function downloadFile(db: Queryable, actor: ActorContext, fileId: s
     mime: string;
     original_name: string;
     sha256: string;
-    object_type: ObjectType;
+    object_type: FileObjectType;
     object_id: string;
   }>(
     `SELECT f.storage_key, f.mime, f.original_name, f.sha256, d.object_type, d.object_id
@@ -275,4 +320,22 @@ export async function listComments(
     [actor.companyId, type, id, fetchLimit(page), page.offset],
   );
   return toPage(rows, page);
+}
+
+/**
+ * Số bình luận theo id đơn (đơn chưa có bình luận thì vắng mặt). KHÔNG kiểm quyền từng đơn: chỉ gọi với id lấy từ danh sách đã lọc
+ * theo quyền (Đơn của tôi, hộp Phê duyệt).
+ */
+export async function requestCommentCounts(
+  db: Queryable,
+  companyId: string,
+  ids: readonly string[],
+): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const { rows } = await db.query<{ object_id: string; n: number }>(
+    `SELECT object_id, count(*)::int AS n FROM comment
+      WHERE company_id = $1 AND object_type = ANY($2::text[]) AND object_id = ANY($3::uuid[]) GROUP BY object_id`,
+    [companyId, [...REQUEST_OBJECT_TYPES], ids],
+  );
+  return new Map(rows.map((r) => [r.object_id, r.n]));
 }

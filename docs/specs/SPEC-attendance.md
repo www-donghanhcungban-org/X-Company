@@ -84,6 +84,10 @@ Trạng thái: Approved for implementation (D-006)
 - Đơn không đổi số công, không thay cho chấm vào, ra. Tác dụng duy nhất: lần chấm máy chủ nhận SAU khi duyệt và có ngày nghiệp vụ trong khoảng ngày thì không bị gắn `WORKSITE_MISMATCH`, `NO_LOCATION_PROOF`. Lần chấm đã nhận trước đó giữ nguyên trạng thái.
 - Chưa có: huỷ đơn đã duyệt, thông báo trong ứng dụng khi đơn được duyệt hay từ chối (xem ở Đơn của tôi).
 
+## Bình luận trên đơn
+- Đơn nghỉ, làm thêm, sửa công nhận bình luận ở `/app/don-cua-toi` và `/app/approvals`, ở mọi trạng thái của đơn; không nhận tệp. Quyền xét lại mỗi lần đọc, viết. Ngày xét phạm vi người duyệt giống hộp Phê duyệt (làm thêm theo ngày nghiệp vụ, đơn khác theo hôm nay).
+- Chưa có: bình luận trên đơn công tác và giờ dự án, thông báo khi có bình luận mới.
+
 ## Xác minh lần chấm
 - Lần chấm `needs_review` do người có `attendance.approve` trên nhân viên xử lý ở `/app/approvals#can-xac-minh`, kèm căn cứ: chấp nhận thì tính vào công và xoá `review_reason` (lý do cũ ghi ở audit); bác thì `rejected`, giữ lý do, không tính. Mỗi lần chấm xử lý một lần; muốn bỏ lần đã chấp nhận thì đi đường sửa công.
 - Ngày nghiệp vụ thuộc kỳ đã khoá → cả hai việc cần `period.manage`; chấp nhận phát hành phiên bản mới, bác thì không (số không đổi).
@@ -156,6 +160,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-64: trưởng nhóm tạo hộ đơn nghỉ, làm thêm, sửa công cho nhân viên phòng mình → đơn chờ đứng tên nhân viên; người tạo tự duyệt → 409 `SELF_APPROVAL`, HR duyệt được; làm thêm phải chờ chính nhân viên đồng ý, tạo hộ kèm đồng ý → 422; nhân viên gửi mã người khác hoặc nhân viên ngoài phạm vi → 403, không tạo đơn.
 - S-AT-65: nhân viên gửi đơn công tác hoặc làm từ xa (tối đa 31 ngày, lý do, người phụ trách khác mình và đang làm việc) → trưởng nhóm duyệt ở hộp Phê duyệt, đơn hiện ở Đơn của tôi, huỷ được khi còn chờ; chồng ngày đơn chờ hoặc đã duyệt → 409 `TRIP_OVERLAP`, kể cả gửi cùng lúc; ngày thuộc kỳ đã khoá → 422 `PERIOD_LOCKED`; gửi hộ cần quyền duyệt trên nhân viên và người gửi hộ không duyệt được.
 - S-AT-66: đơn đã duyệt trước lúc máy chủ nhận lần chấm và phủ ngày nghiệp vụ (cả ngày đầu, ngày cuối, lần ra sáng hôm sau của ca đêm) → không `WORKSITE_MISMATCH`, `NO_LOCATION_PROOF`; lý do khác vẫn giữ; đơn chờ, bị từ chối, đã huỷ hoặc duyệt sau → không có tác dụng.
+- S-AT-67: bình luận trên đơn nghỉ, làm thêm, sửa công: chủ đơn và người có `attendance.approve` trên chủ đơn đọc, viết được; người khác, công ty khác, id sai loại → 404; tải tệp lên đơn → 422; nội dung không vào log hay nhật ký kiểm toán; có trong bản xuất của chủ đơn và bị xoá khi hết hạn giữ.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -223,6 +228,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-64 | chuẩn | Given người có `attendance.approve` trên nhân viên, When tạo hộ đơn, Then đơn chờ đứng tên nhân viên và người khác duyệt; ngoài phạm vi Then 403 | S-AT-64 |
 | AC-AT-65 | chuẩn | Given đơn công tác hoặc làm từ xa hợp lệ, When người có quyền duyệt (không phải người tạo) quyết định, Then đơn đổi trạng thái đúng một lần, có audit; chồng ngày Then 409 | S-AT-65 |
 | AC-AT-66 | biên | Given đơn đã duyệt phủ ngày nghiệp vụ của ca, When chấm công khác địa điểm hoặc không có bằng chứng vị trí, Then được nhận; ngoài khoảng ngày hoặc duyệt sau Then vẫn cần xác minh | S-AT-66 |
+| AC-AT-67 | chuẩn | Given một đơn nghỉ, làm thêm hoặc sửa công, When chủ đơn hoặc người duyệt bình luận, Then hai bên đọc được; người khác Then 404 | S-AT-67 |
 
 ## Ca biên
 

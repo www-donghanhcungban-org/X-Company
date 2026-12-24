@@ -577,7 +577,8 @@
       "duoiTepKhongDuocChapNhan": "Đuôi tệp không được chấp nhận (pdf, png, jpg, webp, docx, xlsx)",
       "tenTepCoDuoiKepKhong": "Tên tệp có đuôi kép không được chấp nhận",
       "duoiTepKhongKhopNoiDung": "Đuôi tệp không khớp nội dung tệp",
-      "thieuTep": "Thiếu tệp"
+      "thieuTep": "Thiếu tệp",
+      "donChiNhanBinhLuan": "Đơn chỉ nhận bình luận, không nhận tệp đính kèm"
     },
     "http": {
       "duLieuQuaLon": "Dữ liệu quá lớn",
@@ -2264,5 +2265,16 @@
     "reason": "Lý do",
     "submit": "Gửi đơn công tác, từ xa",
     "sent": "Đã gửi đơn, chờ duyệt."
+  },
+  "requestComments": {
+    "open": "Bình luận ({count})",
+    "title": "Bình luận về đơn",
+    "empty": "Chưa có bình luận.",
+    "pager": "Trang bình luận của đơn",
+    "body": "Nội dung",
+    "hint": "Người gửi đơn và người có quyền duyệt đều đọc được. Đừng ghi thông tin sức khoẻ.",
+    "submit": "Gửi bình luận",
+    "done": "Đã gửi bình luận.",
+    "close": "Đóng bình luận"
   }
 }

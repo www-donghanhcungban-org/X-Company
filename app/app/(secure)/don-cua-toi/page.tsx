@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
+import { CommentBlock, commentCounts } from "@/app/components/comment-block";
 import { KIND_LABEL } from "@/app/components/labels";
 import { TRIP_KIND_LABEL } from "@/app/components/trip-form";
 import { EmptyState, Pager, StatusBadge } from "@/app/components/ui";
@@ -48,6 +49,7 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: P
     listMyRequests(getPool(), actor, { limit: 20, offset: offsetOf(params.offset) }),
     myBalances(getPool(), actor),
   ]);
+  const counts = await commentCounts(actor, page.items);
   return (
     <>
       <h1>{t("myRequests.title")}</h1>
@@ -123,6 +125,14 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: P
                     />
                   </div>
                 )}
+                <CommentBlock
+                  actor={actor}
+                  base="/app/don-cua-toi"
+                  params={params}
+                  type={r.type}
+                  id={r.id}
+                  counts={counts}
+                />
               </li>
             );
           })}

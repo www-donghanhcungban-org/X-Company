@@ -70,7 +70,7 @@ Mọi số là cấu hình ở `lib/nen/env.ts` (nguồn + mức tin cậy ở c
 | Ứng viên không trúng tuyển | ẩn danh 30 ngày sau khi chốt kết quả | Luật 91/2025 Đ25.1c — A |
 | Ứng viên có đồng ý "kho nhân tài" còn hiệu lực | 12 tháng sau khi chốt; rút đồng ý → quay về 30 ngày | thoả thuận (Đ25.1c) |
 | Ứng viên chưa chốt quá 365 ngày | ẩn danh (lưới an toàn) | lựa chọn thiết kế |
-| Nhân viên đã chấm dứt hợp đồng | xoá SĐT/email ngay sau ngày chấm dứt (`RETENTION_EMPLOYEE_TERMINATED_DAYS`=0); giữ họ tên + mã + công/lương tới 10 năm rồi ẩn danh họ tên, xoá văn bản tự do (lý do và ghi chú duyệt của đơn nghỉ/làm thêm/sửa công/công tác/giờ dự án, giải trình), tên tệp đã tải lên và tiêu đề tài liệu | Luật 91/2025 Đ25.2c — A; 10 năm: Luật Kế toán Đ41.5b — B (nhóm 5 hay 10 năm chưa xác minh) |
+| Nhân viên đã chấm dứt hợp đồng | xoá SĐT/email ngay sau ngày chấm dứt (`RETENTION_EMPLOYEE_TERMINATED_DAYS`=0); giữ họ tên + mã + công/lương tới 10 năm rồi ẩn danh họ tên, xoá văn bản tự do (lý do và ghi chú duyệt của đơn nghỉ/làm thêm/sửa công/công tác/giờ dự án, giải trình, bình luận trên đơn), tên tệp đã tải lên và tiêu đề tài liệu | Luật 91/2025 Đ25.2c — A; 10 năm: Luật Kế toán Đ41.5b — B (nhóm 5 hay 10 năm chưa xác minh) |
 | Chấm công, lương, chứng từ | 10 năm | như trên |
 | Hồ sơ vi phạm dữ liệu | 5 năm sau khắc phục (`RETENTION_BREACH_RECORD_YEARS`; chưa có bảng) | NĐ 356/2025 Đ29.1c — B |
 | Phiên 30 ngày, login_attempt 90 ngày, outbox đã gửi 30 ngày | xoá | D-016 |

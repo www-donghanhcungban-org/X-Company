@@ -1116,15 +1116,18 @@
         "operationId": "listComments",
         "tags": ["Tệp và bình luận"],
         "summary": "Bình luận của một đối tượng",
-        "description": "Quyền: Ai đọc được đối tượng thì đọc được bình luận.",
-        "x-permission": "Ai đọc được đối tượng thì đọc được bình luận.",
+        "description": "Quyền: Ai đọc được đối tượng thì đọc được bình luận; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
+        "x-permission": "Ai đọc được đối tượng thì đọc được bình luận; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
         "parameters": [
           {
             "name": "object_type",
             "in": "query",
             "required": true,
             "description": "Loại đối tượng.",
-            "schema": { "type": "string", "enum": ["task", "project"] }
+            "schema": {
+              "type": "string",
+              "enum": ["task", "project", "leave_request", "ot_request", "attendance_adjustment"]
+            }
           },
           {
             "name": "object_id",
@@ -1154,8 +1157,8 @@
         "operationId": "createComment",
         "tags": ["Tệp và bình luận"],
         "summary": "Thêm bình luận",
-        "description": "Quyền: Ai đọc được đối tượng thì bình luận được.",
-        "x-permission": "Ai đọc được đối tượng thì bình luận được.",
+        "description": "Quyền: Ai đọc được đối tượng thì bình luận được; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
+        "x-permission": "Ai đọc được đối tượng thì bình luận được; trên đơn: chủ đơn hoặc `attendance.approve` trên chủ đơn.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -6434,7 +6437,10 @@
         "type": "object",
         "required": ["object_type", "object_id", "body"],
         "properties": {
-          "object_type": { "type": "string", "enum": ["task", "project"] },
+          "object_type": {
+            "type": "string",
+            "enum": ["task", "project", "leave_request", "ot_request", "attendance_adjustment"]
+          },
           "object_id": { "type": "string", "format": "uuid" },
           "body": { "type": "string", "maxLength": 4000 }
         }

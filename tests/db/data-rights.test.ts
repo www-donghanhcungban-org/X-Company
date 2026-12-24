@@ -683,6 +683,7 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         "reconciliation_notes",
         "period_exception_notes",
         "comments",
+        "request_comments",
         "task_evidence",
         "task_checklist_items",
         "task_feedback",

@@ -586,4 +586,4 @@ linked_tables:
   - table: task_checklist_item
     note: "mục checklist của việc theo người thêm; nội dung là văn bản tự do, có trong bản xuất, giữ như tài liệu nghiệp vụ của dự án"
   - table: comment
-    note: "bình luận (văn bản tự do) theo tác giả, giữ như tài liệu nghiệp vụ của dự án"
+    note: "bình luận (văn bản tự do) theo tác giả; trên việc, dự án: giữ như tài liệu nghiệp vụ của dự án; trên đơn nghỉ, làm thêm, sửa công: có trong bản xuất của chủ đơn (không kèm người viết), nội dung xoá cùng lúc ẩn danh họ tên chủ đơn"

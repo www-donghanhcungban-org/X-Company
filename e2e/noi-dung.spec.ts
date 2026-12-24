@@ -109,7 +109,10 @@ test.describe("CMS @desktop", () => {
     await checkHere(page);
     expect(await (await page.request.get("/sitemap.xml")).text()).toContain("/chinh-sach-du-lieu<");
     await page.goto("/app/quan-ly/noi-dung");
-    await expect(page.getByText("đang hiện bản mặc định của hệ thống")).toBeVisible();
+    // Theo vai trò: bỏ qua bản ẩn React dựng tạm khi trang đang truyền dần (strict mode thấy hai phần tử).
+    await expect(
+      page.getByRole("paragraph").filter({ hasText: "đang hiện bản mặc định của hệ thống" }),
+    ).toBeVisible();
 
     await page.goto(detail);
     await confirm(page, page, "Khôi phục bản 1");

@@ -11,6 +11,7 @@
     { "name": "Công khai" },
     { "name": "Công việc" },
     { "name": "Liên hệ" },
+    { "name": "Nghỉ phép" },
     { "name": "Ngoại tuyến" },
     { "name": "Phê duyệt" },
     { "name": "Quyền riêng tư" },
@@ -238,6 +239,254 @@
           "503": { "$ref": "#/components/responses/Problem503" }
         },
         "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/attendance/shift-templates": {
+      "post": {
+        "operationId": "createShiftTemplate",
+        "tags": ["Chấm công"],
+        "summary": "Tạo mẫu ca",
+        "description": "Quyền: `shift.manage` ở phạm vi công ty.",
+        "x-permission": "`shift.manage` ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ShiftTemplateRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo mẫu ca (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/attendance/shift-templates/{id}": {
+      "post": {
+        "operationId": "updateShiftTemplate",
+        "tags": ["Chấm công"],
+        "summary": "Sửa hoặc ngừng dùng mẫu ca",
+        "description": "Khoá lạc quan theo `version` (409 `VERSION_CONFLICT`). Mẫu ca đã giao: đổi giờ → 409 `SHIFT_TEMPLATE_IN_USE`.\n\nQuyền: `shift.manage` ở phạm vi công ty.",
+        "x-permission": "`shift.manage` ở phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id mẫu ca.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ShiftTemplateUpdateRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/attendance/shifts": {
+      "get": {
+        "operationId": "listShifts",
+        "tags": ["Chấm công"],
+        "summary": "Lịch ca trong khoảng ngày",
+        "description": "Quyền: Ca của chính mình, cùng ca của nhân viên trong phạm vi `shift.manage`; ngoài phạm vi thì không có trong danh sách.",
+        "x-permission": "Ca của chính mình, cùng ca của nhân viên trong phạm vi `shift.manage`; ngoài phạm vi thì không có trong danh sách.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "Ngày đầu.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Ngày cuối; khoảng tối đa 62 ngày.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "employee",
+            "in": "query",
+            "required": false,
+            "description": "Chỉ ca của một nhân viên.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang ca, ngày sớm trước.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ShiftPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      },
+      "post": {
+        "operationId": "assignShifts",
+        "tags": ["Chấm công"],
+        "summary": "Giao ca hàng loạt (nhân viên × ngày)",
+        "description": "Tất cả hoặc không gì. Ca y hệt đã có thì bỏ qua (`skipped`). 409: `PERIOD_LOCKED` (kỳ công đã khoá), `SHIFT_OVERLAP` (chồng giờ với ca khác).\n\nQuyền: `shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "x-permission": "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ShiftAssignRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã giao ca (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ShiftAssignResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/attendance/shifts/remove": {
+      "post": {
+        "operationId": "removeShifts",
+        "tags": ["Chấm công"],
+        "summary": "Bỏ giao ca hàng loạt",
+        "description": "Tất cả hoặc không gì. 409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS` (có ca đã có sự kiện công), `SELF_APPROVAL` (ca của chính mình từ hôm nay về trước).\n\nQuyền: `shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "x-permission": "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ShiftRangeRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã bỏ giao ca (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ShiftRemoveResult" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/attendance/shifts/{id}/remove": {
+      "post": {
+        "operationId": "removeShift",
+        "tags": ["Chấm công"],
+        "summary": "Bỏ một ca đã giao",
+        "description": "409: `PERIOD_LOCKED`, `SHIFT_HAS_EVENTS`, `SELF_APPROVAL` (ca của chính mình từ hôm nay về trước).\n\nQuyền: `shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "x-permission": "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id ca đã giao.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã bỏ ca (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
     "/api/app/auth/login": {
@@ -631,6 +880,44 @@
         "security": [{ "cookieAuth": [] }]
       }
     },
+    "/api/app/leave-ledger": {
+      "post": {
+        "operationId": "postLeaveLedger",
+        "tags": ["Nghỉ phép"],
+        "summary": "Cộng hoặc điều chỉnh phép",
+        "description": "Tất cả hoặc không gì; mỗi nhân viên một bút toán. Điều chỉnh làm số dư âm → 422 `INSUFFICIENT_BALANCE`.\n\nQuyền: `leave.adjust` (HR) trên từng nhân viên; không tự ghi cho mình (`SELF_APPROVAL` → 409).",
+        "x-permission": "`leave.adjust` (HR) trên từng nhân viên; không tự ghi cho mình (`SELF_APPROVAL` → 409).",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/LeaveLedgerRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã ghi sổ phép (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LedgerResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/leave-requests": {
       "post": {
         "operationId": "createLeaveRequest",
@@ -655,6 +942,88 @@
               }
             },
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/leave-types": {
+      "post": {
+        "operationId": "createLeaveType",
+        "tags": ["Nghỉ phép"],
+        "summary": "Tạo loại nghỉ",
+        "description": "Quyền: `leave.type_manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`leave.type_manage` (HR) ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LeaveTypeRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo loại nghỉ (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/leave-types/{id}": {
+      "post": {
+        "operationId": "updateLeaveType",
+        "tags": ["Nghỉ phép"],
+        "summary": "Sửa hoặc ngừng dùng loại nghỉ",
+        "description": "Khoá lạc quan theo `version` (409 `VERSION_CONFLICT`).\n\nQuyền: `leave.type_manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`leave.type_manage` (HR) ở phạm vi công ty.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id loại nghỉ.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/LeaveTypeUpdateRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionResult" } } }
           },
           "400": { "$ref": "#/components/responses/Problem400" },
           "401": { "$ref": "#/components/responses/Problem401" },
@@ -768,6 +1137,77 @@
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
           "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/me/requests": {
+      "get": {
+        "operationId": "listMyRequests",
+        "tags": ["Nghỉ phép"],
+        "summary": "Đơn nghỉ, làm thêm, sửa công và số dư phép của tôi",
+        "description": "Quyền: Phiên hợp lệ; chỉ đơn của chính người gọi.",
+        "x-permission": "Phiên hợp lệ; chỉ đơn của chính người gọi.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Một trang đơn, mới gửi trước, kèm số dư từng loại nghỉ.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MyRequestPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      }
+    },
+    "/api/app/me/requests/{type}/{id}/cancel": {
+      "post": {
+        "operationId": "cancelMyRequest",
+        "tags": ["Nghỉ phép"],
+        "summary": "Huỷ đơn của tôi còn chờ duyệt",
+        "description": "Quyền: Chỉ chủ đơn; đơn của người khác → 404, đơn đã xử lý → 409.",
+        "x-permission": "Chỉ chủ đơn; đơn của người khác → 404, đơn đã xử lý → 409.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "description": "Loại đơn.",
+            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment"] }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id đơn.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã huỷ đơn (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "422": { "$ref": "#/components/responses/Problem422" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -1980,9 +2420,19 @@
           "id": { "type": "string", "format": "uuid" },
           "topic": {
             "type": "string",
-            "description": "Chủ đề sự kiện (inquiry.assigned, application.received, task.<hành động>)."
+            "description": "Chủ đề sự kiện (inquiry.assigned, application.received, task.<hành động>, request.approved, request.rejected)."
           },
-          "ref_type": { "type": "string", "enum": ["inquiry", "job_application", "task"] },
+          "ref_type": {
+            "type": "string",
+            "enum": [
+              "inquiry",
+              "job_application",
+              "task",
+              "leave_request",
+              "ot_request",
+              "attendance_adjustment"
+            ]
+          },
           "ref_id": { "type": "string", "format": "uuid" },
           "code": {
             "type": ["string", "null"],
@@ -2098,6 +2548,133 @@
           }
         },
         "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "ShiftItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "employee_id": { "type": "string", "format": "uuid" },
+          "employee_code": { "type": "string" },
+          "employee_name": { "type": "string" },
+          "business_date": { "type": "string", "format": "date", "description": "Ngày bắt đầu ca." },
+          "shift_name": { "type": "string" },
+          "start": { "type": "string", "description": "HH:MM." },
+          "end": { "type": "string", "description": "HH:MM; ≤ `start` là ca qua đêm." },
+          "worksite": { "type": ["string", "null"] }
+        },
+        "required": [
+          "id",
+          "employee_id",
+          "employee_code",
+          "employee_name",
+          "business_date",
+          "shift_name",
+          "start",
+          "end",
+          "worksite"
+        ]
+      },
+      "ShiftPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ShiftItem" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          }
+        },
+        "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "ShiftAssignResult": {
+        "type": "object",
+        "properties": {
+          "created": { "type": "integer", "minimum": 0 },
+          "skipped": { "type": "integer", "minimum": 0, "description": "Ca y hệt đã có sẵn." }
+        },
+        "required": ["created", "skipped"]
+      },
+      "ShiftRemoveResult": {
+        "type": "object",
+        "properties": { "removed": { "type": "integer", "minimum": 1 } },
+        "required": ["removed"]
+      },
+      "VersionResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["id", "version"]
+      },
+      "LedgerResult": {
+        "type": "object",
+        "properties": { "posted": { "type": "integer", "minimum": 1, "description": "Số bút toán đã ghi." } },
+        "required": ["posted"]
+      },
+      "MyRequest": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "enum": ["leave", "ot", "adjustment"] },
+          "id": { "type": "string", "format": "uuid" },
+          "leave_type": { "type": ["string", "null"], "description": "Tên loại nghỉ (đơn nghỉ)." },
+          "start_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Nghỉ: từ lúc; sửa công: giờ sự kiện."
+          },
+          "end_at": { "type": ["string", "null"], "format": "date-time" },
+          "business_date": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Ngày của đơn làm thêm."
+          },
+          "event_kind": { "type": ["string", "null"], "description": "Loại sự kiện (sửa công)." },
+          "minutes": { "type": ["integer", "null"] },
+          "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
+          "decision_note": { "type": ["string", "null"], "description": "Ghi chú của người duyệt." },
+          "created_at": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "type",
+          "id",
+          "leave_type",
+          "start_at",
+          "end_at",
+          "business_date",
+          "event_kind",
+          "minutes",
+          "status",
+          "decision_note",
+          "created_at"
+        ]
+      },
+      "MyRequestPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/MyRequest" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "next_offset": {
+            "type": ["integer", "null"],
+            "description": "Offset của trang kế; null khi đã hết."
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "leave_type_id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "minutes": { "type": "integer", "description": "Số dư (tổng sổ, phút)." },
+                "pending_minutes": { "type": "integer", "description": "Phút trong đơn còn chờ duyệt." }
+              },
+              "required": ["leave_type_id", "name", "minutes", "pending_minutes"]
+            }
+          }
+        },
+        "required": ["items", "limit", "offset", "next_offset", "balances"]
       },
       "EventResult": {
         "type": "object",
@@ -2561,6 +3138,129 @@
       "ApprovalDecisionRequest": {
         "type": "object",
         "properties": { "note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] } }
+      },
+      "ShiftAssignRequest": {
+        "type": "object",
+        "properties": {
+          "employee_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
+          "shift_template_id": { "type": "string", "format": "uuid" },
+          "from": { "type": "string", "format": "date" },
+          "to": { "type": "string", "format": "date" },
+          "weekdays": {
+            "anyOf": [
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": { "type": "string", "enum": ["1", "2", "3", "4", "5", "6", "7"] }
+              },
+              { "type": "null" }
+            ]
+          },
+          "worksite_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
+        },
+        "required": ["employee_ids", "shift_template_id", "from", "to"]
+      },
+      "ShiftRangeRequest": {
+        "type": "object",
+        "properties": {
+          "employee_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
+          "shift_template_id": { "type": "string", "format": "uuid" },
+          "from": { "type": "string", "format": "date" },
+          "to": { "type": "string", "format": "date" },
+          "weekdays": {
+            "anyOf": [
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": { "type": "string", "enum": ["1", "2", "3", "4", "5", "6", "7"] }
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["employee_ids", "shift_template_id", "from", "to"]
+      },
+      "ShiftTemplateRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "pattern": "^[A-Z0-9_-]{1,20}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "start_time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+          "end_time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+          "break_minutes": { "type": "integer", "minimum": 0, "maximum": 480 },
+          "early_grace_minutes": { "type": "integer", "minimum": 0, "maximum": 720 },
+          "late_grace_minutes": { "type": "integer", "minimum": 0, "maximum": 720 }
+        },
+        "required": [
+          "code",
+          "name",
+          "start_time",
+          "end_time",
+          "break_minutes",
+          "early_grace_minutes",
+          "late_grace_minutes"
+        ]
+      },
+      "ShiftTemplateUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "start_time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+          "end_time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+          "break_minutes": { "type": "integer", "minimum": 0, "maximum": 480 },
+          "early_grace_minutes": { "type": "integer", "minimum": 0, "maximum": 720 },
+          "late_grace_minutes": { "type": "integer", "minimum": 0, "maximum": 720 },
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "active": { "type": "boolean" }
+        },
+        "required": ["version"]
+      },
+      "LeaveTypeRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "pattern": "^[A-Z0-9_-]{1,20}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "paid": { "type": "boolean" },
+          "requires_balance": { "type": "boolean" }
+        },
+        "required": ["code", "name", "paid", "requires_balance"]
+      },
+      "LeaveTypeUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "paid": { "type": "boolean" },
+          "requires_balance": { "type": "boolean" },
+          "active": { "type": "boolean" }
+        },
+        "required": ["version", "name", "paid", "requires_balance", "active"]
+      },
+      "LeaveLedgerRequest": {
+        "type": "object",
+        "properties": {
+          "employee_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
+          "leave_type_id": { "type": "string", "format": "uuid" },
+          "entry_type": { "type": "string", "enum": ["accrual", "adjustment"] },
+          "minutes": { "type": "integer", "minimum": -527040, "maximum": 527040 },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "required": ["employee_ids", "leave_type_id", "entry_type", "minutes", "reason"]
       },
       "TaskActionRequest": {
         "type": "object",

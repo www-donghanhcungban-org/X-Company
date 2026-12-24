@@ -14,7 +14,7 @@ import {
 } from "./compute.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { findAssignment, manualEventDevice, type EventMark } from "./events.ts";
-import { auditDecision, employeeResource, requireNotSelf, requireOn } from "./scope.ts";
+import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
 import { t as tr } from "../i18n/index.ts";
 import { minutesToMs } from "../nen/units.ts";
 
@@ -115,14 +115,15 @@ export async function computeLines(
   companyId: string,
   start: string,
   end: string,
-  employeeId?: string,
+  employee?: string | readonly string[],
 ): Promise<Line[]> {
-  const empFilter = employeeId ? "AND a.employee_id = $4" : "";
+  const employeeIds = typeof employee === "string" ? [employee] : employee;
+  const empFilter = employeeIds ? "AND a.employee_id = ANY($4::uuid[])" : "";
   const params: unknown[] = [companyId, start, end];
-  if (employeeId) params.push(employeeId);
+  if (employeeIds) params.push(employeeIds);
   // Nạp thêm ca của ngày liền trước/liền sau: ca kề ranh kỳ cần chúng để chia khoảng có mặt cho đúng (không xuất thành dòng).
   const asgParams: unknown[] = [companyId, addDays(start, -1), addDays(end, 1)];
-  if (employeeId) asgParams.push(employeeId);
+  if (employeeIds) asgParams.push(employeeIds);
   const asg = await db.query<{
     id: string;
     employee_id: string;
@@ -134,7 +135,7 @@ export async function computeLines(
     late_grace_minutes: number;
     tz: string;
   }>(
-    // sql-interp-allow: `empFilter` là hằng "AND a.employee_id = $4" hoặc rỗng; employeeId đi qua tham số $4.
+    // sql-interp-allow: `empFilter` là hằng "AND a.employee_id = ANY($4::uuid[])" hoặc rỗng; danh sách id đi qua tham số $4.
     `SELECT a.id, a.employee_id, a.business_date, to_char(s.start_time, 'HH24:MI') AS start_time,
             to_char(s.end_time, 'HH24:MI') AS end_time, s.break_minutes, s.early_grace_minutes, s.late_grace_minutes, s.tz
      FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
@@ -143,7 +144,7 @@ export async function computeLines(
     asgParams,
   );
   const evParams: unknown[] = [companyId, addDays(start, -1), addDays(end, 2)];
-  if (employeeId) evParams.push(employeeId);
+  if (employeeIds) evParams.push(employeeIds);
   const ev = await db.query<{
     id: string;
     employee_id: string;
@@ -151,10 +152,10 @@ export async function computeLines(
     device_time: Date;
     device: string | null;
   }>(
-    // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = $4" hoặc rỗng); giá trị đi qua tham số $4.
+    // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = ANY($4::uuid[])" hoặc rỗng); giá trị đi qua tham số $4.
     `SELECT id, employee_id, kind, device_time, device FROM attendance_event
      WHERE company_id = $1 AND status = 'accepted' AND voided_by_adjustment_id IS NULL
-       AND device_time >= $2::date AND device_time < $3::date ${employeeId ? "AND employee_id = $4" : ""}`,
+       AND device_time >= $2::date AND device_time < $3::date ${employeeIds ? "AND employee_id = ANY($4::uuid[])" : ""}`,
     evParams,
   );
   const byEmp = new Map<string, ShiftEvent[]>();
@@ -167,21 +168,21 @@ export async function computeLines(
     });
   }
   const ot = await db.query<{ employee_id: string; business_date: string; m: string }>(
-    // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = $4" hoặc rỗng); giá trị đi qua tham số $4.
+    // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = ANY($4::uuid[])" hoặc rỗng); giá trị đi qua tham số $4.
     `SELECT employee_id, business_date, sum(minutes) AS m FROM ot_request
      WHERE company_id = $1 AND status = 'approved' AND business_date BETWEEN $2::date AND $3::date
-     ${employeeId ? "AND employee_id = $4" : ""} GROUP BY 1, 2`,
+     ${employeeIds ? "AND employee_id = ANY($4::uuid[])" : ""} GROUP BY 1, 2`,
     params,
   );
   // Phút nghỉ phép tính vào ngày (giờ nghiệp vụ) bắt đầu của đơn đã duyệt.
   const lvParams: unknown[] = [companyId, start, end, BUSINESS_TZ];
-  if (employeeId) lvParams.push(employeeId);
+  if (employeeIds) lvParams.push(employeeIds);
   const lv = await db.query<{ employee_id: string; d: string; m: string }>(
-    // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = $5" hoặc rỗng); giá trị đi qua tham số $5.
+    // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = ANY($5::uuid[])" hoặc rỗng); giá trị đi qua tham số $5.
     `SELECT employee_id, (start_at AT TIME ZONE $4)::date::text AS d, sum(minutes) AS m FROM leave_request
      WHERE company_id = $1 AND status = 'approved'
        AND (start_at AT TIME ZONE $4)::date BETWEEN $2::date AND $3::date
-     ${employeeId ? "AND employee_id = $5" : ""} GROUP BY 1, 2`,
+     ${employeeIds ? "AND employee_id = ANY($5::uuid[])" : ""} GROUP BY 1, 2`,
     lvParams,
   );
   const key = (e: string, d: string) => `${e}|${d}`;
@@ -812,6 +813,7 @@ export async function decideAdjustment(
     "UPDATE attendance_adjustment SET status = $2, decided_by_user_id = $3, decided_at = now(), decision_note = $4 WHERE id = $1",
     [id, decision === "approve" ? "approved" : "rejected", actor.userId, note ?? null],
   );
+  await notifyDecision(tx, actor, "adjustment", id, adj.employee_id, decision);
   await auditDecision(tx, actor, `adjustment.${decision}`, "attendance_adjustment", id, {
     reason: note ?? null,
   });

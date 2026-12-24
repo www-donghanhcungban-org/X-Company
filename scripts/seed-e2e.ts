@@ -134,6 +134,10 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
     "INSERT INTO leave_type (company_id, code, name, requires_balance) VALUES ($1, 'KL', 'Nghỉ không lương', false)",
     [companyId],
   );
+  // Loại nghỉ có quản số dư (e2e/shift-leave.spec.ts cộng phép qua giao diện).
+  await tx.query("INSERT INTO leave_type (company_id, code, name) VALUES ($1, 'PN', 'Phép năm')", [
+    companyId,
+  ]);
   const tpl = await tx.query<{ id: string }>(
     "INSERT INTO shift_template (company_id, code, name, start_time, end_time, break_minutes) VALUES ($1, 'NGAY', 'Ca ngày', '00:05', '23:55', 0) RETURNING id",
     [companyId],

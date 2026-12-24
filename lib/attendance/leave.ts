@@ -1,13 +1,13 @@
 // Nghỉ phép (F-005, AT07): sổ biến động (số dư = tổng), đơn nghỉ trùng đơn đã duyệt bị chặn trước duyệt,
 // duyệt ghi `taken` trong cùng giao dịch; người tạo không tự duyệt.
 import { randomUUID } from "node:crypto";
-import type { ActorContext } from "../authz/index.ts";
+import { isSelfApproval, type ActorContext } from "../authz/index.ts";
 import { sealTextAsync, textColumn } from "../crypto/columns.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { localDate } from "../nen/time.ts";
 import { guardPeriodChange } from "./period.ts";
-import { auditDecision, employeeResource, requireNotSelf, requireOn } from "./scope.ts";
+import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
 import { t } from "../i18n/index.ts";
 import { MS_PER_MINUTE } from "../nen/units.ts";
 
@@ -18,6 +18,15 @@ export const LEAVE_BALANCE_SQL =
 export async function leaveBalance(db: Queryable, employeeId: string, leaveTypeId: string): Promise<number> {
   const { rows } = await db.query<{ total: string | null }>(LEAVE_BALANCE_SQL, [employeeId, leaveTypeId]);
   return Number(rows[0]?.total ?? 0);
+}
+
+/**
+ * Khoá số dư phép của các nhân viên (cùng khoá với duyệt nghỉ), theo thứ tự id. Phải lấy HẾT trước dòng audit đầu tiên của giao
+ * dịch: audit giữ khoá chung cả công ty tới khi commit, nên khoá phép lấy sau audit sẽ khoá chéo với `decideLeave`.
+ */
+export async function lockLeave(tx: Queryable, employeeIds: readonly string[]): Promise<void> {
+  for (const id of [...new Set(employeeIds)].sort())
+    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('leave:' || $1, 0))", [id]);
 }
 
 /** Bút toán sổ phép (cộng dồn kỳ, điều chỉnh có lý do) — quyền leave.adjust. */
@@ -36,6 +45,23 @@ export async function postLedger(
   await requireOn(tx, actor, "leave.adjust", res, { type: "leave_ledger", id: e.employeeId });
   if (e.entryType === "adjustment" && e.reason.trim() === "")
     throw new AppError("VALIDATION", 422, t("err.attendance.dieuChinhCanLyDo"));
+  // Không tự cộng phép cho mình (cùng luật với huỷ nghỉ để hoàn phép): người có quyền khác làm.
+  if (isSelfApproval(actor, { employeeId: e.employeeId }))
+    throw new AppError("SELF_APPROVAL", 409, t("err.attendance.khongTuDieuChinhPhep"));
+  const type = await tx.query("SELECT 1 FROM leave_type WHERE company_id = $1 AND id = $2", [
+    actor.companyId,
+    e.leaveTypeId,
+  ]);
+  if (type.rows.length === 0) throw new AppError("VALIDATION", 422, t("err.attendance.loaiPhepKhongTonTai"));
+  if (e.minutes < 0) {
+    // Cùng khoá với duyệt nghỉ: trừ phép và duyệt đơn đồng thời không cùng tiêu một số dư.
+    await lockLeave(tx, [e.employeeId]);
+    const balance = await leaveBalance(tx, e.employeeId, e.leaveTypeId);
+    if (balance + e.minutes < 0)
+      throw new AppError("INSUFFICIENT_BALANCE", 422, t("err.attendance.dieuChinhAmSoDu", { balance }), {
+        balance,
+      });
+  }
   try {
     await tx.query(
       `INSERT INTO leave_ledger (company_id, employee_id, leave_type_id, entry_type, minutes, reason, created_by_user_id)
@@ -73,7 +99,7 @@ export async function requestLeave(
   // Số phút không thể lớn hơn khoảng thời gian xin nghỉ (sổ phép/kỳ công dùng số này; người duyệt thấy cả hai).
   if (r.minutes > Math.floor((r.endAt.getTime() - r.startAt.getTime()) / MS_PER_MINUTE))
     throw new AppError("VALIDATION", 422, t("err.attendance.soPhutNghiVuotKhoang"));
-  const type = await tx.query("SELECT 1 FROM leave_type WHERE company_id = $1 AND id = $2", [
+  const type = await tx.query("SELECT 1 FROM leave_type WHERE company_id = $1 AND id = $2 AND active", [
     actor.companyId,
     r.leaveTypeId,
   ]);
@@ -140,7 +166,7 @@ export async function decideLeave(
     if (!note?.trim()) throw new AppError("VALIDATION", 422, t("err.shared.tuChoiCanLyDo"));
   } else {
     // Khoá theo nhân viên rồi kiểm trùng: hai người duyệt đồng thời hai đơn chồng nhau không lọt.
-    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('leave:' || $1, 0))", [req.employee_id]);
+    await lockLeave(tx, [req.employee_id]);
     const overlap = await tx.query(
       `SELECT 1 FROM leave_request WHERE employee_id = $1 AND status = 'approved' AND id <> $2
        AND tstzrange(start_at, end_at, '[)') && tstzrange($3, $4, '[)')`,
@@ -184,6 +210,7 @@ export async function decideLeave(
     [requestId, decision === "approve" ? "approved" : "rejected", actor.userId, note ?? null],
   );
   await afterWrite?.();
+  await notifyDecision(tx, actor, "leave", requestId, req.employee_id, decision);
   await auditDecision(tx, actor, `leave.${decision}`, "leave_request", requestId, { reason: note ?? null });
 }
 

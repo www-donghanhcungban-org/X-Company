@@ -43,7 +43,12 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/me/password | chính chủ, xác thực lại; dùng được khi còn mật khẩu tạm |
 | POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, device_time, qr?, geo?, worksite_id?}` + `Idempotency-Key` |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
-| GET | /api/app/attendance/shifts?from&to&employee | `self` hoặc phạm vi |
+| GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
+| POST | /api/app/attendance/shifts · /shifts/remove · /shifts/:id/remove | `shift.manage` theo phòng ban của nhân viên ở ngày của ca; kỳ đã khoá → 409 `PERIOD_LOCKED`, ca có sự kiện công → 409 `SHIFT_HAS_EVENTS`, chồng giờ → 409 `SHIFT_OVERLAP`, ca của chính mình từ hôm nay về trước → 409 `SELF_APPROVAL` |
+| POST | /api/app/attendance/shift-templates · /:id (kèm `version`) | `shift.manage` cấp công ty |
+| POST | /api/app/leave-types · /:id (kèm `version`) | `leave.type_manage` (hr) |
+| POST | /api/app/leave-ledger | `leave.adjust` (hr), lý do bắt buộc, không tự ghi cho mình |
+| GET | /api/app/me/requests · POST /api/app/me/requests/:type/:id/cancel | chính chủ; huỷ được khi còn chờ duyệt |
 | POST | /api/app/leave-requests · /ot-requests · /adjustments | `self` |
 | POST | /api/app/approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
 | POST | /api/app/periods/:id/{advance,lock} · GET /export | `hr` phạm vi |

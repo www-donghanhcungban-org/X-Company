@@ -121,7 +121,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-38: Given nhân viên có việc mở, dự án, nhân viên trực tiếp, đơn chờ, ca tương lai, liên hệ — When mở hồ sơ — Then thấy đủ từng loại và số lượng; bàn giao xong loại nào (kể cả sau ngày nghỉ) thì loại đó biến mất; mục người xem không đọc được chỉ hiện số lượng.
 - S-ID-39: Given người đã nghỉ có công trong kỳ — When HR chốt và khoá kỳ — Then dòng công của người đó có trong kỳ, OT và phép từ ngày nghỉ thì không; hạn lưu tính từ ngày nghỉ, đủ 10 năm mới ẩn danh.
 - S-ID-60: HR sửa tên chi nhánh, phòng ban, địa điểm (kèm toạ độ, bán kính) → audit có giá trị trước và sau của đúng trường đổi; mã không đổi được.
-- S-ID-61: ngừng dùng phòng ban còn người hoặc còn phòng ban con, chi nhánh còn phòng ban/địa điểm, địa điểm còn ca từ hôm nay → 409; người đã nghỉ việc không tính.
+- S-ID-61: ngừng dùng phòng ban còn người hoặc còn phòng ban con, chi nhánh còn phòng ban/địa điểm, địa điểm còn ca từ hôm nay hoặc ca đêm hôm trước còn trong giờ nhận chấm ra → 409; người đã nghỉ việc không tính.
 - S-ID-62: đơn vị ngừng dùng ẩn khỏi mọi ô chọn, không nhận phân công, phòng ban con, ca hay địa điểm mới, giữ trong lịch sử; dùng lại được khi đơn vị cấp trên còn dùng; địa điểm ngừng dùng không phát QR.
 - S-ID-63: hai người cùng sửa một đơn vị → người sau 409; ngừng dùng cùng lúc với phân công/giao ca → đúng một bên thành công, không có người hay ca nằm ở đơn vị đã ngừng.
 - S-ID-64: người có quyền nhập CSV nhân viên, phân công, số dư phép, dự án, việc: mặc định chạy thử không ghi gì; thêm cờ ghi thì ghi cả lô kèm audit, không tạo tài khoản.

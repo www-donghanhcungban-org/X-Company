@@ -2,6 +2,7 @@
 // Hàm nhận `tx` của giao dịch và actor (để ghi audit); kiểm quyền nằm ở lớp gọi (`can()`), không ở đây —
 // `check:lib-writes` (AUD-SEC-005) chặn tệp gọi hàm ghi mà không kiểm quyền.
 import { randomUUID } from "node:crypto";
+import { worksiteHasOpenShifts } from "../attendance/shifts.ts";
 import { appendAudit, maskedDiff } from "../audit/index.ts";
 import { openTextAsync, sealTextAsync, textColumn } from "../crypto/columns.ts";
 import type { Queryable } from "../db/index.ts";
@@ -357,13 +358,8 @@ export async function updateWorksite(
   await authorizeOn(cur.branch_id);
   if (cur.version !== version) throw staleUnit();
   if (same({ ...cur }, { ...next })) return;
-  if (cur.active && !next.active) {
-    const shifts = await tx.query(
-      "SELECT 1 FROM shift_assignment WHERE company_id = $1 AND worksite_id = $2 AND business_date >= $3::date LIMIT 1",
-      [companyId, id, localDate(now)],
-    );
-    if (shifts.rows.length > 0) throw inUse(t("err.org.diaDiemConCa"));
-  }
+  if (cur.active && !next.active && (await worksiteHasOpenShifts(tx, companyId, id, now)))
+    throw inUse(t("err.org.diaDiemConCa"));
   if (next.branch_id !== null && (next.branch_id !== cur.branch_id || (!cur.active && next.active)))
     await requireActiveBranch(tx, companyId, next.branch_id);
   await tx.query(

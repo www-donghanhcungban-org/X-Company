@@ -252,6 +252,45 @@ describe("sửa, ngừng dùng đơn vị tổ chức", () => {
     await codeOf(site(hr, id, { active: false }), 200);
   });
 
+  test("S-ID-61 ca đêm hôm trước còn chấm ra được thì chưa ngừng địa điểm; hết giờ nhận chấm công thì ngừng được", async () => {
+    const id = await newSite();
+    const who = await newPerson(org.deptId);
+    const tpl = await db.admin.query<{ id: string }>(
+      `INSERT INTO shift_template (company_id, code, name, start_time, end_time, late_grace_minutes)
+       VALUES ($1, $2, 'Đêm', '22:00', '06:00', 30) RETURNING id`,
+      [org.companyId, uniq()],
+    );
+    await db.admin.query(
+      `INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id, worksite_id)
+       VALUES ($1, $2, '2026-03-10', $3, $4)`,
+      [org.companyId, who, tpl.rows[0]!.id, id],
+    );
+    const next = {
+      name: "Địa điểm thử",
+      active: false,
+      branch_id: org.branchId,
+      address: null,
+      lat: 21,
+      lng: 105,
+      radius_m: 100,
+    };
+    const retire = (at: string) =>
+      withTx((tx) =>
+        updateWorksite(
+          tx,
+          SYSTEM_ACTOR,
+          org.companyId,
+          id,
+          1,
+          next,
+          () => Promise.resolve(),
+          new Date(`2026-03-11T${at}:00+07:00`),
+        ),
+      );
+    for (const at of ["01:30", "06:00", "06:30"]) await assert.rejects(retire(at), { code: "IN_USE" }, at);
+    await retire("06:31");
+  });
+
   test("S-ID-62 đơn vị ngừng dùng: ẩn khỏi ô chọn, không nhận thêm gì, không phát QR, lịch sử còn tên", async () => {
     const b = await newBranch();
     const d = await newDept();

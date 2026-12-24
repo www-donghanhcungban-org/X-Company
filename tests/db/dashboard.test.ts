@@ -13,8 +13,9 @@ import {
   createWorkPackage,
   transitionTask,
 } from "../../lib/work/tasks.ts";
-import { approveBaseline, proposeBaseline } from "../../lib/work/progress.ts";
+import { approveBaseline, projectProgress, proposeBaseline } from "../../lib/work/progress.ts";
 import { dashboard } from "../../lib/dashboard/index.ts";
+import { taskDetail } from "../../lib/work/task-read.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
 
@@ -160,10 +161,44 @@ describe("dashboard ngoại lệ (T-023, F-012)", () => {
     assert.deepEqual(codes, ["ATTENDANCE_NEEDS_REVIEW", "MISSING_CHECKOUT"]);
     const review = d.alerts.find((a) => a.code === "ATTENDANCE_NEEDS_REVIEW")!;
     assert.match(review.title, /\(giờ thiết bị lệch giờ máy chủ\)$/, "lý do bằng chữ, không phải mã");
-    assert.deepEqual(await dashboard(db.app, outsider, TODAY), { alerts: [], milestones: [] });
+    assert.deepEqual(await dashboard(db.app, outsider, TODAY), { alerts: [], milestones: [], progress: [] });
     // Nhân viên không thấy ngoại lệ chấm công của chính mình ở dashboard quản lý.
     assert.ok(
       !(await dashboard(db.app, dev, TODAY)).alerts.some((a) => a.code === "ATTENDANCE_NEEDS_REVIEW"),
     );
+  });
+
+  test("S-WK-80 mỗi cảnh báo dẫn tới đúng đối tượng; lời khuyên việc quá hạn chỉ nêu thao tác có thật", async () => {
+    const { alerts } = await dashboard(db.app, pm, TODAY);
+    const href = (code: string) => alerts.find((a) => a.code === code)!.href;
+    assert.equal(href("TASK_OVERDUE"), `/app/tasks/${overdueTask}`);
+    assert.equal(href("TASK_BLOCKED_LONG"), `/app/tasks/${blockedTask}`);
+    assert.equal(href("MILESTONE_AT_RISK"), `/app/du-an/${projectId}/ke-hoach`);
+    assert.equal((await taskDetail(db.app, pm, overdueTask)).id, overdueTask, "trang việc mở được");
+    const next = alerts.find((a) => a.code === "TASK_OVERDUE")!.nextAction;
+    assert.doesNotMatch(next, /xin đổi hạn/);
+    assert.match(next, /Quá tải.*Thiếu điều kiện.*bình luận/);
+    const mine = (await dashboard(db.app, lead, TODAY)).alerts;
+    assert.equal(mine.find((a) => a.code === "ATTENDANCE_NEEDS_REVIEW")!.href, "/app/approvals#can-xac-minh");
+    const missing = mine.find((a) => a.code === "MISSING_CHECKOUT")!;
+    assert.equal(missing.href, "/app/quan-ly/ca?tuan=2026-10-19");
+    assert.match(missing.title, /^Nhân viên \d+ thiếu giờ ra/);
+  });
+
+  test("S-WK-81 bảng tiến độ dự án cùng số với trang dự án; chỉ dự án người xem đọc được", async () => {
+    const want = await projectProgress(db.app, projectId, TODAY);
+    const { progress } = await dashboard(db.app, pm, TODAY);
+    assert.deepEqual(progress, [
+      {
+        projectId,
+        projectName: "Dự án D",
+        plannedPct: want.plannedPct,
+        reportedPct: want.reportedPct,
+        acceptedPct: want.acceptedPct,
+        tasksOutside: 0,
+      },
+    ]);
+    assert.notEqual(want.plannedPct, null);
+    assert.deepEqual((await dashboard(db.app, lead, TODAY)).progress, []);
   });
 });

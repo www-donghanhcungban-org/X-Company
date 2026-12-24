@@ -35,6 +35,12 @@
         "MISSING_CHECKOUT": "Thiếu giờ ra",
         "MISSING_CHECKIN": "Thiếu giờ vào"
       }
+    },
+    "progress": {
+      "heading": "Tiến độ dự án",
+      "hint": "Tính trên các hạng mục của baseline đã duyệt. Dự án chưa có baseline thì chưa có số.",
+      "outside": "Việc ngoài baseline",
+      "empty": "Không có dự án đang chạy nào bạn xem được."
     }
   },
   "me": {
@@ -811,8 +817,8 @@
       "milestoneNext": "Lập phương án bù tiến độ hoặc đề xuất baseline mới",
       "attendanceReview": "Chấm công cần xác minh: {name} ({reason})",
       "attendanceNext": "Xác minh với nhân viên; đề nghị sửa công nếu cần",
-      "missingCheckout": "Thiếu giờ ra ngày {date}",
-      "missingCheckin": "Thiếu giờ vào ngày {date}",
+      "missingCheckout": "{name} thiếu giờ ra ngày {date}",
+      "missingCheckin": "{name} thiếu giờ vào ngày {date}",
       "missingCheckoutNext": "Nhân viên gửi đề nghị sửa công; quản lý duyệt"
     },
     "identity": {

@@ -4,7 +4,7 @@ features: [F-007, F-008, F-009, F-010, F-012]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # SPEC — Dự án, công việc, nghiệm thu, tiến độ, giờ dự án, tệp, dashboard (F-007…F-010, F-012)
@@ -98,6 +98,8 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - S-WK-65: nhân viên chuyển phòng giữa tuần → mỗi trưởng phòng chỉ thấy ca, nghỉ của những ngày người đó ở phòng mình.
 - S-WK-66: mở lại việc không làm phản hồi cũ chờ trở lại; rời dự án → kế hoạch của mình không còn việc đã xong của dự án đó.
 - S-WK-67: thêm hoặc thay bằng chứng khi chờ nghiệm thu → nghiệm thu theo `version` cũ 409.
+- S-WK-80: mỗi cảnh báo ở bảng điều hành là liên kết tới nơi xử lý (việc, kế hoạch dự án, công cần xác minh, lịch ca đúng tuần); lời khuyên cho việc quá hạn chỉ nêu thao tác có thật.
+- S-WK-81: bảng điều hành có tiến độ kế hoạch, người làm báo, đã nghiệm thu của từng dự án đang chạy mà người xem đọc được, cùng số với trang dự án.
 - Ca biên: dự án không có lá trọng số → `accepted_pct = null` (không phải 0); tổng trọng số 0 → null; reviewer = responsible → 409 `SELF_APPROVAL`.
 
 ## Tiêu chí chấp nhận
@@ -130,6 +132,8 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WK-65 | lỗi | Given nhân viên chuyển phòng giữa tuần, Then trưởng phòng cũ không thấy ca, nghỉ từ ngày chuyển; trưởng phòng mới không thấy những ngày trước | S-WK-65 |
 | AC-WK-66 | biên | Given phản hồi rồi việc đóng, When mở lại, Then phản hồi không chờ trở lại; Given đã rời dự án, Then không thấy việc của dự án đó | S-WK-66 |
 | AC-WK-67 | lỗi | Given việc chờ nghiệm thu, When thêm bằng chứng hoặc tệp bằng chứng có bản mới, Then nghiệm thu theo `version` cũ → 409 | S-WK-67 |
+| AC-WK-80 | chuẩn | Given có cảnh báo trong phạm vi người xem, Then mỗi cảnh báo có liên kết tới đúng đối tượng mà người xem mở được | S-WK-80 |
+| AC-WK-81 | chuẩn | Given dự án có baseline đã duyệt, When mở bảng điều hành Then ba con số bằng trang dự án; người ngoài dự án Then không thấy dòng nào | S-WK-81 |
 
 ## Ca biên
 

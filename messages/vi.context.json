@@ -366,6 +366,12 @@
         "MISSING_CHECKOUT": "Nhãn cảnh báo: thiếu giờ ra ca.",
         "MISSING_CHECKIN": "Nhãn cảnh báo: thiếu giờ vào ca (chỉ có giờ ra)."
       }
+    },
+    "progress": {
+      "heading": "Tiêu đề bảng tiến độ các dự án ở bảng điều hành.",
+      "hint": "Giải thích cách tính bảng tiến độ dự án.",
+      "outside": "Cột số việc không nằm trong hạng mục nào của baseline.",
+      "empty": "Trạng thái rỗng của bảng tiến độ dự án."
     }
   },
   "me": {
@@ -1000,8 +1006,8 @@
       "milestoneNext": "Việc tiếp theo cho cảnh báo mốc trễ/nguy cơ trễ.",
       "attendanceReview": "Tiêu đề cảnh báo bản ghi chấm công cần xác minh; {name} = tên nhân viên, {reason} = lý do cần xác minh.",
       "attendanceNext": "Việc tiếp theo cho cảnh báo chấm công cần xác minh.",
-      "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {date} = ngày YYYY-MM-DD.",
-      "missingCheckin": "Tiêu đề cảnh báo chỉ có giờ ra, thiếu giờ vào; {date} = ngày YYYY-MM-DD.",
+      "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {name} = họ tên nhân viên, {date} = ngày công.",
+      "missingCheckin": "Tiêu đề cảnh báo thiếu giờ vào; {name} = họ tên nhân viên, {date} = ngày công.",
       "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra hoặc thiếu giờ vào."
     },
     "identity": {

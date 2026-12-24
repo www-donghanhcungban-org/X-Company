@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { DataTable } from "@/app/components/ui";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { dashboard } from "@/lib/dashboard";
@@ -15,6 +17,8 @@ const CODE: Record<string, string> = {
   MISSING_CHECKOUT: t("dashboard.alerts.code.MISSING_CHECKOUT"),
   MISSING_CHECKIN: t("dashboard.alerts.code.MISSING_CHECKIN"),
 };
+
+const pct = (v: number | null) => (v === null ? EMPTY : t("projects.pct", { value: formatNumber(v) }));
 
 export default async function DashboardPage() {
   const { actor } = await requireSession();
@@ -43,7 +47,9 @@ export default async function DashboardPage() {
               <tbody>
                 {d.milestones.map((m) => (
                   <tr key={m.id}>
-                    <td>{m.projectName}</td>
+                    <td>
+                      <Link href={`/app/du-an/${m.projectId}/ke-hoach`}>{m.projectName}</Link>
+                    </td>
                     <td>{m.name}</td>
                     <td>{formatDate(m.dueDate)}</td>
                     <td>
@@ -63,6 +69,33 @@ export default async function DashboardPage() {
           </div>
         )}
       </section>
+      <section className="card" aria-labelledby="td">
+        <h2 id="td">{t("dashboard.progress.heading")}</h2>
+        <p className="muted">{t("dashboard.progress.hint")}</p>
+        <DataTable
+          caption={t("dashboard.progress.heading")}
+          head={[
+            t("dashboard.milestones.project"),
+            t("projects.progress.planned"),
+            t("projects.progress.reported"),
+            t("projects.progress.accepted"),
+            t("dashboard.progress.outside"),
+          ]}
+          empty={t("dashboard.progress.empty")}
+        >
+          {d.progress.map((p) => (
+            <tr key={p.projectId}>
+              <td>
+                <Link href={`/app/du-an/${p.projectId}`}>{p.projectName}</Link>
+              </td>
+              <td>{pct(p.plannedPct)}</td>
+              <td>{pct(p.reportedPct)}</td>
+              <td>{pct(p.acceptedPct)}</td>
+              <td>{formatNumber(p.tasksOutside)}</td>
+            </tr>
+          ))}
+        </DataTable>
+      </section>
       <section className="card" aria-labelledby="cb">
         <h2 id="cb">{t("dashboard.alerts.heading", { count: formatNumber(d.alerts.length) })}</h2>
         {d.alerts.length === 0 ? (
@@ -70,8 +103,9 @@ export default async function DashboardPage() {
         ) : (
           <ul className="list">
             {d.alerts.map((a) => (
-              <li key={`${a.code}:${a.objectId}`}>
-                <span className="badge warn">{CODE[a.code] ?? a.code}</span> {a.title}
+              <li key={`${a.code}:${a.objectId}:${a.since}`}>
+                <span className="badge warn">{CODE[a.code] ?? a.code}</span>{" "}
+                <Link href={a.href}>{a.title}</Link>
                 <br />
                 <span className="muted">{t("dashboard.alerts.nextAction", { action: a.nextAction })}</span>
               </li>

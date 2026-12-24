@@ -96,6 +96,10 @@ if [ "$n" = 0 ]; then pm2 reload x-company-worker; else echo "CÒN VIỆC trong 
 Bảng còn hàng của loại việc bản cũ không biết thì sửa nguyên nhân (kho tệp, kênh gửi) hoặc chờ thêm; lùi worker lúc đó là đẩy chúng vào `dead`.
 Chỉ còn loại việc bản cũ đã biết thì chạy tay `pm2 reload x-company-worker`, worker cũ xử lý tiếp.
 
+**Trong lúc build tại chỗ, người đang mở trang bị ảnh hưởng.** `npm run build` thay thư mục `.next` mà web đang chạy phục vụ: đo cục bộ ngày 2026-12-24 (máy dev, lượt lùi chưa chạy hết), `/api/readyz` và trang chủ vẫn 200 nhưng tệp JavaScript của trang đã mở trả lỗi liên tục 103 giây. Mục Deploy ở trên cũng build tại chỗ nên có cùng rủi ro. Làm ngoài giờ cao điểm và chạy `pm2 reload` ngay khi build xong.
+
+**Lùi về v0.3.0 là chạy lại Next.js 16.4.2**, bản có 7 lỗ hổng mức trung bình đã công bố (`npm audit --omit=dev`, 2026-12-24; bản hiện hành không có). Chỉ ở bản đó tới khi sửa xong lỗi, rồi lên lại.
+
 Rollback **mã** không lùi **dữ liệu**: migration đã áp là append-only (runner so checksum, không sửa tệp đã áp). Vì vậy migration viết theo kiểu mở rộng
 trước/thu hẹp sau (thêm cột nullable, chưa xoá cột cũ) để bản mã cũ vẫn chạy được; muốn lùi dữ liệu thật sự thì viết migration mới hoặc khôi phục từ sao lưu
 ([restore-db.md](runbooks/restore-db.md)) — thao tác này theo mục "Trước khi chạy lệnh lên dữ liệu" của [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md).
@@ -128,11 +132,12 @@ Hệ quả khi đang chạy bản cũ (không phải làm gì, cần báo ngư�
 - Loại nghỉ đã ngừng dùng (0041) hiện lại trong danh sách chọn khi gửi đơn.
 - Chính sách "cần bằng chứng vị trí" (0043) coi như tắt: lần chấm không có mã QR và toạ độ được nhận thẳng, không vào diện cần xác minh.
 - Thông báo kết quả duyệt đơn và giờ dự án (0042, 0046) hiện câu chung, không có liên kết.
-- 0044, 0045 và 0047 không cần xử lý: bản cũ không đọc cột phiên bản của dự án, mốc; hai tệp sau chỉ đổi chú thích cột.
+- Checklist của công việc (0050) không hiện; dữ liệu còn nguyên và hiện lại khi lên bản mới.
+- 0044, 0045, 0047 và 0051 không cần xử lý: bản cũ không đọc cột phiên bản của dự án, mốc; 0045 và 0047 chỉ đổi chú thích cột, 0051 chỉ thêm index.
 
 Khi **lên lại** bản mới:
 - Mở lại các tài khoản đã khoá ở bước 3 (`update app_user set disabled_at = null where id in (…)`); cờ còn nguyên nên họ vẫn bị buộc đổi mật khẩu.
-- Redrive hàng `dead` của bốn loại việc ở bước 4: `select id, topic from outbox_event where status = 'dead' and last_error like 'không có handler%'` rồi làm theo mục DLQ.
+- Redrive hàng `dead` của năm loại việc ở bước 4: `select id, topic from outbox_event where status = 'dead' and last_error like 'không có handler%'` rồi làm theo mục DLQ.
 - Chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
   trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
 
@@ -164,7 +169,8 @@ Thời hạn là cấu hình (`.env`; mặc định thận trọng theo D-016 �
 Liên hệ/ứng viên quá hạn được **ẩn danh** (tên, email, SĐT, nội dung, thư xin việc, `ip_hash`; giữ mã, trạng thái, thời điểm để thống kê; đặt `anonymized_at`) và ghi audit `retention.anonymize` (chỉ số đếm). Session hết hạn, `login_attempt`, outbox `done` cũ, `idempotency_record` cũ, `rum_sample` quá hạn, `public_rate_event` và `api_rate_window` quá 1 ngày bị **xoá** (audit `retention.purge`, chỉ số đếm).
 Job lỗi (exit 1): mỗi nhóm lỗi có một dòng log `nhóm retention lỗi` (`group` = tên nhóm, kèm lỗi SQL gốc); dòng cuối `[retention] lỗi` kèm `report` — số đếm các nhóm khác đã chạy xong. Sửa nguyên nhân rồi chạy lại (idempotent).
 Chạy theo lịch hằng ngày (đề xuất 03:00 UTC): `0 3 * * * cd /srv/x-company && npm run -s retention:run` (cron/systemd timer; chủ dự án điền). Tắt khẩn cấp: `RETENTION_ENABLED=false` (đường lùi D-016) — lệnh thoát 0 và không đụng dữ liệu; ẩn danh không hoàn tác được (khôi phục từ sao lưu).
-Chưa phủ: dữ liệu định vị/ảnh chấm công, tệp đính kèm hồ sơ ứng viên, log/sao lưu (chờ DPIA và pháp chế — kế hoạch §12).
+Hồ sơ người đã nghỉ việc: xoá liên hệ sau `RETENTION_EMPLOYEE_TERMINATED_DAYS` 0 ngày, ẩn danh họ tên sau `RETENTION_TIMESHEET_YEARS` 10 năm. Ứng viên không trúng tuyển: ẩn danh sau `RETENTION_APPLICATION_DECIDED_DAYS` 30 ngày, hoặc `RETENTION_TALENT_POOL_DAYS` 365 ngày khi còn đồng ý vào kho nhân tài.
+Chưa phủ: ảnh chấm công, tệp đính kèm hồ sơ ứng viên, log/sao lưu (chờ DPIA và pháp chế — kế hoạch §12).
 
 ### Dữ liệu staging/preview (WF-ENV-010)
 - Staging, preview, e2e, DAST, đo tải **chỉ dùng dữ liệu tổng hợp** sinh bởi `scripts/seed-*.ts` (công ty, người dùng, ca, việc giả; email/URL ở tên miền dành riêng `.test`/`example.com`). **Không** khôi phục bản sao lưu production, không `pg_dump` production sang môi trường khác, không sao chép tệp tải lên của người dùng thật.
@@ -295,7 +301,7 @@ Nguyên tắc: **thu hồi trước, điều tra sau**; xoá commit không đủ
 | Mật khẩu một người dùng | Quản lý → Tài khoản → *Đặt lại mật khẩu* (huỷ mọi phiên, buộc đổi mật khẩu tạm); nghi bị chiếm thì *Vô hiệu tài khoản* trước (mục 1) | `login_attempt`, `session` của user |
 | Bản sao lưu/máy lộ | xoay mọi bí mật trên máy đó; coi dữ liệu trong sao lưu là đã lộ → [data-breach.md](runbooks/data-breach.md) | — |
 
-Sau khi xoay: chạy `gitleaks` cục bộ nếu có, ghi incident (timeline có mốc "đã thu hồi" trước mốc "tìm nguyên nhân"), rà `.github/workflows` xem có bước in biến môi trường.
+Sau khi xoay: chạy `npm run -s gitleaks` (tự cài bản ghim nếu thiếu), ghi incident (timeline có mốc "đã thu hồi" trước mốc "tìm nguyên nhân"), rà `.github/workflows` xem có bước in biến môi trường.
 
 ## 4. Cảnh báo → playbook
 Rule mẫu ở `ops/prometheus/alerts.yml` (kiểm cấu trúc bằng `npm run -s check:alerts`, chạy thử trên Prometheus/Alertmanager cục bộ bằng `npm run -s ops:stack:drill`); **chưa có Prometheus/Alertmanager production** nên chưa cảnh báo tự động. Mỗi cảnh báo trong cấu hình phải có dòng ở đây (BASE-DOC-004):
@@ -319,7 +325,7 @@ Khi rule này đang bắn, các rule tỷ lệ lỗi và độ trễ không có 
 RUM tự làm (T-056, D-042): trình duyệt gửi LCP/INP/CLS/FCP/TTFB về `POST /api/public/rum` (cờ `RUM_ENABLED=true`, mặc định tắt → 404); lưu bảng `rum_sample` theo **nhãn trang đã chuẩn hoá** (không IP/UA/URL đầy đủ), `/api/metrics` xuất `rum_web_vitals_p75{page,metric}` (giây; CLS là điểm) và `rum_web_vitals_samples` — chỉ nhóm có ≥ 5 mẫu trong 24 giờ.
 Khi rule bắn: (1) nhãn `page` cho biết trang (`/`, `/app/<phân hệ>`, `/app/*`, `/[...slug]`); (2) xem phân bố: `psql "$DATABASE_URL" -c "select metric, percentile_cont(0.75) within group (order by coalesce(value_ms, cls_milli_n)) p75, count(*) from rum_sample where page = '<trang>' and received_at > now() - interval '24 hours' group by metric"` (CLS lưu ×1000); (3) đối chiếu bản deploy gần nhất, ngân sách JS (`npm run -s check:perf-budget`), Lighthouse CI; LCP cao kèm TTFB cao → nghẽn máy chủ/DB (mục "Chẩn đoán"), LCP cao mà TTFB thấp → tài nguyên trang (ảnh/font/JS). (4) Số ít mẫu hoặc dồn từ một thiết bị yếu không phải hồi quy: đừng rollback chỉ vì một nhóm 5–10 mẫu.
 Nhãn `page` là trang **tải vào** tài liệu (lần tải đầy đủ): điều hướng mềm (client) trong khu nội bộ không tạo tài liệu mới, nên INP/CLS của cả phiên làm việc gắn về trang đã tải vào (vd đăng nhập xong chuyển `/app/today` thì số đo thuộc `/app/login`). Đây là xấp xỉ có chủ ý để mỗi tài liệu chỉ gửi một beacon; đọc p75 theo nhãn như "trang vào", không phải từng màn. Giới hạn khác: mỗi tài liệu chỉ gửi MỘT lần (lúc ẩn trang/`pagehide` lần đầu) — INP/CLS phát sinh sau đó (tab ẩn rồi hiện lại, trang khôi phục từ bfcache) không được gửi bổ sung; lần ẩn trang đầu mà LCP chưa có (tab mở ở nền) thì mất LCP của tài liệu đó.
-Biến môi trường (khai ở `lib/nen/env.ts`; `.env.example` chưa có — việc của người, danh sách đủ ở `PENDING_EXAMPLE_KEYS` trong `scripts/check-env.ts`): `RUM_ENABLED=false` (mặc định; `true` mới nhận beacon và nạp `RumBeacon` ở layout khu công khai, layout khu nội bộ và trang đăng nhập) · `RETENTION_RUM_DAYS=30`.
+Biến môi trường (khai ở `lib/nen/env.ts`, có trong `.env.example`): `RUM_ENABLED=false` (mặc định; `true` mới nhận beacon và nạp `RumBeacon` ở layout khu công khai, layout khu nội bộ và trang đăng nhập) · `RETENTION_RUM_DAYS=30`.
 Giới hạn cần biết: số đo RUM là **tham khảo**, không dùng để tự động hành động — một IP bơm 60 beacon/10 phút đủ làm lệch p75 của trang ít lưu lượng (giá trị thời gian > 60 s bị bỏ khi ghi — `RUM_OUTLIER_MAX_TIME_MS`; tổng mẫu toàn site có trần `RUM_DAILY_SAMPLE_CAP` = 20.000/ngày UTC, quá trần thì bỏ im lặng — kẻ đầu độc có thể lấp đầy trần từ đầu ngày, AUD-SEC-008), và `assertSameOrigin` không cản curl. Khi chạy thật BẮT BUỘC đặt `TRUST_PROXY`/`TRUST_PROXY_HOPS`: không đặt thì cả site dùng chung MỘT bucket giới hạn tần suất, một client làm cạn bucket sẽ chặn (429) toàn bộ beacon thật (`curl -i` thấy 429 hàng loạt, `public_rate_event` bucket 'rum' đầy).
 Tắt khẩn cấp (đường lùi D-042): `RUM_ENABLED=false` rồi khởi động lại web — beacon không còn được nạp, endpoint 404, metric biến mất, rule hết bắn. Dữ liệu `rum_sample` tự xoá sau `RETENTION_RUM_DAYS` (30) ngày.
 
@@ -352,7 +358,7 @@ Bộ đánh giá `lib/ops/alerts.ts` chạy trong tiến trình worker khi `ALER
 | `XCLocalDeadTuplesHigh` | ticket | một bảng ≥ 10.000 hàng sống có > 20% hàng chết quá 1 giờ | mục "Hàng chết (dead tuples) / phình bảng" bên dưới |
 
 #### DSAR quá hạn
-Liệt kê: `psql "$DATABASE_URL" -c "select id, kind, status, received_at, due_at, respond_due_at, responded_at from data_subject_request where (status in ('received','in_progress') and due_at < now()) or (responded_at is null and respond_due_at < now()) order by due_at"` (quá hạn thực hiện HOẶC quá hạn phản hồi "đã nhận" 2 ngày làm việc — D-029). Xử lý qua API `/api/app/privacy/requests/[id]/[action]` (`respond`, `extend` một lần kèm lý do khi chưa quá hạn, `complete`, `reject`; chưa có màn hình quản trị); không tự sửa `due_at`. Quá hạn pháp lý → báo DPO/chủ dự án và ghi vào timeline sự cố.
+Liệt kê: `psql "$DATABASE_URL" -c "select id, kind, status, received_at, due_at, respond_due_at, responded_at from data_subject_request where (status in ('received','in_progress') and due_at < now()) or (responded_at is null and respond_due_at < now()) order by due_at"` (quá hạn thực hiện HOẶC quá hạn phản hồi "đã nhận" 2 ngày làm việc — D-029). Xử lý ở Quản lý → Quyền dữ liệu cá nhân (`/app/quan-ly/quyen-du-lieu`; cần quyền `privacy.manage`), hoặc qua API `/api/app/privacy/requests/[id]/[action]` (`respond`, `extend` một lần kèm lý do khi chưa quá hạn, `complete`, `reject`); không tự sửa `due_at`. Quá hạn pháp lý → báo DPO/chủ dự án và ghi vào timeline sự cố.
 
 #### Khoá kỳ công quá hạn
 Liệt kê: `psql "$DATABASE_URL" -c "select code, status, end_date from attendance_period where status <> 'locked' and end_date < current_date - 7 order by end_date"`. Nhắc người phụ trách (HR) đi tiếp luồng open → employee_review → manager_confirmed → hr_closed → locked; chỉ HR được khoá.

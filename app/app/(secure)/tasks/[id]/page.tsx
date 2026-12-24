@@ -46,6 +46,7 @@ const HISTORY: Record<string, string> = {
   evidence: t("tasks.history.evidence"),
   evidence_replace: t("tasks.history.evidenceReplace"),
   dependency: t("tasks.history.dependency"),
+  dependency_remove: t("tasks.history.dependencyRemove"),
   feedback: t("tasks.history.feedback"),
   checklist: t("tasks.history.checklist"),
 };
@@ -427,13 +428,25 @@ export default async function TaskPage({
           <ul className="list" aria-labelledby="viec-truoc">
             {task.predecessors.map((p) => (
               <li key={p.id}>
-                <Link href={`/app/tasks/${p.id}`}>{p.title}</Link> · {taskStatus(p.status)} ·{" "}
-                {t("tasks.due", { date: formatDate(p.dueDate) })}
+                <Link id={`truoc-${p.id}`} href={`/app/tasks/${p.id}`}>
+                  {p.title}
+                </Link>{" "}
+                · {taskStatus(p.status)} · {t("tasks.due", { date: formatDate(p.dueDate) })}
                 {p.dueAfter && (
                   <>
                     <br />
                     <StatusBadge tone="warn">{t("tasks.dependency.late")}</StatusBadge>
                   </>
+                )}
+                {task.canManage && open && (
+                  <ApiForm
+                    action={`/api/app/tasks/${id}/dependencies/remove`}
+                    submit={t("tasks.dependency.remove")}
+                    success={t("tasks.dependency.removed")}
+                    values={{ predecessor_id: p.id }}
+                    labelledBy={`truoc-${p.id}`}
+                    plain
+                  />
                 )}
               </li>
             ))}

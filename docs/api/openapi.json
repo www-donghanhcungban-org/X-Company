@@ -3627,6 +3627,53 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/tasks/{id}/dependencies/remove": {
+      "post": {
+        "operationId": "removeTaskDependency",
+        "tags": ["Công việc"],
+        "summary": "Gỡ việc đi trước",
+        "description": "Không có phụ thuộc này → 404.\n\nQuyền: Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id công việc.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TaskDependencyRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã gỡ phụ thuộc (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/tasks/{id}/evidence": {
       "get": {
         "operationId": "listTaskEvidence",

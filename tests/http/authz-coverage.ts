@@ -121,4 +121,5 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "GET /api/app/reconcile": { bola: true, bfla: true },
   "POST /api/app/reconcile": { bola: true, bfla: true },
   "POST /api/app/tasks/[id]/[action]": { bola: true },
+  "POST /api/app/tasks/[id]/dependencies/remove": { bola: true, bfla: true },
 };

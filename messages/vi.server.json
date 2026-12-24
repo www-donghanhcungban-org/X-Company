@@ -249,7 +249,9 @@
       "predecessor": "Việc đi trước",
       "hint": "Việc này nên bắt đầu sau khi việc đi trước xong.",
       "submit": "Thêm phụ thuộc",
-      "done": "Đã thêm phụ thuộc."
+      "done": "Đã thêm phụ thuộc.",
+      "remove": "Gỡ phụ thuộc",
+      "removed": "Đã gỡ phụ thuộc."
     },
     "comments": {
       "heading": "Bình luận",
@@ -281,7 +283,8 @@
       "no": "Không",
       "feedback": "Phản hồi kế hoạch",
       "checklist": "Checklist",
-      "evidenceReplace": "Thay tệp bằng chứng"
+      "evidenceReplace": "Thay tệp bằng chứng",
+      "dependencyRemove": "Gỡ phụ thuộc"
     },
     "view": {
       "label": "Kiểu xem",
@@ -772,7 +775,8 @@
         "weights": "Nhập trọng số cho ít nhất một hạng mục."
       },
       "khongTimThayMucChecklist": "Không tìm thấy mục checklist",
-      "checklistDay": "Mỗi việc có tối đa {max} mục checklist"
+      "checklistDay": "Mỗi việc có tối đa {max} mục checklist",
+      "khongCoPhuThuoc": "Phụ thuộc này không còn. Tải lại trang để xem danh sách mới."
     },
     "audit": {
       "chainBroken": "đứt chuỗi (prev_hash không khớp)",

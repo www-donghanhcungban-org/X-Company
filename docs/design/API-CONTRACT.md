@@ -73,7 +73,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET/POST | /api/app/projects · POST /projects/:id/{update,members,work-packages,milestones,baselines} · /projects/:id/members/:employeeId/remove · /milestones/:id/update | đọc: thành viên hoặc `project.read`; tạo: `project.create`; ghi: quản lý dự án (`update` kèm `version` + lý do) |
 | GET | /api/app/projects/:id/progress | ai đọc được dự án |
 | POST | /api/app/baselines/:id/{approve,reject} | `project.approve_baseline`, khác người đề xuất |
-| GET/POST | /api/app/tasks (việc của tôi · tạo) · POST /tasks/:id/{update,dependencies} | tạo/sửa: quản lý dự án; `update` kèm `version`, chỉ khoá có trong thân được đổi; người thực hiện chỉ gửi `reported_pct` |
+| GET/POST | /api/app/tasks (việc của tôi · tạo) · POST /tasks/:id/{update,dependencies,dependencies/remove} | tạo/sửa: quản lý dự án; `update` kèm `version`, chỉ khoá có trong thân được đổi; người thực hiện chỉ gửi `reported_pct` |
 | POST | /api/app/tasks/:id/{start,submit,block,unblock,accept,return,reopen,cancel} | theo SPEC-work |
 | GET/POST | /api/app/tasks/:id/evidence · POST /tasks/:id/evidence-file (multipart) | đọc: ai đọc được dự án; ghi: người thực hiện/phối hợp |
 | POST | /api/app/tasks/:id/feedback (`kind`: `overload` \| `missing_condition`, `reason`, `version`) | người thực hiện/phối hợp, khi việc còn mở; báo quản lý dự án, không đổi `version` |

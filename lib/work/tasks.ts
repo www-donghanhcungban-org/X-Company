@@ -837,6 +837,23 @@ export async function addDependency(
   await history(tx, actor, successorId, "dependency", s.status, s.status, { predecessorId }, null);
 }
 
+/** Gỡ phụ thuộc: quyền như lúc thêm. Thêm và gỡ đều khoá việc sau nên nối tiếp nhau; không có phụ thuộc này → 404. */
+export async function removeDependency(
+  tx: Queryable,
+  actor: ActorContext,
+  predecessorId: string,
+  successorId: string,
+) {
+  const s = await loadTask(tx, actor, successorId);
+  await requireProjectManage(tx, actor, s.project_id, tr("err.work.khongTimThayCongViec"));
+  const r = await tx.query("DELETE FROM task_dependency WHERE predecessor_id = $1 AND successor_id = $2", [
+    predecessorId,
+    successorId,
+  ]);
+  if (r.rowCount === 0) throw new AppError("NOT_FOUND", 404, tr("err.work.khongCoPhuThuoc"));
+  await history(tx, actor, successorId, "dependency_remove", s.status, s.status, { predecessorId }, null);
+}
+
 /** Cảnh báo hạn không phù hợp: việc kế tiếp có hạn trước việc đi trước (P0 cảnh báo, không chặn). */
 export async function dependencyWarnings(db: Queryable, projectId: string) {
   const { rows } = await db.query<{ predecessor_id: string; successor_id: string }>(

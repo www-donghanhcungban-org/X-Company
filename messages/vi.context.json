@@ -209,7 +209,9 @@
       "predecessor": "Nhãn ô chọn việc đi trước.",
       "hint": "Gợi ý dưới ô chọn việc đi trước.",
       "submit": "Nút thêm phụ thuộc.",
-      "done": "Thông báo sau khi thêm phụ thuộc."
+      "done": "Thông báo sau khi thêm phụ thuộc.",
+      "remove": "Nút gỡ một việc đi trước khỏi việc đang xem.",
+      "removed": "Thông báo sau khi gỡ việc đi trước."
     },
     "comments": {
       "heading": "Tiêu đề phần bình luận.",
@@ -241,7 +243,8 @@
       "no": "Giá trị sai của trường có/không trong lịch sử.",
       "feedback": "Dòng lịch sử: người làm phản hồi kế hoạch.",
       "checklist": "Dòng lịch sử: thay đổi checklist của việc.",
-      "evidenceReplace": "Dòng lịch sử: tệp bằng chứng có phiên bản mới khi việc chờ nghiệm thu."
+      "evidenceReplace": "Dòng lịch sử: tệp bằng chứng có phiên bản mới khi việc chờ nghiệm thu.",
+      "dependencyRemove": "Tên thao tác gỡ việc đi trước trong lịch sử việc."
     },
     "queued": "Thay cho các nút của một việc khi thao tác đã vào hàng chờ vì mất mạng; {action} là nhãn nút vừa bấm.",
     "view": {
@@ -961,7 +964,8 @@
         "weights": "Lỗi khi đề xuất baseline không có trọng số."
       },
       "khongTimThayMucChecklist": "Lỗi 404 khi mục checklist không còn hoặc không thuộc việc này.",
-      "checklistDay": "Lỗi 422 khi thêm quá số mục checklist."
+      "checklistDay": "Lỗi 422 khi thêm quá số mục checklist.",
+      "khongCoPhuThuoc": "Lỗi khi gỡ phụ thuộc giữa hai việc mà phụ thuộc không tồn tại (có thể người khác vừa gỡ)."
     },
     "audit": {
       "chainBroken": "Mô tả sự cố khi kiểm tra chuỗi băm nhật ký: liên kết với bản ghi trước bị đứt (báo cho quản trị).",

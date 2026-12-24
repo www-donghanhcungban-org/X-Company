@@ -31,6 +31,7 @@ import {
 import { listEvidence, taskDetail } from "./task-read.ts";
 import {
   addDependency,
+  removeDependency,
   addEvidence,
   createTask,
   requireEvidenceWriter,
@@ -262,6 +263,13 @@ export const postDependency = withActor(async (ctx) => {
   const taskId = pathId(ctx.req, 1);
   const b = DependencyBody.parse(await readJson(ctx.req));
   await withTx((tx) => addDependency(tx, ctx.actor, b.predecessor_id, taskId));
+  return json({ ok: true });
+}, IDEMPOTENT);
+
+export const postDependencyRemove = withActor(async (ctx) => {
+  const taskId = pathId(ctx.req, 2);
+  const b = DependencyBody.parse(await readJson(ctx.req));
+  await withTx((tx) => removeDependency(tx, ctx.actor, b.predecessor_id, taskId));
   return json({ ok: true });
 }, IDEMPOTENT);
 

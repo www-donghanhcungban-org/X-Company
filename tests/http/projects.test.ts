@@ -530,6 +530,32 @@ describe("công việc", () => {
     assert.deepEqual(both.map((r) => r.status).sort(), [200, 422]);
     await expect(link(pm, c, c), 422);
   });
+
+  test("S-WK-82 api1-bola api5-bfla: POST /api/app/tasks/[id]/dependencies/remove: quyền như lúc thêm, có lịch sử và audit, gỡ lần hai 404", async () => {
+    const [a, b] = [await newTask({ title: "Trước" }), await newTask({ title: "Sau" })];
+    await expect(post(pm, work.postDependency, `tasks/${b}/dependencies`, { predecessor_id: a }), 200);
+    const unlink = (s: S, pre: string, next: string) =>
+      post(s, work.postDependencyRemove, `tasks/${next}/dependencies/remove`, { predecessor_id: pre });
+    await expect(unlink(outsider, a, b), 404);
+    await expect(unlink(ed, a, b), 403);
+    await expect(unlink(pm, b, a), 404); // ngược chiều: không có phụ thuộc này
+    await expect(unlink(pm, a, randomUUID()), 404);
+    const left = () => db.admin.query("SELECT 1 FROM task_dependency WHERE successor_id = $1", [b]);
+    assert.equal((await left()).rowCount, 1, "bị từ chối thì còn nguyên");
+    // Hai người cùng gỡ: đúng một lần có hiệu lực, một dòng lịch sử.
+    const both = await Promise.all([unlink(pm, a, b), unlink(pm, a, b)]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 404]);
+    assert.equal((await left()).rowCount, 0);
+    const { rows } = await db.admin.query(
+      `SELECT h.changes, (SELECT count(*)::int FROM audit_event e
+                           WHERE e.action = 'task.dependency_remove' AND e.object_id = $1 AND e.result = 'ok') AS audits
+         FROM task_history h WHERE h.task_id = $1::uuid AND h.action = 'dependency_remove'`,
+      [b],
+    );
+    assert.deepEqual(rows, [{ changes: { predecessorId: a }, audits: 1 }]);
+    // Gỡ xong thì thêm chiều ngược lại được.
+    await expect(post(pm, work.postDependency, `tasks/${a}/dependencies`, { predecessor_id: b }), 200);
+  });
 });
 
 describe("giờ dự án", () => {

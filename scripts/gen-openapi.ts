@@ -2436,6 +2436,21 @@ export const REGISTRY: Registry = {
       errors: [403, 404, 409, 422],
     },
   },
+  "/api/app/tasks/{id}/dependencies/remove": {
+    POST: {
+      source: "lib/work/routes.ts#postDependencyRemove",
+      operationId: "removeTaskDependency",
+      tag: "Công việc",
+      summary: "Gỡ việc đi trước",
+      description: "Không có phụ thuộc này → 404.",
+      permission: "Quản lý dự án hoặc `project.manage`; không đọc được dự án → 404.",
+      idempotency: "guard",
+      params: [idParam("Id công việc.")],
+      body: { kind: "json", schema: "TaskDependencyRequest" },
+      ok: idemOk(200, "OkResult", "Đã gỡ phụ thuộc"),
+      errors: [403, 404, 409],
+    },
+  },
   "/api/app/tasks/{id}/evidence": {
     GET: {
       source: "lib/work/routes.ts#getEvidence",

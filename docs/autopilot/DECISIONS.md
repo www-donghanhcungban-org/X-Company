@@ -604,3 +604,24 @@
 - Chọn: Nâng trần đúng mức đo: 238 KB và 15 request cho trang nội bộ, ghi số đo
 - Lý do (tiêu chí chất lượng cuối): Đồng bộ nền là phần sửa lỗi mất chấm công ngoại tuyến; ApiForm giữ cho các màn hình sau gần như không tăng JS; đã thử ba cách sắp module mà request không giảm; ngân sách KB từng trang giữ nguyên và vẫn đạt
 - Đường lùi: Trả perf-budget.json về 237/14 sau khi cắt được phần client tương ứng
+
+### D-084 · 2026-12-24T13:46:01+00:00 · Đơn chờ duyệt quá hạn thì làm gì và số giờ hạn để ở đâu
+
+- Phương án: (1) Hằng trong mã, quá hạn chỉ nhắc (3 ngày một lần, tối đa 4 lần) · (2) Đưa vào chính sách công cho HR tự đổi · (3) Quá hạn thì tự từ chối
+- Chọn: Hằng trong mã, quá hạn chỉ nhắc (3 ngày một lần, tối đa 4 lần)
+- Lý do (tiêu chí chất lượng cuối): Hằng trong mã: chưa có số HR chốt, thêm màn hình sau được; không để máy quyết đơn
+- Đường lùi: Sửa hằng rồi phát hành, hoặc thêm cột chính sách bằng migration mới
+
+### D-085 · 2026-12-24T13:46:02+00:00 · Quyền duyệt đơn và công xét theo phòng ban nào sau khi điều chuyển
+
+- Phương án: (1) Phòng ban của ngày công · (2) Phòng ban hôm nay
+- Chọn: Phòng ban của ngày công
+- Lý do (tiêu chí chất lượng cuối): Người quản lý lúc phát sinh công mới xác nhận được đúng sai; nghỉ, công tác và xác nhận kỳ vẫn xét hôm nay
+- Đường lùi: Đổi lại điều kiện lọc; cột scope_date giữ nguyên không hại
+
+### D-086 · 2026-12-24T13:46:02+00:00 · Huỷ điều chuyển mở lại phân công có quản lý đã nghỉ: từ chối hay cho
+
+- Phương án: (1) Cho huỷ, giữ quản lý tới ngày họ nghỉ rồi để trống · (2) Trả 422 như khi tạo phân công
+- Chọn: Cho huỷ, giữ quản lý tới ngày họ nghỉ rồi để trống
+- Lý do (tiêu chí chất lượng cuối): Từ chối thì HR kẹt với lịch nhập nhầm
+- Đường lùi: Đổi cancelAssignment sang trả 422

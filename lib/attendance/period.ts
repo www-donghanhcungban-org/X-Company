@@ -16,7 +16,7 @@ import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { findAssignment, manualEventDevice, type EventMark } from "./events.ts";
 import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
 import { t as tr } from "../i18n/index.ts";
-import { minutesToMs } from "../nen/units.ts";
+import { minutesToMs, msToMinutes } from "../nen/units.ts";
 
 export const PERIOD_FLOW = ["open", "employee_review", "manager_confirmed", "hr_closed", "locked"] as const;
 export type PeriodStatus = (typeof PERIOD_FLOW)[number];
@@ -46,6 +46,11 @@ export interface Line {
   windowEnd: Date | null;
   /** Ngày trong lịch nghỉ lễ của công ty; null = ngày thường. Ca không chấm công ở ngày lễ VẪN có status "absent". */
   dayType: "holiday" | null;
+  /** Phút nghỉ đã trừ (C2); `breakRecorded` = lấy từ lần chấm nghỉ, không thì theo mẫu ca. */
+  breakMinutes: number;
+  breakRecorded: boolean;
+  /** Mẫu ca của dòng: tên, thời lượng và phút nghỉ quy định; null khi dòng không gắn ca. */
+  shift: { name: string; minutes: number; breakMinutes: number } | null;
 }
 
 /** Đồng bộ (không async): gọi không cần await nên không thể vô tình bỏ qua kiểm quyền. */
@@ -137,13 +142,14 @@ export async function computeLines(
     business_date: string;
     start_time: string;
     end_time: string;
+    name: string;
     break_minutes: number;
     early_grace_minutes: number;
     late_grace_minutes: number;
     tz: string;
   }>(
     // sql-interp-allow: `empFilter` là hằng "AND a.employee_id = ANY($4::uuid[])" hoặc rỗng; danh sách id đi qua tham số $4.
-    `SELECT a.id, a.employee_id, a.business_date, to_char(s.start_time, 'HH24:MI') AS start_time,
+    `SELECT a.id, a.employee_id, a.business_date, s.name, to_char(s.start_time, 'HH24:MI') AS start_time,
             to_char(s.end_time, 'HH24:MI') AS end_time, s.break_minutes, s.early_grace_minutes, s.late_grace_minutes, s.tz
      FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
      WHERE a.company_id = $1 AND a.business_date BETWEEN $2::date AND $3::date ${empFilter}
@@ -223,6 +229,15 @@ export async function computeLines(
   );
   const holidays = new Set(hol.rows.map((r) => r.d));
   const dayType = (d: string) => (holidays.has(d) ? ("holiday" as const) : null);
+  /** Phần của dòng không gắn ca (chỉ phép, chỉ OT). */
+  const noShift = (d: string) => ({
+    missing: null,
+    windowEnd: null,
+    dayType: dayType(d),
+    breakMinutes: 0,
+    breakRecorded: false,
+    shift: null,
+  });
 
   const lines: Line[] = [];
   const seen = new Set<string>();
@@ -245,6 +260,13 @@ export async function computeLines(
       missing: r.status === "incomplete" ? missing : null,
       windowEnd: new Date(r.shiftEnd.getTime() + minutesToMs(a.late_grace_minutes)),
       dayType: dayType(a.business_date),
+      breakMinutes: r.breakMinutesApplied,
+      breakRecorded: r.breakMode === "recorded",
+      shift: {
+        name: a.name,
+        minutes: msToMinutes(r.shiftEnd.getTime() - r.shiftStart.getTime()),
+        breakMinutes: a.break_minutes,
+      },
     });
   }
   for (const [k, m] of lvMap) {
@@ -259,9 +281,7 @@ export async function computeLines(
       presentMinutes: null,
       otApprovedMinutes: otMap.get(k) ?? 0,
       leaveMinutes: m,
-      missing: null,
-      windowEnd: null,
-      dayType: dayType(d),
+      ...noShift(d),
     });
   }
   // OT đã duyệt vào ngày không có ca, không có phép (vd trực CN) — không được mất khỏi bảng công (review PR #8 #1).
@@ -276,9 +296,7 @@ export async function computeLines(
       presentMinutes: null,
       otApprovedMinutes: m,
       leaveMinutes: 0,
-      missing: null,
-      windowEnd: null,
-      dayType: dayType(d),
+      ...noShift(d),
     });
   }
   return lines.sort((a, b) =>
@@ -303,11 +321,19 @@ export interface PeriodException {
   note: string | null;
 }
 
-export async function periodExceptions(
+/** Số liệu sống của kỳ: dòng công và ngoại lệ từ cùng một lần tính. */
+export interface PeriodFacts {
+  lines: Line[];
+  exceptions: PeriodException[];
+}
+
+export const periodExceptions = async (
   db: Queryable,
   companyId: string,
   p: Period,
-): Promise<PeriodException[]> {
+): Promise<PeriodException[]> => (await periodFacts(db, companyId, p)).exceptions;
+
+export async function periodFacts(db: Queryable, companyId: string, p: Period): Promise<PeriodFacts> {
   const lines = await computeLines(db, companyId, p.startDate, p.endDate);
   const out: PeriodException[] = [];
   for (const l of lines)
@@ -387,7 +413,7 @@ export async function periodExceptions(
     [p.id],
   );
   const noteMap = new Map(notes.rows.map((n) => [n.ref, n.note]));
-  return out.map((e) => ({ ...e, note: noteMap.get(e.ref) ?? null }));
+  return { lines, exceptions: out.map((e) => ({ ...e, note: noteMap.get(e.ref) ?? null })) };
 }
 
 /**
@@ -476,12 +502,12 @@ export async function lockPeriod(
   const p = await loadPeriod(tx, actor.companyId, periodId, true);
   if (p.status !== "hr_closed")
     throw new AppError("INVALID_STATE", 409, tr("err.attendance.chiKhoaKyDaDuocHr"));
-  const open = (await periodExceptions(tx, actor.companyId, p)).filter((e) => !e.note);
+  const { lines, exceptions } = await periodFacts(tx, actor.companyId, p);
+  const open = exceptions.filter((e) => !e.note);
   if (open.length > 0)
     throw new AppError("PERIOD_HAS_EXCEPTIONS", 409, tr("err.attendance.conNgoaiLeChuaXuLy"), {
       exceptions: open.map((e) => ({ ref: e.ref, kind: e.kind, employeeId: e.employeeId })),
     });
-  const lines = await computeLines(tx, actor.companyId, p.startDate, p.endDate);
   await insertLines(tx, p.id, 1, lines);
   await tx.query(
     "UPDATE attendance_period SET status = 'locked', locked_at = now(), locked_by_user_id = $2, current_version = 1 WHERE id = $1",

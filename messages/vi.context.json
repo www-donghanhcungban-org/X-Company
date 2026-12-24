@@ -1628,7 +1628,12 @@
     "deadline": "Nhãn ô ngày HR đặt khi mở bước nhân viên rà soát kỳ công.",
     "deadlineHint": "Gợi ý dưới ô hạn đối chiếu ở trang chi tiết kỳ công.",
     "deadlineValue": "Dòng hạn đối chiếu của kỳ công; {date} là ngày.",
-    "overdue": "Nhãn trạng thái khi kỳ còn ở bước nhân viên rà soát mà đã qua hạn đối chiếu."
+    "overdue": "Nhãn trạng thái khi kỳ còn ở bước nhân viên rà soát mà đã qua hạn đối chiếu.",
+    "shortBreakHeading": "Tiêu đề và tên bảng cảnh báo ca có nghỉ chấm được ngắn hơn quy định của mẫu ca, ở chi tiết kỳ công.",
+    "shortBreakIntro": "Giải thích dưới tiêu đề cảnh báo nghỉ ngắn hơn mẫu ca.",
+    "shortBreakEmpty": "Trạng thái rỗng của bảng nghỉ ngắn hơn mẫu ca.",
+    "shortBreak": "Nội dung cảnh báo: {actual} là thời gian nghỉ đã ghi, {required} là thời gian nghỉ của mẫu ca, ví dụ 45 phút.",
+    "shortBreakPager": "Tên vùng phân trang của bảng nghỉ ngắn hơn mẫu ca, cho trình đọc màn hình."
   },
   "qr": {
     "title": "Tiêu đề trang danh sách địa điểm để mở màn hình QR.",

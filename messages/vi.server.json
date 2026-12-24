@@ -1432,7 +1432,12 @@
     "deadline": "Hạn đối chiếu",
     "deadlineHint": "Nhân viên thấy ngày này ở trang Bảng công của tôi. Quá hạn, kỳ vẫn mở tới khi bạn chuyển bước.",
     "deadlineValue": "Hạn đối chiếu: {date}",
-    "overdue": "Quá hạn"
+    "overdue": "Quá hạn",
+    "shortBreakHeading": "Nghỉ giữa ca ngắn hơn mẫu ca",
+    "shortBreakIntro": "Ca từ 6 giờ có chấm nghỉ nhưng chưa đủ phút nghỉ của mẫu ca. Đây là cảnh báo, không chặn chốt công.",
+    "shortBreakEmpty": "Không có ca nào nghỉ ngắn hơn mẫu ca.",
+    "shortBreak": "Nghỉ {actual}, mẫu ca quy định {required}",
+    "shortBreakPager": "Phân trang nghỉ ngắn hơn mẫu ca"
   },
   "qr": {
     "title": "Mã QR chấm công",

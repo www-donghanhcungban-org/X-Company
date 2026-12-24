@@ -11,6 +11,8 @@ import { POST as postLock } from "../../app/api/app/periods/[id]/lock/route.ts";
 import { POST as postPeriod } from "../../app/api/app/periods/route.ts";
 import { addDays } from "../../lib/attendance/compute.ts";
 import { computeLines } from "../../lib/attendance/period.ts";
+import { listShortBreaks } from "../../lib/attendance/period-view.ts";
+import { AppError } from "../../lib/nen/app-error.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
 import { setTestEnv } from "../helpers/fixtures.ts";
@@ -185,5 +187,50 @@ describe("đối chiếu kỳ công (F-006)", () => {
       assert.equal(n.rows[0].n, 1);
       await assert.rejects(w.db.app.query("UPDATE holiday SET name = 'x'"), /permission denied/);
     });
+  });
+
+  test("S-AT-65: nghỉ ghi nhận ngắn hơn mẫu ca → cảnh báo ở chi tiết kỳ, không đổi số phút, không chặn khoá", async () => {
+    const id = await openPeriod("2025-07-01", "2025-07-31");
+    const short = (
+      await w.db.admin.query(
+        `INSERT INTO shift_template (company_id, code, name, start_time, end_time, break_minutes)
+         VALUES ($1, 'NGAN', 'Ca ngắn', '08:00', '13:59', 60) RETURNING id`,
+        [w.org.companyId],
+      )
+    ).rows[0].id as string;
+    const withBreak = (date: string, end: string, out: string) =>
+      punch(w.emp, date, [
+        ["in", "08:00"],
+        ["break_start", "12:00"],
+        ["break_end", end],
+        ["out", out],
+      ]);
+    for (const d of ["2025-07-01", "2025-07-02", "2025-07-03", "2025-07-05"]) await assign(w.emp, d);
+    await assign(w.emp, "2025-07-04", short);
+    await withBreak("2025-07-01", "12:59", "17:00"); // thiếu một phút
+    await withBreak("2025-07-02", "13:00", "17:00"); // đủ
+    await clock(w.emp, "2025-07-03", "08:00", "17:00"); // không chấm nghỉ: trừ theo mẫu ca (C2)
+    await withBreak("2025-07-04", "12:10", "13:59"); // ca dưới 6 giờ
+    const hr = await w.actor(w.hr);
+    const page = await listShortBreaks(w.db.app, hr, id, { limit: 20, offset: 0 });
+    assert.deepEqual(
+      page.items.map((x) => [x.date, x.shift_name, x.actual_minutes, x.required_minutes]),
+      [["2025-07-01", "Hành chính", 59, 60]],
+    );
+    assert.equal(page.total, 1);
+    const [first] = await computeLines(
+      w.db.app,
+      w.org.companyId,
+      "2025-07-01",
+      "2025-07-01",
+      w.emp.employeeId,
+    );
+    assert.equal(first!.presentMinutes, 481, "luật C2 giữ nguyên: trừ đúng số phút nghỉ đã ghi");
+    for (const s of [w.emp, w.lead])
+      await assert.rejects(
+        listShortBreaks(w.db.app, await w.actor(s), id, { limit: 20, offset: 0 }),
+        (e: unknown) => e instanceof AppError && e.status === 403,
+      );
+    await lockAll(id);
   });
 });

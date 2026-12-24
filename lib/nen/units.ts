@@ -11,6 +11,7 @@ export const BYTES_PER_MB = 1024 * BYTES_PER_KB;
 
 export const secondsToMs = (s: number): number => s * MS_PER_SECOND;
 export const msToSeconds = (ms: number): number => ms / MS_PER_SECOND;
+export const msToMinutes = (ms: number): number => ms / MS_PER_MINUTE;
 export const minutesToMs = (m: number): number => m * MS_PER_MINUTE;
 export const hoursToMs = (h: number): number => h * MS_PER_HOUR;
 export const daysToMs = (d: number): number => d * MS_PER_DAY;

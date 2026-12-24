@@ -17,9 +17,12 @@ import {
   getPeriod,
   listExceptions,
   listExports,
+  listShortBreaks,
+  loadFacts,
   type ExceptionPage,
   type PeriodRow,
 } from "@/lib/attendance/period-view";
+import { durationText } from "@/lib/attendance/rest-warnings";
 import type { ActorContext } from "@/lib/authz";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
@@ -138,6 +141,55 @@ function Exceptions({ p, page, params }: { p: PeriodRow; page: ExceptionPage; pa
   );
 }
 
+/** Cảnh báo không chặn: nghỉ chấm được ngắn hơn phút nghỉ của mẫu ca. */
+function ShortBreaks({
+  p,
+  page,
+  params,
+}: {
+  p: PeriodRow;
+  page: Awaited<ReturnType<typeof listShortBreaks>>;
+  params: SearchParams;
+}) {
+  return (
+    <section aria-labelledby="nghi-ngan">
+      <h2 id="nghi-ngan">{t("period.shortBreakHeading")}</h2>
+      <p className="muted">{t("period.shortBreakIntro")}</p>
+      {page.total > 0 && <p>{t("rest.summary", { count: formatNumber(page.total) })}</p>}
+      <DataTable
+        caption={t("period.shortBreakHeading")}
+        head={[t("period.employee"), t("period.date"), t("shifts.shift"), t("period.problem")]}
+        empty={t("period.shortBreakEmpty")}
+      >
+        {page.items.map((x) => (
+          <tr key={`${x.employee_code}:${x.date}:${x.shift_name}`}>
+            <td>
+              {x.employee_name}
+              <br />
+              <span className="muted">{x.employee_code}</span>
+            </td>
+            <td>{formatDate(x.date)}</td>
+            <td>{x.shift_name}</td>
+            <td>
+              {t("period.shortBreak", {
+                actual: durationText(x.actual_minutes),
+                required: durationText(x.required_minutes),
+              })}
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+      <Pager
+        base={`${BASE}/${p.id}`}
+        params={params}
+        page={page}
+        name="nghi_ngan"
+        label={t("period.shortBreakPager")}
+      />
+    </section>
+  );
+}
+
 async function Exports({ actor, p, params }: { actor: ActorContext; p: PeriodRow; params: SearchParams }) {
   const page = await listExports(getPool(), actor, p.id, { limit: 20, offset: offsetOf(params.offset) });
   const manage = canManagePeriods(actor);
@@ -193,10 +245,11 @@ export default async function PeriodPage(props: {
   const params = await props.searchParams;
   const db = getPool();
   const p = await orNotFound(id, () => getPeriod(db, actor, id));
+  const facts = p.status === "locked" ? null : await loadFacts(db, actor, id);
   const exceptions =
-    p.status === "locked"
-      ? null
-      : await listExceptions(db, actor, id, { limit: 20, offset: offsetOf(params.offset) });
+    facts && (await listExceptions(db, actor, id, { limit: 20, offset: offsetOf(params.offset) }, facts));
+  const breaks =
+    facts && (await listShortBreaks(db, actor, id, { limit: 20, offset: offsetOf(params.nghi_ngan) }, facts));
   return (
     <>
       <h1>{t("period.detailTitle", { code: p.code })}</h1>
@@ -205,7 +258,7 @@ export default async function PeriodPage(props: {
         <StatusBadge tone={p.status === "locked" ? "ok" : "warn"}>{PERIOD_STATUS[p.status]}</StatusBadge>
       </p>
       <ReviewDeadline status={p.status} deadline={p.review_deadline} />
-      {exceptions ? (
+      {exceptions && breaks ? (
         <>
           <section className="card" aria-labelledby="buoc">
             <h2 id="buoc">{t("period.stepHeading")}</h2>
@@ -220,6 +273,7 @@ export default async function PeriodPage(props: {
             base={`${BASE}/${p.id}`}
             params={params}
           />
+          <ShortBreaks p={p} page={breaks} params={params} />
         </>
       ) : (
         <Exports actor={actor} p={p} params={params} />

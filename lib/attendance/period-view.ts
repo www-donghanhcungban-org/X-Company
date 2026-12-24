@@ -8,12 +8,14 @@ import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import {
   getExport,
-  periodExceptions,
+  periodFacts,
   type ExportFile,
   type Period,
   type PeriodException,
+  type PeriodFacts,
   type PeriodStatus,
 } from "./period.ts";
+import { shortBreaks } from "./rest-warnings.ts";
 import { auditDecision, requireOn } from "./scope.ts";
 
 export const canManagePeriods = (a: ActorContext): boolean =>
@@ -88,13 +90,18 @@ export interface ExceptionPage extends Page<ExceptionItem> {
   open: number;
 }
 
-/** Ngoại lệ của kỳ tính ngay lúc đọc (cùng hàm với lúc khoá), xếp theo mã nhân viên rồi ngày. Kỳ đã khoá → rỗng. */
-export async function listExceptions(
-  db: Queryable,
-  actor: ActorContext,
-  id: string,
-  page: PageRequest,
-): Promise<ExceptionPage> {
+const toPeriod = (r: PeriodRow): Period => ({
+  id: r.id,
+  code: r.code,
+  startDate: r.start_date,
+  endDate: r.end_date,
+  status: r.status,
+  currentVersion: r.current_version,
+  reviewDeadline: r.review_deadline,
+});
+
+/** Số liệu sống của kỳ cho người quản lý kỳ; kỳ đã khoá → rỗng (số đã chốt nằm ở bản xuất). Trang gọi một lần rồi truyền cho các danh sách. */
+export async function loadFacts(db: Queryable, actor: ActorContext, id: string): Promise<PeriodFacts> {
   await requireOn(
     db,
     actor,
@@ -103,21 +110,74 @@ export async function listExceptions(
     { type: "attendance_period", id },
   );
   const r = await getPeriod(db, actor, id);
-  const p: Period = {
-    id: r.id,
-    code: r.code,
-    startDate: r.start_date,
-    endDate: r.end_date,
-    status: r.status,
-    currentVersion: r.current_version,
-    reviewDeadline: r.review_deadline,
-  };
-  const all = r.status === "locked" ? [] : await periodExceptions(db, actor.companyId, p);
-  const emp = await db.query<{ id: string; code: string; full_name: string }>(
+  return r.status === "locked"
+    ? { lines: [], exceptions: [] }
+    : periodFacts(db, actor.companyId, toPeriod(r));
+}
+
+type Person = { id: string; code: string; full_name: string };
+async function people(
+  db: Queryable,
+  companyId: string,
+  ids: readonly string[],
+): Promise<Map<string, Person>> {
+  const { rows } = await db.query<Person>(
     "SELECT id, code, full_name FROM employee WHERE company_id = $1 AND id = ANY($2::uuid[])",
-    [actor.companyId, [...new Set(all.map((e) => e.employeeId))]],
+    [companyId, [...new Set(ids)]],
   );
-  const who = new Map(emp.rows.map((e) => [e.id, e]));
+  return new Map(rows.map((e) => [e.id, e]));
+}
+
+export interface ShortBreakItem {
+  employee_code: string;
+  employee_name: string;
+  date: string;
+  shift_name: string;
+  actual_minutes: number;
+  required_minutes: number;
+}
+
+/** Ca có nghỉ ghi nhận ngắn hơn nghỉ của mẫu ca (S-AT-65), theo ngày rồi mã nhân viên. Chỉ cảnh báo, không chặn chốt công. */
+export async function listShortBreaks(
+  db: Queryable,
+  actor: ActorContext,
+  id: string,
+  page: PageRequest,
+  facts?: PeriodFacts,
+): Promise<Page<ShortBreakItem> & { total: number }> {
+  const all = shortBreaks((facts ?? (await loadFacts(db, actor, id))).lines);
+  const who = await people(
+    db,
+    actor.companyId,
+    all.map((x) => x.employeeId),
+  );
+  const items = all
+    .map((x) => ({
+      employee_code: who.get(x.employeeId)?.code ?? "",
+      employee_name: who.get(x.employeeId)?.full_name ?? "",
+      date: x.businessDate,
+      shift_name: x.shiftName,
+      actual_minutes: x.actualMinutes,
+      required_minutes: x.requiredMinutes,
+    }))
+    .sort((a, b) => (`${a.date}|${a.employee_code}` < `${b.date}|${b.employee_code}` ? -1 : 1));
+  return { ...toPage(items.slice(page.offset, page.offset + fetchLimit(page)), page), total: all.length };
+}
+
+/** Ngoại lệ của kỳ tính ngay lúc đọc (cùng hàm với lúc khoá), xếp theo mã nhân viên rồi ngày. Kỳ đã khoá → rỗng. */
+export async function listExceptions(
+  db: Queryable,
+  actor: ActorContext,
+  id: string,
+  page: PageRequest,
+  facts?: PeriodFacts,
+): Promise<ExceptionPage> {
+  const all = (facts ?? (await loadFacts(db, actor, id))).exceptions;
+  const who = await people(
+    db,
+    actor.companyId,
+    all.map((e) => e.employeeId),
+  );
   const key = (e: PeriodException) => `${who.get(e.employeeId)?.code ?? ""}\n${e.date}\n${e.ref}`;
   const sorted = all.map((e) => ({ e, k: key(e) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
   const slice = toPage(

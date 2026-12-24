@@ -41,7 +41,7 @@ Cột "Công khai" liệt kê tệp (tương đối `lib/<miền>/`) mà miền 
 | `http`    | `index.ts`, `metrics-route.ts`, `metrics.ts` | `withActor`, phiên, CSRF — cổng từ `app/` vào `lib/`     |
 | `web`     | `safe-html.ts`, `theme.ts` | HTML an toàn duy nhất cho DOM sink + `safeUrl()` (FE-SEC-001/002); `theme.ts` SINH từ token (`npm run build:tokens`) |
 | `i18n`    | `index.ts`, `client.ts`, `client-app.ts`, `client-site.ts`, `format.ts` | `t(khoá, tham số)` trên `messages/vi.json` (+ `vi.context.json`), định dạng Intl (số/tiền VND/ngày giờ múi VN/danh sách/tương đối) — thuần, dùng ở client + server + `*.pure.ts` |
-| `offline` | `index.ts`, `device.ts`, `queue.ts`, `sync-route.ts` | hàng chờ offline — mô-đun thuần                          |
+| `offline` | `index.ts`, `device.ts`, `drafts.pure.ts`, `queue.ts`, `sync-route.ts` | hàng chờ offline — mô-đun thuần; `drafts.pure.ts` = hạn của nháp đơn, trang đăng nhập nạp riêng để không kéo mã hàng chờ |
 | `ops` | `index.ts` | cảnh báo vận hành cục bộ (T-046): luật `docs/ops/alerts.json`, kênh đích, bộ đánh giá chạy trong worker (`rules.ts` kiểm luật là mô-đun thuần về I/O mạng) |
 
 ## Mô-đun thuần (ARC-MOD-003)

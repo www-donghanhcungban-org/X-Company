@@ -72,6 +72,7 @@
     "title": "Tiêu đề màn hình và tab Chấm công (lịch sử + biểu mẫu đơn từ).",
     "historyHeading": "Tiêu đề danh sách lần chấm công của nhân viên trong 14 ngày gần nhất.",
     "historyEmpty": "Thông báo khi nhân viên chưa có lần chấm công nào trong 14 ngày.",
+    "draftNotice": "Câu giải thích đặt trên ba biểu mẫu đơn: nháp lưu ở đâu, bao lâu, ô nào không lưu, khi nào xoá. Không hiện trên thiết bị dùng chung.",
     "voidEvent": "Nút trên từng lần chấm ở lịch sử chấm công: gửi đề nghị huỷ hiệu lực lần chấm đó để người quản lý duyệt.",
     "voidTitle": "Tiêu đề hộp thoại xác nhận gửi đề nghị huỷ một lần chấm công.",
     "voidObject": "Đối tượng trong hộp thoại huỷ lần chấm: {kind} là Vào ca/Ra ca, {time} là ngày giờ chấm.",
@@ -444,6 +445,7 @@
   "logout": {
     "button": "Nút đăng xuất khỏi ứng dụng.",
     "pendingObject": "Đối tượng nêu trong hộp thoại đăng xuất; {count} là số thao tác chưa gửi.",
+    "draftObject": "Đối tượng nêu trong hộp thoại đăng xuất khi trên máy còn nháp biểu mẫu đơn (nghỉ, làm thêm, sửa công).",
     "syncTitle": "Tiêu đề hộp thoại hỏi có đồng bộ thao tác chưa gửi trước khi đăng xuất (dạng câu hỏi).",
     "syncConsequence": "Hậu quả nêu trong hộp thoại đồng bộ trước khi đăng xuất.",
     "syncConfirm": "Nút xác nhận đồng bộ trước khi đăng xuất.",
@@ -458,6 +460,7 @@
   "requests": {
     "required": "Nhãn ô bắt buộc của biểu mẫu đơn: {label} là tên ô, thêm '(bắt buộc)' để người dùng đọc màn hình biết trước khi nhập.",
     "sent": "Thông báo thành công sau khi gửi một đơn (nghỉ, làm thêm, sửa công).",
+    "maybeSent": "Câu nhắc trên biểu mẫu đơn khi lần gửi trước chưa rõ kết quả, hoặc máy chủ đã nhận đơn cùng nháp với lý do khác. Trỏ tới nút Xem đơn của tôi ở đầu trang.",
     "date": "Nhãn ô chọn ngày dùng chung cho các biểu mẫu đơn.",
     "reason": "Nhãn ô nhập lý do dùng chung cho các biểu mẫu đơn.",
     "leave": {
@@ -479,7 +482,6 @@
       "heading": "Tiêu đề biểu mẫu đề nghị sửa công khi quên chấm.",
       "kind": "Nhãn ô chọn loại lần chấm cần bổ sung (vào ca/ra ca).",
       "time": "Nhãn ô nhập giờ của lần chấm cần bổ sung.",
-      "reason": "Nhãn ô nhập lý do sửa công; bắt buộc.",
       "submit": "Nút gửi đề nghị sửa công."
     }
   },
@@ -1505,10 +1507,8 @@
     "newPasswordHint": "Gợi ý luật mật khẩu; khớp MIN_PASSWORD_LENGTH.",
     "confirmPassword": "Nhãn ô nhập lại mật khẩu mới.",
     "passwordChanged": "Thông báo sau khi tự đổi mật khẩu.",
-    "logout": "Nút đăng xuất trên trang buộc đổi mật khẩu tạm.",
-    "loggedOut": "Thông báo sau khi đăng xuất ở trang buộc đổi mật khẩu tạm.",
     "logoutTitle": "Tiêu đề hộp thoại đăng xuất trên trang buộc đổi mật khẩu tạm (dạng câu hỏi).",
-    "logoutConsequence": "Hậu quả: đăng xuất xoá dữ liệu trên thiết bị, kể cả lượt chấm công ngoại tuyến chưa gửi.",
+    "logoutConsequence": "Hậu quả: đăng xuất xoá dữ liệu trên thiết bị, kể cả lượt chấm công ngoại tuyến và nháp đơn chưa gửi.",
     "logoutConfirm": "Nút xác nhận xoá dữ liệu chưa gửi và đăng xuất.",
     "logoutCancel": "Nút đóng hộp thoại, không đăng xuất.",
     "mustChangeTitle": "Tiêu đề trang buộc đổi mật khẩu ở lần đăng nhập đầu.",

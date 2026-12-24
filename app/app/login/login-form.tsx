@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "@/app/components/api";
+import { DEVICE_KEY, dropExpired, type Drafts } from "@/lib/offline/drafts.pure";
 import {
   codeOrNull,
   isMfaChallenge,
@@ -53,6 +54,15 @@ export function LoginForm({
   const codeRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
 
+  // Người trước hết phiên mà không đăng xuất: nháp đơn quá hạn của họ không nằm lại chờ có người đăng nhập (S-PWA-10).
+  useEffect(() => {
+    try {
+      const m = JSON.parse(localStorage.getItem(DEVICE_KEY) ?? "null") as { drafts?: Drafts } | null;
+      if (m) localStorage.setItem(DEVICE_KEY, JSON.stringify(dropExpired(m, Date.now())));
+    } catch {
+      // Dấu hỏng hoặc trình duyệt chặn localStorage: không có nháp nào đọc được.
+    }
+  }, []);
   // Focus theo bước: vào bước mã / mã bị từ chối → ô mã (chọn sẵn để gõ lại); quay lại → ô email.
   useEffect(() => {
     if (!step) return;

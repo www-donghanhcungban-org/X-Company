@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { t } from "@/lib/i18n/client-app";
-// Nạp sẵn ở layout như session-context.tsx (FE-PERF-004): ApiForm chỉ nằm một lần trong chunk của layout, không chép vào từng
-// trang. Không đặt ở session-context vì ApiForm import nó (vòng phụ thuộc).
+// Nạp sẵn ở layout như session-context.tsx (FE-PERF-004): ApiForm và LogoutButton chỉ nằm một lần trong chunk của layout, không chép vào từng
+// trang. Không đặt ở session-context vì hai tệp này import nó (vòng phụ thuộc).
 import "./api-form";
+import "./logout-button";
 
 /** Điều hướng chính (SPEC-pwa): Hôm nay, Công việc, Chấm công, Cá nhân (+ Duyệt cho người duyệt, Quản lý khi có phân hệ). */
 export function AppNav({

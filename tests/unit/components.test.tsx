@@ -868,14 +868,15 @@ describe("AUD-SEC-002 (T-087): bước mã TOTP ở màn đăng nhập", () => {
 
 describe("T-121: form xoá tài khoản — kiểm phía client trước khi hỏi xác nhận", () => {
   test("thiếu mật khẩu, chuỗi xác nhận rỗng/sai chữ hoa-thường → lỗi theo ô; đúng chuỗi (cho phép khoảng trắng thừa) → không lỗi", () => {
-    assert.deepEqual(Object.keys(deleteAccountErrors({ password: null, confirm: null })).sort(), [
-      "confirm",
-      "password",
-    ]);
-    assert.deepEqual(Object.keys(deleteAccountErrors({ password: "x", confirm: "xoa tai khoan" })), [
-      "confirm",
-    ]);
-    assert.deepEqual(deleteAccountErrors({ password: "x", confirm: ` ${SELF_DELETE_CONFIRM} ` }), {});
+    const text = { passwordRequired: "thiếu", confirmMismatch: "sai" };
+    assert.deepEqual(deleteAccountErrors({ password: null, confirm: null }, text), {
+      password: "thiếu",
+      confirm: "sai",
+    });
+    assert.deepEqual(deleteAccountErrors({ password: "x", confirm: "xoa tai khoan" }, text), {
+      confirm: "sai",
+    });
+    assert.deepEqual(deleteAccountErrors({ password: "x", confirm: ` ${SELF_DELETE_CONFIRM} ` }, text), {});
   });
 });
 

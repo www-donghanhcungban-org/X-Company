@@ -170,10 +170,11 @@ export function failOnCspViolation() {
 
 /**
  * Chờ React gắn xong nội dung truyền dần. Tới vài trăm ms sau `load`, đoạn ẩn `<div hidden id="S:0">` còn nằm cạnh nội dung đã hiện, nên
- * bộ chọn theo chữ hoặc CSS thấy hai phần tử (strict mode).
+ * bộ chọn theo chữ hoặc CSS thấy hai phần tử (strict mode). Chỉ xét đoạn có h1 (nội dung trang): ở trang 404, React có lúc để lại vỏ
+ * rỗng `S:0` vĩnh viễn, không trùng với gì.
  */
 export async function settled(page: Page): Promise<void> {
-  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
+  await expect(page.locator('div[hidden][id^="S:"] h1')).toHaveCount(0);
 }
 
 /** Mở trang rồi chờ nội dung gắn xong (`settled`). */

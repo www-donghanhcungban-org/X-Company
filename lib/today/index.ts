@@ -114,6 +114,6 @@ export async function todayView(
     );
     view.myPending = Number(p.rows[0]?.n ?? 0);
   }
-  view.toApprove = await countPendingApprovals(db, actor);
+  view.toApprove = (await countPendingApprovals(db, actor)).total;
   return view;
 }

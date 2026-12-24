@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { requireOn } from "../attendance/scope.ts";
 import { lockEmployees } from "../attendance/shifts.ts";
-import { lockSysadminChanges } from "../authz/grants.ts";
+import { lockSysadminChanges, noticeOutdatedGrants } from "../authz/grants.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { authorize, json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -14,6 +14,7 @@ import { departmentResource, employeeIdByCode, employeeScope } from "./directory
 import {
   type Actor,
   assignEmployment,
+  cancelAssignment,
   createBranch,
   createDepartment,
   createEmployee,
@@ -138,6 +139,12 @@ export const AssignmentBody = z.object({
   valid_from: date,
   /** Phân công đang mở mà người dùng đang thấy (null = chưa có); đã đổi → 409. */
   current_id: id(t("validation.admin.assignment")).nullable(),
+});
+
+export const AssignmentCancelBody = z.strictObject({
+  /** Phân công người dùng đang thấy; đã đổi → 409. */
+  current_id: id(t("validation.admin.assignment")),
+  reason: requiredText(500, t("validation.admin.reason")),
 });
 
 const actorOf = (ctx: ActorRequestContext): Actor => ({
@@ -417,14 +424,45 @@ export const postAssignment = withActor(
       const managerEmployeeId = await managerOf(tx, companyId, b.manager_code);
       if (managerEmployeeId === employeeId)
         throw new AppError("INVALID_REFERENCE", 422, t("err.org.tuQuanLyMinh"));
-      return assignEmployment(tx, actorOf(ctx), companyId, employeeId, {
+      const assigned = await assignEmployment(tx, actorOf(ctx), companyId, employeeId, {
         departmentId: b.department_id,
         title: b.title,
         managerEmployeeId,
         validFrom: b.valid_from,
       });
+      if (cur && cur.department_id !== b.department_id) await noticeOutdatedGrants(tx, companyId, employeeId);
+      return assigned;
     });
     return json({ id: newId }, 201);
+  },
+  { idempotent: true },
+);
+
+/** Huỷ phân công chưa tới ngày hiệu lực: quyền như lúc tạo (nhân viên ở nơi hiện tại, phòng ban sẽ bỏ và phòng ban mở lại). */
+export const postAssignmentCancel = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const employeeId = parseUuid(new URL(ctx.req.url).pathname.split("/").at(-3));
+    if (employeeId === null) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+    const b = AssignmentCancelBody.parse(await readJson(ctx.req, kb(4)));
+    await withTx(async (tx) => {
+      const object = { type: "employee", id: employeeId };
+      const { validFrom } = await cancelAssignment(
+        tx,
+        actorOf(ctx),
+        companyId,
+        employeeId,
+        b.current_id,
+        b.reason,
+        async (departments) => {
+          const at = [await employeeScope(tx, companyId, employeeId)];
+          for (const d of departments) at.push(await departmentResource(tx, companyId, d));
+          for (const r of at) await requireOn(tx, ctx.actor, "employee.manage", r, object);
+        },
+      );
+      await noticeOutdatedGrants(tx, companyId, employeeId, validFrom);
+    });
+    return json({ ok: true });
   },
   { idempotent: true },
 );

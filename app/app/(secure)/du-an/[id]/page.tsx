@@ -25,7 +25,13 @@ import { EMPTY, formatDate, formatNumber } from "@/lib/i18n/format";
 import { inquiryOfProject } from "@/lib/inquiry/convert";
 import { localDate } from "@/lib/nen/time";
 import { projectProgress } from "@/lib/work/progress";
-import { listMembers, listProjectTasks, listWorkPackages, projectDetail } from "@/lib/work/project-read";
+import {
+  listMembers,
+  listPeople,
+  listProjectTasks,
+  listWorkPackages,
+  projectDetail,
+} from "@/lib/work/project-read";
 
 export const metadata: Metadata = { title: t("projects.detailTitle") };
 
@@ -63,6 +69,9 @@ export default async function ProjectPage({
     canCompany(actor, "inquiry.manage") ? inquiryOfProject(pool, actor.companyId, id) : null,
   ]);
   const manage = project.access.canManage;
+  const heirs = project.canReplaceManager
+    ? await listPeople(pool, actor, null, { limit: 200, offset: offsetOf(query.nguoi) })
+    : null;
   const members = manage ? (await listMembers(pool, actor, id)).items.filter((m) => m.active) : [];
   const wpName = new Map(packages.map((w) => [w.id, w.name]));
   const share = (ratio: number) => pct(Number((ratio * 100).toFixed(1)));
@@ -88,6 +97,34 @@ export default async function ProjectPage({
           {t("projects.sourceInquiry")}{" "}
           <Link href={`/app/quan-ly/lien-he/${inquiry.id}`}>{inquiry.code}</Link>
         </p>
+      )}
+      {heirs && (
+        <section className="card" aria-labelledby="doi-quan-ly">
+          <h2 id="doi-quan-ly">{t("projects.replace.heading")}</h2>
+          <p>{t("projects.replace.intro", { name: project.managerName })}</p>
+          <ApiForm
+            action={`/api/app/projects/${id}/manager`}
+            submit={t("projects.replace.submit")}
+            success={t("projects.replace.done")}
+            values={{ version: project.version }}
+            labelledBy="doi-quan-ly"
+          >
+            <Field
+              name="manager_employee_id"
+              label={t("projects.replace.manager")}
+              required
+              options={[{ value: "", label: t("org.choose") }, ...heirs.items.map(personOption)]}
+            />
+            <Field name="reason" label={t("projects.reason")} required maxLength={1000} />
+          </ApiForm>
+          <Pager
+            base={`/app/du-an/${id}`}
+            params={query}
+            page={heirs}
+            name="nguoi"
+            label={t("projects.replace.pager")}
+          />
+        </section>
       )}
       <section className="card" aria-labelledby="tien-do">
         <h2 id="tien-do">{t("projects.progress.heading")}</h2>

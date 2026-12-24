@@ -13,6 +13,17 @@ import {
 
 failOnCspViolation();
 
+/** Quét ở bề rộng điện thoại nhỏ nhất và máy tính, rồi trả lại khung cũ. */
+async function scan(page: Page) {
+  const size = page.viewportSize()!;
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoHorizontalScroll(page);
+    await expectAccessible(page);
+  }
+  await page.setViewportSize(size);
+}
+
 /** Bấm nút trên trang rồi nút xác nhận trong hộp thoại. */
 async function confirmed(page: Page, button: string, confirm: string) {
   await page.getByRole("button", { name: button }).click();
@@ -60,8 +71,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
     .getByRole("row")
     .filter({ hasText: "Bùi Thị Tư" });
   await expect(row).toContainText("Đơn chờ duyệt");
-  await expectAccessible(page);
-  await expectNoHorizontalScroll(page);
+  await scan(page);
 
   const today = await page.evaluate(() =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()),
@@ -87,8 +97,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   await expect(page.getByRole("heading", { name: `Kỳ công ${code}` })).toBeVisible();
   await expect(page.locator(".badge", { hasText: "Chưa đối chiếu" })).toBeVisible();
   await page.getByText("Bảng công có chỗ sai").click();
-  await expectAccessible(page);
-  await expectNoHorizontalScroll(page);
+  await scan(page);
   await page.getByLabel("Chỗ sai (bắt buộc)").fill("Đơn làm thêm chưa được duyệt");
   await page.getByRole("button", { name: "Gửi báo sai" }).click();
   await expect(page.locator(".badge", { hasText: "Báo sai" })).toBeVisible();
@@ -101,8 +110,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   await page.getByRole("link", { name: "Bùi Thị Tư" }).click();
   const person = page.locator('section[aria-labelledby="bang-cong"]');
   await expect(person.getByText("Đơn làm thêm chưa được duyệt")).toBeVisible();
-  await expectAccessible(page);
-  await expectNoHorizontalScroll(page);
+  await scan(page);
   await person.getByLabel("Trả lời nhân viên (bắt buộc)").fill("Xử lý sau khi khoá kỳ");
   await person.getByRole("button", { name: "Trả lời và xác nhận" }).click();
   await expect(person.getByText(/^Quản lý xác nhận lúc /)).toBeVisible();
@@ -129,8 +137,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
 
   await login(page, "kt");
   await openPage(page, url);
-  await expectAccessible(page);
-  await expectNoHorizontalScroll(page);
+  await scan(page);
   const waiting = page.waitForEvent("download");
   await page.getByRole("link", { name: "Tải CSV phiên bản 1" }).click();
   const file = await waiting;
@@ -270,8 +277,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   await page.getByRole("link", { name: "Hiển thị QR: Công trường E2E" }).click();
   const path = page.getByRole("img", { name: "Mã QR chấm công tại Công trường E2E" }).locator("path");
   await expect(path).toBeVisible();
-  await expectAccessible(page);
-  await expectNoHorizontalScroll(page);
+  await scan(page);
   const worksiteId = page.url().split("/").pop()!;
   await page.clock.install();
   await page.reload();
@@ -294,8 +300,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   await page.getByLabel("Mật khẩu").fill(s.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL(/\/app\/cham-qr#qr=/);
-  await expectAccessible(page);
-  await expectNoHorizontalScroll(page);
+  await scan(page);
   const button = page.locator(".qr-actions .btn-primary");
   const kind = (await button.textContent())!;
   const events = page.getByRole("list", { name: "Các lần chấm gần đây" }).getByRole("listitem");

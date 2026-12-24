@@ -49,6 +49,7 @@ import {
   ChangePasswordBody,
   CreateUserBody,
   GrantBody,
+  GrantEndBody,
   ReasonBody,
   ResetPasswordBody,
   TerminateBody,
@@ -56,6 +57,7 @@ import {
 } from "../lib/identity/user-routes.ts";
 import {
   AssignmentBody,
+  AssignmentCancelBody,
   BranchBody,
   DepartmentBody,
   DepartmentMoveBody,
@@ -498,6 +500,13 @@ const SCHEMAS: Record<string, Json> = {
     employeeName: { type: "string" },
     summary: { type: "string" },
     createdAt: dateTime,
+    dueAt: {
+      ...nullable(dateTime),
+      description:
+        "Hạn xử lý; null = chưa tới lượt người duyệt (làm thêm chưa có đồng ý). Quá hạn thì đơn vẫn chờ.",
+    },
+    overdue: { type: "boolean" },
+    dueSoon: { type: "boolean", description: "Còn dưới 12 giờ tới hạn." },
     blockedReason: {
       type: ["string", "null"],
       enum: [...BLOCKED_REASONS, null],
@@ -838,8 +847,10 @@ function requestSchemas(): Record<string, Json> {
     PrivacyRectifyResult: obj({ corrected_fields: { type: "array", items: { type: "string" } } }),
     EmployeeTerminateResult: obj({ closed: { type: "boolean" } }),
     AssignmentRequest: fromZod(AssignmentBody),
+    AssignmentCancelRequest: fromZod(AssignmentCancelBody),
     UserCreateRequest: fromZod(CreateUserBody),
     ReasonRequest: fromZod(ReasonBody),
+    GrantEndRequest: fromZod(GrantEndBody),
     ResetPasswordRequest: fromZod(ResetPasswordBody),
     GrantRequest: fromZod(GrantBody),
     ChangePasswordRequest: fromZod(ChangePasswordBody),
@@ -871,6 +882,7 @@ function requestSchemas(): Record<string, Json> {
     TaskActionRequest: fromZod(TaskActionBody),
     ProjectCreateRequest: fromZod(work.ProjectCreateBody),
     ProjectUpdateRequest: fromZod(work.ProjectUpdateBody),
+    ProjectManagerRequest: fromZod(work.ProjectManagerBody),
     ProjectMemberRequest: fromZod(work.MemberBody),
     WorkPackageRequest: fromZod(work.WorkPackageBody),
     MilestoneRequest: fromZod(work.MilestoneBody),
@@ -978,6 +990,7 @@ export const REGISTRY: Registry = {
       permission:
         "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "AdjustmentRequestInput" },
       ok: created("IdResult", "Đã tạo yêu cầu sửa công"),
       errors: [403, 404, 409, 422],
@@ -1138,7 +1151,7 @@ export const REGISTRY: Registry = {
       operationId: "listApprovals",
       tag: "Phê duyệt",
       summary: "Hàng chờ duyệt trong phạm vi của người gọi",
-      permission: "Người duyệt trong phạm vi (lọc quyền sau SQL, trần 500 ứng viên).",
+      permission: "Người duyệt trong phạm vi (quyền lọc trong truy vấn), hạn gần nhất trước.",
       idempotency: "none",
       paged: true,
       ok: { 200: { description: "Một trang đơn chờ duyệt.", schema: "ApprovalPage" } },
@@ -1152,6 +1165,7 @@ export const REGISTRY: Registry = {
       summary: "Duyệt hoặc từ chối một đơn",
       permission: "Người duyệt trong phạm vi và khác người tạo (`SELF_APPROVAL` → 409).",
       idempotency: "guard",
+      rateLimited: true,
       params: [
         {
           name: "type",
@@ -1355,6 +1369,22 @@ export const REGISTRY: Registry = {
       errors: [403, 404, 409, 422],
     },
   },
+  "/api/app/org/employees/{id}/assignments/cancel": {
+    POST: {
+      source: "lib/org/routes.ts#postAssignmentCancel",
+      operationId: "cancelAssignment",
+      tag: "Tổ chức",
+      summary: "Huỷ phân công chưa tới ngày hiệu lực, mở lại phân công trước",
+      description:
+        "Đã có hiệu lực (kể cả từ hôm nay) hoặc là phân công duy nhất → 409 `INVALID_STATE`; `current_id` khác phân công mới nhất → 409 `VERSION_CONFLICT`.",
+      permission: "`employee.manage` tại nơi hiện tại, phòng ban sẽ bỏ và phòng ban mở lại.",
+      idempotency: "guard",
+      params: [idParam("Id nhân viên.")],
+      body: { kind: "json", schema: "AssignmentCancelRequest" },
+      ok: idemOk(200, "OkResult", "Đã huỷ phân công"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/users": {
     POST: {
       source: "lib/identity/user-routes.ts#postUser",
@@ -1431,6 +1461,22 @@ export const REGISTRY: Registry = {
       params: [idParam("Id lượt cấp vai trò.")],
       body: { kind: "json", schema: "ReasonRequest" },
       ok: idemOk(200, "OkResult", "Đã thu hồi vai trò"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/grants/{id}/end": {
+    POST: {
+      source: "lib/identity/user-routes.ts#postGrantEnd",
+      operationId: "endGrant",
+      tag: "Tài khoản",
+      summary: "Hẹn vai trò hết hạn ở một thời điểm",
+      description:
+        "Chỉ rút ngắn: thời điểm đã qua hoặc muộn hơn hạn đang có → 422. Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`.",
+      permission: "`access.manage`.",
+      idempotency: "guard",
+      params: [idParam("Id lượt cấp vai trò.")],
+      body: { kind: "json", schema: "GrantEndRequest" },
+      ok: idemOk(200, "OkResult", "Đã hẹn hết hạn"),
       errors: [403, 404, 409, 422],
     },
   },
@@ -1628,6 +1674,7 @@ export const REGISTRY: Registry = {
       permission:
         "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "ShiftAssignRequest" },
       ok: created("ShiftAssignResult", "Đã giao ca"),
       errors: [403, 404, 409, 422],
@@ -1644,6 +1691,7 @@ export const REGISTRY: Registry = {
       permission:
         "`shift.manage` (HR, trưởng nhóm) với phòng ban của từng nhân viên ở từng ngày trong khoảng.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "ShiftRangeRequest" },
       ok: idemOk(200, "ShiftRemoveResult", "Đã bỏ giao ca"),
       errors: [403, 404, 409, 422],
@@ -1705,6 +1753,7 @@ export const REGISTRY: Registry = {
       permission:
         "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "TripRequestInput" },
       ok: created("IdResult", "Đã gửi đơn"),
       errors: [403, 404, 409, 422],
@@ -1720,6 +1769,7 @@ export const REGISTRY: Registry = {
         "Tất cả hoặc không gì; mỗi nhân viên một bút toán. Điều chỉnh làm số dư âm → 422 `INSUFFICIENT_BALANCE`.",
       permission: "`leave.adjust` (HR) trên từng nhân viên; không tự ghi cho mình (`SELF_APPROVAL` → 409).",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "LeaveLedgerRequest" },
       ok: created("LedgerResult", "Đã ghi sổ phép"),
       errors: [403, 404, 409, 422],
@@ -1779,6 +1829,7 @@ export const REGISTRY: Registry = {
       summary: "Huỷ đơn của tôi còn chờ duyệt",
       permission: "Chỉ chủ đơn; đơn của người khác → 404, đơn đã xử lý → 409.",
       idempotency: "guard",
+      rateLimited: true,
       params: [
         {
           name: "type",
@@ -2083,6 +2134,7 @@ export const REGISTRY: Registry = {
       permission:
         "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "LeaveRequestInput" },
       ok: created("IdResult", "Đã tạo đơn nghỉ"),
       errors: [403, 404, 409, 422],
@@ -2224,6 +2276,7 @@ export const REGISTRY: Registry = {
       permission:
         "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "OtRequestInput" },
       ok: created("IdResult", "Đã tạo đề nghị làm thêm giờ"),
       errors: [403, 404, 409, 422],
@@ -2237,6 +2290,7 @@ export const REGISTRY: Registry = {
       summary: "Đồng ý làm thêm sau khi đơn đã tạo",
       permission: "Chỉ người lao động của đơn; đơn người khác, đã đồng ý hoặc đã xử lý → 404.",
       idempotency: "guard",
+      rateLimited: true,
       params: [idParam("Id đơn làm thêm.")],
       ok: idemOk(200, "OkResult", "Đã ghi nhận đồng ý"),
       errors: [403, 404],
@@ -2356,6 +2410,7 @@ export const REGISTRY: Registry = {
         "Mỗi lần tải ghi audit `period.export`. Ô bắt đầu bằng ký tự công thức được thêm nháy đơn.",
       permission: "Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
       idempotency: "none",
+      rateLimited: true,
       params: [
         idParam("Id kỳ công."),
         {
@@ -2423,6 +2478,7 @@ export const REGISTRY: Registry = {
         "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`; còn người chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`.",
       permission: "`period.manage` (HR) ở phạm vi công ty.",
       idempotency: "guard",
+      rateLimited: true,
       params: [idParam("Id kỳ công.")],
       ok: idemOk(200, "PeriodLockResult", "Đã khoá"),
       errors: [403, 404, 409],
@@ -2645,6 +2701,23 @@ export const REGISTRY: Registry = {
       errors: [403, 404, 409, 422],
     },
   },
+  "/api/app/projects/{id}/manager": {
+    POST: {
+      source: "lib/work/project-routes.ts#postProjectManager",
+      operationId: "replaceProjectManager",
+      tag: "Dự án",
+      summary: "Đổi quản lý dự án",
+      description:
+        "Dành cho dự án có quản lý đã nghỉ việc. Lệch `version` → 409 `VERSION_CONFLICT`; người mới còn mật khẩu tạm → 409 `PASSWORD_CHANGE_PENDING`.",
+      permission:
+        "Quản lý dự án, `project.manage`, hoặc `project.create` khi quản lý hiện tại đã nghỉ việc; không đọc được dự án → 404.",
+      idempotency: "guard",
+      params: [idParam("Id dự án.")],
+      body: { kind: "json", schema: "ProjectManagerRequest" },
+      ok: idemOk(200, "VersionResult", "Đã đổi quản lý"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/projects/{id}/work-packages": {
     POST: {
       source: "lib/work/project-routes.ts#postWorkPackage",
@@ -2697,6 +2770,7 @@ export const REGISTRY: Registry = {
       summary: "Giải trình chênh lệch của một ngày",
       permission: "Chính chủ hoặc `attendance.read` trên nhân viên.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "ReconcileExplainRequest" },
       ok: idemOk(200, "OkResult", "Đã lưu giải trình"),
       errors: [403, 404, 422],
@@ -2849,6 +2923,7 @@ export const REGISTRY: Registry = {
         "Checklist là ghi nhớ của người làm: không đổi `version`, trạng thái hay tiến độ của việc. Quá 50 mục → 422 `CHECKLIST_FULL`.",
       permission: "Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
       idempotency: "guard",
+      rateLimited: true,
       params: [idParam("Id công việc.")],
       body: { kind: "json", schema: "ChecklistItemCreateRequest" },
       ok: created("IdResult", "Đã thêm mục"),
@@ -2864,6 +2939,7 @@ export const REGISTRY: Registry = {
       description: "`version` là phiên bản của MỤC, lệch → 409 `VERSION_CONFLICT`.",
       permission: "Người thực hiện, người phối hợp hoặc quản lý dự án, khi việc còn mở.",
       idempotency: "guard",
+      rateLimited: true,
       params: [
         idParam("Id công việc."),
         { name: "itemId", in: "path", required: true, schema: uuid, description: "Id mục checklist." },
@@ -2890,6 +2966,7 @@ export const REGISTRY: Registry = {
         "Ghi lịch sử việc và báo quản lý dự án; không đổi việc nên không tăng `version`. Lệch `version` → 409 `VERSION_CONFLICT`.",
       permission: "Người thực hiện hoặc người phối hợp, khi việc còn mở.",
       idempotency: "guard",
+      rateLimited: true,
       params: [idParam("Id công việc.")],
       body: { kind: "json", schema: "TaskFeedbackRequest" },
       ok: idemOk(201, "OkResult", "Đã gửi phản hồi"),
@@ -2956,6 +3033,7 @@ export const REGISTRY: Registry = {
       summary: "Khai giờ dự án",
       permission: "Người thực hiện hoặc phối hợp của việc.",
       idempotency: "guard",
+      rateLimited: true,
       body: { kind: "json", schema: "TimesheetRequest" },
       ok: created("IdResult", "Đã ghi giờ, chờ duyệt"),
       errors: [403, 404, 409, 422],

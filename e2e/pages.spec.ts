@@ -50,6 +50,7 @@ const BY_ROLE: [string, string[]][] = [
     "tl",
     [
       "/app/approvals",
+      "/app/approvals/da-xu-ly",
       "/app/quan-ly",
       "/app/quan-ly/ca",
       "/app/quan-ly/ca/giao",

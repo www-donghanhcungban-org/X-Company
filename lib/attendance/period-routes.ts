@@ -2,7 +2,7 @@
 // POST /api/app/holidays[/remove] (lịch nghỉ lễ); và POST /api/app/attendance/location-proof (cờ "cần bằng chứng vị trí" có ngày hiệu lực). Quyền kiểm trong hàm nghiệp vụ.
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
-import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
+import { json, readJson, withActor, type GuardOptions, type RateLimit } from "../http/index.ts";
 import { t } from "../i18n/index.ts";
 import { dateField } from "../nen/date-field.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -16,6 +16,9 @@ import { carriedNote, setLocationProof } from "./policy.ts";
 import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
+/** Khoá kỳ và xuất bảng công tính lại công cả công ty. */
+const LOCK: RateLimit = { bucket: "period.lock", max: 10, windowSec: 60 };
+const EXPORT: GuardOptions = { rateLimit: { bucket: "period.export", max: 10, windowSec: 60 } };
 
 /** Trần độ dài kỳ: chốt kỳ tính lại mọi ca trong khoảng, gõ nhầm năm không được thành phép tính nhiều năm. */
 const MAX_PERIOD_DAYS = 62;
@@ -145,10 +148,13 @@ export const postAdvance = withActor(async (ctx) => {
   return json({ ok: true });
 }, IDEMPOTENT);
 
-export const postLock = withActor(async (ctx) => {
-  const id = periodId(ctx.req);
-  return json(await withTx((tx) => lockPeriod(tx, ctx.actor, id)));
-}, IDEMPOTENT);
+export const postLock = withActor(
+  async (ctx) => {
+    const id = periodId(ctx.req);
+    return json(await withTx((tx) => lockPeriod(tx, ctx.actor, id)));
+  },
+  { ...IDEMPOTENT, rateLimit: LOCK },
+);
 
 export const postExplain = withActor(async (ctx) => {
   const id = periodId(ctx.req);
@@ -178,7 +184,7 @@ export const getPeriodExport = withActor(async (ctx) => {
       etag: `"${f.checksum}"`,
     },
   });
-});
+}, EXPORT);
 
 export const postConfirm = withActor(async (ctx) => {
   const id = periodId(ctx.req);

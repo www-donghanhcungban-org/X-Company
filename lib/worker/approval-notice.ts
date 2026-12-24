@@ -21,11 +21,11 @@ export const REQUEST_REF: Record<EmployeeRequest, RefType> = {
   trip: "attendance_trip",
 };
 
-/** Mục còn chờ: chủ đơn, người tạo; `on_date` = ngày xét phạm vi như hàm quyết định (làm thêm: ngày của đơn; còn lại: hôm nay). */
+/** Mục còn chờ: chủ đơn, người tạo; `on_date` = ngày xét phạm vi như hàm quyết định (làm thêm, sửa công: ngày công; còn lại: hôm nay). */
 const PENDING_SQL: Record<ApprovalRequested["requestType"], string> = {
   leave: `SELECT employee_id, created_by_user_id AS creator, NULL::text AS on_date, NULL::uuid AS project_id, NULL::uuid AS manager_id
             FROM leave_request WHERE company_id = $1 AND id = $2 AND status = 'pending'`,
-  adjustment: `SELECT employee_id, created_by_user_id AS creator, NULL::text AS on_date, NULL::uuid AS project_id, NULL::uuid AS manager_id
+  adjustment: `SELECT employee_id, created_by_user_id AS creator, scope_date::text AS on_date, NULL::uuid AS project_id, NULL::uuid AS manager_id
             FROM attendance_adjustment WHERE company_id = $1 AND id = $2 AND status = 'pending'`,
   ot: `SELECT employee_id, created_by_user_id AS creator, business_date::text AS on_date, NULL::uuid AS project_id, NULL::uuid AS manager_id
             FROM ot_request WHERE company_id = $1 AND id = $2 AND status = 'pending'`,

@@ -683,6 +683,18 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
       "Đơn công tác hoặc làm từ xa của bạn bị từ chối",
     );
     assert.equal(notificationText("approval.requested", null, "la"), "Có thông báo mới");
+    assert.equal(
+      notificationText("approval.overdue", null, "leave_request"),
+      "Có đơn nghỉ quá hạn, đang chờ bạn duyệt",
+    );
+    assert.equal(notificationText("approval.overdue", null, "la"), "Có thông báo mới");
+    // Mọi chủ đề về nhân viên nghỉ việc nêu mã, và mỗi chủ đề một câu.
+    const staff = ["leaving", "leaving_team", "handover_open", "handover_open_team"].map((x) =>
+      notificationText(`employee.${x}`, "NV-7", "employee"),
+    );
+    assert.equal(new Set(staff).size, 4);
+    assert.ok(staff.every((x) => x.startsWith("Nhân viên NV-7 ")));
+    assert.match(notificationText("grant.outdated", null, "app_user"), /xem lại vai trò/);
     assert.equal(notificationText("task.due_soon", null, "task"), "Việc của bạn sắp đến hạn");
     assert.equal(notificationText("task.overdue", null, "task"), "Việc của bạn đã quá hạn");
     assert.equal(
@@ -732,6 +744,12 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
       assert.equal(notificationTarget(ref, "r1", "approval.requested")?.href, "/app/approvals");
     assert.equal(notificationTarget("ot_request", "r1", "approval.consent_needed")?.href, "/app/don-cua-toi");
     assert.equal(notificationTarget("project", "p1", "approval.requested")?.href, "/app/du-an/p1/ke-hoach");
+    assert.equal(notificationTarget("leave_request", "r1", "approval.overdue")?.href, "/app/approvals");
+    assert.equal(notificationTarget("project", "p1", "approval.overdue")?.href, "/app/du-an/p1/ke-hoach");
+    assert.equal(notificationTarget("employee", "e1", "employee.leaving")?.href, "/app/quan-ly/nhan-vien/e1");
+    // Quản lý trực tiếp không mở được hồ sơ nên không có liên kết dẫn tới 404.
+    assert.equal(notificationTarget("employee", "e1", "employee.leaving_team"), null);
+    assert.equal(notificationTarget("app_user", "u1", "grant.outdated")?.href, "/app/quan-ly/tai-khoan/u1");
     assert.equal(notificationTarget("khac", "x"), null);
   });
 

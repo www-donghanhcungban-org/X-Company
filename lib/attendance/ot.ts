@@ -6,7 +6,14 @@ import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { LABOR_RULES_V1, otDayCapMinutes } from "./labor-rules.ts";
 import { guardPeriodChange } from "./period.ts";
-import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
+import {
+  auditDecision,
+  employeeResource,
+  notifyDecision,
+  requireNotSelf,
+  requireOn,
+  requirePendingRoom,
+} from "./scope.ts";
 import { t } from "../i18n/index.ts";
 
 export interface OtPolicy {
@@ -146,6 +153,7 @@ export async function requestOt(
     type: "employee",
     id: employeeId,
   });
+  await requirePendingRoom(tx, actor.companyId, employeeId);
   // Đồng ý làm thêm chỉ do chính người lao động đưa ra: tạo hộ thì đơn chờ người đó đồng ý.
   if (!self && r.consent) throw new AppError("VALIDATION", 422, t("err.attendance.khongDongYThay"));
   if (r.reason.trim() === "") throw new AppError("VALIDATION", 422, t("err.attendance.canLyDoLamThem"));

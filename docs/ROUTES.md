@@ -27,6 +27,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | -------------------------------------- | ---------------------------------------------------- | ------ | ---------------------------------------------------------- |
 | `/app/login`                           | `app/app/login/page.tsx`                             | động   | Form đăng nhập; `force-dynamic`, không cache               |
 | `/app/approvals`                       | `app/app/(secure)/approvals/page.tsx`                | động   | Dữ liệu theo người dùng (layout `force-dynamic`)           |
+| `/app/approvals/da-xu-ly` | `app/app/(secure)/approvals/da-xu-ly/page.tsx` | động | Lịch sử quyết định trong phạm vi người duyệt, lọc theo loại đơn và 30 ngày |
 | `/app/attendance`                      | `app/app/(secure)/attendance/page.tsx`               | động   | Dữ liệu theo người dùng (layout `force-dynamic`)           |
 | `/app/cai-dat`                         | `app/app/(secure)/cai-dat/page.tsx`                  | động   | Hướng dẫn cài theo thiết bị (xếp theo User-Agent), cần phiên |
 | `/app/dashboard`                       | `app/app/(secure)/dashboard/page.tsx`                | động   | Dữ liệu theo người dùng và phạm vi quyền                   |
@@ -157,12 +158,14 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/org/employees/[id]/update` | `app/api/app/org/employees/[id]/update/route.ts` | động | Sửa hồ sơ nhân viên (quyền `employee.manage`), `no-store` |
 | `/api/app/org/employees/[id]/terminate` | `app/api/app/org/employees/[id]/terminate/route.ts` | động | Đặt ngày nghỉ việc (quyền `employee.manage`), `no-store` |
 | `/api/app/org/employees/[id]/cancel-termination` | `app/api/app/org/employees/[id]/cancel-termination/route.ts` | động | Huỷ ngày nghỉ việc trước khi tới ngày (quyền `employee.manage`), `no-store` |
+| `/api/app/org/employees/[id]/assignments/cancel` | `app/api/app/org/employees/[id]/assignments/cancel/route.ts` | động | Huỷ phân công chưa tới ngày hiệu lực (quyền `employee.manage`), `no-store` |
 | `/api/app/org/employees/[id]/assignments` | `app/api/app/org/employees/[id]/assignments/route.ts` | động | Phân công mới theo ngày hiệu lực (quyền `employee.manage`), `no-store` |
 | `/api/app/users` | `app/api/app/users/route.ts` | động | Tạo tài khoản với mật khẩu tạm hiện một lần (quyền `account.manage`), `no-store` |
 | `/api/app/users/[id]/disable` | `app/api/app/users/[id]/disable/route.ts` | động | Vô hiệu tài khoản (quyền `account.manage`), `no-store` |
 | `/api/app/users/[id]/reset-password` | `app/api/app/users/[id]/reset-password/route.ts` | động | Đặt lại mật khẩu người khác, xác thực lại (quyền `account.manage`), `no-store` |
 | `/api/app/grants` | `app/api/app/grants/route.ts` | động | Cấp vai trò theo phạm vi (quyền `access.manage`), `no-store` |
 | `/api/app/grants/[id]/revoke` | `app/api/app/grants/[id]/revoke/route.ts` | động | Thu hồi vai trò (quyền `access.manage`), `no-store` |
+| `/api/app/grants/[id]/end` | `app/api/app/grants/[id]/end/route.ts` | động | Hẹn vai trò hết hạn (quyền `access.manage`), `no-store` |
 | `/api/app/me/password` | `app/api/app/me/password/route.ts` | động | Tự đổi mật khẩu, xác thực lại, cấp phiên mới; `no-store` |
 | `/app/du-an` | `app/app/(secure)/du-an/page.tsx` | động | Dự án người dùng đọc được |
 | `/app/du-an/[id]` | `app/app/(secure)/du-an/[id]/page.tsx` | động | Chi tiết dự án, tiến độ, công việc; 404 khi không đọc được |
@@ -172,6 +175,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/gio-du-an` | `app/app/(secure)/gio-du-an/page.tsx` | động | Giờ dự án của mình và đối chiếu với công theo quyền |
 | `/api/app/projects` | `app/api/app/projects/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/projects/[id]/update` | `app/api/app/projects/[id]/update/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/projects/[id]/manager` | `app/api/app/projects/[id]/manager/route.ts` | động | Đổi quản lý dự án khi quản lý đã nghỉ việc, `no-store` |
 | `/api/app/projects/[id]/members` | `app/api/app/projects/[id]/members/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/projects/[id]/members/[employeeId]/remove` | `app/api/app/projects/[id]/members/[employeeId]/remove/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/projects/[id]/work-packages` | `app/api/app/projects/[id]/work-packages/route.ts` | động | API có xác thực, `no-store` |

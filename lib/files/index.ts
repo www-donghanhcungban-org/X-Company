@@ -34,14 +34,14 @@ export interface ObjectAccess {
   canWrite: boolean;
 }
 
-/** Chủ đơn và ngày xét phạm vi người duyệt: làm thêm theo ngày nghiệp vụ, đơn khác theo hôm nay — cùng ngày với hộp Phê duyệt. */
+/** Chủ đơn và ngày xét phạm vi người duyệt: làm thêm và sửa công theo ngày công, đơn khác theo hôm nay — cùng ngày với hộp Phê duyệt. */
 const REQUEST_SQL: Record<RequestObjectType, string> = {
   leave_request:
     "SELECT employee_id, NULL::date AS on_date FROM leave_request WHERE company_id = $1 AND id = $2",
   ot_request:
     "SELECT employee_id, business_date AS on_date FROM ot_request WHERE company_id = $1 AND id = $2",
   attendance_adjustment:
-    "SELECT employee_id, NULL::date AS on_date FROM attendance_adjustment WHERE company_id = $1 AND id = $2",
+    "SELECT employee_id, scope_date AS on_date FROM attendance_adjustment WHERE company_id = $1 AND id = $2",
 };
 
 /** Đọc và viết bình luận trên đơn: chủ đơn, hoặc người có `attendance.approve` trên chủ đơn. */

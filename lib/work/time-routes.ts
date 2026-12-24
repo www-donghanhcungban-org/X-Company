@@ -2,7 +2,7 @@
 // công, giải trình chênh lệch). Duyệt giờ đi qua hộp Phê duyệt: POST /api/app/approvals/timesheet/:id/:decision.
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
-import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
+import { EMPLOYEE_WRITE, json, readJson, withActor, type GuardOptions } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { localDate } from "../nen/time.ts";
@@ -13,7 +13,9 @@ import { ExplainBody, TimesheetBody } from "./schemas.ts";
 import { explainDay, listMyTimesheets, logTime, reconcile } from "./timesheet.ts";
 import { uuidField } from "../nen/uuid.ts";
 
-const IDEMPOTENT: GuardOptions = { idempotent: true }; // ARC-INT-001, BE-API-008
+/** POST ghi nghiệp vụ: bắt buộc Idempotency-Key (ARC-INT-001, BE-API-008). */
+const IDEMPOTENT: GuardOptions = { idempotent: true };
+
 /** Khoảng đối chiếu tối đa: một kỳ công. Dài hơn phải tính lại công của nhiều tháng trong một request. */
 export const RECONCILE_MAX_DAYS = 31;
 
@@ -26,19 +28,22 @@ export const getTimesheets = withActor(async (ctx) =>
   json(await listMyTimesheets(getPool(), ctx.actor, parsePage(new URL(ctx.req.url).searchParams))),
 );
 
-export const postTimesheet = withActor(async (ctx) => {
-  const b = TimesheetBody.parse(await readJson(ctx.req));
-  requirePast(b.business_date);
-  const id = await withTx((tx) =>
-    logTime(tx, ctx.actor, {
-      taskId: b.task_id,
-      businessDate: b.business_date,
-      minutes: b.minutes,
-      note: b.note,
-    }),
-  );
-  return json({ id }, 201);
-}, IDEMPOTENT);
+export const postTimesheet = withActor(
+  async (ctx) => {
+    const b = TimesheetBody.parse(await readJson(ctx.req));
+    requirePast(b.business_date);
+    const id = await withTx((tx) =>
+      logTime(tx, ctx.actor, {
+        taskId: b.task_id,
+        businessDate: b.business_date,
+        minutes: b.minutes,
+        note: b.note,
+      }),
+    );
+    return json({ id }, 201);
+  },
+  { ...IDEMPOTENT, rateLimit: EMPLOYEE_WRITE },
+);
 
 const Range = z.object({ employee_id: uuidField(), from: dateField(), to: dateField() });
 
@@ -67,9 +72,12 @@ export const getReconcile = withActor(async (ctx) => {
   });
 });
 
-export const postExplain = withActor(async (ctx) => {
-  const b = ExplainBody.parse(await readJson(ctx.req));
-  requirePast(b.business_date);
-  await withTx((tx) => explainDay(tx, ctx.actor, b.employee_id, b.business_date, b.note));
-  return json({ ok: true });
-}, IDEMPOTENT);
+export const postExplain = withActor(
+  async (ctx) => {
+    const b = ExplainBody.parse(await readJson(ctx.req));
+    requirePast(b.business_date);
+    await withTx((tx) => explainDay(tx, ctx.actor, b.employee_id, b.business_date, b.note));
+    return json({ ok: true });
+  },
+  { ...IDEMPOTENT, rateLimit: EMPLOYEE_WRITE },
+);

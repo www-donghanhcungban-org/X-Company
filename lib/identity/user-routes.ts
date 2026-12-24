@@ -2,6 +2,7 @@
 // /api/app/me/password (tự đổi). Quyền kiểm trong ./users.ts. Mật khẩu tạm chỉ có trong phản hồi lần đầu: `oneTimeFields` làm bản
 // lưu của lớp idempotency mang null; json() đặt no-store; log/audit chỉ có id.
 import { z } from "zod";
+import { endGrant } from "../authz/grants.ts";
 import { ROLES } from "../authz/index.ts";
 import { getPool, withTx } from "../db/index.ts";
 import {
@@ -71,6 +72,11 @@ export const GrantBody = z.object({
   role: z.enum(ROLES, { error: t("validation.admin.role") }),
   scope: z.string({ error: t("validation.admin.scope") }).regex(SCOPE_RE, t("validation.admin.scope")),
   valid_to: z.iso.datetime({ offset: true, error: t("validation.admin.datetime") }).nullish(),
+});
+export const GrantEndBody = z.strictObject({
+  /** Thời điểm hết hạn, ở tương lai và sớm hơn hạn đang có. */
+  valid_to: z.iso.datetime({ offset: true, error: t("validation.admin.datetime") }),
+  reason,
 });
 export const ChangePasswordBody = z
   .object({
@@ -192,6 +198,18 @@ export const postGrantRevoke = withActor(
     const b = ReasonBody.parse(await readJson(ctx.req, kb(4)));
     await withTx((tx) => removeGrant(tx, actorOf(ctx), id, b.reason));
     logAccount(id, "revoke", "role_grant");
+    return json({ ok: true });
+  },
+  { idempotent: true },
+);
+
+/** Hẹn vai trò hết hạn (chỉ rút ngắn); quyền `access.manage` kiểm trong endGrant. */
+export const postGrantEnd = withActor(
+  async (ctx) => {
+    const id = idFromPath(ctx.req);
+    const b = GrantEndBody.parse(await readJson(ctx.req, kb(4)));
+    await withTx((tx) => endGrant(tx, actorOf(ctx), ctx.actor.companyId, id, new Date(b.valid_to), b.reason));
+    logAccount(id, "grant_end", "role_grant");
     return json({ ok: true });
   },
   { idempotent: true },

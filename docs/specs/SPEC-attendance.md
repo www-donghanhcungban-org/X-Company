@@ -86,7 +86,11 @@ Trạng thái: Approved for implementation (D-006)
 - Chưa có: huỷ đơn đã duyệt, thông báo trong ứng dụng khi đơn được duyệt hay từ chối (xem ở Đơn của tôi).
 
 ## Bình luận trên đơn
-- Đơn nghỉ, làm thêm, sửa công nhận bình luận ở `/app/don-cua-toi` và `/app/approvals`, ở mọi trạng thái của đơn; không nhận tệp. Quyền xét lại mỗi lần đọc, viết. Ngày xét phạm vi người duyệt giống hộp Phê duyệt (làm thêm theo ngày nghiệp vụ, đơn khác theo hôm nay).
+- **Ngày xét phạm vi**: dữ liệu của một ngày công thuộc người quản lý phòng ban của nhân viên ở **ngày đó**: làm thêm, sửa công (`scope_date`, xác định một lần lúc gửi), lần chấm cần xác minh, đối chiếu và giải trình giờ, cảnh báo ở Tổng quan. Đơn nghỉ, công tác và xác nhận bảng công của kỳ theo phòng ban **hôm nay**: đơn trải nhiều ngày và việc xác nhận cả kỳ cần đúng một người chịu trách nhiệm.
+- **Hạn xử lý đơn** ⚙ (giờ đồng hồ, tính từ lúc gửi; làm thêm từ lúc người lao động đồng ý): nghỉ 48, làm thêm 24, sửa công 72, giờ dự án 168, công tác 48. Nghỉ hoặc công tác bắt đầu sớm hơn thì hạn là lúc bắt đầu. Hộp Phê duyệt xếp hạn gần nhất trước và gắn nhãn; Tổng quan có một cảnh báo gộp; người duyệt được nhắc khi quá hạn rồi mỗi 3 ngày, tối đa 4 lần. Hệ thống **không** tự duyệt hay tự từ chối.
+- Mỗi nhân viên có tối đa 50 đơn chờ (nghỉ, làm thêm, sửa công, công tác, tính cả đơn tạo hộ) → quá thì 409 `TOO_MANY_PENDING`.
+- `/app/approvals/da-xu-ly`: lịch sử quyết định trong phạm vi người duyệt, gồm người quyết, lúc quyết, ghi chú; không gồm đơn của chính người xem.
+- Đơn nghỉ, làm thêm, sửa công nhận bình luận ở `/app/don-cua-toi` và `/app/approvals`, ở mọi trạng thái của đơn; không nhận tệp. Quyền xét lại mỗi lần đọc, viết. Ngày xét phạm vi người duyệt giống hộp Phê duyệt (làm thêm và sửa công theo ngày công, đơn khác theo hôm nay).
 - Chưa có: bình luận trên đơn công tác và giờ dự án, thông báo khi có bình luận mới.
 
 ## Xác minh lần chấm
@@ -174,6 +178,14 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-71: kế toán xác nhận nhận phiên bản 1 đúng mã kiểm → một dòng nhận dù gửi đồng thời hay gửi lại; sai mã kiểm → 409 `CHECKSUM_MISMATCH`; kỳ chưa khoá → 409 (kế toán: 404); điều chỉnh sau khoá → phiên bản 2 chưa nhận.
 - S-AT-72: HR thêm ngày lễ → ca không chấm công hôm đó vẫn `absent`, loại ngày `holiday`, bỏ ca được; ca có chấm công tính đủ phút; khoá kỳ → loại ngày vào số chốt và cột cuối của CSV; ngày thuộc kỳ khoá → 409 `PERIOD_LOCKED`; hai HR thêm cùng ngày → một bên 409.
 - S-AT-73: ca từ 6 giờ có chấm nghỉ 59 phút, mẫu ca 60 phút → cảnh báo ở chi tiết kỳ công, số phút công giữ nguyên, khoá kỳ vẫn được; đủ 60 phút, không chấm nghỉ, hoặc ca dưới 6 giờ → không cảnh báo.
+- S-AT-74: đơn chờ có hạn theo loại; quá hạn → nhãn ở hộp duyệt, một cảnh báo gộp ở Tổng quan, nhắc đúng người duyệt được khi quá hạn rồi mỗi 3 ngày, tối đa 4 lần, hai worker không trùng; trạng thái đơn không tự đổi; làm thêm chưa có đồng ý thì chưa có hạn.
+- S-AT-75: nhân viên chuyển phòng ngày D → sửa công, lần chấm cần xác minh, đối chiếu và giải trình giờ, cảnh báo của ngày trước D thuộc trưởng nhóm cũ, từ D thuộc trưởng nhóm mới; người còn lại nhận 403 hoặc không thấy; chính chủ và HR thấy đủ.
+- S-AT-76: người duyệt xem lại đơn đã quyết trong phạm vi: kết quả, người quyết, lúc quyết, ghi chú; lọc theo loại, khoảng ngày; đơn đã duyệt rồi bị huỷ hiện đúng trạng thái; nhân viên thường và công ty khác không thấy gì.
+- S-AT-77: người duyệt thấy lý do làm thêm trong câu tóm tắt đơn, ở trang và ở API.
+- S-AT-78: 150 đơn chờ của 150 người → Hôm nay, Tổng quan, hộp duyệt không tăng số câu SQL theo số đơn; người không có quyền duyệt không tải về dòng nào của người khác.
+- S-AT-79: người đã nghỉ quên chấm ra ở ngày làm cuối → nhân sự hoặc trưởng nhóm chọn được họ (tối đa 62 ngày sau ngày nghỉ) và đề nghị sửa công hộ, người khác duyệt, dòng công đủ.
+- S-AT-80: route ghi có trần mỗi phút theo người, đơn từ và phản hồi chung một bộ đếm → quá thì 429; quá 50 đơn chờ của một nhân viên → 409 `TOO_MANY_PENDING`, đúng cả khi gửi cùng lúc.
+- S-AT-81: giải trình một ngoại lệ chỉ tính lại công của nhân viên đó; mã ngoại lệ lạ hoặc của công ty khác → 404.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -248,6 +260,14 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-71 | chuẩn | Given kỳ đã khoá, When kế toán xác nhận nhận bản xuất đúng mã kiểm, Then ghi người và thời điểm một lần; sai mã kiểm Then 409; phiên bản mới Then chưa nhận | S-AT-71 |
 | AC-AT-72 | chuẩn | Given lịch nghỉ lễ do HR nhập, When có ca trùng ngày lễ không chấm công, Then ghi nghỉ lễ, không phải ngoại lệ, và loại ngày được chốt khi khoá; kỳ đã khoá Then không đổi được lịch | S-AT-72 |
 | AC-AT-73 | biên | Given ca từ 6 giờ có chấm nghỉ, When nghỉ ghi được ngắn hơn phút nghỉ của mẫu ca, Then chi tiết kỳ công cảnh báo và không chặn khoá | S-AT-73 |
+| AC-AT-74 | chuẩn | Given đơn chờ quá hạn theo loại, When người duyệt mở hộp duyệt, Tổng quan hoặc worker quét Then thấy nhãn, cảnh báo, lời nhắc (tối đa 4) và đơn vẫn chờ | S-AT-74 |
+| AC-AT-75 | biên | Given nhân viên đã chuyển phòng, When xem hoặc quyết dữ liệu của một ngày công Then chỉ người quản lý phòng ban ở ngày đó làm được | S-AT-75 |
+| AC-AT-76 | chuẩn | Given đơn đã quyết, When người duyệt mở Đơn đã xử lý Then thấy đủ kết quả, người, lúc, ghi chú trong phạm vi của mình | S-AT-76 |
+| AC-AT-77 | chuẩn | Given đơn làm thêm có lý do, When mở hộp duyệt Then thấy lý do | S-AT-77 |
+| AC-AT-78 | biên | Given 150 đơn chờ, When mở Hôm nay, Tổng quan, hộp duyệt Then số câu SQL không tăng theo số đơn | S-AT-78 |
+| AC-AT-79 | biên | Given người đã nghỉ thiếu giờ ra ngày cuối, When nhân sự đề nghị hộ và người khác duyệt Then dòng công đủ | S-AT-79 |
+| AC-AT-80 | lỗi | Given gửi quá trần mỗi phút Then 429; Given đã có 50 đơn chờ, When gửi thêm (cả đồng thời) Then 409 | S-AT-80 |
+| AC-AT-81 | biên | Given kỳ nhiều nhân viên, When giải trình một ngoại lệ Then chỉ công của người đó được tính lại | S-AT-81 |
 
 ## Ca biên
 

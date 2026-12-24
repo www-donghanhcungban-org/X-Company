@@ -45,17 +45,17 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
     loggableTasks(pool, actor),
     listMyTimesheets(pool, actor, { limit: 20, offset: offsetOf(params.offset) }),
   ]);
+  const askedTo = dateParam(params.to);
+  const to = askedTo !== null && askedTo <= today ? askedTo : today;
+  const from = shift(to, 1 - RECON_DAYS);
   const others = canSomewhere(actor, "attendance.read");
   const people = others
-    ? await listReconcilable(pool, actor, { limit: 20, offset: offsetOf(params.people) })
+    ? await listReconcilable(pool, actor, { limit: 20, offset: offsetOf(params.people) }, { from, to })
     : null;
   const asked = textParam(params.employee);
   // Người chọn trên URL phải nằm trong danh sách đã lọc quyền; `reconcile` vẫn kiểm quyền lại.
   const person = people?.items.find((p) => p.id === asked);
   const employeeId = person?.id ?? actor.employeeId;
-  const askedTo = dateParam(params.to);
-  const to = askedTo !== null && askedTo <= today ? askedTo : today;
-  const from = shift(to, 1 - RECON_DAYS);
   const days = employeeId ? await reconcile(pool, actor, employeeId, from, to) : [];
   const rangeHref = (end: string) =>
     pageHref(base, { ...params, to: end < today ? end : undefined }, 0, "offset");

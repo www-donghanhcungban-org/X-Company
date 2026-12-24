@@ -1,4 +1,4 @@
-// Route dự án (F-007/F-008): GET|POST /api/app/projects, POST /projects/:id/{update,members,work-packages,milestones,baselines},
+// Route dự án (F-007/F-008): GET|POST /api/app/projects, POST /projects/:id/{update,manager,members,work-packages,milestones,baselines},
 // POST /projects/:id/members/:employeeId/remove, GET /projects/:id/progress, POST /milestones/:id/update,
 // POST /baselines/:id/:decision. Quyền kiểm trong lib/work (projectAccess): ngoài dự án → 404, đọc được mà không quản lý → 403.
 import { getPool, withTx } from "../db/index.ts";
@@ -7,7 +7,14 @@ import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { localDate } from "../nen/time.ts";
 import { t } from "../i18n/index.ts";
-import { addWorkPackage, createMilestone, removeMember, updateMilestone, updateProject } from "./plan.ts";
+import {
+  addWorkPackage,
+  createMilestone,
+  removeMember,
+  replaceProjectManager,
+  updateMilestone,
+  updateProject,
+} from "./plan.ts";
 import { decideBaseline, projectProgress, proposeBaseline } from "./progress.ts";
 import { listProjects } from "./project-read.ts";
 import { pathId } from "./path.ts";
@@ -18,6 +25,7 @@ import {
   MilestoneBody,
   MilestoneUpdateBody,
   ProjectCreateBody,
+  ProjectManagerBody,
   ProjectUpdateBody,
   WorkPackageBody,
 } from "./schemas.ts";
@@ -61,6 +69,20 @@ export const postProjectUpdate = withActor(async (ctx) => {
       },
       b.reason,
     ),
+  );
+  return json({ id, version });
+}, IDEMPOTENT);
+
+/** Đổi quản lý dự án khi quản lý hiện tại đã nghỉ việc (S-WK-86). */
+export const postProjectManager = withActor(async (ctx) => {
+  const id = pathId(ctx.req, 1);
+  const b = ProjectManagerBody.parse(await readJson(ctx.req));
+  const version = await withTx((tx) =>
+    replaceProjectManager(tx, ctx.actor, id, {
+      managerEmployeeId: b.manager_employee_id,
+      version: b.version,
+      reason: b.reason,
+    }),
   );
   return json({ id, version });
 }, IDEMPOTENT);

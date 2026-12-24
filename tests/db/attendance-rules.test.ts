@@ -42,7 +42,7 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     await withTx((tx) =>
       assignEmployment(tx, { userId: null }, org.companyId, u.employeeId!, {
         departmentId: org.deptId,
-        validFrom: "2026-01-01",
+        validFrom: "2024-01-01", // trước mọi ngày công trong tệp: quyền duyệt xét theo phòng ban ở ngày đó
       }),
     );
     return (await loadActor(db.app, u.userId))!;

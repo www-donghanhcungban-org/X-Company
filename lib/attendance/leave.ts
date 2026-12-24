@@ -7,7 +7,14 @@ import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { localDate } from "../nen/time.ts";
 import { guardPeriodChange } from "./period.ts";
-import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
+import {
+  auditDecision,
+  employeeResource,
+  notifyDecision,
+  requireNotSelf,
+  requireOn,
+  requirePendingRoom,
+} from "./scope.ts";
 import { t } from "../i18n/index.ts";
 import { MS_PER_MINUTE } from "../nen/units.ts";
 
@@ -95,6 +102,7 @@ export async function requestLeave(
   if (employeeId !== actor.employeeId)
     await requireOn(tx, actor, "attendance.approve", res, { type: "employee", id: employeeId });
   else await requireOn(tx, actor, "leave.request", res, { type: "employee", id: employeeId });
+  await requirePendingRoom(tx, actor.companyId, employeeId);
   if (r.endAt <= r.startAt) throw new AppError("VALIDATION", 422, t("err.attendance.thoiGianKetThucPhaiSau"));
   // Số phút không thể lớn hơn khoảng thời gian xin nghỉ (sổ phép/kỳ công dùng số này; người duyệt thấy cả hai).
   if (r.minutes > Math.floor((r.endAt.getTime() - r.startAt.getTime()) / MS_PER_MINUTE))

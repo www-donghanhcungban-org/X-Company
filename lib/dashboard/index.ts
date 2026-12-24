@@ -1,12 +1,13 @@
 // Dashboard ngoại lệ (SPEC-work F-012, §7 "Cảnh báo và báo cáo quản lý"): mỗi cảnh báo có NGƯỜI XỬ LÝ và HÀNH ĐỘNG
 // TIẾP THEO; chỉ trong phạm vi người xem được. Bảng mốc bàn giao luôn tách riêng (tiến độ tổng không che mốc trễ).
 import type { ActorContext } from "../authz/index.ts";
-import { can } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { reviewReasonText } from "../attendance/labels.ts";
 import { computeLines } from "../attendance/period.ts";
-import { employeeResource } from "../attendance/scope.ts";
+import { scopeByDay } from "../attendance/scope.ts";
+import { countPendingApprovals } from "../attendance/approvals.ts";
 import { addDays } from "../attendance/compute.ts";
+import { formatDate } from "../i18n/format.ts";
 import { BUSINESS_TZ } from "../nen/time.ts";
 import { projectProgress } from "../work/progress.ts";
 import { projectAccess } from "../work/tasks.ts";
@@ -16,6 +17,7 @@ import { t as tr } from "../i18n/index.ts";
 export const MILESTONE_RISK_POINTS = 10; // ⚙ chênh kế hoạch − nghiệm thu (điểm %)
 export const MILESTONE_HORIZON_DAYS = 7; // ⚙
 export const BLOCKED_DAYS = 3; // ⚙
+const REVIEW_DAYS = 30; // ⚙ lần chấm cần xác minh cũ hơn không lên Tổng quan
 
 export type AlertCode =
   | "TASK_OVERDUE"
@@ -23,11 +25,12 @@ export type AlertCode =
   | "MILESTONE_AT_RISK"
   | "ATTENDANCE_NEEDS_REVIEW"
   | "MISSING_CHECKOUT"
-  | "MISSING_CHECKIN";
+  | "MISSING_CHECKIN"
+  | "APPROVAL_OVERDUE";
 
 export interface Alert {
   code: AlertCode;
-  objectType: "task" | "milestone" | "attendance_event" | "employee";
+  objectType: "task" | "milestone" | "attendance_event" | "employee" | "approval";
   objectId: string;
   title: string;
   ownerEmployeeId: string | null;
@@ -184,37 +187,57 @@ export async function dashboard(
     }
   }
 
-  // Ngoại lệ chấm công trong phạm vi người xem có quyền duyệt (trưởng nhóm, HR).
-  const reviews = await db.query<{
-    id: string;
-    employee_id: string;
-    full_name: string;
-    review_reason: string;
-    device_time: Date;
-  }>(
-    `SELECT a.id, a.employee_id, e.full_name, a.review_reason, a.device_time FROM attendance_event a JOIN employee e ON e.id = a.employee_id
-     WHERE a.company_id = $1 AND a.status = 'needs_review' AND a.voided_by_adjustment_id IS NULL
-       AND a.device_time > ($2::date - 30)::timestamp AT TIME ZONE $3 ORDER BY a.device_time`,
-    [actor.companyId, today, BUSINESS_TZ],
-  );
-  const scopeCache = new Map<string, boolean>();
-  const inScope = async (employeeId: string) => {
-    if (!scopeCache.has(employeeId))
-      scopeCache.set(
-        employeeId,
-        employeeId !== actor.employeeId &&
-          can(actor, "attendance.approve", await employeeResource(db, actor.companyId, employeeId)),
-      );
-    return scopeCache.get(employeeId)!;
-  };
-  for (const r of reviews.rows)
-    if (await inScope(r.employee_id))
+  const waiting = await countPendingApprovals(db, actor);
+  if (waiting.overdue > 0)
+    alerts.push({
+      code: "APPROVAL_OVERDUE",
+      objectType: "approval",
+      objectId: actor.userId,
+      title: tr("msg.dashboard.approvalOverdue", { count: waiting.overdue }),
+      ownerEmployeeId: actor.employeeId,
+      nextAction: tr("msg.dashboard.approvalOverdueNext"),
+      since: null,
+      href: "/app/approvals",
+    });
+
+  // Ngoại lệ chấm công mà người xem có quyền duyệt (trưởng nhóm, HR), theo phòng ban của nhân viên ở NGÀY CÔNG. Không có quyền ở đâu thì
+  // không truy vấn; có thì chỉ tính công của người trong phạm vi.
+  const reviewFrom = addDays(today, -REVIEW_DAYS);
+  const scope = await scopeByDay(db, actor, "attendance.approve", reviewFrom, today);
+  const inScope = (employeeId: string, date: string) =>
+    employeeId !== actor.employeeId && scope.covers(employeeId, date);
+  const none = scope.employeeIds?.length === 0;
+  const reviews = none
+    ? []
+    : (
+        await db.query<{
+          id: string;
+          employee_id: string;
+          code: string;
+          full_name: string;
+          review_reason: string;
+          device_time: Date;
+          business_date: string;
+        }>(
+          `SELECT a.id, a.employee_id, e.code, e.full_name, a.review_reason, a.device_time,
+                  COALESCE(s.business_date, (a.device_time AT TIME ZONE $3)::date) AS business_date
+             FROM attendance_event a JOIN employee e ON e.id = a.employee_id
+             LEFT JOIN shift_assignment s ON s.id = a.shift_assignment_id AND s.company_id = a.company_id
+            WHERE a.company_id = $1 AND a.status = 'needs_review' AND a.voided_by_adjustment_id IS NULL
+              AND a.device_time > $2::date::timestamp AT TIME ZONE $3 AND ($4::uuid[] IS NULL OR a.employee_id = ANY($4::uuid[]))
+            ORDER BY a.device_time`,
+          [actor.companyId, reviewFrom, BUSINESS_TZ, scope.employeeIds ?? null],
+        )
+      ).rows;
+  for (const r of reviews)
+    if (inScope(r.employee_id, r.business_date))
       alerts.push({
         code: "ATTENDANCE_NEEDS_REVIEW",
         objectType: "attendance_event",
         objectId: r.id,
         title: tr("msg.dashboard.attendanceReview", {
           name: r.full_name,
+          code: r.code,
           reason: reviewReasonText(r.review_reason),
         }),
         ownerEmployeeId: actor.employeeId,
@@ -222,21 +245,26 @@ export async function dashboard(
         since: r.device_time.toISOString(),
         href: "/app/approvals#can-xac-minh",
       });
-  const lines = await computeLines(db, actor.companyId, addDays(today, -7), addDays(today, -1));
+  const lines = none
+    ? []
+    : await computeLines(db, actor.companyId, addDays(today, -7), addDays(today, -1), scope.employeeIds);
+  const missing = lines.filter((l) => l.status === "incomplete" && inScope(l.employeeId, l.businessDate));
   const names = new Map(
-    (
-      await db.query<{ id: string; full_name: string }>(
-        "SELECT id, full_name FROM employee WHERE company_id = $1 AND id = ANY($2::uuid[])",
-        [actor.companyId, [...new Set(lines.map((l) => l.employeeId))]],
-      )
-    ).rows.map((e) => [e.id, e.full_name]),
+    missing.length === 0
+      ? []
+      : (
+          await db.query<{ id: string; code: string; full_name: string }>(
+            "SELECT id, code, full_name FROM employee WHERE company_id = $1 AND id = ANY($2::uuid[])",
+            [actor.companyId, [...new Set(missing.map((l) => l.employeeId))]],
+          )
+        ).rows.map((e) => [e.id, e] as const),
   );
-  for (const l of lines) {
+  for (const l of missing) {
     // Ca đêm hôm qua còn trong cửa sổ chấm công: nhân viên đang làm, chưa phải thiếu giờ.
-    if (l.status !== "incomplete" || (l.windowEnd && now <= l.windowEnd)) continue;
-    if (!(await inScope(l.employeeId))) continue;
+    if (l.windowEnd && now <= l.windowEnd) continue;
     const checkin = l.missing === "checkin";
-    const at = { name: names.get(l.employeeId) ?? "", date: l.businessDate };
+    const who = names.get(l.employeeId);
+    const at = { name: who?.full_name ?? "", code: who?.code ?? "", date: formatDate(l.businessDate) };
     alerts.push({
       code: checkin ? "MISSING_CHECKIN" : "MISSING_CHECKOUT",
       objectType: "employee",

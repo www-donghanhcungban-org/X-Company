@@ -6,6 +6,7 @@ import { TripFields } from "@/app/components/trip-form";
 import { EmptyState, Field, Pager, type Option } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { listLeaveTypes } from "@/lib/attendance/leave-admin";
+import { adjustableEmployees } from "@/lib/attendance/scope";
 import { shiftEmployees } from "@/lib/attendance/shifts";
 import type { ActorContext } from "@/lib/authz";
 import { getPool } from "@/lib/db";
@@ -15,11 +16,12 @@ import { localDate } from "@/lib/nen/time";
 
 /** Tham số trang của danh sách nhân viên trên URL. */
 const PAGE_PARAM = "nv";
+const ADJUST_PAGE_PARAM = "sc";
 const REASON_MAX = 1000;
 
 export async function OnBehalfForms({ actor, params }: { actor: ActorContext; params: SearchParams }) {
   const pool = getPool();
-  const [people, types] = await Promise.all([
+  const [people, adjustable, types] = await Promise.all([
     shiftEmployees(
       pool,
       actor,
@@ -27,6 +29,7 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
       { limit: 200, offset: offsetOf(params[PAGE_PARAM]) },
       "attendance.approve",
     ),
+    adjustableEmployees(pool, actor, { limit: 200, offset: offsetOf(params[ADJUST_PAGE_PARAM]) }),
     listLeaveTypes(pool, actor.companyId, MAX_PAGE, true),
   ]);
   const choose: Option = { value: "", label: t("onBehalf.choose") };
@@ -35,6 +38,12 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
     label: t("shifts.employeeOption", { code: e.code, name: e.fullName }),
   }));
   const employees = [choose, ...everyone.filter((e) => e.value !== actor.employeeId)];
+  const adjustees = adjustable.items
+    .filter((e) => e.id !== actor.employeeId)
+    .map((e) => {
+      const person = t("shifts.employeeOption", { code: e.code, name: e.fullName });
+      return { value: e.id, label: e.ended ? t("onBehalf.adjustment.ended", { person }) : person };
+    });
   // Hàm, không phải một phần tử dùng chung: dùng chung thì bốn biểu mẫu trùng id và nhãn chỉ gắn với ô đầu tiên.
   const who = () => <Field name="employee_id" label={t("onBehalf.employee")} options={employees} required />;
   const shared = { success: t("onBehalf.sent"), reset: true };
@@ -42,7 +51,7 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
     <section aria-labelledby="tao-ho">
       <h2 id="tao-ho">{t("onBehalf.title")}</h2>
       <p>{t("onBehalf.intro")}</p>
-      {employees.length === 1 ? (
+      {employees.length === 1 && adjustees.length === 0 ? (
         <EmptyState>{t("onBehalf.empty")}</EmptyState>
       ) : (
         <>
@@ -54,7 +63,13 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
               submit={t("onBehalf.adjustment.submit")}
               values={{ action: "add_event" }}
             >
-              {who()}
+              <Field
+                name="employee_id"
+                label={t("onBehalf.employee")}
+                hint={t("onBehalf.adjustment.employeeHint")}
+                options={[choose, ...adjustees]}
+                required
+              />
               <Field
                 name="new_kind"
                 label={t("onBehalf.adjustment.kind")}
@@ -70,6 +85,13 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
                 required
               />
             </ApiForm>
+            <Pager
+              base="/app/approvals"
+              params={params}
+              page={adjustable}
+              name={ADJUST_PAGE_PARAM}
+              label={t("onBehalf.adjustment.pager")}
+            />
           </details>
           <details>
             <summary>{t("onBehalf.leave.title")}</summary>

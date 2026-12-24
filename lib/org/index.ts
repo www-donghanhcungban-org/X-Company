@@ -528,6 +528,13 @@ export async function assignEmployment(
     employeeId,
   ]);
   await requireActiveDepartment(tx, companyId, a.departmentId);
+  if (a.managerEmployeeId) {
+    const gone = await tx.query(
+      "SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 AND terminated_on <= $3::date",
+      [companyId, a.managerEmployeeId, a.validFrom],
+    );
+    if (gone.rows.length > 0) throw new AppError("INVALID_REFERENCE", 422, t("err.org.quanLyDaNghi"));
+  }
   const open = await tx.query<{ id: string; valid_from: string }>(
     "SELECT id, valid_from FROM employment_history WHERE company_id = $1 AND employee_id = $2 AND valid_to IS NULL",
     [companyId, employeeId],
@@ -552,6 +559,57 @@ export async function assignEmployment(
     closed: cur?.id ?? null,
   });
   return id;
+}
+
+/**
+ * Huỷ phân công chưa tới ngày hiệu lực (nhập nhầm): xoá bản đó và mở lại bản trước. Phân công đã có hiệu lực thì không huỷ được, chỉ
+ * phân công tiếp. `authorizeOn`: người gọi kiểm quyền trên hai phòng ban liên quan, SAU khi đã khoá dòng nhân viên.
+ */
+export async function cancelAssignment(
+  tx: Queryable,
+  actor: Actor,
+  companyId: string,
+  employeeId: string,
+  currentId: string,
+  reason: string,
+  authorizeOn: (departmentIds: string[]) => Promise<void>,
+  now: Date = new Date(),
+): Promise<{ validFrom: string }> {
+  await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE", [
+    companyId,
+    employeeId,
+  ]);
+  const { rows } = await tx.query<{
+    id: string;
+    department_id: string;
+    title: string | null;
+    manager_employee_id: string | null;
+    valid_from: string;
+    valid_to: string | null;
+  }>(
+    `SELECT id, department_id, title, manager_employee_id, valid_from, valid_to FROM employment_history
+      WHERE company_id = $1 AND employee_id = $2 ORDER BY valid_from DESC LIMIT 2`,
+    [companyId, employeeId],
+  );
+  const [cur, prev] = rows;
+  await authorizeOn(rows.map((r) => r.department_id));
+  if (cur?.valid_to !== null || cur.id !== currentId) throw staleUnit();
+  if (cur.valid_from <= localDate(now) || prev?.valid_to !== cur.valid_from)
+    throw new AppError("INVALID_STATE", 409, t("err.org.khongHuyDuocPhanCong"));
+  await tx.query("DELETE FROM employment_history WHERE id = $1", [cur.id]);
+  await tx.query("UPDATE employment_history SET valid_to = NULL WHERE id = $1", [prev.id]);
+  await appendAudit(tx, {
+    actorUserId: actor.userId,
+    companyId,
+    action: "employment.cancel",
+    objectType: "employee",
+    objectId: employeeId,
+    before: cur,
+    after: { reopened: prev.id },
+    reason,
+    requestId: actor.requestId ?? null,
+  });
+  return { validFrom: cur.valid_from };
 }
 
 export interface EmploymentAt {

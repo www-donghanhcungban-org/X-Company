@@ -15,6 +15,12 @@ import {
   consentRecipients,
   REQUEST_REF,
 } from "./approval-notice.ts";
+import {
+  EMPLOYEE_TOPIC,
+  EmployeeNotice,
+  employeeNoticeRecipients,
+  GrantOutdated,
+} from "./employee-notice.ts";
 import { ChannelDisabledError, logChannel, type Channel } from "./channels.ts";
 
 export interface JobEvent {
@@ -138,7 +144,7 @@ function inApp(topic: string, payload: unknown): InApp | null {
       recipients: (tx, companyId) => usersWhoCan(tx, "application.read", { companyId }),
     };
   }
-  if (topic === "approval.requested") {
+  if (topic === "approval.requested" || topic === "approval.overdue") {
     const p = payload as ApprovalRequested;
     return {
       // Baseline không có trang riêng: dẫn tới dự án chứa nó.
@@ -166,6 +172,24 @@ function inApp(topic: string, payload: unknown): InApp | null {
       code: null,
       recipients: async (tx, companyId) =>
         (await usersOfEmployees(tx, companyId, [p.employeeId])).filter((u) => u !== p.byUserId),
+    };
+  }
+  if (topic === "grant.outdated") {
+    const p = payload as z.output<typeof GrantOutdated>;
+    return {
+      refType: "app_user",
+      refId: p.userId,
+      code: null,
+      recipients: (tx, companyId) => usersWhoCan(tx, "access.manage", { companyId }),
+    };
+  }
+  if (EMPLOYEE_TOPIC.test(topic)) {
+    const p = payload as z.output<typeof EmployeeNotice>;
+    return {
+      refType: "employee",
+      refId: p.employeeId,
+      code: p.code,
+      recipients: (tx, companyId) => employeeNoticeRecipients(tx, companyId, p, topic.endsWith("_team")),
     };
   }
   if (topic.startsWith("task.")) {
@@ -233,6 +257,9 @@ export function defaultRegistry(
   notify("notify.application", "application.received", ApplicationReceived);
   notify("notify.request", /^request\.(approved|rejected|cancelled)$/, RequestDecided);
   notify("notify.approval", "approval.requested", ApprovalRequested);
+  notify("notify.approval_overdue", "approval.overdue", ApprovalRequested);
+  notify("notify.employee", EMPLOYEE_TOPIC, EmployeeNotice);
+  notify("notify.grant", "grant.outdated", GrantOutdated);
   notify("notify.consent", "approval.consent_needed", ConsentNeeded);
   notify("notify.task", /^task\.[a-z_]+$/, TaskNotice);
   return registry.register({

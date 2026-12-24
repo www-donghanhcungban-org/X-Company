@@ -3,6 +3,8 @@ import { appendAudit } from "../audit/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { destroyUserSessions } from "../identity/session.ts";
 import { AppError } from "../nen/app-error.ts";
+import { BUSINESS_TZ } from "../nen/time.ts";
+import { enqueue } from "../outbox/index.ts";
 import {
   can,
   isSystemActor,
@@ -189,4 +191,100 @@ export async function revokeGrant(
     reason,
     requestId: actor.requestId ?? null,
   });
+}
+
+/**
+ * Hẹn một vai trò đang có hết hạn ở `validTo` (điều chuyển: vai trò ở đơn vị cũ hết đúng ngày sang đơn vị mới). Chỉ rút ngắn: gia hạn là
+ * cấp quyền mới. Quyền chưa đổi lúc này nên không huỷ phiên; mỗi request nạp lại vai trò nên tới giờ là hết.
+ */
+export async function endGrant(
+  tx: Queryable,
+  actor: GrantActor,
+  companyId: string,
+  grantId: string,
+  validTo: Date,
+  reason: string,
+): Promise<void> {
+  requireAccessManage(actor, companyId, { type: "role_grant", id: grantId });
+  if (validTo.getTime() <= Date.now())
+    throw new AppError("VALIDATION", 422, t("err.authz.hetHanPhaiOTuongLai"));
+  await assertSysadminRemains(tx, companyId, { grantId }, validTo);
+  const { rows } = await tx.query<{ valid_from: Date; valid_to: Date | null }>(
+    "SELECT valid_from, valid_to FROM role_grant WHERE company_id = $1 AND id = $2 AND revoked_at IS NULL FOR UPDATE",
+    [companyId, grantId],
+  );
+  const g = rows[0];
+  if (!g) throw new AppError("NOT_FOUND", 404, t("err.authz.khongTimThayQuyenDangHieu"));
+  if (validTo <= g.valid_from || (g.valid_to !== null && validTo >= g.valid_to))
+    throw new AppError("VALIDATION", 422, t("err.authz.chiRutNgan"));
+  await tx.query("UPDATE role_grant SET valid_to = $2 WHERE id = $1", [grantId, validTo]);
+  await appendAudit(tx, {
+    actorUserId: actor.userId,
+    companyId,
+    action: "grant.end",
+    objectType: "role_grant",
+    objectId: grantId,
+    before: { valid_to: g.valid_to },
+    after: { valid_to: validTo },
+    reason,
+    requestId: actor.requestId ?? null,
+  });
+}
+
+export interface OutdatedGrant {
+  id: string;
+  /** 00:00 (giờ Việt Nam) ngày phân công mới có hiệu lực: mốc hết hạn đề nghị. */
+  since: Date;
+}
+
+/**
+ * Vai trò phạm vi phòng ban/chi nhánh còn gắn nơi làm việc TRƯỚC của một nhân viên: phủ một phân công cũ mà không phủ phân công mới nhất
+ * (kể cả chưa tới ngày), và còn hiệu lực sau ngày đó. Chỉ để nhắc quản trị hệ thống: kiêm nhiệm là hợp lệ nên không tự thu hồi.
+ */
+export async function outdatedGrants(
+  db: Queryable,
+  companyId: string,
+  employeeId: string,
+): Promise<OutdatedGrant[]> {
+  const { rows } = await db.query<OutdatedGrant>(
+    `WITH RECURSIVE placed AS (
+       SELECT h.department_id, d.branch_id, h.valid_from, h.valid_to IS NULL AS latest
+         FROM employment_history h JOIN department d ON d.id = h.department_id WHERE h.company_id = $1 AND h.employee_id = $2),
+     up(department_id, unit_id) AS (
+       SELECT department_id, department_id FROM placed
+       UNION SELECT up.department_id, d.parent_id FROM up JOIN department d ON d.id = up.unit_id WHERE d.parent_id IS NOT NULL),
+     covers AS (
+       SELECT g.id, p.latest FROM app_user u JOIN role_grant g ON g.user_id = u.id JOIN placed p
+           ON (g.scope_type = 'branch' AND g.scope_id = p.branch_id)
+           OR (g.scope_type = 'department' AND EXISTS (SELECT 1 FROM up WHERE up.department_id = p.department_id AND up.unit_id = g.scope_id))
+        WHERE u.company_id = $1 AND u.employee_id = $2 AND u.disabled_at IS NULL)
+     SELECT g.id, n.valid_from::timestamp AT TIME ZONE $3 AS since FROM role_grant g JOIN placed n ON n.latest
+      WHERE g.id IN (SELECT id FROM covers WHERE NOT latest) AND g.id NOT IN (SELECT id FROM covers WHERE latest)
+        AND g.revoked_at IS NULL AND (g.valid_to IS NULL OR g.valid_to > n.valid_from::timestamp AT TIME ZONE $3)
+      ORDER BY g.valid_from, g.id`,
+    [companyId, employeeId, BUSINESS_TZ],
+  );
+  return rows;
+}
+
+/**
+ * Báo quản trị hệ thống xem lại vai trò sau khi đổi phòng ban. `cancelledFrom` = vừa huỷ lịch chuyển hiệu lực ngày đó: vai trò đã hẹn hết
+ * hạn theo lịch (`endGrant`) sẽ mất oan nếu không ai xem lại.
+ */
+export async function noticeOutdatedGrants(
+  tx: Queryable,
+  companyId: string,
+  employeeId: string,
+  cancelledFrom?: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ id: string; ended: boolean }>(
+    `SELECT u.id, EXISTS (SELECT 1 FROM role_grant g WHERE g.user_id = u.id AND g.revoked_at IS NULL
+              AND g.valid_to = $3::date::timestamp AT TIME ZONE $4) AS ended
+       FROM app_user u WHERE u.company_id = $1 AND u.employee_id = $2 AND u.disabled_at IS NULL`,
+    [companyId, employeeId, cancelledFrom ?? null, BUSINESS_TZ],
+  );
+  const user = rows[0];
+  if (!user) return;
+  if (user.ended || (await outdatedGrants(tx, companyId, employeeId)).length > 0)
+    await enqueue(tx, companyId, "grant.outdated", { userId: user.id });
 }

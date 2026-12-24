@@ -1,24 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
-import { pendingApprovals, type BlockedReason } from "@/lib/attendance/approvals";
+import { pendingApprovalsPage, type BlockedReason } from "@/lib/attendance/approvals";
 import { canSomewhere } from "@/lib/authz";
 import { ApiForm } from "@/app/components/api-form";
+import { APPROVAL_TYPE_LABEL, ApprovalTypeFilter, approvalTypeOf } from "@/app/components/approval-filter";
 import { CommentBlock, commentCounts } from "@/app/components/comment-block";
 import { OnBehalfForms } from "@/app/components/onbehalf-forms";
 import { ReviewSection } from "@/app/components/review-section";
-import type { SearchParams } from "@/app/server/page-params";
+import { EmptyState, Pager, StatusBadge } from "@/app/components/ui";
+import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { formatDateTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: t("approvals.title") };
-const TYPE: Record<string, string> = {
-  leave: t("approvals.type.leave"),
-  ot: t("approvals.type.ot"),
-  adjustment: t("approvals.type.adjustment"),
-  timesheet: t("approvals.type.timesheet"),
-  trip: t("approvals.type.trip"),
-};
+/** Tham số trang của danh sách này; `offset` chung dễ lẫn với các danh sách khác trên cùng trang. */
+const PAGE_PARAM = "don";
 
 const BLOCKED: Record<BlockedReason, (name: string) => string> = {
   awaiting_consent: (name) => t("approvals.blocked.awaiting_consent", { name }),
@@ -32,22 +30,43 @@ const BLOCKED: Record<BlockedReason, (name: string) => string> = {
 export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { actor } = await requireSession();
   const params = await searchParams;
-  const items = await pendingApprovals(getPool(), actor);
+  const type = approvalTypeOf(params);
+  const page = await pendingApprovalsPage(
+    getPool(),
+    actor,
+    { limit: 20, offset: offsetOf(params[PAGE_PARAM]) },
+    type,
+  );
+  const { items } = page;
   const counts = await commentCounts(actor, items);
   return (
     <>
       <h1>{t("approvals.title")}</h1>
+      <p>
+        <Link href="/app/approvals/da-xu-ly">{t("approvals.openHistory")}</Link>
+      </p>
+      <ApprovalTypeFilter base="/app/approvals" current={type} />
       {items.length === 0 ? (
-        <p className="muted">{t("approvals.empty")}</p>
+        <EmptyState>{type === null ? t("approvals.empty") : t("approvals.emptyType")}</EmptyState>
       ) : (
         <ul className="list">
           {items.map((i) => (
             <li key={`${i.type}:${i.id}`}>
-              <span className="badge">{TYPE[i.type]}</span> <strong>{i.employeeName}</strong>
+              <span className="badge">{APPROVAL_TYPE_LABEL[i.type]}</span> <strong>{i.employeeName}</strong>
               <br />
               {i.summary}
               <br />
               <span className="muted">{t("approvals.sentAt", { time: formatDateTime(i.createdAt) })}</span>
+              {i.dueAt !== null && (
+                <>
+                  <br />
+                  <span className="muted">
+                    {t("approvals.dueAt", { time: formatDateTime(i.dueAt) })}
+                  </span>{" "}
+                  {i.overdue && <StatusBadge tone="err">{t("approvals.overdue")}</StatusBadge>}
+                  {i.dueSoon && <StatusBadge tone="warn">{t("approvals.dueSoon")}</StatusBadge>}
+                </>
+              )}
               {i.blockedReason !== null && <p className="warn">{BLOCKED[i.blockedReason](i.employeeName)}</p>}
               <div className="row row-actions">
                 {i.blockedReason === null && (
@@ -65,7 +84,10 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                   plain
                   confirm={{
                     title: t("approvals.rejectTitle"),
-                    object: t("approvals.subject", { type: TYPE[i.type] ?? i.type, name: i.employeeName }),
+                    object: t("approvals.subject", {
+                      type: APPROVAL_TYPE_LABEL[i.type],
+                      name: i.employeeName,
+                    }),
                     consequence: t("approvals.rejectConsequence"),
                     confirmLabel: t("approvals.rejectConfirm"),
                     cancelLabel: t("approvals.rejectCancel"),
@@ -86,6 +108,13 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           ))}
         </ul>
       )}
+      <Pager
+        base="/app/approvals"
+        params={params}
+        page={page}
+        name={PAGE_PARAM}
+        label={t("approvals.pager")}
+      />
       {canSomewhere(actor, "attendance.approve") && (
         <>
           <ReviewSection actor={actor} params={params} />

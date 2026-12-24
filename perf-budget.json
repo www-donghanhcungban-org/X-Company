@@ -36,6 +36,10 @@
       "max_js_gzip_kb": 200,
       "max_requests": 15
     },
+    "/app/approvals/da-xu-ly": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
     "/app/dashboard": {
       "max_js_gzip_kb": 200,
       "max_requests": 15

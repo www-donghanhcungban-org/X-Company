@@ -29,6 +29,10 @@ const HANDOVER: Record<HandoverKind, { title: string; rule: string }> = {
   shifts: { title: t("employee.handoverKind.shifts"), rule: t("employee.handoverRule.shifts") },
   inquiries: { title: t("employee.handoverKind.inquiries"), rule: t("employee.handoverRule.inquiries") },
   routes: { title: t("employee.handoverKind.routes"), rule: t("employee.handoverRule.routes") },
+  collaborations: {
+    title: t("employee.handoverKind.collaborations"),
+    rule: t("employee.handoverRule.collaborations"),
+  },
 };
 
 export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
@@ -39,6 +43,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   if (!e) notFound();
   const departments = await departmentOptions(db, actor, "employee.manage");
   const open = e.history.find((h) => h.valid_to === null);
+  const previous = e.history.find((h) => open !== undefined && h.valid_to === open.valid_from);
+  const cancellable = open !== undefined && previous !== undefined && open.valid_from > localDate(new Date());
   const handover = await handoverOf(db, actor, e);
   const earliest = addDays(localDate(new Date()), -TERMINATE_BACKDATE_DAYS);
   const planned = e.terminatedOn !== null && !e.offboarded && e.terminatedOn > localDate(new Date());
@@ -138,6 +144,30 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
           </tr>
         ))}
       </DataTable>
+      {cancellable && (
+        <section className="card">
+          <p>{t("employee.cancelAssignmentIntro", { date: formatDate(open.valid_from) })}</p>
+          <ApiForm
+            action={`/api/app/org/employees/${e.id}/assignments/cancel`}
+            submit={t("employee.cancelAssignment")}
+            success={t("employee.cancelAssignmentDone")}
+            values={{ current_id: open.id }}
+            plain
+            confirm={{
+              title: t("employee.cancelAssignment"),
+              object: t("employee.cancelAssignmentObject", {
+                department: open.department_name,
+                date: formatDate(open.valid_from),
+              }),
+              consequence: t("employee.cancelAssignmentConsequence"),
+              confirmLabel: t("employee.cancelAssignment"),
+              cancelLabel: t("employee.cancelAssignmentKeep"),
+              reasonLabel: t("employee.reason"),
+              reasonField: "reason",
+            }}
+          />
+        </section>
+      )}
       {departments.length > 0 && (
         <section className="card">
           <h2 id="phan-cong">{t("employee.assign")}</h2>

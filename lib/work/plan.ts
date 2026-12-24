@@ -1,17 +1,29 @@
 // Kế hoạch dự án (SPEC-work §Mô hình): sửa dự án, gỡ thành viên, mốc bàn giao. Quyền theo `projectAccess` (quản lý dự án hoặc
 // `project.manage`); không đọc được dự án → 404, đọc được mà không quản lý → 403.
 import { appendAudit } from "../audit/index.ts";
-import type { ActorContext } from "../authz/index.ts";
+import { can, type ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { t as tr } from "../i18n/index.ts";
-import { createWorkPackage, requireAssignableManager, requireProjectManage } from "./tasks.ts";
+import { mayReplaceManager } from "./project-read.ts";
+import {
+  createWorkPackage,
+  requireAssignableManager,
+  requireProjectManage,
+  requireProjectRead,
+} from "./tasks.ts";
 
 /** Trần số mốc/hạng mục mỗi dự án: danh sách kế hoạch hiện trọn trên một trang (đề xuất trọng số cần thấy mọi hạng mục lá). */
 export const PLAN_ITEMS_MAX = 200;
 
 const conflict = (currentVersion: number) =>
   new AppError("VERSION_CONFLICT", 409, tr("err.work.duLieuDaDuocNguoiKhac"), { currentVersion });
+
+const noManage = (projectId: string) =>
+  new AppError("FORBIDDEN", 403, tr("err.shared.banKhongCoQuyenThucHien"), {
+    action: "project.manage",
+    object: { type: "project", id: projectId },
+  });
 
 function audit(
   tx: Queryable,
@@ -96,6 +108,44 @@ export async function updateProject(
     },
     after: next,
     reason,
+  });
+  return u.rows[0]!.version;
+}
+
+/**
+ * Đổi quản lý khi quản lý đã nghỉ việc (S-WK-86): ngoài người quản lý được dự án, người tạo được dự án (`project.create`) cũng làm được,
+ * không thì dự án của người đã nghỉ không ai nhận nổi. Ngoại lệ chỉ đổi người, không mở các trường khác.
+ */
+export async function replaceProjectManager(
+  tx: Queryable,
+  actor: ActorContext,
+  projectId: string,
+  input: { managerEmployeeId: string; version: number; reason: string },
+): Promise<number> {
+  const a = await requireProjectRead(tx, actor, projectId);
+  const { rows } = await tx.query<{ manager_employee_id: string; version: number }>(
+    "SELECT manager_employee_id, version FROM project WHERE company_id = $1 AND id = $2 FOR UPDATE",
+    [actor.companyId, projectId],
+  );
+  const p = rows[0]!;
+  // Phiên bản trước quyền: người tới sau thấy "đã đổi" thay vì "không có quyền" (quản lý mới còn làm việc nên ngoại lệ đã hết).
+  if (!a.canManage && !can(actor, "project.create", { companyId: actor.companyId, projectId }))
+    throw noManage(projectId);
+  if (p.version !== input.version) throw conflict(p.version);
+  if (!a.canManage && !(await mayReplaceManager(tx, actor, projectId))) throw noManage(projectId);
+  await requireAssignableManager(tx, actor.companyId, input.managerEmployeeId);
+  await tx.query(
+    "INSERT INTO project_member (company_id, project_id, employee_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+    [actor.companyId, projectId, input.managerEmployeeId],
+  );
+  const u = await tx.query<{ version: number }>(
+    "UPDATE project SET manager_employee_id = $2, version = version + 1 WHERE id = $1 RETURNING version",
+    [projectId, input.managerEmployeeId],
+  );
+  await audit(tx, actor, "project.replace_manager", "project", projectId, {
+    before: { managerEmployeeId: p.manager_employee_id },
+    after: { managerEmployeeId: input.managerEmployeeId },
+    reason: input.reason,
   });
   return u.rows[0]!.version;
 }

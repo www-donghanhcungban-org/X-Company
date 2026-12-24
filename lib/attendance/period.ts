@@ -15,9 +15,17 @@ import {
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { requireSettled } from "./confirmations.ts";
 import { findAssignment, manualEventDevice, type EventMark } from "./events.ts";
-import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
+import {
+  auditDecision,
+  employeeResource,
+  notifyDecision,
+  requireNotSelf,
+  requireOn,
+  requirePendingRoom,
+} from "./scope.ts";
 import { t as tr } from "../i18n/index.ts";
 import { minutesToMs, msToMinutes } from "../nen/units.ts";
+import { parseUuid } from "../nen/uuid.ts";
 
 export const PERIOD_FLOW = ["open", "employee_review", "manager_confirmed", "hr_closed", "locked"] as const;
 export type PeriodStatus = (typeof PERIOD_FLOW)[number];
@@ -447,6 +455,22 @@ export async function periodFacts(
   return { lines, exceptions: out.map((e) => ({ ...e, note: noteMap.get(e.ref) ?? null })) };
 }
 
+/** Nhân viên mà một ngoại lệ nói tới, theo dạng `ref` của `periodFacts`; ref lạ hoặc không còn đối tượng → null. */
+async function employeeOfRef(db: Queryable, companyId: string, ref: string): Promise<string | null> {
+  const parts = ref.split(":");
+  const id = parseUuid(parts[1]);
+  if (id === null) return null;
+  if (parts[0] === "line") return id;
+  const { rows } = await db.query<{ employee_id: string }>(
+    `SELECT employee_id FROM attendance_event WHERE $3 = 'event' AND company_id = $1 AND id = $2
+     UNION ALL SELECT employee_id FROM leave_request WHERE $3 = 'leave' AND company_id = $1 AND id = $2
+     UNION ALL SELECT employee_id FROM ot_request WHERE $3 = 'ot' AND company_id = $1 AND id = $2
+     UNION ALL SELECT employee_id FROM attendance_adjustment WHERE $3 = 'adjustment' AND company_id = $1 AND id = $2`,
+    [companyId, id, parts[0]],
+  );
+  return rows[0]?.employee_id ?? null;
+}
+
 /**
  * Ghi/đổi giải trình cho một ngoại lệ ĐANG CÓ của kỳ chưa khoá (khoá hàng kỳ: không chen với `lockPeriod`).
  * `previous` = giải trình người dùng đang nhìn thấy (null = chưa có); khác bản hiện tại → 409, không ghi đè bản của người khác.
@@ -464,7 +488,12 @@ export async function explainException(
   if (note.trim() === "") throw new AppError("VALIDATION", 422, tr("err.shared.canNoiDungGiaiTrinh"));
   if (p.status === "locked")
     throw new AppError("INVALID_STATE", 409, tr("err.attendance.kyDaKhoaKhongGiaiTrinh"));
-  const hit = (await periodExceptions(tx, actor.companyId, p)).find((e) => e.ref === ref);
+  // Chỉ tính người của ngoại lệ này: dòng kỳ đang bị khoá, tính cả công ty sẽ chặn duyệt đơn của mọi người trong lúc đó.
+  const who = await employeeOfRef(tx, actor.companyId, ref);
+  const hit =
+    who === null
+      ? undefined
+      : (await periodFacts(tx, actor.companyId, p, [who])).exceptions.find((e) => e.ref === ref);
   if (!hit) throw new AppError("NOT_FOUND", 404, tr("err.attendance.ngoaiLeKhongCon"));
   if (previous !== undefined && previous !== hit.note)
     throw new AppError("VERSION_CONFLICT", 409, tr("err.attendance.giaiTrinhDaDoi"));
@@ -781,24 +810,47 @@ export async function guardPeriodChange(
   return { finish };
 }
 
-/** Đề nghị sửa công (chính chủ hoặc người quản lý) — có trước/sau, lý do; sau khoá đánh dấu post_lock. */
+/**
+ * Đề nghị sửa công (chính chủ hoặc người quản lý) — có trước/sau, lý do; sau khoá đánh dấu post_lock. Quyền xét theo phòng ban của nhân
+ * viên ở NGÀY CÔNG (`scope_date`, xác định một lần lúc gửi), nên hộp duyệt, quyết định, thông báo và bình luận luôn cùng một người duyệt.
+ */
 export async function requestAdjustment(
   tx: Queryable,
   actor: ActorContext,
   a: AdjustmentInput,
 ): Promise<string> {
   const self = a.employeeId === actor.employeeId;
-  const res = await employeeResource(tx, actor.companyId, a.employeeId);
+  const voided =
+    a.action === "void_event" && a.targetEventId !== undefined
+      ? (
+          await tx.query<{ kind: ShiftEvent["kind"]; device_time: Date; device: string | null }>(
+            "SELECT kind, device_time, device FROM attendance_event WHERE company_id = $1 AND id = $2 AND employee_id = $3",
+            [actor.companyId, a.targetEventId, a.employeeId],
+          )
+        ).rows[0]
+      : undefined;
+  // Giờ, loại, thiết bị của lần chấm gốc không đổi được (trigger ở DB) nên đọc trước khi khoá là đủ. Chưa biết ngày công → xét theo hôm
+  // nay: người ngoài phạm vi nhận 403 trước khi biết lần chấm có thật hay không.
+  const when = voided?.device_time ?? (a.action === "add_event" ? a.newAt : undefined);
+  const scopeDate = when
+    ? await businessDateOf(
+        tx,
+        actor.companyId,
+        a.employeeId,
+        when,
+        voided?.kind ?? a.newKind,
+        voided ? { eventId: a.targetEventId, device: voided.device } : {},
+      )
+    : undefined;
+  const res = await employeeResource(tx, actor.companyId, a.employeeId, scopeDate);
   await requireOn(tx, actor, self ? "adjustment.request_own" : "attendance.approve", res, {
     type: "employee",
     id: a.employeeId,
   });
+  await requirePendingRoom(tx, actor.companyId, a.employeeId);
   if (a.reason.trim() === "") throw new AppError("VALIDATION", 422, tr("err.attendance.suaCongCanLyDo"));
   let before: unknown = null;
   let after: unknown;
-  let at: Date;
-  let kind: ShiftEvent["kind"];
-  let mark: EventMark = {};
   // Trường không thuộc thao tác → 422 rõ ràng, không âm thầm bỏ và không để ràng buộc DB ném lỗi 500.
   if (a.action === "void_event") {
     if (a.targetEventId === undefined || a.newKind !== undefined || a.newAt !== undefined)
@@ -806,11 +858,10 @@ export async function requestAdjustment(
     const { rows } = await tx.query<{
       kind: ShiftEvent["kind"];
       device_time: Date;
-      device: string | null;
       status: string;
       voided_by_adjustment_id: string | null;
     }>(
-      "SELECT kind, device_time, device, status, voided_by_adjustment_id FROM attendance_event WHERE company_id = $1 AND id = $2 AND employee_id = $3 FOR UPDATE",
+      "SELECT kind, device_time, status, voided_by_adjustment_id FROM attendance_event WHERE company_id = $1 AND id = $2 AND employee_id = $3 FOR UPDATE",
       [actor.companyId, a.targetEventId, a.employeeId],
     );
     const t = rows[0];
@@ -826,9 +877,6 @@ export async function requestAdjustment(
       throw new AppError("INVALID_STATE", 409, tr("err.attendance.dangChoHuySuKien"));
     before = { kind: t.kind, at: t.device_time.toISOString(), status: t.status };
     after = { voided: true };
-    at = t.device_time;
-    kind = t.kind;
-    mark = { eventId: a.targetEventId, device: t.device };
   } else {
     if (a.targetEventId !== undefined)
       throw new AppError("VALIDATION", 422, tr("err.attendance.themSuKienThuaSuKienGoc"));
@@ -838,17 +886,12 @@ export async function requestAdjustment(
     if (a.newAt.getTime() > Date.now() + minutesToMs(5))
       throw new AppError("VALIDATION", 422, tr("err.attendance.thoiDiemSuKienTuongLai"));
     after = { kind: a.newKind, at: a.newAt.toISOString() };
-    at = a.newAt;
-    kind = a.newKind;
   }
-  const period = await periodOfDate(
-    tx,
-    actor.companyId,
-    await businessDateOf(tx, actor.companyId, a.employeeId, at, kind, mark),
-  );
+  // Hai nhánh trên đã từ chối mọi trường hợp không có lần chấm, nên tới đây ngày công luôn có.
+  const period = await periodOfDate(tx, actor.companyId, scopeDate!);
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO attendance_adjustment (company_id, employee_id, action, target_event_id, new_kind, new_at, reason, before, after,
-       post_lock, period_id, created_by_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+       post_lock, period_id, created_by_user_id, scope_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
     [
       actor.companyId,
       a.employeeId,
@@ -862,6 +905,7 @@ export async function requestAdjustment(
       period?.status === "locked",
       period?.id ?? null,
       actor.userId,
+      scopeDate,
     ],
   );
   await auditDecision(tx, actor, "adjustment.request", "attendance_adjustment", rows[0]!.id, {
@@ -890,13 +934,14 @@ export async function decideAdjustment(
     period_id: string | null;
     created_by_user_id: string;
     reason: string;
+    scope_date: string | null;
   }>("SELECT * FROM attendance_adjustment WHERE company_id = $1 AND id = $2 FOR UPDATE", [
     actor.companyId,
     id,
   ]);
   const adj = rows[0];
   if (!adj) throw new AppError("NOT_FOUND", 404, tr("err.attendance.khongTimThayDeNghiSua"));
-  const res = await employeeResource(tx, actor.companyId, adj.employee_id);
+  const res = await employeeResource(tx, actor.companyId, adj.employee_id, adj.scope_date ?? undefined);
   await requireOn(tx, actor, "attendance.approve", res, { type: "attendance_adjustment", id });
   requireNotSelf(actor, adj.created_by_user_id, adj.employee_id);
   if (adj.status !== "pending")

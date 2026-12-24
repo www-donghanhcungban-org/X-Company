@@ -2,7 +2,7 @@
 // POST /api/app/attendance/shifts/:id/remove, POST /api/app/attendance/shift-templates[/:id].
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
-import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
+import { json, readJson, withActor, type GuardOptions, type RateLimit } from "../http/index.ts";
 import { t } from "../i18n/index.ts";
 import { dateField } from "../nen/date-field.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -20,6 +20,8 @@ import {
 import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
+/** Giao, bỏ ca hàng loạt: mỗi lần tới hàng nghìn dòng ca. */
+const BULK: RateLimit = { bucket: "shifts.bulk", max: 30, windowSec: 60 };
 
 const date = dateField(t("err.shared.ngayKhongHopLe"));
 const time = z
@@ -132,39 +134,47 @@ export const getShifts = withActor(async (ctx) => {
   });
 });
 
-export const postShifts = withActor(async (ctx) => {
-  const b = AssignShiftsBody.parse(await readJson(ctx.req));
-  const done = await withTx((tx) => assignShifts(tx, ctx.actor, { ...range(b), worksiteId: b.worksite_id }));
-  // Ngoài giao dịch: chỉ cảnh báo, không giữ khoá nhân viên và khoá audit trong lúc tính.
-  const warnings = await restWarnings(getPool(), ctx.actor, {
-    from: b.from,
-    to: b.to,
-    action: "shift.manage",
-    employeeIds: b.employee_ids,
-  });
-  return json(
-    {
-      ...done,
-      rest_note: restNote(warnings),
-      rest_warning_count: warnings.length,
-      rest_warnings: warnings.slice(0, REST_WARNINGS_MAX).map((w) => ({
-        shift_assignment_id: w.shiftAssignmentId,
-        employee_id: w.employeeId,
-        employee_code: w.employeeCode,
-        business_date: w.businessDate,
-        code: w.code,
-        actual_minutes: w.actualMinutes,
-        required_minutes: w.requiredMinutes,
-      })),
-    },
-    201,
-  );
-}, IDEMPOTENT);
+export const postShifts = withActor(
+  async (ctx) => {
+    const b = AssignShiftsBody.parse(await readJson(ctx.req));
+    const done = await withTx((tx) =>
+      assignShifts(tx, ctx.actor, { ...range(b), worksiteId: b.worksite_id }),
+    );
+    // Ngoài giao dịch: chỉ cảnh báo, không giữ khoá nhân viên và khoá audit trong lúc tính.
+    const warnings = await restWarnings(getPool(), ctx.actor, {
+      from: b.from,
+      to: b.to,
+      action: "shift.manage",
+      employeeIds: b.employee_ids,
+    });
+    return json(
+      {
+        ...done,
+        rest_note: restNote(warnings),
+        rest_warning_count: warnings.length,
+        rest_warnings: warnings.slice(0, REST_WARNINGS_MAX).map((w) => ({
+          shift_assignment_id: w.shiftAssignmentId,
+          employee_id: w.employeeId,
+          employee_code: w.employeeCode,
+          business_date: w.businessDate,
+          code: w.code,
+          actual_minutes: w.actualMinutes,
+          required_minutes: w.requiredMinutes,
+        })),
+      },
+      201,
+    );
+  },
+  { ...IDEMPOTENT, rateLimit: BULK },
+);
 
-export const postShiftsRemove = withActor(async (ctx) => {
-  const b = ShiftRangeBody.parse(await readJson(ctx.req));
-  return json(await withTx((tx) => removeShifts(tx, ctx.actor, range(b))));
-}, IDEMPOTENT);
+export const postShiftsRemove = withActor(
+  async (ctx) => {
+    const b = ShiftRangeBody.parse(await readJson(ctx.req));
+    return json(await withTx((tx) => removeShifts(tx, ctx.actor, range(b))));
+  },
+  { ...IDEMPOTENT, rateLimit: BULK },
+);
 
 export const postShiftRemove = withActor(async (ctx) => {
   const id = pathId(ctx.req, 2);

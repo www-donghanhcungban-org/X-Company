@@ -110,6 +110,7 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - S-WK-83: trang dự án có tài liệu (nhiều phiên bản) và bình luận của dự án: thành viên và quản lý thêm được tài liệu, người chỉ có quyền đọc thì bình luận được nhưng không thêm tài liệu, người ngoài 404.
 - S-WK-84: tìm kiếm chỉ trả việc, dự án, tài liệu của dự án người gọi đọc được; người ngoài dự án, công ty khác không thấy gì; rời dự án thì hết thấy.
 - S-WK-85: `%`, `_`, `\` trong từ khoá khớp theo nghĩa đen; từ khoá ngắn hơn 2 hoặc dài hơn 100 ký tự → 400; quá 20 mục thì cắt và báo còn nữa.
+- S-WK-86: quản lý dự án đã nghỉ việc → người có `project.create` đọc được dự án đổi được quản lý ở trang dự án (chỉ đổi người, có lý do và audit), người mới quản lý được ngay; quản lý còn làm việc → 403; thành viên 403; người ngoài 404.
 - Ca biên: dự án không có lá trọng số → `accepted_pct = null` (không phải 0); tổng trọng số 0 → null; reviewer = responsible → 409 `SELF_APPROVAL`.
 
 ## Tiêu chí chấp nhận
@@ -148,6 +149,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WK-83 | chuẩn | Given thành viên dự án, When thêm tài liệu và bình luận ở trang dự án Then hiện ở trang; người chỉ đọc tải tài liệu lên Then 403; người ngoài Then 404 | S-WK-83 |
 | AC-WK-84 | lỗi | Given từ khoá khớp việc, dự án, tài liệu của một dự án, When người ngoài dự án tìm Then không có kết quả nào; thành viên Then thấy đủ | S-WK-84 |
 | AC-WK-85 | biên | Given từ khoá có ký tự đại diện Then chỉ khớp đúng chữ đó; quá ngắn hoặc quá dài Then 400; quá 20 mục Then cắt và báo còn nữa | S-WK-85 |
+| AC-WK-86 | chuẩn | Given quản lý dự án đã nghỉ, When lãnh đạo chọn quản lý mới Then người đó quản lý được dự án; quản lý chưa nghỉ Then 403; hai người đổi cùng lúc Then một lần thắng | S-WK-86 |
 
 ## Ca biên
 

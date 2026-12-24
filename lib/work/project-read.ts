@@ -50,6 +50,21 @@ export async function listProjects(
   return toPage(rows, page);
 }
 
+/** Người không quản lý dự án nhưng đổi được quản lý: tạo được dự án trong công ty, và quản lý hiện tại đã nghỉ việc. */
+export async function mayReplaceManager(
+  db: Queryable,
+  actor: ActorContext,
+  projectId: string,
+): Promise<boolean> {
+  if (!can(actor, "project.create", { companyId: actor.companyId, projectId })) return false;
+  const { rows } = await db.query(
+    `SELECT 1 FROM project p JOIN employee e ON e.id = p.manager_employee_id
+      WHERE p.company_id = $1 AND p.id = $2 AND e.terminated_on <= $3::date`,
+    [actor.companyId, projectId, localDate(new Date())],
+  );
+  return rows.length > 0;
+}
+
 export interface ProjectDetail {
   id: string;
   code: string;
@@ -61,6 +76,8 @@ export interface ProjectDetail {
   dueDate: string | null;
   version: number;
   access: ProjectAccess;
+  /** Chỉ đổi được quản lý, vì quản lý hiện tại đã nghỉ việc. Người quản lý dự án đổi ở màn sửa dự án. */
+  canReplaceManager: boolean;
 }
 
 export async function projectDetail(
@@ -95,6 +112,7 @@ export async function projectDetail(
     dueDate: p.due_date,
     version: p.version,
     access,
+    canReplaceManager: !access.canManage && (await mayReplaceManager(db, actor, projectId)),
   };
 }
 

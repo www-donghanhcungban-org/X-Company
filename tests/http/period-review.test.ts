@@ -2,7 +2,7 @@
 // kế toán nhận bản xuất, lịch nghỉ lễ.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, describe, test } from "node:test";
+import { after, before, beforeEach, describe, test } from "node:test";
 import { POST as postShiftRemove } from "../../app/api/app/attendance/shifts/[id]/remove/route.ts";
 import { POST as postHolidayRemove } from "../../app/api/app/holidays/remove/route.ts";
 import { POST as postHoliday } from "../../app/api/app/holidays/route.ts";
@@ -105,6 +105,8 @@ describe("đối chiếu kỳ công (F-006)", () => {
       )
     ).rows[0].id;
   });
+  // Cùng một nhân sự khoá hơn mười kỳ trong một phút: mỗi test một hạn mức (S-AT-80).
+  beforeEach(() => w.db.admin.query("DELETE FROM api_rate_window"));
   after(async () => {
     await w.db.close();
   });

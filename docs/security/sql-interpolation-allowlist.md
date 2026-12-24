@@ -14,6 +14,7 @@ thiếu comment hoặc tệp chưa có trong bảng. Thêm chỗ mới = thêm d
 | Tệp | Nội suy | Vì sao an toàn |
 | --- | --- | --- |
 | `lib/attendance/period.ts` | `lock ? "FOR UPDATE" : ""`; `empFilter`/`employeeId ? "AND … = $4" : ""` | hằng cố định; `employeeId` đi qua `$4` |
+| `lib/attendance/approvals.ts` | `requestsSql` (`where`, `placed`, `inScope`, `tail`), `PENDING_SQL` | một khuôn câu SQL cho đơn chờ, đếm và lịch sử, để ba nơi không lệch luật quyền; bí danh bảng, loại đơn, biểu thức ngày là hằng trong hàm, mọi giá trị qua `$n` |
 | `lib/audit/index.ts` | `hasKey ? "WHERE chain_key = $1" : ""` | hằng cố định; `chainKey` đi qua `$1` |
 | `lib/authz/grants.ts` | `table` | lấy từ `SCOPE_TABLE` (`branch`/`department`) |
 | `lib/org/directory.ts` | `PLACEMENT` | hằng module (JOIN phân công đang hiệu lực); mọi giá trị qua `$n` |

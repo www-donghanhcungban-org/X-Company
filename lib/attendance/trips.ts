@@ -6,7 +6,14 @@ import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { localDate } from "../nen/time.ts";
 import { MS_PER_DAY } from "../nen/units.ts";
-import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
+import {
+  auditDecision,
+  employeeResource,
+  notifyDecision,
+  requireNotSelf,
+  requireOn,
+  requirePendingRoom,
+} from "./scope.ts";
 import { lockEmployees } from "./shifts.ts";
 
 export const TRIP_KINDS = ["business_trip", "remote"] as const;
@@ -35,6 +42,7 @@ export async function requestTrip(tx: Queryable, actor: ActorContext, r: TripInp
     type: "employee",
     id: employeeId,
   });
+  await requirePendingRoom(tx, actor.companyId, employeeId);
   const span = (Date.parse(r.endDate) - Date.parse(r.startDate)) / MS_PER_DAY;
   if (!(span >= 0)) throw invalid(t("err.attendance.khoangNgayNguoc"));
   if (span >= TRIP_MAX_DAYS) throw invalid(t("err.attendance.khoangNgayQuaDai", { max: TRIP_MAX_DAYS }));

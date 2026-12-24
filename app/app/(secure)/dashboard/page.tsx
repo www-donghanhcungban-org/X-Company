@@ -16,6 +16,7 @@ const CODE: Record<string, string> = {
   ATTENDANCE_NEEDS_REVIEW: t("dashboard.alerts.code.ATTENDANCE_NEEDS_REVIEW"),
   MISSING_CHECKOUT: t("dashboard.alerts.code.MISSING_CHECKOUT"),
   MISSING_CHECKIN: t("dashboard.alerts.code.MISSING_CHECKIN"),
+  APPROVAL_OVERDUE: t("dashboard.alerts.code.APPROVAL_OVERDUE"),
 };
 
 const pct = (v: number | null) => (v === null ? EMPTY : t("projects.pct", { value: formatNumber(v) }));

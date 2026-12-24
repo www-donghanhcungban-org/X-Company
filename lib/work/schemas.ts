@@ -44,6 +44,8 @@ export const ProjectUpdateBody = z.object({
   reason,
 });
 
+export const ProjectManagerBody = z.strictObject({ manager_employee_id: pick, version, reason });
+
 export const MemberBody = z.object({ employee_id: pick });
 
 export const WorkPackageBody = z.object({ code: text(30), name: text(200), parent_id: pick.nullish() });

@@ -60,6 +60,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -186,8 +187,8 @@
         "operationId": "listApprovals",
         "tags": ["Phê duyệt"],
         "summary": "Hàng chờ duyệt trong phạm vi của người gọi",
-        "description": "Quyền: Người duyệt trong phạm vi (lọc quyền sau SQL, trần 500 ứng viên).",
-        "x-permission": "Người duyệt trong phạm vi (lọc quyền sau SQL, trần 500 ứng viên).",
+        "description": "Quyền: Người duyệt trong phạm vi (quyền lọc trong truy vấn), hạn gần nhất trước.",
+        "x-permission": "Người duyệt trong phạm vi (quyền lọc trong truy vấn), hạn gần nhất trước.",
         "parameters": [
           { "$ref": "#/components/parameters/Limit" },
           { "$ref": "#/components/parameters/Offset" }
@@ -260,6 +261,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -703,6 +705,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -743,6 +746,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -1417,6 +1421,51 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/grants/{id}/end": {
+      "post": {
+        "operationId": "endGrant",
+        "tags": ["Tài khoản"],
+        "summary": "Hẹn vai trò hết hạn ở một thời điểm",
+        "description": "Chỉ rút ngắn: thời điểm đã qua hoặc muộn hơn hạn đang có → 422. Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`.\n\nQuyền: `access.manage`.",
+        "x-permission": "`access.manage`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id lượt cấp vai trò.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GrantEndRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã hẹn hết hạn (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/grants/{id}/revoke": {
       "post": {
         "operationId": "revokeGrant",
@@ -1763,6 +1812,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -1801,6 +1851,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -2106,6 +2157,7 @@
           "404": { "$ref": "#/components/responses/Problem404" },
           "409": { "$ref": "#/components/responses/Problem409" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -2510,6 +2562,53 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/org/employees/{id}/assignments/cancel": {
+      "post": {
+        "operationId": "cancelAssignment",
+        "tags": ["Tổ chức"],
+        "summary": "Huỷ phân công chưa tới ngày hiệu lực, mở lại phân công trước",
+        "description": "Đã có hiệu lực (kể cả từ hôm nay) hoặc là phân công duy nhất → 409 `INVALID_STATE`; `current_id` khác phân công mới nhất → 409 `VERSION_CONFLICT`.\n\nQuyền: `employee.manage` tại nơi hiện tại, phòng ban sẽ bỏ và phòng ban mở lại.",
+        "x-permission": "`employee.manage` tại nơi hiện tại, phòng ban sẽ bỏ và phòng ban mở lại.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id nhân viên.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AssignmentCancelRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã huỷ phân công (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/org/employees/{id}/cancel-termination": {
       "post": {
         "operationId": "cancelEmployeeTermination",
@@ -2767,6 +2866,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -2807,6 +2907,7 @@
           "404": { "$ref": "#/components/responses/Problem404" },
           "409": { "$ref": "#/components/responses/Problem409" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -3089,6 +3190,7 @@
           "403": { "$ref": "#/components/responses/Problem403" },
           "404": { "$ref": "#/components/responses/Problem404" },
           "409": { "$ref": "#/components/responses/Problem409" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -3131,6 +3233,7 @@
           "404": { "$ref": "#/components/responses/Problem404" },
           "409": { "$ref": "#/components/responses/Problem409" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -3494,6 +3597,53 @@
               }
             },
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/projects/{id}/manager": {
+      "post": {
+        "operationId": "replaceProjectManager",
+        "tags": ["Dự án"],
+        "summary": "Đổi quản lý dự án",
+        "description": "Dành cho dự án có quản lý đã nghỉ việc. Lệch `version` → 409 `VERSION_CONFLICT`; người mới còn mật khẩu tạm → 409 `PASSWORD_CHANGE_PENDING`.\n\nQuyền: Quản lý dự án, `project.manage`, hoặc `project.create` khi quản lý hiện tại đã nghỉ việc; không đọc được dự án → 404.",
+        "x-permission": "Quản lý dự án, `project.manage`, hoặc `project.create` khi quản lý hiện tại đã nghỉ việc; không đọc được dự án → 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id dự án.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ProjectManagerRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã đổi quản lý (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VersionResult" } } }
           },
           "400": { "$ref": "#/components/responses/Problem400" },
           "401": { "$ref": "#/components/responses/Problem401" },
@@ -3929,6 +4079,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -4096,6 +4247,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -4159,6 +4311,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -4424,6 +4577,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -4590,6 +4744,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -4626,6 +4781,7 @@
           "409": { "$ref": "#/components/responses/Problem409" },
           "413": { "$ref": "#/components/responses/Problem413" },
           "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
           "500": { "$ref": "#/components/responses/Problem500" },
           "503": { "$ref": "#/components/responses/Problem503" }
         },
@@ -5535,7 +5691,9 @@
               "attendance_adjustment",
               "timesheet_entry",
               "project",
-              "attendance_trip"
+              "attendance_trip",
+              "employee",
+              "app_user"
             ]
           },
           "ref_id": { "type": "string", "format": "uuid" },
@@ -5711,6 +5869,13 @@
           "employeeName": { "type": "string" },
           "summary": { "type": "string" },
           "createdAt": { "type": "string", "format": "date-time" },
+          "dueAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Hạn xử lý; null = chưa tới lượt người duyệt (làm thêm chưa có đồng ý). Quá hạn thì đơn vẫn chờ."
+          },
+          "overdue": { "type": "boolean" },
+          "dueSoon": { "type": "boolean", "description": "Còn dưới 12 giờ tới hạn." },
           "blockedReason": {
             "type": ["string", "null"],
             "enum": [
@@ -5725,7 +5890,18 @@
             "description": "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được), xét ở lúc đọc; null = duyệt được."
           }
         },
-        "required": ["type", "id", "employeeId", "employeeName", "summary", "createdAt", "blockedReason"]
+        "required": [
+          "type",
+          "id",
+          "employeeId",
+          "employeeName",
+          "summary",
+          "createdAt",
+          "dueAt",
+          "overdue",
+          "dueSoon",
+          "blockedReason"
+        ]
       },
       "ApprovalPage": {
         "type": "object",
@@ -6629,6 +6805,15 @@
         },
         "required": ["department_id", "valid_from", "current_id"]
       },
+      "AssignmentCancelRequest": {
+        "type": "object",
+        "properties": {
+          "current_id": { "type": "string", "format": "uuid" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "required": ["current_id", "reason"],
+        "additionalProperties": false
+      },
       "UserCreateRequest": {
         "type": "object",
         "properties": {
@@ -6642,6 +6827,15 @@
         "type": "object",
         "properties": { "reason": { "type": "string", "minLength": 1, "maxLength": 500 } },
         "required": ["reason"]
+      },
+      "GrantEndRequest": {
+        "type": "object",
+        "properties": {
+          "valid_to": { "type": "string", "format": "date-time" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "required": ["valid_to", "reason"],
+        "additionalProperties": false
       },
       "ResetPasswordRequest": {
         "type": "object",
@@ -7058,6 +7252,16 @@
           "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
         },
         "required": ["version", "name", "manager_employee_id", "status", "reason"]
+      },
+      "ProjectManagerRequest": {
+        "type": "object",
+        "properties": {
+          "manager_employee_id": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["manager_employee_id", "version", "reason"],
+        "additionalProperties": false
       },
       "ProjectMemberRequest": {
         "type": "object",

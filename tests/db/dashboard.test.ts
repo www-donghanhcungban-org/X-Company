@@ -160,7 +160,7 @@ describe("dashboard ngoại lệ (T-023, F-012)", () => {
     const codes = d.alerts.map((a) => a.code).sort();
     assert.deepEqual(codes, ["ATTENDANCE_NEEDS_REVIEW", "MISSING_CHECKOUT"]);
     const review = d.alerts.find((a) => a.code === "ATTENDANCE_NEEDS_REVIEW")!;
-    assert.match(review.title, /\(giờ thiết bị lệch giờ máy chủ\)$/, "lý do bằng chữ, không phải mã");
+    assert.match(review.title, /, giờ thiết bị lệch giờ máy chủ\)$/, "lý do bằng chữ, không phải mã");
     assert.deepEqual(await dashboard(db.app, outsider, TODAY), { alerts: [], milestones: [], progress: [] });
     // Nhân viên không thấy ngoại lệ chấm công của chính mình ở dashboard quản lý.
     assert.ok(
@@ -182,7 +182,7 @@ describe("dashboard ngoại lệ (T-023, F-012)", () => {
     assert.equal(mine.find((a) => a.code === "ATTENDANCE_NEEDS_REVIEW")!.href, "/app/approvals#can-xac-minh");
     const missing = mine.find((a) => a.code === "MISSING_CHECKOUT")!;
     assert.equal(missing.href, "/app/quan-ly/ca?tuan=2026-10-19");
-    assert.match(missing.title, /^Nhân viên \d+ thiếu giờ ra/);
+    assert.match(missing.title, /^Nhân viên \d+ \(NV\d+-\w+\) thiếu giờ ra ngày 19\/10\/2026$/);
   });
 
   test("S-WK-81 bảng tiến độ dự án cùng số với trang dự án; chỉ dự án người xem đọc được", async () => {

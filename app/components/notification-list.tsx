@@ -48,6 +48,15 @@ const APPROVAL_TEXT: Record<string, string> = {
   project: t("notifications.approval.baseline"),
 };
 
+const OVERDUE_TEXT: Record<string, string> = {
+  leave_request: t("notifications.overdue.leave"),
+  ot_request: t("notifications.overdue.ot"),
+  attendance_adjustment: t("notifications.overdue.adjustment"),
+  timesheet_entry: t("notifications.overdue.timesheet"),
+  attendance_trip: t("notifications.overdue.trip"),
+  project: t("notifications.overdue.baseline"),
+};
+
 /** Câu mô tả theo chủ đề (không PII: chỉ mã tra cứu). */
 export function notificationText(topic: string, code: string | null, refType = ""): string {
   const request = REQUEST_TEXT[refType];
@@ -55,6 +64,13 @@ export function notificationText(topic: string, code: string | null, refType = "
   if (request && topic === "request.rejected") return request.rejected;
   if (request?.cancelled && topic === "request.cancelled") return request.cancelled;
   if (topic === "approval.requested") return APPROVAL_TEXT[refType] ?? t("notifications.text.other");
+  if (topic === "approval.overdue") return OVERDUE_TEXT[refType] ?? t("notifications.text.other");
+  if (topic === "employee.leaving" && code) return t("notifications.staff.leaving", { code });
+  if (topic === "employee.leaving_team" && code) return t("notifications.staff.leavingTeam", { code });
+  if (topic === "employee.handover_open" && code) return t("notifications.staff.handoverOpen", { code });
+  if (topic === "employee.handover_open_team" && code)
+    return t("notifications.staff.handoverOpenTeam", { code });
+  if (topic === "grant.outdated") return t("notifications.staff.grantOutdated");
   if (topic === "approval.consent_needed") return t("notifications.approval.consent");
   if (topic === "inquiry.assigned")
     return code
@@ -79,11 +95,16 @@ export function notificationTarget(
 ): { href: string; label: string } | null {
   if (refType === "project")
     return { href: `/app/du-an/${refId}/ke-hoach`, label: t("notifications.approval.openBaseline") };
-  if (topic === "approval.requested" && refType in APPROVAL_TEXT)
+  if ((topic === "approval.requested" || topic === "approval.overdue") && refType in APPROVAL_TEXT)
     return { href: "/app/approvals", label: t("notifications.approval.open") };
   if (refType === "timesheet_entry")
     return { href: "/app/gio-du-an", label: t("notifications.request.openTimesheets") };
   if (refType in REQUEST_TEXT) return { href: "/app/don-cua-toi", label: t("notifications.request.open") };
+  // Quản lý trực tiếp thường không có quyền xem hồ sơ: không đưa liên kết dẫn tới trang 404.
+  if (refType === "employee" && !topic.endsWith("_team"))
+    return { href: `/app/quan-ly/nhan-vien/${refId}`, label: t("notifications.staff.open") };
+  if (refType === "app_user")
+    return { href: `/app/quan-ly/tai-khoan/${refId}`, label: t("notifications.staff.openAccount") };
   if (refType === "task") return { href: `/app/tasks/${refId}`, label: t("notifications.openTask") };
   if (refType === "inquiry")
     return { href: `/app/quan-ly/lien-he/${refId}`, label: t("notifications.openInquiry") };

@@ -30,7 +30,7 @@ export interface ReviewItem {
   lockedToMe: LockReach | null;
 }
 
-/** Lần chấm chờ xác minh của nhân viên trong phạm vi (phòng ban hôm nay, cùng ngày xét với `reviewEvent`), cũ nhất trước; không gồm của mình. */
+/** Lần chấm chờ xác minh của nhân viên trong phạm vi (phòng ban ở ngày công, cùng ngày xét với `reviewEvent`), cũ nhất trước; không gồm của mình. */
 export async function listReviews(
   db: Queryable,
   actor: ActorContext,
@@ -49,8 +49,10 @@ export async function listReviews(
   }>(
     `SELECT v.id, v.employee_id, e.full_name, v.kind, v.device_time, v.device, v.server_received_at, v.review_reason
      FROM attendance_event v JOIN employee e ON e.id = v.employee_id
-     LEFT JOIN employment_history h ON h.employee_id = v.employee_id AND h.valid_from <= $2::date
-       AND (h.valid_to IS NULL OR h.valid_to > $2::date)
+     LEFT JOIN shift_assignment a ON a.id = v.shift_assignment_id AND a.company_id = v.company_id
+     LEFT JOIN employment_history h ON h.employee_id = v.employee_id
+       AND h.valid_from <= COALESCE(a.business_date, (v.device_time AT TIME ZONE $2)::date)
+       AND (h.valid_to IS NULL OR h.valid_to > COALESCE(a.business_date, (v.device_time AT TIME ZONE $2)::date))
      LEFT JOIN department d ON d.id = h.department_id
      WHERE v.company_id = $1 AND v.status = 'needs_review' AND v.voided_by_adjustment_id IS NULL
        AND v.employee_id IS DISTINCT FROM $3::uuid
@@ -58,7 +60,7 @@ export async function listReviews(
      ORDER BY v.device_time, v.id LIMIT $7 OFFSET $8`,
     [
       actor.companyId,
-      localDate(new Date(), BUSINESS_TZ),
+      BUSINESS_TZ,
       actor.employeeId,
       s.company,
       s.departmentIds,
@@ -105,13 +107,17 @@ export async function reviewEvent(
     kind: EventKind;
     device_time: Date;
     device: string | null;
+    business_date: string;
   }>(
-    "SELECT employee_id, kind, device_time, device FROM attendance_event WHERE company_id = $1 AND id = $2",
-    [actor.companyId, id],
+    `SELECT v.employee_id, v.kind, v.device_time, v.device,
+            COALESCE(a.business_date, (v.device_time AT TIME ZONE $3)::date) AS business_date
+       FROM attendance_event v LEFT JOIN shift_assignment a ON a.id = v.shift_assignment_id AND a.company_id = v.company_id
+      WHERE v.company_id = $1 AND v.id = $2`,
+    [actor.companyId, id, BUSINESS_TZ],
   );
   const e = rows[0];
   if (!e) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayLanCham"));
-  const res = await employeeResource(tx, actor.companyId, e.employee_id);
+  const res = await employeeResource(tx, actor.companyId, e.employee_id, e.business_date);
   await requireOn(tx, actor, "attendance.approve", res, { type: "attendance_event", id });
   requireNotSelf(actor, null, e.employee_id);
   if (note.trim() === "") throw new AppError("VALIDATION", 422, t("err.attendance.xacMinhCanLyDo"));

@@ -80,6 +80,7 @@ self.addEventListener("fetch", (event) => {
 // cache và gỡ cả service worker: /offline.html vắng cho tới lần mở app kế tiếp. Lệnh này lo các ca không có header đó (phiên
 // đã hết hạn → 401; trình duyệt không hỗ trợ); ở đó giữ STATIC vì không có dữ liệu cá nhân.
 self.addEventListener("message", (event) => {
+  if (event.origin && event.origin !== self.location.origin) return;
   if (event.data && event.data.type === "logout") {
     event.waitUntil(
       caches

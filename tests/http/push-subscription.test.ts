@@ -103,7 +103,7 @@ describe("API đăng ký Web Push", () => {
         ["push.unsubscribe", a.userId],
       ],
     );
-    assert.ok(!JSON.stringify(audit.rows).includes("push.example.com"), "audit không chép endpoint");
+    assert.doesNotMatch(JSON.stringify(audit.rows), /push\.example\.com/, "audit không chép endpoint");
   });
 
   test("endpoint nội bộ/không https, khoá hỏng → 422 và không lưu; thân thiếu trường → 400", async () => {

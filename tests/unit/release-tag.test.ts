@@ -2,7 +2,7 @@
 // Chạy trên kho tạm có remote là kho trần cục bộ.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
@@ -52,7 +52,7 @@ function repo() {
   git(dir, "add", "x.txt");
   git(dir, "commit", "-q", "-m", "feat: x");
   git(dir, "push", "-q", "-u", "origin", "main");
-  return { dir, commit };
+  return { dir, commit, remote };
 }
 
 describe("release-tag.mjs", () => {
@@ -99,6 +99,73 @@ describe("release-tag.mjs", () => {
     const r = tool(dir, "--create");
     assert.equal(r.status, 1);
     assert.match(r.text, /không trỏ commit phát hành/);
+    const c = tool(dir, "--check", "v0.2.0");
+    assert.equal(c.status, 1, c.text);
+    assert.match(c.text, /không trỏ commit phát hành/);
+  });
+
+  test("kho shallow → từ chối mọi chế độ, không tạo tag (commit biên trông như commit phát hành)", () => {
+    const { dir, remote } = repo();
+    const shallow = path.join(path.dirname(dir), "shallow");
+    git(path.dirname(dir), "clone", "-q", "--depth", "1", "--branch", "main", `file://${remote}`, shallow);
+    for (const args of [[], ["--create"], ["--check"]]) {
+      const r = tool(shallow, ...args);
+      assert.equal(r.status, 2, r.text);
+      assert.match(r.text, /git fetch --unshallow/);
+    }
+    assert.equal(git(shallow, "tag"), "");
+  });
+
+  test("tag ở máy chưa đẩy → nhắc lệnh đẩy; đã đẩy → không nhắc", () => {
+    const { dir } = repo();
+    tool(dir, "--create");
+    for (const args of [[], ["--create"], ["--check"]]) {
+      const r = tool(dir, ...args);
+      assert.equal(r.status, 0, r.text);
+      assert.match(r.text, /chưa đẩy.*git push origin refs\/tags\/v0\.2\.0/);
+    }
+    git(dir, "push", "-q", "origin", "refs/tags/v0.2.0");
+    for (const args of [["--create"], ["--check"]]) {
+      const r = tool(dir, ...args);
+      assert.equal(r.status, 0, r.text);
+      assert.doesNotMatch(r.text, /chưa đẩy/);
+    }
+  });
+
+  test("tag ở máy khác tag đã công bố trên remote → từ chối, nói rõ remote là tag nhẹ", () => {
+    const { dir, commit, remote } = repo();
+    tool(dir, "--create");
+    git(remote, "tag", "v0.2.0", commit);
+    for (const args of [[], ["--create"], ["--check"]]) {
+      const r = tool(dir, ...args);
+      assert.equal(r.status, 1, r.text);
+      assert.match(r.text, /đã công bố trên origin.*tag nhẹ/);
+    }
+    git(
+      remote,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.invalid",
+      "tag",
+      "-fam",
+      "khác",
+      "v0.2.0",
+      commit,
+    );
+    const r = tool(dir, "--check");
+    assert.equal(r.status, 1, r.text);
+    assert.match(r.text, /đã công bố trên origin/);
+    assert.doesNotMatch(r.text, /tag nhẹ/);
+  });
+
+  test("chạy từ thư mục con cho cùng kết quả như ở gốc kho", () => {
+    const { dir, commit } = repo();
+    const sub = path.join(dir, "sub");
+    mkdirSync(sub);
+    const r = tool(sub, "--create");
+    assert.equal(r.status, 0, r.text);
+    assert.equal(git(dir, "rev-parse", "v0.2.0^{commit}"), commit);
   });
 
   test("không đọc được remote → exit 2, không coi là chưa có tag", () => {

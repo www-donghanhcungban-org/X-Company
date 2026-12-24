@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { reportClientError } from "./client-log";
 import { useRestoreFocus } from "./focus";
+import { PUSH_CHANGED } from "./push-changed";
 import { useSession } from "./session-context";
 
 type State = "loading" | "unsupported" | "denied" | "off" | "on";
@@ -30,17 +31,22 @@ export function PushSettings({ publicKey, text }: { publicKey: string; text: Pus
   useRestoreFocus(busy, button);
 
   useEffect(() => {
-    currentState().then(setState, () => setState("unsupported"));
+    const read = () => void currentState().then(setState, () => setState("unsupported"));
+    read();
+    window.addEventListener(PUSH_CHANGED, read);
+    return () => window.removeEventListener(PUSH_CHANGED, read);
   }, []);
 
-  /** Trả lỗi để hiện, null = xong. */
-  async function toggle(): Promise<string | null> {
+  /** Làm đúng ý của nút đang hiện: "Tắt" mà đăng ký đã mất từ trước thì chỉ cập nhật trạng thái. Trả lỗi để hiện, null = xong. */
+  async function toggle(turnOff: boolean): Promise<string | null> {
     const push = await manager();
-    const old = await push.getSubscription();
-    if (old) {
-      const r = await api("POST", `${API}/delete`, { csrf, body: { endpoint: old.endpoint } });
-      if (!r.ok) return r.error ?? text.failed;
-      await old.unsubscribe();
+    if (turnOff) {
+      const old = await push.getSubscription();
+      if (old) {
+        const r = await api("POST", `${API}/delete`, { csrf, body: { endpoint: old.endpoint } });
+        if (!r.ok) return r.error ?? text.failed;
+        await old.unsubscribe();
+      }
     } else if ((await Notification.requestPermission()) === "granted") {
       const sub = await push.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
       const r = await api("POST", API, { csrf, body: sub.toJSON() });
@@ -57,7 +63,7 @@ export function PushSettings({ publicKey, text }: { publicKey: string; text: Pus
     setBusy(true);
     setError(null);
     setError(
-      await toggle().catch((e: unknown) => {
+      await toggle(state === "on").catch((e: unknown) => {
         reportClientError("đổi thông báo đẩy thất bại", e);
         return text.failed;
       }),

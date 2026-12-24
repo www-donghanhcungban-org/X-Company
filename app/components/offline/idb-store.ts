@@ -144,6 +144,20 @@ async function removeForeignDatabases(currentUserId: string | null): Promise<voi
 export const deleteUserDatabase = (userId: string): Promise<void> => drop(dbNameFor(userId));
 
 /**
+ * Huỷ đăng ký Web Push của trình duyệt: phiên hết hạn trước lúc bấm Đăng xuất thì máy chủ có thể chưa gỡ. Trình duyệt phải báo dịch vụ push nên
+ * chờ tối đa 2 giây, không giữ người dùng lại.
+ */
+async function dropPush(): Promise<void> {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration("/app/");
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub) await Promise.race([sub.unsubscribe(), new Promise((r) => setTimeout(r, 2_000))]);
+  } catch (e) {
+    reportClientError("huỷ đăng ký thông báo đẩy thất bại", e);
+  }
+}
+
+/**
  * Rời thiết bị sau khi máy chủ đã huỷ phiên (đăng xuất, xoá tài khoản): xoá dữ liệu cục bộ rồi điều hướng CỨNG — Router Cache
  * của Next nằm trong bộ nhớ trang, `router.replace` giữ nó nên bấm Back vẫn hiện trang của người trước (giao-dien-1).
  */
@@ -154,6 +168,7 @@ export async function leaveDevice(userId: string): Promise<void> {
     reportClientError("gỡ dấu thiết bị thất bại", e);
   }
   await deleteUserDatabase(userId);
+  await dropPush();
   navigator.serviceWorker?.controller?.postMessage({ type: "logout" });
   window.addEventListener("pageshow", () => window.location.reload()); // trang này sống lại từ bfcache → hỏi lại máy chủ
   window.location.replace("/app/login");

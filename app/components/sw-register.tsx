@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { t } from "@/lib/i18n/client-app";
 import { api } from "./api";
 import { reportClientError } from "./client-log";
+import { PUSH_CHANGED } from "./push-changed";
 
 const subscribe = (cb: () => void) => {
   window.addEventListener("online", cb);
@@ -22,7 +23,9 @@ async function refreshPush(reg: ServiceWorkerRegistration, csrf: string): Promis
     csrf,
     body: { ...sub.toJSON(), refresh: true },
   });
-  if (r.data?.subscribed === false) await sub.unsubscribe();
+  if (r.data?.subscribed !== false) return;
+  await sub.unsubscribe();
+  window.dispatchEvent(new Event(PUSH_CHANGED)); // trang cài đặt có thể đã đọc trạng thái trước đó
 }
 
 /** Đăng ký service worker cho phạm vi /app/ (chỉ HTTPS hoặc localhost — trình duyệt tự chặn ngoài ra), và hiện dải

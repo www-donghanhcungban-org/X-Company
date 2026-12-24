@@ -103,4 +103,54 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
     await expect(box.getByRole("alert")).toHaveText("Trình duyệt gửi đăng ký nhận thông báo không hợp lệ");
     expect(await page.evaluate(() => localStorage.getItem("fake-push"))).toBeNull();
   });
+
+  test("máy chủ đã gỡ đăng ký → trang tự về 'chưa bật'; bấm Tắt khi trình duyệt không còn đăng ký thì không bật lại", async ({
+    page,
+  }) => {
+    await fakePush(page);
+    await login(page, "nv4");
+    await page.goto("/app/cai-dat");
+    const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
+    const status = box.getByRole("status");
+    const held = () => page.evaluate(() => localStorage.getItem("fake-push"));
+    await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
+    await expect(status).toHaveText("Đang bật trên thiết bị này.");
+
+    // Đăng ký mất giữa chừng (tab khác, trình duyệt thu hồi): "Tắt" vẫn phải là tắt.
+    await page.evaluate(() => localStorage.removeItem("fake-push"));
+    await box.getByRole("button", { name: "Tắt thông báo đẩy" }).click();
+    await expect(status).toHaveText("Chưa bật trên thiết bị này.");
+    expect(await held()).toBeNull();
+
+    await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
+    await expect(status).toHaveText("Đang bật trên thiết bị này.");
+    // Lần mở sau máy chủ trả "không còn đăng ký", và chỉ trả lời khi trang đã hiện "đang bật".
+    await page.route("**/api/app/push-subscriptions", async (route) => {
+      await expect(status).toHaveText("Đang bật trên thiết bị này.");
+      await route.fulfill({ json: { subscribed: false } });
+    });
+    await page.reload();
+    await expect(status).toHaveText("Chưa bật trên thiết bị này.");
+    await expect(box.getByRole("button", { name: "Bật thông báo đẩy" })).toBeVisible();
+    expect(await held()).toBeNull();
+  });
+
+  test("S-PWA-09: đăng xuất khi phiên đã hết ở máy chủ (401) → trình duyệt cũng huỷ đăng ký", async ({
+    page,
+  }) => {
+    await fakePush(page);
+    await login(page, "nv4");
+    await page.goto("/app/cai-dat");
+    const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
+    await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
+    await expect(box.getByRole("status")).toHaveText("Đang bật trên thiết bị này.");
+    await page.route("**/api/app/auth/logout", async (route) => {
+      await page.context().clearCookies();
+      await route.fulfill({ status: 401, json: { code: "UNAUTHENTICATED", message: "hết phiên" } });
+    });
+    await page.goto("/app/me");
+    await page.getByRole("button", { name: "Đăng xuất" }).click();
+    await page.waitForURL("**/app/login**");
+    expect(await page.evaluate(() => localStorage.getItem("fake-push"))).toBeNull();
+  });
 });

@@ -69,6 +69,15 @@ describe("đối chiếu kỳ công (F-006)", () => {
         [w.org.companyId, s.employeeId, randomUUID(), kind, `${date}T${time}:00+07:00`],
       );
   };
+  /** Lần vào cần xác minh lúc 08:00: là ngoại lệ, không làm đổi dòng công. */
+  const reviewEvent = async (s: Session, date: string): Promise<string> =>
+    (
+      await w.db.admin.query(
+        `INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time, source, status, review_reason)
+         VALUES ($1, $2, $3, 'x', 'in', $4, 'gps', 'needs_review', 'CLOCK_SKEW') RETURNING id`,
+        [w.org.companyId, s.employeeId, randomUUID(), `${date}T08:00:00+07:00`],
+      )
+    ).rows[0].id;
   const clock = (s: Session, date: string, from: string, to: string) =>
     punch(s, date, [
       ["in", from],
@@ -391,15 +400,6 @@ describe("đối chiếu kỳ công (F-006)", () => {
       assert.ok(list.items.every((p) => p.status !== "open"));
     });
 
-    test("báo sai phải có ghi chú; xác nhận rồi số liệu đổi → cần xác nhận lại, dấu cũ bị từ chối; dòng mới nhất thắng", async () => {
-      expectError(await say("disputed"), 400, "VALIDATION");
-      expectError(await say("disputed", "   "), 400, "VALIDATION");
-      expectError(await say("disputed", "x".repeat(1001)), 400, "VALIDATION");
-      expectError(await say("khac"), 400, "VALIDATION");
-      assert.equal((await say("disputed", "Ngày 2 tôi ra lúc 17:00")).status, 200);
-      assert.deepEqual(
-        [(await mine()).state, (await mine()).employee!.note],
-        ["disputed", "Ngày 2 tôi ra lúc 17:00"],
     test("nghỉ đã chấm sát giờ vào hoặc giờ ra không thành đi muộn, về sớm", async () => {
       const day = async (date: string, from: string, to: string, out = "17:00") => {
         await assign(w.lead, date);
@@ -418,6 +418,15 @@ describe("đối chiếu kỳ công (F-006)", () => {
       assert.deepEqual(await day("2025-10-09", "08:00", "17:00"), ["ok", 0, 0, 0], "nghỉ phủ cả ca");
     });
 
+    test("báo sai phải có ghi chú; xác nhận rồi số liệu đổi → cần xác nhận lại, dấu cũ bị từ chối; dòng mới nhất thắng", async () => {
+      expectError(await say("disputed"), 400, "VALIDATION");
+      expectError(await say("disputed", "   "), 400, "VALIDATION");
+      expectError(await say("disputed", "x".repeat(1001)), 400, "VALIDATION");
+      expectError(await say("khac"), 400, "VALIDATION");
+      assert.equal((await say("disputed", "Ngày 2 tôi ra lúc 17:00")).status, 200);
+      assert.deepEqual(
+        [(await mine()).state, (await mine()).employee!.note],
+        ["disputed", "Ngày 2 tôi ra lúc 17:00"],
       );
       assert.equal((await say("confirmed")).status, 200);
       assert.equal((await mine()).state, "confirmed");
@@ -707,6 +716,21 @@ describe("đối chiếu kỳ công (F-006)", () => {
       assert.equal((await approve(id, w.lead, w.emp)).status, 200);
       await punch(w.emp, "2024-06-03", [["break_start", "12:00"]]);
       assert.equal((await lock(id)).status, 200);
+    });
+
+    test("mã nhân viên viết hoa vẫn là cùng một người: tự xác nhận → 409 SELF_APPROVAL, người khác thì xác nhận được", async () => {
+      const id = await openPeriod("2024-08-01", "2024-08-31");
+      await reviewEvent(w.hr, "2024-08-05"); // không có ca nên không có dòng công nào
+      await assign(w.emp, "2024-08-05");
+      await punch(w.emp, "2024-08-05", [["in", "08:00"]]);
+      await review(id);
+      const upper = (s: Session) => ({ employee_id: s.employeeId.toUpperCase() });
+      expectError(await approve(id, w.hr, w.hr, upper(w.hr)), 409, "SELF_APPROVAL");
+      assert.equal((await approve(id, w.lead, w.emp, upper(w.emp))).status, 200);
+      const s = await personSheet(w.db.app, await w.actor(w.hr), id, w.emp.employeeId.toUpperCase());
+      assert.equal(s.employeeId, w.emp.employeeId);
+      assert.deepEqual([s.exceptions.length, s.review!.settled], [1, true]);
+      await blockedBy(await advance(id, "manager_confirmed"), w.hr);
     });
 
     test("nhiều người còn thiếu: câu lỗi nêu mười mã đầu và số còn lại, chi tiết đủ mã", async () => {

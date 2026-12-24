@@ -45,9 +45,10 @@ export async function confirmPeriod(
   i: ConfirmInput,
 ): Promise<void> {
   const stage = i.employeeId === null ? "employee" : "manager";
-  const employeeId = i.employeeId ?? actor.employeeId;
-  if (employeeId === null) throw new AppError("NO_EMPLOYEE", 403, t("err.shared.taiKhoanKhongGanHoSo"));
-  const resource = await employeeResource(tx, actor.companyId, employeeId);
+  const target = i.employeeId ?? actor.employeeId;
+  if (target === null) throw new AppError("NO_EMPLOYEE", 403, t("err.shared.taiKhoanKhongGanHoSo"));
+  const resource = await employeeResource(tx, actor.companyId, target);
+  const employeeId = resource.ownerEmployeeId;
   await requireOn(tx, actor, stage === "employee" ? "attendance.write_own" : "attendance.approve", resource, {
     type: "employee",
     id: employeeId,
@@ -291,12 +292,11 @@ export async function personSheet(
   db: Queryable,
   actor: ActorContext,
   periodId: string,
-  employeeId: string,
-): Promise<Sheet & { code: string; name: string }> {
-  await requireOn(db, actor, "attendance.approve", await employeeResource(db, actor.companyId, employeeId), {
-    type: "employee",
-    id: employeeId,
-  });
+  target: string,
+): Promise<Sheet & { employeeId: string; code: string; name: string }> {
+  const resource = await employeeResource(db, actor.companyId, target);
+  const employeeId = resource.ownerEmployeeId;
+  await requireOn(db, actor, "attendance.approve", resource, { type: "employee", id: employeeId });
   const period = await getPeriod(db, actor, periodId);
   if (!REVIEWABLE.includes(period.status))
     throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayKyCong"));
@@ -306,6 +306,7 @@ export async function personSheet(
   );
   return {
     ...(await sheetOf(db, actor.companyId, period, employeeId)),
+    employeeId,
     code: rows[0]!.code,
     name: rows[0]!.full_name,
   };

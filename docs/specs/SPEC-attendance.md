@@ -4,14 +4,14 @@ features: [F-004, F-005, F-006]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # SPEC — Chấm công, nghỉ phép, OT, sửa công, kỳ công (F-004, F-005, F-006)
 
 Trạng thái: Approved for implementation (D-006)
 
-> Nguồn: kế hoạch §6, §10. Nghiệm thu: AT03, AT04, AT05, AT06, AT07, AT08. Cập nhật 2026-12-23.
+> Nguồn: kế hoạch §6, §10. Nghiệm thu: AT03, AT04, AT05, AT06, AT07, AT08. Cập nhật 2026-12-24.
 > Quyết định làm rõ (tự duyệt, ghi ở đây và `docs/autopilot/DECISIONS.md`): các giá trị mặc định đánh dấu ⚙ là **cấu
 > hình có ngày hiệu lực** — HR chốt ở F02 trước pilot; mã không hard-code chúng.
 > **Chưa có đường cấp qua ứng dụng:** đồng ý `geo_attendance` (chờ DPIA và pháp chế).
@@ -27,7 +27,7 @@ Trạng thái: Approved for implementation (D-006)
 - Lưu instant UTC (`timestamptz`); hiển thị/ngày nghiệp vụ theo `tz` của mẫu ca.
 - Mẫu ca là danh mục của công ty (`shift.manage` cấp công ty), không xoá, chỉ ngừng dùng. Mẫu đã giao thì chỉ đổi tên và trạng thái: giờ ca tham gia tính công của ngày đã qua nên cần giờ khác phải tạo mẫu mới.
 - Giao/bỏ ca (`shift.manage`: HR, trưởng nhóm) xét phạm vi theo phòng ban của nhân viên **ở từng ngày** của ca. Một lần giao tối đa 200 nhân viên × 62 ngày, tất cả hoặc không gì: ca y hệt đã có thì bỏ qua; chồng giờ với ca khác → 409 `SHIFT_OVERLAP`; ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày ngoài thời gian làm việc của nhân viên → 422.
-- Bỏ ca bị chặn (409 `SHIFT_HAS_EVENTS`) khi có sự kiện công gắn với ca, sự kiện chưa gắn ca nào nằm trong cửa sổ của ca, hoặc bảng công đang tính ca đó khác vắng (cặp vào–ra vắt qua nhiều ca liền kề, C3c).
+- Bỏ ca bị chặn (409 `SHIFT_HAS_EVENTS`) khi có sự kiện công gắn với ca, sự kiện chưa gắn ca nào nằm trong cửa sổ của ca, hoặc bảng công tính ca đó khác vắng (cặp vào–ra vắt qua nhiều ca liền kề, C3c). Sự kiện cần xác minh và đơn thêm lần chấm đang chờ cũng được tính như thể được nhận: duyệt chúng sau khi bỏ ca giữa thì công của ca đó mất.
 - Không ai tự giao hoặc bỏ ca **của chính mình** từ hôm nay (giờ VN) trở về trước → 409 `SELF_APPROVAL`: ca đã qua quyết định dòng vắng và giờ công. Ca từ ngày mai thì được.
 
 ## Quy tắc tính (hàm thuần `computeShift`)
@@ -80,7 +80,7 @@ Trạng thái: Approved for implementation (D-006)
 - Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới** (`reason` chỉ ghi mã đề nghị, không chép lý do của nhân viên).
 - Khoá chỉ khi không còn ngoại lệ trọng yếu (`MISSING_CHECKOUT`, `MISSING_CHECKIN`, `needs_review`, đơn chờ) hoặc từng ngoại lệ có giải trình. Sự kiện cần xác minh và đơn sửa công chờ thuộc kỳ theo **ngày nghiệp vụ**, tính lúc kiểm (không theo kỳ lưu lúc gửi).
 - Giải trình chỉ ghi được cho ngoại lệ đang có của kỳ chưa khoá, kèm nội dung đang thấy để không ghi đè bản của người khác (409 `VERSION_CONFLICT`). Kỳ dài tối đa 62 ngày.
-- Sự kiện đến muộn thuộc kỳ đã khoá → lưu `needs_review` (`LATE_FOR_LOCKED_PERIOD`), **không** đổi tổng chính thức (AT06).
+- Sự kiện đến muộn thuộc kỳ đã khoá → lưu `needs_review` (`LATE_FOR_LOCKED_PERIOD`), **không** đổi tổng chính thức (AT06). Sự kiện của kỳ đang mở mà làm đổi số của ca liền kề thuộc kỳ đã khoá (cặp vào–ra vắt qua ranh kỳ) cũng vậy; không đổi số thì nhận bình thường.
 - Dòng bảng công: mỗi ca được giao một dòng; ngày có phép mà không ca → `leave_only`; ngày có OT đã duyệt mà không ca, không phép → `ot_only` (không mất OT ngày nghỉ). OT và phép đã duyệt từ ngày nghỉ việc trở đi không tính (SPEC-identity-org, Nghỉ việc). Phút phép của một đơn tính vào ngày (giờ VN) bắt đầu đơn và kỳ chứa ngày đó (D-012).
 - Mọi thao tác duyệt làm đổi số liệu (điều chỉnh, OT, nghỉ, huỷ nghỉ) xác định kỳ **lúc duyệt** theo ngày nghiệp vụ của ca (ca qua đêm thuộc ngày bắt đầu), dưới khoá kỳ; kỳ đã khoá → chỉ `period.manage` và phát hành phiên bản số liệu + xuất mới; phiên bản mới chỉ thay dòng ở ngày của chính thay đổi (luôn thay, kể cả khi số tính trước và sau giống nhau) và ngày mà thay đổi đó làm đổi kết quả của nhân viên đó, ngày khác giữ nguyên số đã chốt. Điều chỉnh làm đổi số của kỳ bên cạnh đã khoá (cặp vào–ra vắt hai ca qua ranh kỳ) → cũng cần `period.manage` và phát hành lại kỳ đó. Log đến muộn cũng xét kỳ theo ngày nghiệp vụ.
 - Tải bản xuất cần đọc được kỳ (`period.manage` hoặc `period.read_locked`) **và** `export.sensitive` (R6), mỗi lần tải ghi audit. Kế toán chỉ thấy kỳ đã khoá.
@@ -137,6 +137,8 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-57: đơn 300 phút: thiếu căn cứ → 422 `OT_LIMIT_DAY`; có căn cứ → nhận đơn, căn cứ hiện ở hộp Phê duyệt và không vào audit; trưởng nhóm duyệt → 403, HR (`attendance.ot_exception`) duyệt được.
 - S-AT-58: giao ca 22:00–06:00 rồi ca 08:00 cùng ngày kết thúc → vẫn giao, phản hồi nêu cảnh báo nghỉ giữa hai ca; màn Ca làm việc và kỳ công liệt kê cùng cảnh báo, chỉ với nhân viên trong phạm vi, kể cả khi ca kia nằm ngoài tuần đang xem; đúng bảy ngày liền đều có ca, hoặc giao từng tuần nối nhau → cảnh báo nghỉ tuần.
 - S-AT-59: đã hẹn ngưỡng từ ngày +5, bật (hoặc tắt) cờ bằng chứng vị trí từ hôm nay → ngày +5 vẫn bật (tắt), ngưỡng đã hẹn giữ nguyên; bản hẹn đã tự đổi cờ thì không bị đè; ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`.
+- S-AT-60: ca đêm ngày cuối kỳ đã khoá còn thiếu giờ ra, nối ca sáng của kỳ đang mở; ra 14:00 → `needs_review` (`LATE_FOR_LOCKED_PERIOD`), số của kỳ khoá không đổi, gửi lặp trả cùng trạng thái; ca đêm đã đủ cặp thì vào, ra ca sáng được nhận ngay.
+- S-AT-61: ca 08:00–12:00, 12:00–17:00, 17:00–21:00; vào 08:00 đã nhận, ra 21:00 cần xác minh hoặc đang chờ ở đơn sửa công → bỏ ca giữa: 409 `SHIFT_HAS_EVENTS`; giờ ra đã bị bác hoặc đơn đã huỷ → bỏ được.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -197,6 +199,8 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-57 | chuẩn | Given đơn vượt hạn mức có căn cứ, When duyệt, Then chỉ người có quyền ngoại lệ duyệt được; thiếu căn cứ Then không nhận đơn | S-AT-57 |
 | AC-AT-58 | biên | Given ca giao không đủ thời gian nghỉ theo luật, When giao ca hoặc xem màn ca, kỳ công, Then có cảnh báo trong phạm vi quản lý và ca vẫn được giao | S-AT-58 |
 | AC-AT-59 | biên | Given đã có bản hẹn muộn hơn, When bật hoặc tắt cờ bằng chứng vị trí, Then bản hẹn chưa tự đổi cờ nhận cờ mới và giữ ngưỡng của nó | S-AT-59 |
+| AC-AT-60 | biên | Given kỳ đã khoá có ca nối sang kỳ đang mở, When sự kiện của kỳ đang mở làm đổi số của ca đã khoá, Then `needs_review` và kỳ khoá giữ nguyên; không đổi số Then `accepted` | S-AT-60 |
+| AC-AT-61 | lỗi | Given một đầu cặp vào–ra còn chờ xác minh hoặc chờ duyệt, When bỏ ca nằm giữa, Then 409 `SHIFT_HAS_EVENTS` | S-AT-61 |
 
 ## Ca biên
 

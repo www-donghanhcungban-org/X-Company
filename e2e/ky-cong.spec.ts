@@ -91,6 +91,7 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
   await login(page, "tl");
   await page.goto("/app/approvals");
   const mine = page.getByRole("listitem").filter({ hasText: "Bùi Thị Tư" }).filter({ hasText: "Làm thêm" });
+  await expect(mine.first()).toBeVisible(); // như trên: chờ danh sách hiện rồi mới đếm
   const left = await mine.count();
   await mine.first().getByRole("button", { name: "Từ chối" }).click();
   await page.getByRole("dialog").getByLabel("Lý do từ chối").fill("Đơn thử");

@@ -22,6 +22,11 @@ export default async function MePage() {
           <strong>{s.displayName}</strong>
         </p>
         <p>{t("me.roles", { roles: roles === "" ? EMPTY : roles })}</p>
+        {s.actor.employeeId !== null && (
+          <p>
+            <Link href="/app/bang-cong">{t("sheet.title")}</Link>
+          </p>
+        )}
         <p>
           <Link href="/app/cai-dat">{t("me.installLink")}</Link>
         </p>

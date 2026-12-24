@@ -36,6 +36,7 @@ const BY_ROLE: [string, string[]][] = [
       "/app/me",
       "/app/cai-dat",
       "/app/ca-cua-toi",
+      "/app/bang-cong",
       "/app/don-cua-toi",
       "/app/don-cua-toi/vuot-han-muc",
       "/app/cham-qr",

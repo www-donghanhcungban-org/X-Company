@@ -66,6 +66,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/thong-bao`                        | `app/app/(secure)/thong-bao/page.tsx`                | động   | Dữ liệu theo người dùng                                    |
 | `/app/today`                           | `app/app/(secure)/today/page.tsx`                    | động   | Dữ liệu theo người dùng                                    |
 | `/app/ca-cua-toi` | `app/app/(secure)/ca-cua-toi/page.tsx` | động | Ca của chính người dùng theo tuần |
+| `/app/bang-cong` | `app/app/(secure)/bang-cong/page.tsx` | động | Bảng công của chính người dùng trong kỳ đã mở đối chiếu; xác nhận hoặc báo sai |
 | `/app/ke-hoach-tuan` | `app/app/(secure)/ke-hoach-tuan/page.tsx` | động | Kế hoạch tuần của chính người dùng |
 | `/app/ke-hoach-tuan/nhom` | `app/app/(secure)/ke-hoach-tuan/nhom/page.tsx` | động | Kế hoạch tuần của nhóm; 404 khi không quản lý dự án nào |
 | `/app/don-cua-toi` | `app/app/(secure)/don-cua-toi/page.tsx` | động | Đơn và số dư phép của chính người dùng |
@@ -126,6 +127,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/periods/[id]/explain` | `app/api/app/periods/[id]/explain/route.ts` | động | Giải trình ngoại lệ (quyền `period.manage`), `no-store` |
 | `/api/app/periods/[id]/export` | `app/api/app/periods/[id]/export/route.ts` | động | Tải CSV bảng công theo phiên bản (đọc được kỳ + `export.sensitive`), `private, no-store` |
 | `/api/app/periods/[id]/lock` | `app/api/app/periods/[id]/lock/route.ts` | động | Khoá kỳ, phát hành phiên bản 1 (quyền `period.manage`), `no-store` |
+| `/api/app/periods/[id]/confirm` | `app/api/app/periods/[id]/confirm/route.ts` | động | Nhân viên xác nhận công của mình; quản lý xác nhận công nhân viên trong phạm vi `attendance.approve`, `no-store` |
 | `/api/app/periods/[id]/receipt` | `app/api/app/periods/[id]/receipt/route.ts` | động | Kế toán xác nhận nhận đúng phiên bản xuất (đọc được kỳ + `export.sensitive`), `no-store` |
 | `/api/app/periods` | `app/api/app/periods/route.ts` | động | Danh sách/mở kỳ công (`period.manage`; `period.read_locked` chỉ thấy kỳ đã khoá), `no-store` |
 | `/api/app/privacy/requests/[id]/rectify` | `app/api/app/privacy/requests/[id]/rectify/route.ts` | động | Sửa dữ liệu theo yêu cầu chỉnh sửa (quyền `privacy.manage`), `no-store` |

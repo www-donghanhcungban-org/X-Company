@@ -487,7 +487,17 @@
       "ngayLeDaCo": "Ngày này đã có trong lịch nghỉ lễ; bỏ ngày cũ trước nếu muốn đổi tên",
       "khongTimThayNgayLe": "Ngày này không còn trong lịch nghỉ lễ; tải lại trang để xem danh sách mới",
       "maKiemKhongKhop": "Mã kiểm không khớp phiên bản này; tải lại tệp rồi xác nhận lại",
-      "maKiemSaiDang": "Mã kiểm phải gồm 64 ký tự 0–9, a–f"
+      "maKiemSaiDang": "Mã kiểm phải gồm 64 ký tự 0–9, a–f",
+      "chonDungHoacSai": "Chọn xác nhận đúng hoặc báo sai",
+      "baoSaiCanGhiChu": "Ghi rõ chỗ sai",
+      "khongTuXacNhanCong": "Không thể tự xác nhận công của mình với vai quản lý; nhờ người khác có quyền",
+      "khongConDoiChieu": "Kỳ công không ở bước nhân viên rà soát; tải lại trang để xem bước hiện tại",
+      "kyKhongNhanXacNhan": "Kỳ công chưa mở đối chiếu hoặc đã khoá nên không xác nhận được",
+      "bangCongDaDoi": "Bảng công vừa thay đổi; tải lại trang, xem số mới rồi xác nhận",
+      "nhanVienVuaBaoLai": "Nhân viên vừa gửi đối chiếu mới; tải lại trang để đọc rồi xác nhận",
+      "traLoiBaoSai": "Nhân viên đang báo sai: ghi câu trả lời trước khi xác nhận",
+      "canQuanLyXacNhan": "Cần quản lý xác nhận bảng công của {codes} trước khi tiếp tục",
+      "canQuanLyXacNhanNhieu": "Cần quản lý xác nhận bảng công của {codes} và {count} người khác trước khi tiếp tục"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -2210,5 +2220,53 @@
     "object": "{date}, {name}",
     "removeConsequence": "Ca không chấm công trong ngày này trở lại là Vắng.",
     "cancel": "Để sau"
+  },
+  "sheet": {
+    "title": "Bảng công của tôi",
+    "intro": "Xem lại giờ công của bạn trong kỳ. Đúng thì xác nhận, sai thì báo lại để quản lý kiểm tra.",
+    "noEmployee": "Tài khoản của bạn chưa gắn hồ sơ nhân viên nên không có bảng công.",
+    "noPeriod": "Chưa có kỳ công nào mở đối chiếu. Khi HR mở, bảng công của bạn hiện ở đây.",
+    "periods": "Các kỳ công",
+    "linesCaption": "Giờ công theo ngày",
+    "empty": "Không có ca, phép hay làm thêm nào trong kỳ này.",
+    "status": "Tình trạng",
+    "present": "Có mặt",
+    "break": "Nghỉ giữa ca",
+    "late": "Đi muộn",
+    "early": "Về sớm",
+    "ot": "Làm thêm",
+    "leave": "Nghỉ phép",
+    "line": {
+      "ok": "Đã chấm đủ",
+      "okHoliday": "Đã chấm đủ, ngày lễ",
+      "incomplete": "Thiếu giờ vào hoặc giờ ra",
+      "absent": "Vắng",
+      "holiday": "Nghỉ lễ",
+      "leave": "Nghỉ phép",
+      "ot": "Làm thêm ngoài ca"
+    },
+    "exceptions": "Chưa khớp, cần xử lý",
+    "exception": "{date}: {problem}",
+    "reviewHeading": "Đối chiếu",
+    "stateLabel": "Tình trạng:",
+    "state": {
+      "none": "Chưa đối chiếu",
+      "confirmed": "Đã xác nhận",
+      "disputed": "Báo sai",
+      "stale": "Cần xác nhận lại"
+    },
+    "employeeConfirmed": "Nhân viên xác nhận đúng lúc {time}.",
+    "employeeDisputed": "Nhân viên báo sai lúc {time}:",
+    "managerConfirmed": "Quản lý xác nhận lúc {time}.",
+    "managerDisputed": "Quản lý báo còn sai lúc {time}:",
+    "managerStale": "Bảng công đã đổi sau đó nên cần xác nhận lại.",
+    "readOnly": "Kỳ này không còn nhận đối chiếu của nhân viên. Thấy sai thì gửi đề nghị sửa công ở trang Chấm công.",
+    "confirm": "Xác nhận bảng công đúng",
+    "confirmed": "Đã ghi nhận xác nhận của bạn.",
+    "dispute": "Bảng công có chỗ sai",
+    "disputeNote": "Chỗ sai",
+    "disputeHint": "Ghi ngày và giờ đúng. Muốn sửa giờ vào, giờ ra, hãy gửi thêm đề nghị sửa công ở trang Chấm công.",
+    "disputeSubmit": "Gửi báo sai",
+    "disputed": "Đã gửi báo sai tới quản lý."
   }
 }

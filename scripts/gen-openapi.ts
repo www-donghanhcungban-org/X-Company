@@ -21,6 +21,7 @@ import {
   HolidayBody,
   HolidayRemoveBody,
   PeriodReceiptBody,
+  PeriodConfirmBody,
 } from "../lib/attendance/period-routes.ts";
 import { AdjustmentInput, LeaveInput } from "../lib/attendance/request-schema.pure.ts";
 import {
@@ -798,6 +799,7 @@ function requestSchemas(): Record<string, Json> {
     PeriodAdvanceRequest: fromZod(PeriodAdvanceBody),
     PeriodExplainRequest: fromZod(PeriodExplainBody),
     PeriodReceiptRequest: fromZod(PeriodReceiptBody),
+    PeriodConfirmRequest: fromZod(PeriodConfirmBody),
     HolidayRequest: fromZod(HolidayBody),
     HolidayRemoveRequest: fromZod(HolidayRemoveBody),
     TaskActionRequest: fromZod(TaskActionBody),
@@ -2132,6 +2134,22 @@ export const REGISTRY: Registry = {
         },
       },
       errors: [400, 403, 404, 409],
+    },
+  },
+  "/api/app/periods/{id}/confirm": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postConfirm",
+      operationId: "confirmPeriod",
+      tag: "Kỳ công",
+      summary: "Xác nhận hoặc báo sai bảng công của một nhân viên",
+      description:
+        "Không có `employee_id`: nhân viên xác nhận công của mình, chỉ khi kỳ ở `employee_review`. Có `employee_id`: quản lý xác nhận, từ `employee_review` tới trước khi khoá; đang trả lời báo sai thì `dispute_id` và `note` bắt buộc. Báo sai phải có `note`. `line_hash` khác số liệu hiện hành, hoặc nhân viên vừa báo lại → 409 `VERSION_CONFLICT`; sai bước → 409 `INVALID_STATE`; tự xác nhận với vai quản lý → 409 `SELF_APPROVAL`.",
+      permission: "Chính nhân viên; hoặc `attendance.approve` trên nhân viên đó.",
+      idempotency: "guard",
+      params: [idParam("Id kỳ công.")],
+      body: { kind: "json", schema: "PeriodConfirmRequest" },
+      ok: idemOk(200, "OkResult", "Đã ghi nhận"),
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/periods/{id}/receipt": {

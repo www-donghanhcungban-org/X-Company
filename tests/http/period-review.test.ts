@@ -7,17 +7,20 @@ import { POST as postShiftRemove } from "../../app/api/app/attendance/shifts/[id
 import { POST as postHolidayRemove } from "../../app/api/app/holidays/remove/route.ts";
 import { POST as postHoliday } from "../../app/api/app/holidays/route.ts";
 import { POST as postAdvance } from "../../app/api/app/periods/[id]/advance/route.ts";
+import { POST as postConfirm } from "../../app/api/app/periods/[id]/confirm/route.ts";
 import { POST as postLock } from "../../app/api/app/periods/[id]/lock/route.ts";
 import { POST as postReceipt } from "../../app/api/app/periods/[id]/receipt/route.ts";
 import { POST as postPeriod } from "../../app/api/app/periods/route.ts";
 import { addDays } from "../../lib/attendance/compute.ts";
 import { computeLines, decideAdjustment, requestAdjustment } from "../../lib/attendance/period.ts";
+import { confirmPeriod, myPeriods, mySheet } from "../../lib/attendance/period-confirm.ts";
 import { listExports, listShortBreaks } from "../../lib/attendance/period-view.ts";
+import { loadActor } from "../../lib/authz/load.ts";
 import { withTx } from "../../lib/db/index.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
-import { setTestEnv } from "../helpers/fixtures.ts";
+import { seedUser, setTestEnv } from "../helpers/fixtures.ts";
 
 setTestEnv();
 
@@ -162,7 +165,7 @@ describe("đối chiếu kỳ công (F-006)", () => {
       assert.equal((await lineOf(w.emp, "2025-05-01")).dayType, null);
       expectError(await remove("2025-05-01"), 404, "NOT_FOUND");
       const { rows } = await w.db.admin.query(
-        "SELECT action FROM audit_event WHERE object_type = 'holiday' AND object_id = '2025-05-01' ORDER BY id",
+        "SELECT action FROM audit_event WHERE object_type = 'holiday' AND object_id = '2025-05-01' ORDER BY seq",
       );
       assert.deepEqual(
         rows.map((r) => r.action),
@@ -311,6 +314,187 @@ describe("đối chiếu kỳ công (F-006)", () => {
         { role: "sensitive_exporter", scopeType: "company" },
       ]);
       expectError(await receive(v1, both, open), 409, "INVALID_STATE");
+    });
+  });
+
+  const sheet = async (s: Session, id: string) => mySheet(w.db.app, await w.actor(s), id);
+  const confirm = (id: string, by: Session, body: object) =>
+    w.post(postConfirm, `/periods/${id}/confirm`, by, body);
+  const review = (id: string) => advance(id, "employee_review", { review_deadline: today });
+
+  describe("S-AT-61: nhân viên đối chiếu bảng công của mình", () => {
+    let id: string;
+    const mine = async () => (await sheet(w.emp, id)).review!;
+    const say = async (decision: string, note: string | null = null, by = w.emp) =>
+      confirm(id, by, { decision, note, line_hash: (await sheet(by, id)).review!.hash });
+
+    before(async () => {
+      id = await openPeriod("2025-10-01", "2025-10-31");
+      await assign(w.emp, "2025-10-01");
+      await assign(w.emp, "2025-10-02");
+      await assign(w.colleague, "2025-10-01");
+      await punch(w.emp, "2025-10-01", [
+        ["in", "08:07"],
+        ["break_start", "12:00"],
+        ["break_end", "13:00"],
+        ["out", "16:50"],
+      ]);
+      await punch(w.emp, "2025-10-02", [["in", "08:00"]]); // quên ra
+    });
+
+    test("kỳ chưa mở đối chiếu thì chưa thấy; mở rồi thấy đúng dòng công và ngoại lệ của mình", async () => {
+      await assert.rejects(sheet(w.emp, id), (e: unknown) => e instanceof AppError && e.status === 404);
+      expectError(
+        await confirm(id, w.emp, { decision: "confirmed", note: null, line_hash: "0".repeat(64) }),
+        409,
+        "INVALID_STATE",
+      );
+      assert.equal((await review(id)).status, 200);
+      const s = await sheet(w.emp, id);
+      assert.deepEqual(
+        s.lines.map((l) => [
+          l.date,
+          l.status,
+          l.presentMinutes,
+          l.breakMinutes,
+          l.lateMinutes,
+          l.earlyMinutes,
+          l.missing,
+        ]),
+        [
+          ["2025-10-01", "ok", 463, 60, 7, 10, null],
+          ["2025-10-02", "incomplete", 0, 0, null, null, "checkout"],
+        ],
+      );
+      assert.deepEqual(
+        s.exceptions.map((e) => [e.kind, e.date]),
+        [["MISSING_CHECKOUT", "2025-10-02"]],
+      );
+      assert.equal(s.review!.state, "none");
+      const other = await sheet(w.colleague, id);
+      assert.deepEqual([other.lines.length, other.exceptions.length], [1, 0]);
+      const list = await myPeriods(w.db.app, await w.actor(w.emp), { limit: 50, offset: 0 });
+      assert.equal(list.items[0]!.id, id, "kỳ đang đối chiếu đứng đầu");
+      assert.ok(list.items.every((p) => p.status !== "open"));
+    });
+
+    test("báo sai phải có ghi chú; xác nhận rồi số liệu đổi → cần xác nhận lại, dấu cũ bị từ chối; dòng mới nhất thắng", async () => {
+      expectError(await say("disputed"), 400, "VALIDATION");
+      expectError(await say("disputed", "   "), 400, "VALIDATION");
+      expectError(await say("disputed", "x".repeat(1001)), 400, "VALIDATION");
+      expectError(await say("khac"), 400, "VALIDATION");
+      assert.equal((await say("disputed", "Ngày 2 tôi ra lúc 17:00")).status, 200);
+      assert.deepEqual(
+        [(await mine()).state, (await mine()).employee!.note],
+        ["disputed", "Ngày 2 tôi ra lúc 17:00"],
+      );
+      assert.equal((await say("confirmed")).status, 200);
+      assert.equal((await mine()).state, "confirmed");
+      const old = (await mine()).hash;
+
+      await punch(w.emp, "2025-10-02", [["out", "17:00"]]);
+      assert.equal((await mine()).state, "stale");
+      expectError(
+        await confirm(id, w.emp, { decision: "confirmed", note: null, line_hash: old }),
+        409,
+        "VERSION_CONFLICT",
+      );
+      assert.equal((await sheet(w.colleague, id)).review!.state, "none", "người khác không bị ảnh hưởng");
+      assert.equal((await say("confirmed")).status, 200);
+      assert.equal((await mine()).state, "confirmed");
+
+      const { rows } = await w.db.admin.query(
+        "SELECT stage, decision, employee_id, actor_user_id FROM period_confirmation WHERE period_id = $1 ORDER BY id",
+        [id],
+      );
+      assert.deepEqual(
+        rows.map((r) => r.decision),
+        ["disputed", "confirmed", "confirmed"],
+      );
+      assert.ok(
+        rows.every(
+          (r) =>
+            r.stage === "employee" && r.employee_id === w.emp.employeeId && r.actor_user_id === w.emp.userId,
+        ),
+      );
+      const audit = await w.db.admin.query(
+        "SELECT after, reason FROM audit_event WHERE action = 'period.confirm' AND object_id = $1 ORDER BY seq",
+        [id],
+      );
+      assert.equal(audit.rows.length, 3);
+      assert.equal(JSON.stringify(audit.rows).includes("17:00"), false, "ghi chú không vào nhật ký");
+      for (const sql of ["UPDATE period_confirmation SET note = 'x'", "DELETE FROM period_confirmation"])
+        await assert.rejects(w.db.app.query(sql), /permission denied/);
+    });
+
+    test("gửi lại cùng khoá là một; hai lần gửi đồng thời đều ghi, lần sau thắng", async () => {
+      const count = async () =>
+        (
+          await w.db.admin.query("SELECT count(*)::int AS n FROM period_confirmation WHERE period_id = $1", [
+            id,
+          ])
+        ).rows[0].n as number;
+      const n = await count();
+      const both = await Promise.all([say("disputed", "Sai ngày 1"), say("confirmed")]);
+      assert.deepEqual(
+        both.map((r) => r.status),
+        [200, 200],
+      );
+      assert.equal(await count(), n + 2);
+      const last = await w.db.admin.query(
+        "SELECT decision FROM period_confirmation WHERE period_id = $1 ORDER BY id DESC LIMIT 1",
+        [id],
+      );
+      assert.equal((await mine()).state, last.rows[0].decision);
+    });
+
+    test("tài khoản không gắn hồ sơ nhân viên → 403", async () => {
+      const u = await seedUser(w.org.companyId, { withEmployee: false });
+      const actor = (await loadActor(w.db.app, u.userId))!;
+      const input = {
+        employeeId: null,
+        decision: "confirmed" as const,
+        note: null,
+        lineHash: "",
+        disputeId: null,
+      };
+      const no = (e: unknown) => e instanceof AppError && e.code === "NO_EMPLOYEE";
+      await assert.rejects(
+        withTx((tx) => confirmPeriod(tx, actor, id, input)),
+        no,
+      );
+      await assert.rejects(mySheet(w.db.app, actor, id), no);
+    });
+
+    test("api1-bola POST /api/app/periods/[id]/confirm — kỳ của công ty khác → 404; api5-bfla POST /api/app/periods/[id]/confirm — nhân viên xác nhận hộ người khác → 403", async () => {
+      const body = { decision: "confirmed", note: null, line_hash: "0".repeat(64) };
+      expectError(await confirm(id, w.hrOther, body), 404, "NOT_FOUND");
+      expectError(await confirm("khong-phai-uuid", w.emp, body), 404, "NOT_FOUND");
+      for (const target of [w.colleague, w.emp])
+        expectError(await confirm(id, w.emp, { ...body, employee_id: target.employeeId }), 403, "FORBIDDEN");
+      expectError(await confirm(id, w.hrOther, { ...body, employee_id: w.emp.employeeId }), 404, "NOT_FOUND");
+    });
+
+    test("kỳ đã khoá: chỉ đọc, hiện số đã chốt chứ không tính lại", async () => {
+      const locked = await openPeriod("2025-11-01", "2025-11-30");
+      await assign(w.emp, "2025-11-03");
+      await clock(w.emp, "2025-11-03", "08:00", "17:00");
+      await lockAll(locked);
+      await w.db.admin.query(
+        "UPDATE attendance_event SET status = 'rejected' WHERE employee_id = $1 AND device_time::date = '2025-11-03'",
+        [w.emp.employeeId],
+      );
+      const s = await sheet(w.emp, locked);
+      assert.deepEqual(
+        s.lines.map((l) => [l.date, l.shiftName, l.status, l.presentMinutes, l.breakMinutes]),
+        [["2025-11-03", "Hành chính", "ok", 480, null]],
+      );
+      assert.equal(s.review, null);
+      expectError(
+        await confirm(locked, w.emp, { decision: "confirmed", note: null, line_hash: "0".repeat(64) }),
+        409,
+        "INVALID_STATE",
+      );
     });
   });
 });

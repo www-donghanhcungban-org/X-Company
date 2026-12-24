@@ -148,6 +148,10 @@
       "max_js_gzip_kb": 200,
       "max_requests": 15
     },
+    "/app/bang-cong": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
     "/app/ke-hoach-tuan": {
       "max_js_gzip_kb": 200,
       "max_requests": 15

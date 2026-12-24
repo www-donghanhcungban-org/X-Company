@@ -18,6 +18,9 @@ import {
 import { shortBreaks } from "./rest-warnings.ts";
 import { auditDecision, requireOn } from "./scope.ts";
 
+/** Các bước mà quản lý còn xác nhận công được: từ lúc mở đối chiếu tới trước khi khoá. */
+export const REVIEWABLE: readonly PeriodStatus[] = ["employee_review", "manager_confirmed", "hr_closed"];
+
 export const canManagePeriods = (a: ActorContext): boolean =>
   can(a, "period.manage", { companyId: a.companyId });
 export const canReadPeriods = (a: ActorContext): boolean =>
@@ -90,7 +93,7 @@ export interface ExceptionPage extends Page<ExceptionItem> {
   open: number;
 }
 
-const toPeriod = (r: PeriodRow): Period => ({
+export const toPeriod = (r: PeriodRow): Period => ({
   id: r.id,
   code: r.code,
   startDate: r.start_date,

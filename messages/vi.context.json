@@ -676,7 +676,17 @@
       "ngayLeDaCo": "Lỗi 409 khi thêm ngày lễ trùng ngày.",
       "khongTimThayNgayLe": "Lỗi 404 khi bỏ ngày lễ không có (hoặc vừa bị bỏ).",
       "maKiemKhongKhop": "Lỗi 409 khi kế toán xác nhận nhận bản xuất mà mã SHA-256 khác bản đã phát hành.",
-      "maKiemSaiDang": "Lỗi 400 khi mã SHA-256 gửi lên sai dạng."
+      "maKiemSaiDang": "Lỗi 400 khi mã SHA-256 gửi lên sai dạng.",
+      "chonDungHoacSai": "Lỗi 400 khi thiếu lựa chọn đối chiếu.",
+      "baoSaiCanGhiChu": "Lỗi khi báo sai bảng công mà không có ghi chú.",
+      "khongTuXacNhanCong": "Lỗi 409 khi quản lý xác nhận công của chính mình.",
+      "khongConDoiChieu": "Lỗi 409 khi nhân viên xác nhận lúc kỳ chưa mở hoặc đã qua bước đối chiếu.",
+      "kyKhongNhanXacNhan": "Lỗi 409 khi quản lý xác nhận công ở kỳ đang mở hoặc đã khoá.",
+      "bangCongDaDoi": "Lỗi 409 khi xác nhận theo số liệu cũ.",
+      "nhanVienVuaBaoLai": "Lỗi 409 khi quản lý xác nhận mà chưa thấy lần báo sai mới nhất của nhân viên.",
+      "traLoiBaoSai": "Lỗi 422 khi quản lý xác nhận công của người đang báo sai mà không có ghi chú trả lời.",
+      "canQuanLyXacNhan": "Lỗi 409 khi chuyển bước hoặc khoá kỳ mà còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận; {codes} là các mã nhân viên.",
+      "canQuanLyXacNhanNhieu": "Như canQuanLyXacNhan khi danh sách dài; {codes} là các mã đầu tiên, {count} là số người còn lại."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -2433,5 +2443,53 @@
     "object": "Đối tượng trong hộp thoại bỏ ngày lễ: {date} là ngày, {name} là tên.",
     "removeConsequence": "Hậu quả nêu trong hộp thoại bỏ ngày lễ.",
     "cancel": "Nút đóng hộp thoại bỏ ngày lễ."
+  },
+  "sheet": {
+    "title": "Tiêu đề trang nhân viên đối chiếu bảng công của mình, cũng là liên kết ở trang Cá nhân.",
+    "intro": "Giải thích đầu trang Bảng công của tôi.",
+    "noEmployee": "Thông báo ở Bảng công của tôi khi tài khoản không gắn nhân viên.",
+    "noPeriod": "Trạng thái rỗng của Bảng công của tôi.",
+    "periods": "Tiêu đề danh sách kỳ công nhân viên xem được.",
+    "linesCaption": "Tên bảng các dòng công của một nhân viên trong kỳ.",
+    "empty": "Trạng thái rỗng của bảng giờ công theo ngày.",
+    "status": "Tên cột tình trạng của ngày công.",
+    "present": "Tên cột thời gian có mặt đã trừ giờ nghỉ.",
+    "break": "Tên cột thời gian nghỉ giữa ca đã trừ.",
+    "late": "Tên cột thời gian vào sau giờ bắt đầu ca.",
+    "early": "Tên cột thời gian ra trước giờ hết ca.",
+    "ot": "Tên cột thời gian làm thêm đã duyệt.",
+    "leave": "Tên cột thời gian nghỉ phép đã duyệt.",
+    "line": {
+      "ok": "Tình trạng ngày công: có đủ giờ vào và giờ ra.",
+      "okHoliday": "Tình trạng ngày công: đi làm vào ngày nghỉ lễ.",
+      "incomplete": "Tình trạng ngày công ở kỳ đã khoá, khi số đã chốt không ghi rõ thiếu giờ nào.",
+      "absent": "Tình trạng ngày công: có ca mà không chấm công.",
+      "holiday": "Tình trạng ngày công: ca trùng ngày nghỉ lễ, không chấm công.",
+      "leave": "Tình trạng ngày công: có đơn nghỉ đã duyệt.",
+      "ot": "Tình trạng ngày công: không có ca, có đơn làm thêm đã duyệt."
+    },
+    "exceptions": "Tiêu đề danh sách ngoại lệ trong bảng công của một nhân viên.",
+    "exception": "Một ngoại lệ: {date} là ngày, {problem} là loại, ví dụ Thiếu giờ ra.",
+    "reviewHeading": "Tiêu đề phần xác nhận hoặc báo sai bảng công.",
+    "stateLabel": "Đứng trước nhãn tình trạng đối chiếu của nhân viên.",
+    "state": {
+      "none": "Nhân viên chưa xác nhận hay báo sai bảng công.",
+      "confirmed": "Nhân viên đã xác nhận đúng số liệu hiện tại.",
+      "disputed": "Nhân viên báo bảng công sai.",
+      "stale": "Bảng công đã đổi sau lần nhân viên xác nhận nên xác nhận đó hết giá trị."
+    },
+    "employeeConfirmed": "Lần xác nhận gần nhất của nhân viên.",
+    "employeeDisputed": "Đứng trước nội dung nhân viên báo sai.",
+    "managerConfirmed": "Lần xác nhận gần nhất của quản lý, có thể kèm ghi chú bên dưới.",
+    "managerDisputed": "Đứng trước nội dung quản lý cho rằng bảng công còn sai.",
+    "managerStale": "Nối sau câu quản lý xác nhận khi số liệu đã đổi.",
+    "readOnly": "Hiện thay cho nút xác nhận khi kỳ đã qua bước nhân viên rà soát.",
+    "confirm": "Nút nhân viên xác nhận bảng công của mình.",
+    "confirmed": "Thông báo sau khi xác nhận bảng công.",
+    "dispute": "Dòng mở biểu mẫu báo sai bảng công.",
+    "disputeNote": "Nhãn ô mô tả chỗ sai trong bảng công.",
+    "disputeHint": "Gợi ý dưới ô mô tả chỗ sai.",
+    "disputeSubmit": "Nút gửi báo sai bảng công.",
+    "disputed": "Thông báo sau khi báo sai bảng công."
   }
 }

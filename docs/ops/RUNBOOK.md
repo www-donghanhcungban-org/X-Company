@@ -56,6 +56,16 @@ Web và worker chạy cùng một bản mã, cùng biến môi trường (`DATAB
 
 Trước deploy: CI `quality` xanh trên SHA; `docs/ops/RPO-RTO.md` có bản sao lưu mới nhất; migration mới đã đọc kỹ (không phá vỡ, có đường lùi).
 
+### Tag bản phát hành
+Hiện tại release-please tự gắn tag khi Release PR được merge, và đó là **tag nhẹ** (`git cat-file -t v0.3.0` in `commit`). `scripts/release-tag.mjs` tạo tag có chú thích nhưng **chưa nối vào `.github/workflows/release.yml`**, nên bản phát hành kế tiếp vẫn nhận tag nhẹ cho tới khi nối.
+```bash
+git fetch --tags origin
+node scripts/release-tag.mjs --ref origin/main            # chỉ kiểm: phiên bản, CHANGELOG, commit đã ở main, tag chưa có
+node scripts/release-tag.mjs --ref origin/main --create   # tạo tag ở kho cục bộ; in lệnh đẩy, không tự đẩy
+node scripts/release-tag.mjs --check <tag>                # tag đã có đúng loại và khớp phiên bản không
+```
+Tag phải được đẩy **trước** khi release-please tạo Release: GitHub dùng lại tag đã có, không tạo tag nhẹ. Bản đã có tag thì script từ chối; không dời hay xoá tag đã công bố (v0.2.0, v0.2.1, v0.3.0 giữ nguyên là tag nhẹ).
+
 ### Lần cài đầu tiên — quản trị viên đầu tiên (`admin:create`)
 Không có tài khoản hay mật khẩu mặc định. Chạy **một lần**, sau `db:migrate` và trước khi khởi động web:
 ```bash

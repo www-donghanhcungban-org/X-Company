@@ -152,6 +152,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
 
   await page.goto("/app/attendance");
   const history = page.getByRole("listitem").filter({ hasText: /Vào ca|Ra ca/ });
+  await expect(history.first()).toBeVisible(); // nội dung trang hiện dần: đếm ngay sau goto có thể ra 0
   const total = await history.count();
   const latest = history.first();
   await latest.getByRole("button", { name: "Huỷ hiệu lực" }).click();

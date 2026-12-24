@@ -35,7 +35,8 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
     label: t("shifts.employeeOption", { code: e.code, name: e.fullName }),
   }));
   const employees = [choose, ...everyone.filter((e) => e.value !== actor.employeeId)];
-  const who = <Field name="employee_id" label={t("onBehalf.employee")} options={employees} required />;
+  // Hàm, không phải một phần tử dùng chung: dùng chung thì bốn biểu mẫu trùng id và nhãn chỉ gắn với ô đầu tiên.
+  const who = () => <Field name="employee_id" label={t("onBehalf.employee")} options={employees} required />;
   const shared = { success: t("onBehalf.sent"), reset: true };
   return (
     <section aria-labelledby="tao-ho">
@@ -53,7 +54,7 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
               submit={t("onBehalf.adjustment.submit")}
               values={{ action: "add_event" }}
             >
-              {who}
+              {who()}
               <Field
                 name="new_kind"
                 label={t("onBehalf.adjustment.kind")}
@@ -76,7 +77,7 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
               <EmptyState>{t("onBehalf.leave.noType")}</EmptyState>
             ) : (
               <ApiForm {...shared} action="/api/app/leave-requests" submit={t("onBehalf.leave.submit")}>
-                {who}
+                {who()}
                 <Field
                   name="leave_type_id"
                   label={t("onBehalf.leave.type")}
@@ -99,7 +100,7 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
               success={t("onBehalf.ot.sent")}
               values={{ consent: false }}
             >
-              {who}
+              {who()}
               <Field name="business_date" label={t("onBehalf.ot.date")} type="date" required />
               <Field
                 name="minutes"
@@ -122,7 +123,7 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
           <details>
             <summary>{t("onBehalf.trip.title")}</summary>
             <ApiForm {...shared} action="/api/app/trip-requests" submit={t("onBehalf.trip.submit")}>
-              {who}
+              {who()}
               <TripFields responsibles={everyone} />
             </ApiForm>
           </details>

@@ -83,8 +83,9 @@ test("nhân viên gửi làm thêm vượt hạn mức kèm căn cứ → trư�
   await page.goto("/app/approvals");
   const item = page.getByRole("listitem").filter({ hasText: NAME });
   const otItem = item.filter({ hasText: "Quyết định huy động số 7" }).first();
-  await otItem.getByRole("button", { name: "Duyệt" }).click();
-  await expect(otItem.getByRole("alert")).toContainText("cần quyền duyệt ngoại lệ");
+  await expect(otItem).toContainText("chỉ Nhân sự duyệt được");
+  await expect(otItem.getByRole("button", { name: "Duyệt" })).toHaveCount(0);
+  await expect(otItem.getByRole("button", { name: "Từ chối" })).toBeVisible();
   await item
     .filter({ hasText: vn(leaveDate) })
     .getByRole("button", { name: "Duyệt" })

@@ -1,11 +1,18 @@
 // Hộp phê duyệt (§3 Webapp: Phê duyệt): đơn nghỉ, OT, sửa công, giờ dự án đang chờ mà người dùng CÓ QUYỀN duyệt (phạm vi),
 // không gồm đơn của chính họ (R5). Quyết định đi qua đúng hàm nghiệp vụ (kiểm quyền + kỳ khoá ở đó).
-import type { ActorContext } from "../authz/index.ts";
-import { can } from "../authz/index.ts";
+import { can, type ActorContext, type Resource } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { formatDate, formatDateTime } from "../i18n/format.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, MAX_PAGE, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
+import {
+  adjustmentBlocked,
+  closedTo,
+  leaveBlocked,
+  otBlocked,
+  type BlockedReason,
+  type LockedRange,
+} from "./approval-blocks.ts";
 import { CLOCK_KIND_LABEL } from "./labels.ts";
 import { decideLeave } from "./leave.ts";
 import { decideOt } from "./ot.ts";
@@ -25,6 +32,8 @@ export interface PendingItem {
   employeeName: string;
   summary: string;
   createdAt: Date;
+  /** Người xem chưa duyệt được và vì sao (vẫn từ chối được); null = duyệt được. */
+  blockedReason: BlockedReason | null;
 }
 
 /** Số dòng mỗi lần lấy (keyset theo created_at, id). Lọc quyền chạy SAU SQL nên phải lấy tiếp tới khi đủ/hết, không cắt cứng. */
@@ -114,14 +123,32 @@ function summarize(r: PendingRow): string {
   return t("msg.approvals.summaryAdjustment", { reason: r.label });
 }
 
-const pending = (r: PendingRow): PendingItem => ({
+const pending = (r: PendingRow, blockedReason: BlockedReason | null = null): PendingItem => ({
   type: r.type,
   id: r.id,
   employeeId: r.employee_id,
   employeeName: r.full_name,
   summary: summarize(r),
   createdAt: r.created_at,
+  blockedReason,
 });
+
+async function blockedReason(
+  db: Queryable,
+  actor: ActorContext,
+  scope: Resource,
+  closed: readonly LockedRange[],
+  r: PendingRow,
+): Promise<BlockedReason | null> {
+  if (r.type === "ot")
+    return otBlocked(actor, scope, closed, {
+      date: r.label,
+      awaitingConsent: r.awaiting_consent,
+      hasBasis: !!r.kind?.trim(),
+    });
+  if (r.type === "leave") return leaveBlocked(closed, r.at_from!);
+  return adjustmentBlocked(db, closed, r.id);
+}
 
 /**
  * Đơn chờ người dùng CÓ QUYỀN duyệt, cũ nhất trước. Lọc quyền sau SQL nên lấy theo lô keyset tới khi đủ `want` mục (hoặc hết đơn) —
@@ -135,6 +162,7 @@ export async function pendingApprovals(
   const out: PendingItem[] = [];
   const projects = projectScope(actor, ["project.manage"]);
   const resources = new Map<string, Awaited<ReturnType<typeof employeeResource>>>();
+  const closed = await closedTo(db, actor);
   let curAt: string | null = null;
   let curId: string | null = null;
   while (out.length < want) {
@@ -163,7 +191,7 @@ export async function pendingApprovals(
         resources.set(key, scope);
       }
       if (!can(actor, "attendance.approve", scope)) continue;
-      out.push(pending(r));
+      out.push(pending(r, await blockedReason(db, actor, scope, closed, r)));
     }
     const last: PendingRow | undefined = rows[rows.length - 1];
     if (rows.length < BATCH || last === undefined) break;

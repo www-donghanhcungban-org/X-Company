@@ -366,7 +366,12 @@
     "rejectConfirm": "Từ chối đơn",
     "rejectCancel": "Không từ chối",
     "approved": "Đã duyệt đơn.",
-    "rejected": "Đã từ chối đơn."
+    "rejected": "Đã từ chối đơn.",
+    "blocked": {
+      "awaiting_consent": "Chưa duyệt được: {name} cần bấm Đồng ý ở Đơn của tôi trước.",
+      "needs_ot_exception": "Đơn vượt hạn mức làm thêm: chỉ Nhân sự duyệt được.",
+      "locked_period": "Ngày của đơn thuộc kỳ công đã khoá: chỉ Nhân sự duyệt được."
+    }
   },
   "contact": {
     "title": "Liên hệ"

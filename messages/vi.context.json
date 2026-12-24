@@ -338,7 +338,12 @@
     "rejectConfirm": "Nút xác nhận từ chối trong hộp thoại; ghi đúng động từ.",
     "rejectCancel": "Nút bỏ qua việc từ chối trong hộp thoại; không từ chối.",
     "approved": "Thông báo sau khi duyệt đơn thành công.",
-    "rejected": "Thông báo sau khi từ chối đơn thành công."
+    "rejected": "Thông báo sau khi từ chối đơn thành công.",
+    "blocked": {
+      "awaiting_consent": "Hộp Phê duyệt, dưới đơn làm thêm mà người lao động chưa đồng ý; {name} là tên nhân viên. Nút Duyệt bị ẩn.",
+      "needs_ot_exception": "Hộp Phê duyệt, dưới đơn làm thêm có căn cứ vượt hạn mức khi người xem không có quyền duyệt vượt hạn mức. Nút Duyệt bị ẩn.",
+      "locked_period": "Hộp Phê duyệt, dưới đơn làm đổi số của kỳ công đã khoá khi người xem không có quyền quản lý kỳ công. Nút Duyệt bị ẩn."
+    }
   },
   "dashboard": {
     "title": "Tiêu đề màn hình bảng điều hành cho quản lý (mốc bàn giao và ngoại lệ).",

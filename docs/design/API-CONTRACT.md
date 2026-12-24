@@ -66,7 +66,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/leave-requests · /ot-requests · /adjustments | `self`; đơn làm thêm vượt hạn mức phải kèm `exception_basis`, và chỉ người có `attendance.ot_exception` duyệt được |
 | POST | /api/app/leave-requests/:id/cancel | `attendance.approve` trong phạm vi, ≠ chủ đơn và người tạo; lý do bắt buộc, hoàn phép; kỳ đã khoá → cần `period.manage` |
 | POST | /api/app/ot-requests/:id/consent | chính chủ, đơn còn chờ và chưa đồng ý; khác → 404 |
-| GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
+| GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo; `blockedReason` nói vì sao người gọi chưa duyệt được |
 | GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
 | POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích, `explain` kèm `previous_note` để chống ghi đè |
 | GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |

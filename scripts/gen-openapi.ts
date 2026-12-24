@@ -448,6 +448,11 @@ const SCHEMAS: Record<string, Json> = {
     employeeName: { type: "string" },
     summary: { type: "string" },
     createdAt: dateTime,
+    blockedReason: {
+      type: ["string", "null"],
+      enum: ["awaiting_consent", "needs_ot_exception", "locked_period", null],
+      description: "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được); null = duyệt được.",
+    },
   }),
   ApprovalPage: pageOf("ApprovalItem"),
   ShiftItem: obj({

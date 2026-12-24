@@ -4936,9 +4936,14 @@
           "employeeId": { "type": "string", "format": "uuid" },
           "employeeName": { "type": "string" },
           "summary": { "type": "string" },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "createdAt": { "type": "string", "format": "date-time" },
+          "blockedReason": {
+            "type": ["string", "null"],
+            "enum": ["awaiting_consent", "needs_ot_exception", "locked_period", null],
+            "description": "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được); null = duyệt được."
+          }
         },
-        "required": ["type", "id", "employeeId", "employeeName", "summary", "createdAt"]
+        "required": ["type", "id", "employeeId", "employeeName", "summary", "createdAt", "blockedReason"]
       },
       "ApprovalPage": {
         "type": "object",

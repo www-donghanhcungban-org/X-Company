@@ -192,15 +192,15 @@ export async function findAssignment(
 }
 
 /**
- * Sự kiện mới có làm đổi số công của ca nào thuộc các ngày `dates` không: tính các ca của nhóm liền kề khi có và khi không có nó.
+ * Thêm hoặc huỷ một sự kiện có làm đổi số công của ca nào thuộc các ngày `dates` không: tính các ca của nhóm liền kề trước và sau.
  * Một cặp vào–ra vắt qua ranh kỳ đổi được số của kỳ bên cạnh dù sự kiện thuộc kỳ khác.
  */
-async function changesDates(
+export async function changesDates(
   db: Queryable,
   employeeId: string,
   a: AssignedShift,
   dates: ReadonlySet<string>,
-  added: { kind: Kind; at: Date; device: string | null },
+  change: { kind: Kind; at: Date; device: string | null } | { voidedId: string },
 ): Promise<boolean> {
   const events = await groupEvents(db, employeeId, a.groupFrom, a.groupTo);
   const numbers = (list: typeof events) =>
@@ -208,7 +208,11 @@ async function changesDates(
       .filter((_, i) => dates.has(a.groupShifts[i]!.businessDate))
       .map((r) => `${r.status}:${r.presentMinutes}`)
       .join();
-  return numbers(events) !== numbers([...events, { ...added, id: "" }]);
+  const after =
+    "voidedId" in change
+      ? events.filter((e) => e.id !== change.voidedId)
+      : [...events, { ...change, id: "" }];
+  return numbers(events) !== numbers(after);
 }
 
 /** Thiết bị để gắn cho sự kiện thêm tay: thiết bị của lần vào/ra còn hở (trong nhóm ca liền kề) mà nó khép lại (C1). */

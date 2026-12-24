@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { pendingApprovals } from "@/lib/attendance/approvals";
+import type { BlockedReason } from "@/lib/attendance/approval-blocks";
 import { ApiForm } from "@/app/components/api-form";
 import { formatDateTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
@@ -12,6 +13,12 @@ const TYPE: Record<string, string> = {
   ot: t("approvals.type.ot"),
   adjustment: t("approvals.type.adjustment"),
   timesheet: t("approvals.type.timesheet"),
+};
+
+const BLOCKED: Record<BlockedReason, (name: string) => string> = {
+  awaiting_consent: (name) => t("approvals.blocked.awaiting_consent", { name }),
+  needs_ot_exception: () => t("approvals.blocked.needs_ot_exception"),
+  locked_period: () => t("approvals.blocked.locked_period"),
 };
 
 export default async function ApprovalsPage() {
@@ -31,13 +38,16 @@ export default async function ApprovalsPage() {
               {i.summary}
               <br />
               <span className="muted">{t("approvals.sentAt", { time: formatDateTime(i.createdAt) })}</span>
+              {i.blockedReason !== null && <p className="warn">{BLOCKED[i.blockedReason](i.employeeName)}</p>}
               <div className="row row-actions">
-                <ApiForm
-                  action={["/api/app/approvals", i.type, i.id, "approve"].join("/")}
-                  submit={t("approvals.approve")}
-                  success={t("approvals.approved")}
-                  values={{ note: null }}
-                />
+                {i.blockedReason === null && (
+                  <ApiForm
+                    action={["/api/app/approvals", i.type, i.id, "approve"].join("/")}
+                    submit={t("approvals.approve")}
+                    success={t("approvals.approved")}
+                    values={{ note: null }}
+                  />
+                )}
                 <ApiForm
                   action={["/api/app/approvals", i.type, i.id, "reject"].join("/")}
                   submit={t("approvals.reject")}

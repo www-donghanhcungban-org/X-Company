@@ -331,7 +331,7 @@ export async function assignEmployment(
   employeeId: string,
   a: Assignment,
 ): Promise<string> {
-  await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR UPDATE", [
+  await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE", [
     companyId,
     employeeId,
   ]);

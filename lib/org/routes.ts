@@ -275,7 +275,7 @@ export const postAssignment = withActor(
     const b = AssignmentBody.parse(await readJson(ctx.req, kb(4)));
     const newId = await withTx(async (tx) => {
       // Khoá dòng nhân viên trước khi đọc phân công đang mở: hai HR cùng lưu thì người sau nhận 409, không đóng nhầm bản mới.
-      await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR UPDATE", [
+      await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE", [
         companyId,
         employeeId,
       ]);

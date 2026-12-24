@@ -16,7 +16,7 @@ import { postUserReset } from "../../lib/identity/user-routes.ts";
 import { createUser } from "../../lib/identity/users.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { assignEmployment, createEmployee } from "../../lib/org/index.ts";
-import { postEmployee, postEmployeeUpdate } from "../../lib/org/routes.ts";
+import { postAssignment, postEmployee, postEmployeeUpdate } from "../../lib/org/routes.ts";
 import { completeRequest, insertRequest } from "../../lib/privacy/index.ts";
 import { postDeleteOwnAccount } from "../../lib/privacy/routes.ts";
 import { SELF_DELETE_CONFIRM } from "../../lib/privacy/self-delete.pure.ts";
@@ -444,4 +444,53 @@ describe("thứ tự khoá: dòng nghiệp vụ trước, audit sau", () => {
       );
       assert.equal(rowCount, 1);
     });
+
+  /** Lưu phân công đầu tiên qua route (người chưa có phân công), trả hàm để bắt đầu đúng lúc cần. */
+  const assignBy = async (hr: { email: string }, employeeId: string, managerCode: string | null) => {
+    const s = await session(hr.email);
+    return () =>
+      postAssignment(
+        req("POST", `/api/app/org/employees/${employeeId}/assignments`, {
+          ...s,
+          body: {
+            department_id: org.deptId,
+            title: null,
+            manager_code: managerCode,
+            valid_from: "2026-01-01",
+            current_id: null,
+          },
+        }),
+      ).then((r) => r.status);
+  };
+  const newPerson = async () => {
+    const code = `K-${randomUUID().slice(0, 8)}`;
+    const id = await withTx((tx) =>
+      createEmployee(tx, SYSTEM_ACTOR, org.companyId, { code, fullName: code }),
+    );
+    return { id, code };
+  };
+  // SHARE chặn lệnh ghi nhưng không chặn đọc: thao tác dừng ở lần ghi phân công, sau khi đã khoá dòng nhân viên của mình.
+  const HOLD_WRITES: [string, unknown[]] = ["LOCK TABLE employment_history IN SHARE MODE", []];
+
+  test("A nhận quản lý B × B nhận quản lý A: cả hai xong, không khoá chéo", async () => {
+    const [h1, h2, a, b] = [await user("hr"), await user("hr"), await newPerson(), await newPerson()];
+    const rs = await queuedOn(
+      db,
+      HOLD_WRITES,
+      await assignBy(h1, a.id, b.code),
+      await assignBy(h2, b.id, a.code),
+    );
+    assert.deepEqual(rs.map(outcome), [201, 201]);
+  });
+
+  test("hai HR cùng lưu phân công của một người: vẫn tuần tự, người sau 409", async () => {
+    const [h1, h2, a] = [await user("hr"), await user("hr"), await newPerson()];
+    const rs = await queuedOn(
+      db,
+      HOLD_WRITES,
+      await assignBy(h1, a.id, null),
+      await assignBy(h2, a.id, null),
+    );
+    assert.deepEqual(rs.map(outcome), [201, 409]);
+  });
 });

@@ -169,5 +169,13 @@
     "dialogConfirm": "Xoá tài khoản",
     "dialogCancel": "Giữ tài khoản",
     "cancelled": "Đã huỷ — tài khoản vẫn còn."
+  },
+  "common": {
+    "cancel": "Huỷ",
+    "reasonRequired": "Vui lòng nhập lý do.",
+    "actionFailed": "Không thực hiện được",
+    "reloadData": "Tải lại dữ liệu",
+    "sendFailed": "Gửi không thành công",
+    "checkMarkedFields": "Vui lòng kiểm tra các ô được đánh dấu."
   }
 }

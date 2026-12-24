@@ -121,7 +121,7 @@ describe("API đăng ký Web Push", () => {
     assert.deepEqual(await owners(), []);
   });
 
-  test("đăng xuất → đăng ký của phiên đó mất, phiên khác còn", async () => {
+  test("S-PWA-09: đăng xuất → đăng ký của phiên đó mất, phiên khác còn", async () => {
     const other = await login(a.email);
     await on(sa, browser());
     await on(other, browser());

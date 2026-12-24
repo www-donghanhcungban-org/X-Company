@@ -84,7 +84,13 @@
     "offlineClock": "Mở ứng dụng, bấm Vào ca hoặc Ra ca trên màn hình Bạn đang ngoại tuyến. Lần chấm được lưu trên thiết bị và tự gửi khi có mạng, lúc ứng dụng đang mở.",
     "offlineTask": "Trang Công việc đang mở sẵn: bấm Bắt đầu, Gửi nghiệm thu, Báo bị chặn hoặc Tiếp tục như thường. Nếu trong lúc đó có người khác đổi công việc, thao tác bị từ chối và lý do hiện ở mục Đồng bộ.",
     "offlineOther": "Gửi đơn, phê duyệt và nghiệm thu cần có mạng.",
-    "back": "Về trang Cá nhân"
+    "back": "Về trang Cá nhân",
+    "push": {
+      "heading": "Thông báo đẩy trên thiết bị này",
+      "intro": "Khi có đơn chờ duyệt, việc mới hoặc việc tới hạn, thiết bị hiện một dòng nhắc chung, không nêu nội dung. Từ 21 giờ đến 7 giờ không gửi, phần đến trong đêm được gộp vào buổi sáng.",
+      "shared": "Không bật được trên máy dùng chung.",
+      "notConfigured": "Máy chủ chưa bật thông báo đẩy. Bạn vẫn xem đủ thông báo trong ứng dụng."
+    }
   },
   "today": {
     "title": "Hôm nay",
@@ -378,7 +384,12 @@
     "title": "Đăng nhập",
     "heading": "Đăng nhập X-Company",
     "shared": "Đây là thiết bị dùng chung",
-    "sharedHint": "Phiên hết hạn sau 30 phút không dùng; thao tác khi mất mạng không được lưu trên máy."
+    "sharedHint": "Phiên hết hạn sau 30 phút không dùng; thao tác khi mất mạng không được lưu trên máy.",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "submit": "Đăng nhập",
+    "submitting": "Đang đăng nhập…",
+    "failed": "Đăng nhập không thành công"
   },
   "err": {
     "attendance": {
@@ -2190,5 +2201,15 @@
     "loadHint": "Giờ ca đã trừ nghỉ giữa ca và nghỉ đã duyệt. Ước lượng chỉ tính việc bạn thực hiện, không tính việc phối hợp.",
     "unlisted": "Việc của người ngoài danh sách",
     "unlistedHint": "Việc đang mở, đến hạn trong tuần, nhưng người thực hiện không có trong phần Từng người (đã nghỉ việc hoặc ngoài phạm vi của bạn)."
+  },
+  "push": {
+    "loading": "Đang kiểm tra…",
+    "unsupported": "Trình duyệt này không nhận được thông báo đẩy. Trên iPhone, iPad cần cài ứng dụng lên màn hình chính trước.",
+    "denied": "Trình duyệt đang chặn thông báo của trang này. Mở cài đặt trang web của trình duyệt để cho phép.",
+    "off": "Chưa bật trên thiết bị này.",
+    "on": "Đang bật trên thiết bị này.",
+    "enable": "Bật thông báo đẩy",
+    "disable": "Tắt thông báo đẩy",
+    "failed": "Không đổi được cài đặt thông báo đẩy. Thử lại sau."
   }
 }

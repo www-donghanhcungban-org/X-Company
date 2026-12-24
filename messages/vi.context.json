@@ -482,7 +482,8 @@
     "thanksSuffix": "Phần cuối lời cảm ơn: cam kết thời hạn phản hồi (1 ngày làm việc).",
     "offline": "Thông báo khi mất kết nối lúc gửi; nội dung form được giữ nguyên.",
     "hiddenInvalid": "Biểu mẫu liên hệ/ứng tuyển: dữ liệu trang tự gắn (không có ô nhập) không hợp lệ nên chưa gửi; không được nhắc tới ô đánh dấu vì không có ô nào lỗi.",
-    "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên."
+    "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên.",
+    "checkMarkedFields": "Như common.checkMarkedFields, cho biểu mẫu công khai (website không tải chuỗi của khu nội bộ)."
   },
   "site": {
     "skip": "Liên kết ẩn cho bàn phím và trình đọc màn hình: nhảy tới nội dung chính.",
@@ -2265,7 +2266,13 @@
     "offlineClock": "Chấm công khi mất mạng qua trang ngoại tuyến.",
     "offlineTask": "Cập nhật công việc khi mất mạng từ trang đang mở, và cách báo xung đột.",
     "offlineOther": "Việc không làm được khi mất mạng.",
-    "back": "Liên kết quay lại trang Cá nhân."
+    "back": "Liên kết quay lại trang Cá nhân.",
+    "push": {
+      "heading": "Tiêu đề phần bật thông báo đẩy ở trang cài ứng dụng.",
+      "intro": "Giải thích khi nào có thông báo đẩy, nội dung chung chung và giờ yên lặng.",
+      "shared": "Thay cho nút bật khi đang đăng nhập kiểu máy dùng chung.",
+      "notConfigured": "Thay cho nút bật khi quản trị chưa cấu hình khoá thông báo đẩy."
+    }
   },
   "rest": {
     "heading": "Tiêu đề khối cảnh báo nghỉ theo luật trên màn ca và kỳ công.",
@@ -2413,5 +2420,15 @@
     "loadHint": "Giải thích cách tính ước lượng và giờ ca ở kế hoạch của tôi.",
     "unlisted": "Tiêu đề khối việc của người không hiện trong phần từng người.",
     "unlistedHint": "Giải thích vì sao có việc ngoài danh sách từng người."
+  },
+  "push": {
+    "loading": "Trạng thái lúc đang đọc cài đặt thông báo đẩy của trình duyệt.",
+    "unsupported": "Trạng thái khi trình duyệt không hỗ trợ thông báo đẩy.",
+    "denied": "Trạng thái khi người dùng đã chặn quyền thông báo của trang.",
+    "off": "Trạng thái khi thiết bị này chưa bật.",
+    "on": "Trạng thái khi thiết bị này đang bật.",
+    "enable": "Nút bật thông báo đẩy; bấm mới xin quyền trình duyệt.",
+    "disable": "Nút tắt thông báo đẩy trên thiết bị này.",
+    "failed": "Lỗi khi trình duyệt không đăng ký hoặc huỷ được thông báo đẩy."
   }
 }

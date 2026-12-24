@@ -33,7 +33,7 @@ log.info("[worker] bắt đầu");
 registerStorage();
 // Email và Web Push (D-005): chưa cấu hình → tắt, thông báo trong ứng dụng vẫn đủ.
 const channels = outboundChannelsFromEnv();
-log.info("[worker] kênh gửi ra ngoài", { email: !!channels.mail, push: !!channels.push });
+log.info("[worker] kênh gửi ra ngoài", { smtp: !!channels.mail, push: !!channels.push });
 try {
   // Cảnh báo vận hành cục bộ (T-046): cùng tiến trình, mặc định tắt (ALERTS_ENABLED=true để bật).
   const alerts = alertConfig();

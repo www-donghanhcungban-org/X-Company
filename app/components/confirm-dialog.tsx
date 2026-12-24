@@ -4,7 +4,7 @@
 // vô hiệu (focus không thoát ra ngoài), Esc = huỷ, focus trả về nút đã mở; nút ghi đúng động từ, nêu đối tượng và hậu quả.
 // Cần lý do (từ chối, trả lại…) → ô nhập có nhãn, bắt buộc không rỗng.
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from "react";
-import { t } from "@/lib/i18n/client";
+import { t } from "@/lib/i18n/client-app";
 
 export interface ConfirmRequest {
   /** Câu hỏi ngắn, vd. "Từ chối đơn?" */

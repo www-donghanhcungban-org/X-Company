@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "@/app/components/api";
-import { t } from "@/lib/i18n/client";
 import {
   codeOrNull,
   isMfaChallenge,
@@ -22,11 +21,22 @@ const enterApp = () => {
   window.location.replace(hash.startsWith("#qr=") ? `/app/cham-qr${hash}` : "/app/today");
 };
 
+/** Chữ của bước mật khẩu, dịch ở server (login/page.tsx) như `MfaText`. */
+export interface LoginText {
+  email: string;
+  password: string;
+  submit: string;
+  submitting: string;
+  failed: string;
+}
+
 /** Đăng nhập hai bước (AUD-SEC-002): mật khẩu → (nếu vai trò cần) mã TOTP / đăng ký lần đầu → /app/today. */
 export function LoginForm({
+  text,
   mfaText,
   sharedText,
 }: {
+  text: LoginText;
   mfaText: MfaText;
   sharedText: { label: string; hint: string };
 }) {
@@ -75,7 +85,7 @@ export function LoginForm({
     if (r.ok && !isMfaChallenge(r.data)) return enterApp(); // nút vẫn khoá tới khi trang mới mở
     setBusy(false);
     if (r.ok && isMfaChallenge(r.data)) setStep(r.data);
-    else setError(withWait(r.error ?? t("login.failed"), mfaText.wait, r.retryAfter));
+    else setError(withWait(r.error ?? text.failed, mfaText.wait, r.retryAfter));
   }
 
   async function onCode(e: FormEvent<HTMLFormElement>) {
@@ -93,7 +103,7 @@ export function LoginForm({
     });
     if (r.ok) return enterApp();
     setBusy(false);
-    const fail = mfaFailure(r, t("login.failed"), mfaText.wait);
+    const fail = mfaFailure(r, text.failed, mfaText.wait);
     if (fail.kind === "restart") backToPassword(fail.message);
     else setCodeError({ message: fail.message });
   }
@@ -138,7 +148,7 @@ export function LoginForm({
         </p>
       )}
       <label className="field" htmlFor={ids.email}>
-        {t("login.email")}
+        {text.email}
         <input
           ref={emailRef}
           id={ids.email}
@@ -150,7 +160,7 @@ export function LoginForm({
         />
       </label>
       <label className="field" htmlFor={ids.pw}>
-        {t("login.password")}
+        {text.password}
         <input id={ids.pw} name="password" type="password" autoComplete="current-password" required />
       </label>
       <div className="field check">
@@ -163,7 +173,7 @@ export function LoginForm({
         </p>
       </div>
       <button className="btn btn-primary btn-big" type="submit" disabled={busy}>
-        {busy ? t("login.submitting") : t("login.submit")}
+        {busy ? text.submitting : text.submit}
       </button>
     </form>
   );

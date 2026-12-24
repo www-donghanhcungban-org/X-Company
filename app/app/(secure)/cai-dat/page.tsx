@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { requireSession } from "@/app/server/session";
+import { PushSettings, type PushText } from "@/app/components/push-settings";
+import { pushPublicKey } from "@/lib/notify/push";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: t("install.title") };
@@ -34,6 +36,17 @@ const GUIDES = [
   },
 ];
 
+const PUSH_TEXT: PushText = {
+  loading: t("push.loading"),
+  unsupported: t("push.unsupported"),
+  denied: t("push.denied"),
+  off: t("push.off"),
+  on: t("push.on"),
+  enable: t("push.enable"),
+  disable: t("push.disable"),
+  failed: t("push.failed"),
+};
+
 /** Chỉ để xếp hướng dẫn của thiết bị đang dùng lên đầu; đoán sai vẫn thấy đủ ba phần (iPad tự khai là máy Mac). */
 function deviceOf(userAgent: string): string {
   if (/android/i.test(userAgent)) return "android";
@@ -44,6 +57,7 @@ export default async function InstallPage() {
   const { shared } = await requireSession();
   const mine = deviceOf((await headers()).get("user-agent") ?? "");
   const guides = [...GUIDES].sort((a, b) => Number(b.id === mine) - Number(a.id === mine));
+  const pushKey = pushPublicKey();
   return (
     <>
       <h1>{t("install.title")}</h1>
@@ -67,6 +81,17 @@ export default async function InstallPage() {
           <li>{t("install.offlineTask")}</li>
           <li>{t("install.offlineOther")}</li>
         </ul>
+      </section>
+      <section className="card" aria-labelledby="thong-bao-day">
+        <h2 id="thong-bao-day">{t("install.push.heading")}</h2>
+        <p className="muted">{t("install.push.intro")}</p>
+        {shared ? (
+          <p>{t("install.push.shared")}</p>
+        ) : pushKey === null ? (
+          <p>{t("install.push.notConfigured")}</p>
+        ) : (
+          <PushSettings publicKey={pushKey} text={PUSH_TEXT} />
+        )}
       </section>
       <p>
         <Link href="/app/me">{t("install.back")}</Link>

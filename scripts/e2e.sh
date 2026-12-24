@@ -21,6 +21,9 @@ export APP_ORIGIN="http://localhost:3100"
 export SESSION_SECRET="${SESSION_SECRET:-e2e-session-secret-0123456789abcdef-xyz}"
 export QR_SIGNING_KEYS="${QR_SIGNING_KEYS:-k1:e2e-qr-key-0123456789abcdef0123456789abcdef}"
 export TRUST_PROXY="${TRUST_PROXY:-1}" # production bắt buộc khai tường minh; ca test tự khai IP khách (ownClientIp), không khai thì IP là "direct"
+# Khoá VAPID sinh mỗi lần chạy: có khoá thì trang cài đặt mới hiện nút bật thông báo đẩy (không worker nào gửi trong e2e).
+VAPID_PAIR="$(node -e 'const k=require("node:crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"});const b=(s)=>Buffer.from(s,"base64url");process.stdout.write(Buffer.concat([Buffer.from([4]),b(k.x),b(k.y)]).toString("base64url")+" "+k.d)')"
+export VAPID_PUBLIC_KEY="${VAPID_PAIR% *}" VAPID_PRIVATE_KEY="${VAPID_PAIR#* }"
 FILE_STORAGE_DIR="$(mktemp -d)" # gán riêng rồi export: lỗi mktemp không bị export che (SC2155)
 export FILE_STORAGE_DIR
 if [ "${E2E_SKIP_BUILD:-0}" != "1" ]; then npm run -s build >/dev/null; fi

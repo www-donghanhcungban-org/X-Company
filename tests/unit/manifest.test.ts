@@ -66,7 +66,50 @@ describe("PWA: manifest + service worker (T-020, S-PWA-04)", () => {
       "website công khai không nằm trong phạm vi PWA",
     );
     assert.equal(strategy(u("/x.js", "https://cdn.other"), "no-cors", "GET"), "network");
-    assert.deepEqual(listeners, ["activate", "fetch", "install", "message"]);
+    assert.deepEqual(listeners, ["activate", "fetch", "install", "message", "notificationclick", "push"]);
+  });
+
+  test("thông báo đẩy: hiện câu máy chủ gửi; nội dung hỏng/rỗng vẫn hiện câu chung; bấm luôn mở trang Thông báo", async () => {
+    type Ev = { waitUntil: (p: Promise<unknown>) => void } & Record<string, unknown>;
+    const on: Record<string, (e: Ev) => void> = {};
+    const shown: [string, { body: string }][] = [];
+    const opened: string[] = [];
+    let tabs: { url: string; focus: () => void }[] = [];
+    const self = {
+      location: { origin: "https://xc.example" },
+      addEventListener: (k: string, f: (e: Ev) => void) => (on[k] = f),
+      registration: { showNotification: (title: string, o: { body: string }) => void shown.push([title, o]) },
+      clients: { matchAll: () => Promise.resolve(tabs), openWindow: (u: string) => opened.push(u) },
+    };
+    vm.runInNewContext(readFileSync("public/sw.js", "utf8"), { self, URL, caches: {} });
+    const fire = async (name: string, e: Record<string, unknown>) => {
+      let done: Promise<unknown> = Promise.resolve();
+      on[name]!({ ...e, waitUntil: (p) => void (done = p) });
+      await done;
+    };
+    await fire("push", {
+      data: { json: () => ({ title: "Có việc", body: "Xem", url: "https://evil.example" }) },
+    });
+    await fire("push", {
+      data: {
+        json: () => {
+          throw new SyntaxError("hỏng");
+        },
+      },
+    });
+    await fire("push", { data: null });
+    await fire("push", { data: { json: () => null } });
+    assert.deepEqual(
+      shown.map(([title, o]) => [title, o.body]),
+      [["Có việc", "Xem"], ...Array(3).fill(["Bạn có thông báo mới", "Mở ứng dụng để xem."])],
+    );
+    let closed = 0;
+    let focused = 0;
+    const notification = { close: () => closed++ };
+    await fire("notificationclick", { notification });
+    tabs = [{ url: "https://xc.example/app/thong-bao", focus: () => focused++ }];
+    await fire("notificationclick", { notification });
+    assert.deepEqual([opened, closed, focused], [["/app/thong-bao"], 2, 1]);
   });
 
   test("nâng cấp SW chỉ xoá Cache Storage cũ, không đụng IndexedDB (hàng chờ chưa gửi còn nguyên)", () => {

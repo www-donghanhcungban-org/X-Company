@@ -191,6 +191,9 @@ export async function findAssignment(
   };
 }
 
+/** Thêm một sự kiện, hoặc huỷ sự kiện có sẵn. */
+export type ClockChange = { kind: Kind; at: Date; device: string | null } | { voidedId: string };
+
 /**
  * Thêm hoặc huỷ một sự kiện có làm đổi số công của ca nào thuộc các ngày `dates` không: tính các ca của nhóm liền kề trước và sau.
  * Một cặp vào–ra vắt qua ranh kỳ đổi được số của kỳ bên cạnh dù sự kiện thuộc kỳ khác.
@@ -200,7 +203,7 @@ export async function changesDates(
   employeeId: string,
   a: AssignedShift,
   dates: ReadonlySet<string>,
-  change: { kind: Kind; at: Date; device: string | null } | { voidedId: string },
+  change: ClockChange,
 ): Promise<boolean> {
   const events = await groupEvents(db, employeeId, a.groupFrom, a.groupTo);
   const numbers = (list: typeof events) =>

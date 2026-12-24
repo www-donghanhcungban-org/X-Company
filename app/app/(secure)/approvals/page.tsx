@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
-import { pendingApprovals } from "@/lib/attendance/approvals";
-import type { BlockedReason } from "@/lib/attendance/approval-blocks";
+import { pendingApprovals, type BlockedReason } from "@/lib/attendance/approvals";
+import { canSomewhere } from "@/lib/authz";
 import { ApiForm } from "@/app/components/api-form";
+import { ReviewSection } from "@/app/components/review-section";
+import type { SearchParams } from "@/app/server/page-params";
 import { formatDateTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
 
@@ -21,8 +23,9 @@ const BLOCKED: Record<BlockedReason, (name: string) => string> = {
   locked_period: () => t("approvals.blocked.locked_period"),
 };
 
-export default async function ApprovalsPage() {
+export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { actor } = await requireSession();
+  const params = await searchParams;
   const items = await pendingApprovals(getPool(), actor);
   return (
     <>
@@ -68,6 +71,7 @@ export default async function ApprovalsPage() {
           ))}
         </ul>
       )}
+      {canSomewhere(actor, "attendance.approve") && <ReviewSection actor={actor} params={params} />}
     </>
   );
 }

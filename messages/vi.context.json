@@ -674,7 +674,11 @@
       "soTrongKhoang": "Lỗi dưới ô số của biểu mẫu chính sách. {min}, {max}: khoảng cho phép.",
       "canNguonCanCu": "Lỗi khi bỏ trống nguồn căn cứ của chính sách.",
       "nguonQuaDai": "Lỗi khi nguồn căn cứ quá dài. {max}: số ký tự tối đa.",
-      "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ."
+      "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ.",
+      "khongTimThayLanCham": "Lỗi 404 khi xác minh lần chấm không tồn tại.",
+      "xacMinhCanLyDo": "Lỗi khi chấp nhận hoặc bác lần chấm mà bỏ trống ô căn cứ.",
+      "lanChamDaDuocXuLy": "Lỗi 409 khi lần chấm không còn chờ xác minh (người khác vừa xử lý, hoặc đã bị huỷ).",
+      "khongNhanGioTuongLai": "Lỗi 422 khi chấp nhận lần chấm có giờ thiết bị ở tương lai quá dung sai."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -974,7 +978,8 @@
       "leavePeriodRef": "Lý do ghi vào nhật ký khi duyệt đơn nghỉ đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveCancelPeriodRef": "Lý do ghi vào nhật ký khi huỷ đơn nghỉ đã duyệt đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveTakenLedger": "Lý do dòng sổ phép (trừ phép) tạo khi duyệt đơn nghỉ.",
-      "adjustmentPeriodRef": "Lý do phát hành lại bảng công đã khoá khi duyệt đề nghị sửa công; {id} = mã đề nghị. Không kèm lý do của nhân viên vì bản xuất không sửa được."
+      "adjustmentPeriodRef": "Lý do phát hành lại bảng công đã khoá khi duyệt đề nghị sửa công; {id} = mã đề nghị. Không kèm lý do của nhân viên vì bản xuất không sửa được.",
+      "reviewPeriodRef": "Lý do ghi ở bản xuất bảng công mới khi chấp nhận lần chấm thuộc kỳ đã khoá; {id} là mã lần chấm."
     },
     "approvals": {
       "summaryLeave": "Tóm tắt một đơn nghỉ trong hộp phê duyệt; {name} = loại nghỉ, {from}/{to} = ngày bắt đầu/kết thúc dd/mm/yyyy, {minutes} = số phút.",
@@ -2395,5 +2400,25 @@
     "loadHint": "Giải thích cách tính ước lượng và giờ ca ở kế hoạch của tôi.",
     "unlisted": "Tiêu đề khối việc của người không hiện trong phần từng người.",
     "unlistedHint": "Giải thích vì sao có việc ngoài danh sách từng người."
+  },
+  "reviews": {
+    "title": "Tiêu đề mục trên trang Phê duyệt liệt kê các lần chấm công mà hệ thống nghi vấn, chờ người quản lý chấp nhận hoặc bác.",
+    "empty": "Mục Chấm công cần xác minh khi không có dòng nào.",
+    "item": "Một lần chấm: {kind} là Vào ca/Ra ca…, {time} là ngày giờ của thiết bị.",
+    "reason": "Vì sao lần chấm cần xác minh; {reason} là câu tiếng Việt, nhiều lý do nối bằng dấu phẩy.",
+    "receivedAt": "Giờ máy chủ nhận lần chấm, để so với giờ của thiết bị.",
+    "locked": "Hiện thay cho hai nút Chấp nhận, Bác khi người xem không có quyền quản lý kỳ công.",
+    "accept": "Nút chấp nhận một lần chấm cần xác minh.",
+    "acceptTitle": "Tiêu đề hộp thoại xác nhận chấp nhận lần chấm.",
+    "acceptConsequence": "Hậu quả trong hộp thoại chấp nhận lần chấm.",
+    "accepted": "Thông báo sau khi chấp nhận lần chấm.",
+    "reject": "Nút bác một lần chấm cần xác minh.",
+    "rejectTitle": "Tiêu đề hộp thoại xác nhận bác lần chấm.",
+    "rejectConsequence": "Hậu quả trong hộp thoại bác lần chấm.",
+    "rejected": "Thông báo sau khi bác lần chấm.",
+    "object": "Đối tượng trong hộp thoại: tên nhân viên, loại và giờ của lần chấm.",
+    "note": "Nhãn ô bắt buộc trong hộp thoại: người quản lý ghi đã kiểm bằng cách nào.",
+    "keep": "Nút đóng hộp thoại mà không chấp nhận hay bác.",
+    "pager": "Tên vùng phân trang của danh sách lần chấm cần xác minh, cho trình đọc màn hình."
   }
 }

@@ -4,7 +4,14 @@ import { can, type ActorContext, type Resource } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { localDate } from "../nen/time.ts";
 import { addDays, type EventKind } from "./compute.ts";
-import { changesDates, findAssignment, manualEventDevice, type EventMark } from "./events.ts";
+import {
+  changesDates,
+  findAssignment,
+  manualEventDevice,
+  type AssignedShift,
+  type ClockChange,
+  type EventMark,
+} from "./events.ts";
 
 /** Chờ người lao động đồng ý làm thêm · cần quyền duyệt vượt hạn mức · ngày thuộc kỳ công đã khoá. Từ chối thì luôn được. */
 export type BlockedReason = "awaiting_consent" | "needs_ot_exception" | "locked_period";
@@ -42,7 +49,27 @@ export function otBlocked(
 export const leaveBlocked = (closed: readonly LockedRange[], startAt: Date): BlockedReason | null =>
   within(closed, localDate(startAt)) ? "locked_period" : null;
 
-/** Ngày của lần chấm thuộc kỳ đã khoá, hoặc thay đổi làm đổi số của ca liền kề thuộc kỳ đã khoá. */
+/**
+ * Lần chấm thuộc ngày của kỳ đã khoá, hoặc thay đổi (`change`: thêm hay huỷ nó) làm đổi số của ca liền kề thuộc kỳ đã khoá — cùng luật
+ * với `guardPeriodChange`.
+ */
+export async function clockBlocked(
+  db: Queryable,
+  closed: readonly LockedRange[],
+  e: { companyId: string; employeeId: string; kind: EventKind; at: Date },
+  mark: EventMark,
+  change: (a: AssignedShift) => Promise<ClockChange>,
+): Promise<boolean> {
+  const day = localDate(e.at);
+  // Ca và nhóm ca liền kề chỉ lấy trong một ngày mỗi bên (`findAssignment`): xa kỳ khoá hơn thì khỏi tính.
+  if (![-1, 0, 1].some((n) => within(closed, addDays(day, n)))) return false;
+  const a = await findAssignment(db, e.companyId, e.employeeId, e.at, e.kind, mark);
+  if (within(closed, a?.business_date ?? day)) return true;
+  const dates = new Set(a?.groupDates.filter((d) => within(closed, d)));
+  return a !== null && dates.size > 0 && changesDates(db, e.employeeId, a, dates, await change(a));
+}
+
+/** Đơn sửa công còn chờ: xét như lúc duyệt. */
 export async function adjustmentBlocked(
   db: Queryable,
   closed: readonly LockedRange[],
@@ -64,16 +91,16 @@ export async function adjustmentBlocked(
   );
   const j = rows[0];
   if (!j) return null;
-  const day = localDate(j.at);
-  // Ca và nhóm ca liền kề chỉ lấy trong một ngày mỗi bên (`findAssignment`): xa kỳ khoá hơn thì khỏi tính.
-  if (![-1, 0, 1].some((n) => within(closed, addDays(day, n)))) return null;
-  const mark: EventMark = j.target_event_id ? { eventId: j.target_event_id, device: j.device } : {};
-  const a = await findAssignment(db, j.company_id, j.employee_id, j.at, j.kind, mark);
-  if (within(closed, a?.business_date ?? day)) return "locked_period";
-  const dates = new Set(a?.groupDates.filter((d) => within(closed, d)));
-  if (!a || dates.size === 0) return null;
-  const change = j.target_event_id
-    ? { voidedId: j.target_event_id }
-    : { kind: j.kind, at: j.at, device: await manualEventDevice(db, j.employee_id, a, j.kind, j.at) };
-  return (await changesDates(db, j.employee_id, a, dates, change)) ? "locked_period" : null;
+  const target = j.target_event_id;
+  const blocked = await clockBlocked(
+    db,
+    closed,
+    { companyId: j.company_id, employeeId: j.employee_id, kind: j.kind, at: j.at },
+    target ? { eventId: target, device: j.device } : {},
+    async (a) =>
+      target
+        ? { voidedId: target }
+        : { kind: j.kind, at: j.at, device: await manualEventDevice(db, j.employee_id, a, j.kind, j.at) },
+  );
+  return blocked ? "locked_period" : null;
 }

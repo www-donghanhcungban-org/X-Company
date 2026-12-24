@@ -17,6 +17,7 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "GET /api/app/approvals": { bola: true },
   "POST /api/app/approvals/[type]/[id]/[decision]": { bola: true, bfla: true },
   "POST /api/app/attendance/events": { bola: true },
+  "POST /api/app/attendance/events/[id]/review": { bola: true, bfla: true },
   "GET /api/app/attendance/qr/[worksiteId]": { bfla: true },
   "GET /api/app/attendance/shifts": { bola: true },
   "POST /api/app/attendance/shifts": { bola: true, bfla: true },

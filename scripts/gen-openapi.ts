@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import * as prettier from "prettier";
 import * as z from "zod";
-import { EventBody } from "../lib/attendance/routes.ts";
+import { EventBody, ReviewBody } from "../lib/attendance/routes.ts";
 import { APPROVAL_TYPES } from "../lib/attendance/approvals.ts";
 import { AttendancePolicyBody, OtPolicyBody } from "../lib/attendance/policy-routes.ts";
 import { DecisionBody, OtRequestBody } from "../lib/attendance/request-routes.ts";
@@ -788,6 +788,7 @@ function requestSchemas(): Record<string, Json> {
     LeaveTypeUpdateRequest: fromZod(LeaveTypeUpdateBody),
     LeaveLedgerRequest: fromZod(LeaveLedgerBody),
     LeaveCancelRequest: fromZod(LeaveCancelBody),
+    EventReviewRequest: fromZod(ReviewBody),
     LocationProofRequest: fromZod(LocationProofBody),
     AttendancePolicyRequest: fromZod(AttendancePolicyBody),
     OtPolicyRequest: fromZod(OtPolicyBody),
@@ -1399,6 +1400,23 @@ export const REGISTRY: Registry = {
       ],
       ok: { 200: { description: "Mã QR và hạn dùng.", schema: "QrResult" } },
       errors: [403, 404],
+    },
+  },
+  "/api/app/attendance/events/{id}/review": {
+    POST: {
+      source: "lib/attendance/routes.ts#postReview",
+      operationId: "reviewAttendanceEvent",
+      tag: "Chấm công",
+      summary: "Chấp nhận hoặc bác một lần chấm cần xác minh",
+      description:
+        "Chấp nhận: tính vào công; thuộc hoặc đổi số của kỳ đã khoá thì phát hành phiên bản bảng công mới. Bác: không tính, giữ lý do. Đã xử lý hoặc đã huỷ → 409 `INVALID_STATE`; giờ thiết bị ở tương lai → 422.",
+      permission:
+        "`attendance.approve` trong phạm vi, không phải lần chấm của mình (`SELF_APPROVAL` → 409); kỳ đã khoá: `period.manage`.",
+      idempotency: "guard",
+      params: [idParam("Id lần chấm.")],
+      body: { kind: "json", schema: "EventReviewRequest" },
+      ok: idemOk(200, "OkResult", "Đã xử lý lần chấm"),
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/attendance/shifts": {

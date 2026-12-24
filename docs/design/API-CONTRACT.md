@@ -55,6 +55,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/users · /users/:id/{disable,reset-password} | `account.manage` trong phạm vi; HR bị chặn với vai trò cao hơn (SPEC-identity-org) |
 | POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
 | POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, source, device_time?, queued?, device?, qr?, geo?, worksite_id?}` (`source` = `qr`, `gps` hoặc `kiosk`) + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
+| POST | /api/app/attendance/events/:id/review (`decision`: `accept` \| `reject`, `note`) | `attendance.approve` trong phạm vi, ≠ chủ lần chấm; chỉ lần chấm đang `needs_review` (khác → 409); kỳ đã khoá → cần `period.manage` |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
 | POST | /api/app/attendance/shifts · /shifts/remove · /shifts/:id/remove | `shift.manage` theo phòng ban của nhân viên ở ngày của ca; kỳ đã khoá → 409 `PERIOD_LOCKED`, ca có sự kiện công → 409 `SHIFT_HAS_EVENTS`, chồng giờ → 409 `SHIFT_OVERLAP`, ca của chính mình từ hôm nay về trước → 409 `SELF_APPROVAL`; giao ca trả thêm cảnh báo nghỉ (`rest_note`, `rest_warnings`), không chặn |

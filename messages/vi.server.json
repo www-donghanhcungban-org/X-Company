@@ -485,7 +485,11 @@
       "soTrongKhoang": "Nhập số nguyên từ {min} đến {max}",
       "canNguonCanCu": "Nêu nguồn căn cứ, ví dụ số quyết định hoặc nội quy",
       "nguonQuaDai": "Nguồn căn cứ tối đa {max} ký tự",
-      "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó"
+      "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó",
+      "khongTimThayLanCham": "Không tìm thấy lần chấm",
+      "xacMinhCanLyDo": "Cần ghi căn cứ khi xác minh lần chấm",
+      "lanChamDaDuocXuLy": "Lần chấm đã được xử lý",
+      "khongNhanGioTuongLai": "Giờ của lần chấm ở tương lai nên không chấp nhận được; hãy bác và gửi đề nghị sửa công"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -785,7 +789,8 @@
       "leavePeriodRef": "nghỉ {id}",
       "leaveCancelPeriodRef": "huỷ nghỉ {id}",
       "leaveTakenLedger": "đơn nghỉ được duyệt",
-      "adjustmentPeriodRef": "điều chỉnh {id}"
+      "adjustmentPeriodRef": "điều chỉnh {id}",
+      "reviewPeriodRef": "xác minh lần chấm {id}"
     },
     "approvals": {
       "summaryLeave": "{name} · {from} – {to} · {minutes} phút",
@@ -2172,5 +2177,25 @@
     "loadHint": "Giờ ca đã trừ nghỉ giữa ca và nghỉ đã duyệt. Ước lượng chỉ tính việc bạn thực hiện, không tính việc phối hợp.",
     "unlisted": "Việc của người ngoài danh sách",
     "unlistedHint": "Việc đang mở, đến hạn trong tuần, nhưng người thực hiện không có trong phần Từng người (đã nghỉ việc hoặc ngoài phạm vi của bạn)."
+  },
+  "reviews": {
+    "title": "Chấm công cần xác minh",
+    "empty": "Không có lần chấm nào cần xác minh.",
+    "item": "{kind} · {time}",
+    "reason": "Lý do: {reason}",
+    "receivedAt": "Máy chủ nhận lúc {time}",
+    "locked": "Lần chấm này đổi số của kỳ công đã khoá: chỉ Nhân sự xử lý được.",
+    "accept": "Chấp nhận",
+    "acceptTitle": "Chấp nhận lần chấm?",
+    "acceptConsequence": "Lần chấm được tính vào bảng công. Không hoàn tác được ở đây; muốn bỏ thì gửi đề nghị sửa công.",
+    "accepted": "Đã chấp nhận lần chấm.",
+    "reject": "Bác",
+    "rejectTitle": "Bác lần chấm?",
+    "rejectConsequence": "Lần chấm không được tính vào bảng công, vẫn lưu lại để đối soát. Không hoàn tác được.",
+    "rejected": "Đã bác lần chấm.",
+    "object": "{name}: {kind} · {time}",
+    "note": "Căn cứ",
+    "keep": "Để sau",
+    "pager": "Trang chấm công cần xác minh"
   }
 }

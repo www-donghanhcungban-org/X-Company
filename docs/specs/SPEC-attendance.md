@@ -76,6 +76,10 @@ Trạng thái: Approved for implementation (D-006)
 ## Sửa công (AT06)
 - `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1). Mỗi sự kiện chỉ có một đề nghị huỷ đang chờ. Hộp Phê duyệt và Đơn của tôi nói rõ đề nghị là thêm hay huỷ, loại và giờ của lần chấm.
 
+## Xác minh lần chấm
+- Lần chấm `needs_review` do người có `attendance.approve` trên nhân viên xử lý ở `/app/approvals#can-xac-minh`, kèm căn cứ: chấp nhận thì tính vào công và xoá `review_reason` (lý do cũ ghi ở audit); bác thì `rejected`, giữ lý do, không tính. Mỗi lần chấm xử lý một lần; muốn bỏ lần đã chấp nhận thì đi đường sửa công.
+- Ngày nghiệp vụ thuộc kỳ đã khoá → cả hai việc cần `period.manage`; chấp nhận phát hành phiên bản mới, bác thì không (số không đổi).
+
 ## Kỳ công (F-006)
 - Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới** (`reason` chỉ ghi mã đề nghị, không chép lý do của nhân viên).
 - Khoá chỉ khi không còn ngoại lệ trọng yếu (`MISSING_CHECKOUT`, `MISSING_CHECKIN`, `needs_review`, đơn chờ) hoặc từng ngoại lệ có giải trình. Sự kiện cần xác minh và đơn sửa công chờ thuộc kỳ theo **ngày nghiệp vụ**, tính lúc kiểm (không theo kỳ lưu lúc gửi).
@@ -140,6 +144,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-60: ca đêm ngày cuối kỳ đã khoá còn thiếu giờ ra, nối ca sáng của kỳ đang mở; ra 14:00 → `needs_review` (`LATE_FOR_LOCKED_PERIOD`), số của kỳ khoá không đổi, gửi lặp trả cùng trạng thái; ca đêm đã đủ cặp thì vào, ra ca sáng được nhận ngay.
 - S-AT-61: ca 08:00–12:00, 12:00–17:00, 17:00–21:00; vào 08:00 đã nhận, ra 21:00 cần xác minh hoặc đang chờ ở đơn sửa công → bỏ ca giữa: 409 `SHIFT_HAS_EVENTS`; giờ ra đã bị bác hoặc đơn đã huỷ → bỏ được.
 - S-AT-62: hộp Phê duyệt: đơn làm thêm chưa được đồng ý, đơn có căn cứ vượt hạn mức mà người xem thiếu `attendance.ot_exception`, đơn đổi số của kỳ đã khoá mà người xem thiếu `period.manage` → nêu lý do và ai duyệt được, không có nút Duyệt, vẫn từ chối được; HR thì duyệt được hai loại sau.
+- S-AT-63: lần chấm `needs_review`: trưởng nhóm trong phạm vi hoặc HR chấp nhận (`accepted`, tính vào công, lý do cũ ghi ở audit) hoặc bác (`rejected`, giữ lý do), căn cứ bắt buộc; lần hai, đã huỷ → 409; giờ ở tương lai → không chấp nhận được (422); lần chấm của mình → 409 `SELF_APPROVAL`; ngày thuộc kỳ đã khoá (hoặc chấp nhận làm đổi số kỳ khoá liền kề) → trưởng nhóm 403, HR được và chấp nhận thì phát hành phiên bản mới.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -203,6 +208,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-60 | biên | Given kỳ đã khoá có ca nối sang kỳ đang mở, When sự kiện của kỳ đang mở làm đổi số của ca đã khoá, Then `needs_review` và kỳ khoá giữ nguyên; không đổi số Then `accepted` | S-AT-60 |
 | AC-AT-61 | lỗi | Given một đầu cặp vào–ra còn chờ xác minh hoặc chờ duyệt, When bỏ ca nằm giữa, Then 409 `SHIFT_HAS_EVENTS` | S-AT-61 |
 | AC-AT-62 | lỗi | Given đơn mà người xem bấm Duyệt sẽ bị từ chối, When mở hộp Phê duyệt, Then thấy lý do thay cho nút Duyệt; máy chủ vẫn là nơi quyết | S-AT-62 |
+| AC-AT-63 | chuẩn | Given lần chấm cần xác minh trong phạm vi, When người quản lý chấp nhận hoặc bác kèm căn cứ, Then trạng thái đổi đúng một lần, có audit, kỳ đã khoá chỉ đổi qua phiên bản mới của HR | S-AT-63 |
 
 ## Ca biên
 

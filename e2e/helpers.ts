@@ -164,3 +164,12 @@ export function failOnCspViolation() {
     expect(errs, "vi phạm CSP trên trang").toEqual([]);
   });
 }
+
+/**
+ * Mở trang rồi chờ React gắn xong nội dung truyền dần. Tới vài trăm ms sau `load`, đoạn ẩn `<div hidden id="S:0">` còn nằm cạnh nội dung đã
+ * hiện, nên bộ chọn theo chữ hoặc CSS thấy hai phần tử (strict mode).
+ */
+export async function openPage(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await expect(page.locator('div[hidden][id^="S:"] h1')).toHaveCount(0);
+}

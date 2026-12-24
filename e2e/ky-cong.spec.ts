@@ -6,6 +6,7 @@ import {
   failOnCspViolation,
   login,
   logout,
+  openPage,
   seed,
 } from "./helpers";
 
@@ -26,7 +27,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   const code = `E2E-${day}`;
 
   await login(page, "nv4");
-  await page.goto("/app/attendance");
+  await openPage(page, "/app/attendance");
   const ot = page.locator("form").filter({ has: page.getByRole("heading", { name: "Làm thêm giờ" }) });
   await ot.getByLabel("Ngày").fill(day);
   await ot.getByLabel("Lý do").fill("Trực thiết bị");
@@ -36,7 +37,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   await logout(page);
 
   await login(page, "hr");
-  await page.goto("/app/quan-ly");
+  await openPage(page, "/app/quan-ly");
   await page.getByRole("list", { name: "Phân hệ quản lý" }).getByRole("link", { name: "Kỳ công" }).click();
   await page.getByLabel("Mã kỳ (bắt buộc)").fill(code);
   await page.getByLabel("Ngày đầu kỳ (bắt buộc)").fill(day);
@@ -46,7 +47,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   // Kỳ mới nằm đâu đó trong danh sách xếp theo ngày (chạy lặp có thể quá một trang): tìm qua các trang.
   const link = page.getByRole("link", { name: code, exact: true });
   for (let offset = 0; offset <= 200; offset += 20) {
-    await page.goto(`/app/quan-ly/ky-cong?offset=${offset}`);
+    await openPage(page, `/app/quan-ly/ky-cong?offset=${offset}`);
     await expect(page.getByRole("table")).toBeVisible();
     if ((await link.count()) > 0) break;
   }
@@ -78,10 +79,10 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
 
   // Nhân viên báo sai công của mình.
   await login(page, "nv4");
-  await page.goto("/app/me");
+  await openPage(page, "/app/me");
   await page.getByRole("link", { name: "Bảng công của tôi" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Bảng công của tôi" })).toBeVisible();
-  await page.goto(`/app/bang-cong?ky=${url.split("/").pop()}`);
+  await openPage(page, `/app/bang-cong?ky=${url.split("/").pop()}`);
   await expect(page.getByRole("heading", { name: `Kỳ công ${code}` })).toBeVisible();
   await expect(page.locator(".badge", { hasText: "Chưa đối chiếu" })).toBeVisible();
   await page.getByText("Bảng công có chỗ sai").click();
@@ -94,7 +95,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
 
   // Trưởng nhóm đọc, trả lời và xác nhận.
   await login(page, "tl");
-  await page.goto(url);
+  await openPage(page, url);
   await expect(page.getByRole("button", { name: /^Chuyển sang/ })).toHaveCount(0);
   await page.getByRole("link", { name: "Bùi Thị Tư" }).click();
   const person = page.locator('section[aria-labelledby="bang-cong"]');
@@ -108,7 +109,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   await logout(page);
 
   await login(page, "hr");
-  await page.goto(url);
+  await openPage(page, url);
   await advance("Quản lý đã xác nhận");
   await advance("HR đã chốt");
   await expect(page.getByText("Còn 1 ngoại lệ chưa giải trình nên chưa khoá được.")).toBeVisible();
@@ -126,7 +127,7 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   await logout(page);
 
   await login(page, "kt");
-  await page.goto(url);
+  await openPage(page, url);
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
   const waiting = page.waitForEvent("download");
@@ -137,13 +138,13 @@ test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời �
   await confirmed(page, "Đã nhận phiên bản 1", "Tôi đã nhận đúng bản này");
   await expect(page.locator(".badge", { hasText: "Chưa nhận" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Đã nhận phiên bản 1" })).toHaveCount(0);
-  await page.goto("/app/quan-ly/ky-cong");
+  await openPage(page, "/app/quan-ly/ky-cong");
   await expect(page.getByRole("button", { name: "Mở kỳ mới" })).toHaveCount(0);
   await logout(page);
 
   // Trả hộp duyệt về như cũ.
   await login(page, "tl");
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   const mine = page.getByRole("listitem").filter({ hasText: "Bùi Thị Tư" }).filter({ hasText: "Làm thêm" });
   await expect(mine.first()).toBeVisible(); // như trên: chờ danh sách hiện rồi mới đếm
   const left = await mine.count();
@@ -163,7 +164,7 @@ test("F-006: quản lý mở bảng công người này rồi chuyển sang ngư
   const code = `E2E-2N-${day}`;
   for (const user of ["nv3", "nv4"]) {
     await login(page, user);
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     const ot = page.locator("form").filter({ has: page.getByRole("heading", { name: "Làm thêm giờ" }) });
     await ot.getByLabel("Ngày").fill(day);
     await ot.getByLabel("Lý do").fill("Trực thiết bị");
@@ -174,7 +175,7 @@ test("F-006: quản lý mở bảng công người này rồi chuyển sang ngư
   }
 
   await login(page, "hr");
-  await page.goto("/app/quan-ly/ky-cong");
+  await openPage(page, "/app/quan-ly/ky-cong");
   await page.getByLabel("Mã kỳ (bắt buộc)").fill(code);
   await page.getByLabel("Ngày đầu kỳ (bắt buộc)").fill(day);
   await page.getByLabel("Ngày cuối kỳ (bắt buộc)").fill(day);
@@ -182,7 +183,7 @@ test("F-006: quản lý mở bảng công người này rồi chuyển sang ngư
   await expect(page.getByText("Đã mở kỳ công.")).toBeVisible();
   const link = page.getByRole("link", { name: code, exact: true });
   for (let offset = 0; offset <= 200; offset += 20) {
-    await page.goto(`/app/quan-ly/ky-cong?offset=${offset}`);
+    await openPage(page, `/app/quan-ly/ky-cong?offset=${offset}`);
     await expect(page.getByRole("table")).toBeVisible();
     if ((await link.count()) > 0) break;
   }
@@ -223,9 +224,10 @@ test("F-006: quản lý mở bảng công người này rồi chuyển sang ngư
 
   // Trả hộp duyệt về như cũ.
   await login(page, "tl");
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   for (const name of [first!, second!]) {
     const mine = page.getByRole("listitem").filter({ hasText: name }).filter({ hasText: "Làm thêm" });
+    await expect(mine.first()).toBeVisible(); // chờ danh sách hiện rồi mới đếm
     const left = await mine.count();
     await mine.first().getByRole("button", { name: "Từ chối" }).click();
     await page.getByRole("dialog").getByLabel("Lý do từ chối").fill("Đơn thử");
@@ -240,7 +242,7 @@ test("F-006: HR thêm rồi bỏ một ngày nghỉ lễ", async ({ page }) => {
   const day = new Date(Date.UTC(2030, 0, 1 + Math.floor(Math.random() * 25_000))).toISOString().slice(0, 10);
   const name = `Lễ thử ${day}`;
   await login(page, "hr");
-  await page.goto("/app/quan-ly");
+  await openPage(page, "/app/quan-ly");
   await page
     .getByRole("list", { name: "Phân hệ quản lý" })
     .getByRole("link", { name: "Ngày nghỉ lễ" })
@@ -263,7 +265,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
 }) => {
   test.setTimeout(120_000);
   await login(page, "hr");
-  await page.goto("/app/quan-ly/diem-qr");
+  await openPage(page, "/app/quan-ly/diem-qr");
   await page.getByRole("link", { name: "Hiển thị QR: Công trường E2E" }).click();
   const path = page.getByRole("img", { name: "Mã QR chấm công tại Công trường E2E" }).locator("path");
   await expect(path).toBeVisible();
@@ -283,7 +285,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   // Camera mở URL trong mã: token ở fragment, còn nguyên qua chuyển hướng tới đăng nhập và quay lại.
   const seen: string[] = [];
   page.on("request", (r) => seen.push(r.url()));
-  await page.goto(`/app/cham-qr#qr=${token}`);
+  await openPage(page, `/app/cham-qr#qr=${token}`);
   await expect(page).toHaveURL(/\/app\/login#qr=/);
   const s = seed();
   await page.getByLabel("Email").fill(s.users.nv6!.email);
@@ -303,13 +305,13 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   expect(seen.filter((u) => u.includes(token))).toEqual([]);
 
   // Mở trang không có mã (dấu trang cũ): báo rõ, không ghi gì.
-  await page.goto("/app/today");
-  await page.goto("/app/cham-qr");
+  await openPage(page, "/app/today");
+  await openPage(page, "/app/cham-qr");
   await page.getByRole("button", { name: "Vào ca" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "mã QR" })).toBeVisible();
   await expect(events).toHaveCount(before + 1);
 
-  await page.goto("/app/attendance");
+  await openPage(page, "/app/attendance");
   const history = page.getByRole("listitem").filter({ hasText: /Vào ca|Ra ca/ });
   await expect(history.first()).toBeVisible(); // đếm trước khi danh sách tải xong thì ra 0
   const total = await history.count();
@@ -323,12 +325,12 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   await expect(latest.getByRole("button", { name: "Huỷ hiệu lực" })).toHaveCount(0);
   await expectAccessible(page);
   const voided = `Sửa công: huỷ ${kind} lúc `;
-  await page.goto("/app/don-cua-toi");
+  await openPage(page, "/app/don-cua-toi");
   await expect(page.getByRole("listitem").filter({ hasText: voided })).toHaveCount(1);
   await logout(page);
 
   await login(page, "tl");
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   const request = page.getByRole("listitem").filter({ hasText: "Cao Văn Sáu" });
   await expect(request).toContainText(voided);
   await expect(request).toContainText("Bấm nhầm");
@@ -337,7 +339,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   await logout(page);
 
   await login(page, "nv6");
-  await page.goto("/app/attendance");
+  await openPage(page, "/app/attendance");
   await expect(page.getByRole("heading", { level: 1, name: "Chấm công" })).toBeVisible();
   await expect(history).toHaveCount(total - 1);
   await logout(page);
@@ -351,7 +353,7 @@ test.describe("R-002: giả phản hồi API", () => {
     context,
   }) => {
     await login(page, "hr");
-    await page.goto("/app/quan-ly/diem-qr");
+    await openPage(page, "/app/quan-ly/diem-qr");
     await page.getByRole("link", { name: "Hiển thị QR: Công trường E2E" }).click();
     const code = page.getByRole("img", { name: "Mã QR chấm công tại Công trường E2E" });
     await expect(code).toBeVisible();
@@ -395,7 +397,7 @@ test.describe("R-002: giả phản hồi API", () => {
       return r.fulfill({ status: 422, json: { code: "QR_EXPIRED", error: { message: "Mã đã hết hạn" } } });
     });
     for (const code of ["CU.a", "MOI.b"]) {
-      await page.goto(`/app/cham-qr#qr=${code}`);
+      await openPage(page, `/app/cham-qr#qr=${code}`);
       await page.locator(".qr-actions .btn-primary:visible").click();
       await expect.poll(() => sent.at(-1)).toBe(code);
       await expect(page.getByRole("alert").filter({ hasText: "Mã đã hết hạn" })).toBeVisible();
@@ -408,7 +410,7 @@ test.describe("R-002: giả phản hồi API", () => {
 test("nhân viên mở thẳng trang kỳ công/QR → 404 trong khung", async ({ page }) => {
   await login(page, "nv6");
   for (const p of ["/app/quan-ly/ky-cong", "/app/quan-ly/diem-qr"]) {
-    await page.goto(p);
+    await openPage(page, p);
     await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();
   }
   await logout(page);

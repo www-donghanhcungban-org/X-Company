@@ -214,6 +214,10 @@ export interface ExportRow {
   checksum: string;
   /** Lý do phát hành lại; chỉ trả cho người quản lý kỳ (có thể nhắc việc riêng của nhân viên). */
   reason: string | null;
+  /** Ai đã xác nhận nhận đúng phiên bản này, sớm nhất trước; rỗng = chưa nhận. */
+  receipts: { name: string; received_at: string }[];
+  /** Chính người xem đã xác nhận nhận. */
+  received: boolean;
 }
 
 /** Các phiên bản xuất của một kỳ, mới nhất trước (không kèm nội dung). */
@@ -225,11 +229,51 @@ export async function listExports(
 ): Promise<Page<ExportRow>> {
   await getPeriod(db, actor, id);
   const { rows } = await db.query<ExportRow>(
-    `SELECT version, generated_at, row_count, checksum, CASE WHEN $2 THEN reason END AS reason
-     FROM period_export WHERE period_id = $1 ORDER BY version DESC LIMIT $3 OFFSET $4`,
-    [id, canManagePeriods(actor), fetchLimit(page), page.offset],
+    `SELECT x.version, x.generated_at, x.row_count, x.checksum, CASE WHEN $2 THEN x.reason END AS reason,
+            r.receipts, r.received
+     FROM period_export x
+     CROSS JOIN LATERAL (
+       SELECT COALESCE(json_agg(json_build_object('name', u.display_name, 'received_at', c.received_at)
+                ORDER BY c.received_at, c.user_id), '[]') AS receipts,
+              COALESCE(bool_or(c.user_id = $5), false) AS received
+       FROM period_receipt c JOIN app_user u ON u.id = c.user_id
+       WHERE c.period_id = x.period_id AND c.version = x.version
+     ) r
+     WHERE x.period_id = $1 ORDER BY x.version DESC LIMIT $3 OFFSET $4`,
+    [id, canManagePeriods(actor), fetchLimit(page), page.offset, actor.userId],
   );
   return toPage(rows, page);
+}
+
+/**
+ * Kế toán xác nhận đã nhận đúng phiên bản xuất: cùng quyền với tải CSV, mã kiểm phải khớp phiên bản đó. Gửi lại là không đổi gì (giữ
+ * lần nhận đầu). Phiên bản phát hành sau điều chỉnh cần xác nhận riêng.
+ */
+export async function receiveExport(
+  tx: Queryable,
+  actor: ActorContext,
+  id: string,
+  version: number,
+  checksum: string,
+): Promise<void> {
+  await getPeriod(tx, actor, id);
+  await requireOn(
+    tx,
+    actor,
+    "export.sensitive",
+    { companyId: actor.companyId },
+    { type: "attendance_period", id },
+  );
+  const f = await getExport(tx, actor, id, version);
+  if (f.checksum !== checksum)
+    throw new AppError("CHECKSUM_MISMATCH", 409, t("err.attendance.maKiemKhongKhop"));
+  const r = await tx.query(
+    `INSERT INTO period_receipt (company_id, period_id, version, checksum, user_id) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (period_id, version, user_id) DO NOTHING`,
+    [actor.companyId, id, version, checksum, actor.userId],
+  );
+  if (r.rowCount === 0) return;
+  await auditDecision(tx, actor, "period.receive", "attendance_period", id, { after: { version, checksum } });
 }
 
 /** Tải CSV: đọc được kỳ + `export.sensitive`; mỗi lần tải ghi audit (ai, kỳ, phiên bản, checksum) trong cùng giao dịch. */

@@ -674,7 +674,9 @@
       "hanDoiChieuDaQua": "Lỗi 422 khi HR đặt hạn đối chiếu kỳ công ở ngày đã qua.",
       "kyDaKhoaKhongDoiLe": "Lỗi 409 khi thêm hoặc bỏ ngày lễ thuộc kỳ đã khoá; {code} là mã kỳ.",
       "ngayLeDaCo": "Lỗi 409 khi thêm ngày lễ trùng ngày.",
-      "khongTimThayNgayLe": "Lỗi 404 khi bỏ ngày lễ không có (hoặc vừa bị bỏ)."
+      "khongTimThayNgayLe": "Lỗi 404 khi bỏ ngày lễ không có (hoặc vừa bị bỏ).",
+      "maKiemKhongKhop": "Lỗi 409 khi kế toán xác nhận nhận bản xuất mà mã SHA-256 khác bản đã phát hành.",
+      "maKiemSaiDang": "Lỗi 400 khi mã SHA-256 gửi lên sai dạng."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1633,7 +1635,16 @@
     "shortBreakIntro": "Giải thích dưới tiêu đề cảnh báo nghỉ ngắn hơn mẫu ca.",
     "shortBreakEmpty": "Trạng thái rỗng của bảng nghỉ ngắn hơn mẫu ca.",
     "shortBreak": "Nội dung cảnh báo: {actual} là thời gian nghỉ đã ghi, {required} là thời gian nghỉ của mẫu ca, ví dụ 45 phút.",
-    "shortBreakPager": "Tên vùng phân trang của bảng nghỉ ngắn hơn mẫu ca, cho trình đọc màn hình."
+    "shortBreakPager": "Tên vùng phân trang của bảng nghỉ ngắn hơn mẫu ca, cho trình đọc màn hình.",
+    "receipt": "Tên cột cho biết ai đã xác nhận nhận bản xuất bảng công.",
+    "notReceived": "Nhãn trạng thái khi chưa ai xác nhận nhận phiên bản xuất này.",
+    "receivedBy": "Một dòng xác nhận nhận bản xuất: {name} là người nhận, {time} là thời điểm.",
+    "receive": "Nút kế toán xác nhận đã nhận bản xuất; {version} là số phiên bản.",
+    "received": "Thông báo sau khi kế toán xác nhận nhận bản xuất.",
+    "receiveTitle": "Tiêu đề hộp thoại xác nhận nhận bản xuất.",
+    "receiveObject": "Đối tượng trong hộp thoại nhận bản xuất: {code} mã kỳ, {version} số phiên bản.",
+    "receiveConsequence": "Hậu quả nêu trong hộp thoại nhận bản xuất; {checksum} là mã SHA-256 của phiên bản.",
+    "receiveConfirm": "Nút xác nhận trong hộp thoại nhận bản xuất."
   },
   "qr": {
     "title": "Tiêu đề trang danh sách địa điểm để mở màn hình QR.",

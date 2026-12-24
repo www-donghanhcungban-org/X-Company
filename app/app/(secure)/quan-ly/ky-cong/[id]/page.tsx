@@ -207,6 +207,7 @@ async function Exports({ actor, p, params }: { actor: ActorContext; p: PeriodRow
           t("period.rows"),
           t("period.checksum"),
           ...(manage ? [t("period.reason")] : []),
+          t("period.receipt"),
           ...(download ? [t("period.file")] : []),
         ]}
         empty={t("period.exportsEmpty")}
@@ -220,6 +221,30 @@ async function Exports({ actor, p, params }: { actor: ActorContext; p: PeriodRow
               <code>{x.checksum}</code>
             </td>
             {manage && <td>{x.reason ?? EMPTY}</td>}
+            <td>
+              {x.receipts.length === 0 && <StatusBadge tone="warn">{t("period.notReceived")}</StatusBadge>}
+              {x.receipts.map((r) => (
+                <p key={`${r.name}:${r.received_at}`}>
+                  {t("period.receivedBy", { name: r.name, time: formatDateTime(r.received_at) })}
+                </p>
+              ))}
+              {download && !x.received && (
+                <ApiForm
+                  action={api(p.id, "receipt")}
+                  submit={t("period.receive", { version: x.version })}
+                  success={t("period.received")}
+                  values={{ version: x.version, checksum: x.checksum }}
+                  plain
+                  confirm={{
+                    title: t("period.receiveTitle"),
+                    object: t("period.receiveObject", { code: p.code, version: x.version }),
+                    consequence: t("period.receiveConsequence", { checksum: x.checksum }),
+                    confirmLabel: t("period.receiveConfirm"),
+                    cancelLabel: t("period.cancel"),
+                  }}
+                />
+              )}
+            </td>
             {download && (
               <td>
                 {/* <a> thường: tải tệp, không điều hướng trong ứng dụng (mỗi lần tải ghi audit nên không prefetch). */}

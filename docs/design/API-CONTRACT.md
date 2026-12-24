@@ -71,6 +71,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
 | POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích (mở đối chiếu kèm `review_deadline` từ hôm nay), `explain` kèm `previous_note` để chống ghi đè |
 | GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |
+| POST | /api/app/periods/:id/receipt | cùng quyền với tải bản xuất; kèm `version` + `checksum`, lệch → 409 `CHECKSUM_MISMATCH`; gửi lại không đổi gì |
 | GET/POST | /api/app/projects · POST /projects/:id/{update,members,work-packages,milestones,baselines} · /projects/:id/members/:employeeId/remove · /milestones/:id/update | đọc: thành viên hoặc `project.read`; tạo: `project.create`; ghi: quản lý dự án (`update` kèm `version` + lý do) |
 | GET | /api/app/projects/:id/progress | ai đọc được dự án |
 | POST | /api/app/baselines/:id/{approve,reject} | `project.approve_baseline`, khác người đề xuất |

@@ -63,6 +63,9 @@ export async function attendanceWorld() {
   };
   return {
     db,
+    /** Thêm người của công ty chính (phòng Hành chính) đã đăng nhập. */
+    member: (grants: { role: Role; scopeType: ScopeType; scopeId?: string }[]) =>
+      mk(org.companyId, org.otherDeptId, grants),
     org,
     other,
     emp,

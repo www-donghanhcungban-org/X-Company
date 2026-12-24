@@ -485,7 +485,9 @@
       "hanDoiChieuDaQua": "Hạn đối chiếu phải từ hôm nay trở đi",
       "kyDaKhoaKhongDoiLe": "Kỳ công {code} đã khoá nên không đổi ngày lễ được",
       "ngayLeDaCo": "Ngày này đã có trong lịch nghỉ lễ; bỏ ngày cũ trước nếu muốn đổi tên",
-      "khongTimThayNgayLe": "Ngày này không còn trong lịch nghỉ lễ; tải lại trang để xem danh sách mới"
+      "khongTimThayNgayLe": "Ngày này không còn trong lịch nghỉ lễ; tải lại trang để xem danh sách mới",
+      "maKiemKhongKhop": "Mã kiểm không khớp phiên bản này; tải lại tệp rồi xác nhận lại",
+      "maKiemSaiDang": "Mã kiểm phải gồm 64 ký tự 0–9, a–f"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -1437,7 +1439,16 @@
     "shortBreakIntro": "Ca từ 6 giờ có chấm nghỉ nhưng chưa đủ phút nghỉ của mẫu ca. Đây là cảnh báo, không chặn chốt công.",
     "shortBreakEmpty": "Không có ca nào nghỉ ngắn hơn mẫu ca.",
     "shortBreak": "Nghỉ {actual}, mẫu ca quy định {required}",
-    "shortBreakPager": "Phân trang nghỉ ngắn hơn mẫu ca"
+    "shortBreakPager": "Phân trang nghỉ ngắn hơn mẫu ca",
+    "receipt": "Kế toán nhận",
+    "notReceived": "Chưa nhận",
+    "receivedBy": "{name}, {time}",
+    "receive": "Đã nhận phiên bản {version}",
+    "received": "Đã ghi nhận bạn nhận bản này.",
+    "receiveTitle": "Xác nhận đã nhận bảng công?",
+    "receiveObject": "Kỳ công {code}, phiên bản {version}",
+    "receiveConsequence": "Hãy đối chiếu mã kiểm của tệp đã tải với {checksum}. Xác nhận được lưu kèm tên bạn và không gỡ được.",
+    "receiveConfirm": "Tôi đã nhận đúng bản này"
   },
   "qr": {
     "title": "Mã QR chấm công",

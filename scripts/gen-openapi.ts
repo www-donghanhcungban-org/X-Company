@@ -20,6 +20,7 @@ import {
   PeriodExplainBody,
   HolidayBody,
   HolidayRemoveBody,
+  PeriodReceiptBody,
 } from "../lib/attendance/period-routes.ts";
 import { AdjustmentInput, LeaveInput } from "../lib/attendance/request-schema.pure.ts";
 import {
@@ -796,6 +797,7 @@ function requestSchemas(): Record<string, Json> {
     PeriodCreateRequest: fromZod(PeriodCreateBody),
     PeriodAdvanceRequest: fromZod(PeriodAdvanceBody),
     PeriodExplainRequest: fromZod(PeriodExplainBody),
+    PeriodReceiptRequest: fromZod(PeriodReceiptBody),
     HolidayRequest: fromZod(HolidayBody),
     HolidayRemoveRequest: fromZod(HolidayRemoveBody),
     TaskActionRequest: fromZod(TaskActionBody),
@@ -2130,6 +2132,22 @@ export const REGISTRY: Registry = {
         },
       },
       errors: [400, 403, 404, 409],
+    },
+  },
+  "/api/app/periods/{id}/receipt": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postReceipt",
+      operationId: "receivePeriodExport",
+      tag: "Kỳ công",
+      summary: "Xác nhận đã nhận đúng phiên bản xuất",
+      description:
+        "`checksum` khác mã kiểm của phiên bản → 409 `CHECKSUM_MISMATCH`; kỳ chưa khoá → 409 `INVALID_STATE` (404 với người chỉ đọc kỳ đã khoá). Gửi lại không đổi gì.",
+      permission: "Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+      idempotency: "guard",
+      params: [idParam("Id kỳ công.")],
+      body: { kind: "json", schema: "PeriodReceiptRequest" },
+      ok: idemOk(200, "OkResult", "Đã ghi nhận"),
+      errors: [403, 404, 409],
     },
   },
   "/api/app/periods/{id}/lock": {

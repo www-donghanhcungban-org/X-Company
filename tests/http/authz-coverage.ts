@@ -47,6 +47,7 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "POST /api/app/periods/[id]/explain": { bola: true, bfla: true },
   "GET /api/app/periods/[id]/export": { bola: true, bfla: true },
   "POST /api/app/periods/[id]/lock": { bola: true, bfla: true },
+  "POST /api/app/periods/[id]/receipt": { bola: true, bfla: true },
   "POST /api/app/auth/login": {
     public: "đăng nhập: chưa có phiên; kiểm Origin + giới hạn thử ở tests/http/auth.test.ts",
   },

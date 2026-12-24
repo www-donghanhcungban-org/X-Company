@@ -2783,6 +2783,53 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/periods/{id}/receipt": {
+      "post": {
+        "operationId": "receivePeriodExport",
+        "tags": ["Kỳ công"],
+        "summary": "Xác nhận đã nhận đúng phiên bản xuất",
+        "description": "`checksum` khác mã kiểm của phiên bản → 409 `CHECKSUM_MISMATCH`; kỳ chưa khoá → 409 `INVALID_STATE` (404 với người chỉ đọc kỳ đã khoá). Gửi lại không đổi gì.\n\nQuyền: Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+        "x-permission": "Đọc được kỳ (`period.manage` hoặc `period.read_locked`) VÀ `export.sensitive`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id kỳ công.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PeriodReceiptRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã ghi nhận (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/privacy/requests": {
       "get": {
         "operationId": "listPrivacyRequests",
@@ -6172,6 +6219,14 @@
           "previous_note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
         },
         "required": ["ref", "note", "previous_note"]
+      },
+      "PeriodReceiptRequest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+          "checksum": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "required": ["version", "checksum"]
       },
       "HolidayRequest": {
         "type": "object",

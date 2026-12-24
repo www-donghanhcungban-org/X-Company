@@ -8,10 +8,12 @@ import { POST as postHolidayRemove } from "../../app/api/app/holidays/remove/rou
 import { POST as postHoliday } from "../../app/api/app/holidays/route.ts";
 import { POST as postAdvance } from "../../app/api/app/periods/[id]/advance/route.ts";
 import { POST as postLock } from "../../app/api/app/periods/[id]/lock/route.ts";
+import { POST as postReceipt } from "../../app/api/app/periods/[id]/receipt/route.ts";
 import { POST as postPeriod } from "../../app/api/app/periods/route.ts";
 import { addDays } from "../../lib/attendance/compute.ts";
-import { computeLines } from "../../lib/attendance/period.ts";
-import { listShortBreaks } from "../../lib/attendance/period-view.ts";
+import { computeLines, decideAdjustment, requestAdjustment } from "../../lib/attendance/period.ts";
+import { listExports, listShortBreaks } from "../../lib/attendance/period-view.ts";
+import { withTx } from "../../lib/db/index.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
@@ -232,5 +234,83 @@ describe("đối chiếu kỳ công (F-006)", () => {
         (e: unknown) => e instanceof AppError && e.status === 403,
       );
     await lockAll(id);
+  });
+
+  describe("S-AT-63: kế toán nhận bản xuất", () => {
+    let id: string;
+    let v1: { version: number; checksum: string };
+    let acc: Session, accNoExport: Session;
+    const receive = (body: object, by: Session, period = id) =>
+      w.post(postReceipt, `/periods/${period}/receipt`, by, body);
+    const receipts = async (by: Session) =>
+      (await listExports(w.db.app, await w.actor(by), id, { limit: 20, offset: 0 })).items.map((x) => [
+        x.version,
+        x.receipts.length,
+      ]);
+
+    before(async () => {
+      id = await openPeriod("2025-08-01", "2025-08-31");
+      await assign(w.emp, "2025-08-04");
+      v1 = await lockAll(id);
+      acc = await w.member([
+        { role: "accountant", scopeType: "company" },
+        { role: "sensitive_exporter", scopeType: "company" },
+      ]);
+      accNoExport = await w.member([{ role: "accountant", scopeType: "company" }]);
+    });
+
+    test("nhận đúng phiên bản và mã kiểm; gửi lại hoặc gửi đồng thời vẫn một dòng, một audit", async () => {
+      const wrong = { version: 1, checksum: "0".repeat(64) };
+      expectError(await receive(wrong, acc), 409, "CHECKSUM_MISMATCH");
+      expectError(await receive({ ...v1, version: 2 }, acc), 404, "NOT_FOUND");
+      expectError(await receive({ version: 1, checksum: "abc" }, acc), 400, "VALIDATION");
+      assert.deepEqual(await receipts(acc), [[1, 0]]);
+      const both = await Promise.all([receive(v1, acc), receive(v1, acc)]);
+      assert.deepEqual(
+        both.map((r) => r.status),
+        [200, 200],
+      );
+      assert.equal((await receive(v1, acc)).status, 200);
+      assert.deepEqual(await receipts(acc), [[1, 1]]);
+      const audit = await w.db.admin.query(
+        "SELECT actor_user_id, after FROM audit_event WHERE action = 'period.receive' AND object_id = $1",
+        [id],
+      );
+      assert.deepEqual(audit.rows, [{ actor_user_id: acc.userId, after: v1 }]);
+      await assert.rejects(w.db.app.query("DELETE FROM period_receipt"), /permission denied/);
+    });
+
+    test("điều chỉnh sau khoá phát hành phiên bản 2 → phiên bản 2 chưa nhận, mã kiểm của bản 1 không dùng được", async () => {
+      const hr = await w.actor(w.hr);
+      const emp = await w.actor(w.emp);
+      const adj = await withTx((tx) =>
+        requestAdjustment(tx, emp, {
+          employeeId: w.emp.employeeId,
+          action: "add_event",
+          newKind: "in",
+          newAt: new Date("2025-08-04T08:00:00+07:00"),
+          reason: "Đi công tác",
+        }),
+      );
+      const r = await withTx((tx) => decideAdjustment(tx, hr, adj, "approve"));
+      assert.equal(r.newExportVersion, 2);
+      assert.deepEqual(await receipts(acc), [
+        [2, 0],
+        [1, 1],
+      ]);
+      expectError(await receive({ version: 2, checksum: v1.checksum }, acc), 409, "CHECKSUM_MISMATCH");
+    });
+
+    test("api5-bfla POST /api/app/periods/[id]/receipt — thiếu quyền đọc kỳ khoá hoặc quyền xuất → 403; api1-bola POST /api/app/periods/[id]/receipt — kỳ chưa khoá với kế toán, kỳ của công ty khác → 404", async () => {
+      for (const s of [w.emp, w.hr, accNoExport]) expectError(await receive(v1, s), 403, "FORBIDDEN");
+      const open = await openPeriod("2025-09-01", "2025-09-30");
+      expectError(await receive(v1, acc, open), 404, "NOT_FOUND");
+      expectError(await receive(v1, w.hrOther), 404, "NOT_FOUND");
+      const both = await w.member([
+        { role: "hr", scopeType: "company" },
+        { role: "sensitive_exporter", scopeType: "company" },
+      ]);
+      expectError(await receive(v1, both, open), 409, "INVALID_STATE");
+    });
   });
 });

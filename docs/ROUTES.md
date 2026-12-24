@@ -126,6 +126,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/periods/[id]/explain` | `app/api/app/periods/[id]/explain/route.ts` | động | Giải trình ngoại lệ (quyền `period.manage`), `no-store` |
 | `/api/app/periods/[id]/export` | `app/api/app/periods/[id]/export/route.ts` | động | Tải CSV bảng công theo phiên bản (đọc được kỳ + `export.sensitive`), `private, no-store` |
 | `/api/app/periods/[id]/lock` | `app/api/app/periods/[id]/lock/route.ts` | động | Khoá kỳ, phát hành phiên bản 1 (quyền `period.manage`), `no-store` |
+| `/api/app/periods/[id]/receipt` | `app/api/app/periods/[id]/receipt/route.ts` | động | Kế toán xác nhận nhận đúng phiên bản xuất (đọc được kỳ + `export.sensitive`), `no-store` |
 | `/api/app/periods` | `app/api/app/periods/route.ts` | động | Danh sách/mở kỳ công (`period.manage`; `period.read_locked` chỉ thấy kỳ đã khoá), `no-store` |
 | `/api/app/privacy/requests/[id]/rectify` | `app/api/app/privacy/requests/[id]/rectify/route.ts` | động | Sửa dữ liệu theo yêu cầu chỉnh sửa (quyền `privacy.manage`), `no-store` |
 | `/api/app/privacy/requests/[id]/[action]` | `app/api/app/privacy/requests/[id]/[action]/route.ts` | động | Xử lý/xuất dữ liệu yêu cầu chủ thể (quyền `privacy.manage`), `no-store` |

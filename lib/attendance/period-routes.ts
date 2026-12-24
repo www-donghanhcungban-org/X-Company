@@ -1,4 +1,4 @@
-// Route kỳ công (F-006): GET/POST /api/app/periods, POST /periods/:id/{advance,lock,explain}, GET /periods/:id/{exceptions,export};
+// Route kỳ công (F-006): GET/POST /api/app/periods, POST /periods/:id/{advance,lock,explain,receipt}, GET /periods/:id/{exceptions,export};
 // POST /api/app/holidays[/remove] (lịch nghỉ lễ); và POST /api/app/attendance/location-proof (cờ "cần bằng chứng vị trí" có ngày hiệu lực). Quyền kiểm trong hàm nghiệp vụ.
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
@@ -10,7 +10,7 @@ import { parsePage } from "../nen/pagination.ts";
 import { addDays } from "./compute.ts";
 import { addHoliday, removeHoliday } from "./holidays.ts";
 import { advancePeriod, createPeriod, explainException, lockPeriod } from "./period.ts";
-import { downloadExport, listExceptions, listPeriods } from "./period-view.ts";
+import { downloadExport, listExceptions, listPeriods, receiveExport } from "./period-view.ts";
 import { carriedNote, setLocationProof } from "./policy.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
@@ -62,6 +62,18 @@ export const PeriodExplainBody = z.object({
     .max(1000, t("err.attendance.giaiTrinhQuaDai")),
   /** Giải trình đang hiện trên màn hình (null = chưa có): khác bản hiện tại → 409. */
   previous_note: z.string().max(1000).nullable(),
+});
+
+/** Kế toán gửi lại đúng phiên bản và mã kiểm SHA-256 của tệp đã nhận. */
+export const PeriodReceiptBody = z.object({
+  version: z
+    .number({ error: t("err.attendance.phienBanKhongHopLe") })
+    .int(t("err.attendance.phienBanKhongHopLe"))
+    .min(1, t("err.attendance.phienBanKhongHopLe"))
+    .max(999_999_999, t("err.attendance.phienBanKhongHopLe")),
+  checksum: z
+    .string({ error: t("err.attendance.maKiemSaiDang") })
+    .regex(/^[0-9a-f]{64}$/, t("err.attendance.maKiemSaiDang")),
 });
 
 export const HolidayBody = z.object({
@@ -140,6 +152,13 @@ export const getPeriodExport = withActor(async (ctx) => {
     },
   });
 });
+
+export const postReceipt = withActor(async (ctx) => {
+  const id = periodId(ctx.req);
+  const b = PeriodReceiptBody.parse(await readJson(ctx.req));
+  await withTx((tx) => receiveExport(tx, ctx.actor, id, b.version, b.checksum));
+  return json({ ok: true });
+}, IDEMPOTENT);
 
 export const postHoliday = withActor(async (ctx) => {
   const b = HolidayBody.parse(await readJson(ctx.req));

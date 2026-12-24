@@ -14,7 +14,8 @@ export function percentile(values, p) {
  */
 export function summarize(r) {
   const total = r.statuses.length + r.networkErrors;
-  const unexpected = r.statuses.filter((s) => !r.expected.includes(s) || s >= 500).length;
+  // 429 = bộ tải chạm giới hạn tần suất: số đo là của đường từ chối, không bao giờ tính là đạt.
+  const unexpected = r.statuses.filter((s) => !r.expected.includes(s) || s >= 500 || s === 429).length;
   const errors = unexpected + r.networkErrors;
   const lat = r.latencies;
   const round = (x) => (x === null ? null : Math.round(x * 10) / 10);

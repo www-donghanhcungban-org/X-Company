@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { localDate } from "../lib/nen/time";
 import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login } from "./helpers";
 
 failOnCspViolation();
@@ -160,6 +161,8 @@ test("HR ở 320 px: sửa hồ sơ, đặt rồi huỷ ngày nghỉ việc, cho
     await leave.getByLabel("Lý do").fill("Hết hợp đồng");
     await leave.getByRole("button", { name: "Cho nghỉ việc" }).click();
     const dialog = page.getByRole("dialog", { name: "Cho người này nghỉ việc?" });
+    await expect(dialog).toContainText(`nghỉ việc từ ${date.split("-").reverse().join("/")}`);
+    await expect(dialog).toContainText("số điện thoại");
     await expectAccessible(page);
     await dialog.getByRole("button", { name: "Cho nghỉ việc" }).click();
   };
@@ -171,7 +174,7 @@ test("HR ở 320 px: sửa hồ sơ, đặt rồi huỷ ngày nghỉ việc, cho
   await undo.getByRole("button", { name: "Huỷ ngày nghỉ việc" }).click();
   await expect(leave).toBeVisible();
   await expect(page.getByText(/^Sẽ nghỉ việc từ/)).toHaveCount(0);
-  await send("2026-04-01");
+  await send(localDate(new Date()));
   await expect(page.getByText(/^Nghỉ việc từ/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Huỷ ngày nghỉ việc" })).toHaveCount(0);
   await expectAccessible(page);

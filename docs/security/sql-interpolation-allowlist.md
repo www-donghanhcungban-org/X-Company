@@ -19,7 +19,7 @@ thiếu comment hoặc tệp chưa có trong bảng. Thêm chỗ mới = thêm d
 | `lib/org/directory.ts` | `PLACEMENT` | hằng module (JOIN phân công đang hiệu lực); mọi giá trị qua `$n` |
 | `lib/identity/users.ts` | `PLACEMENT` | hằng của `lib/org/directory.ts` |
 | `lib/privacy/rectify.ts` | `table`, `text`, `lock` | hằng `PUBLIC_SUBJECT` theo loại chủ thể (đọc từ cột có CHECK); `lock` chọn "FOR UPDATE" hoặc rỗng |
-| `lib/identity/offboarding.ts` | `HANDOVER_SQL[kind]` | bảng hằng câu SELECT theo loại bàn giao trong tệp; `kind` chạy trên hằng `HANDOVER_KINDS`, giá trị qua `$n` |
+| `lib/identity/offboarding.ts` | `HANDOVER_SQL[kind]`, `PROJECT_SEEN`, `DEPARTMENT_SEEN` | bảng hằng câu SELECT theo loại bàn giao trong tệp; `kind` chạy trên hằng `HANDOVER_KINDS`; hai điều kiện phạm vi là hằng SQL, giá trị qua `$n` |
 | `lib/cms/index.ts` | `VISIBLE_SQL`, `where` (` AND p.type = $${n}`) | hằng module; chỉ chèn số thứ tự tham số |
 | `lib/cms/admin.ts` | `PAGES_SQL`, `PAGE_COLS`, `REVISION_SQL` | hằng module; bộ lọc, id và phân trang qua `$n` |
 | `lib/errors/index.ts` | `GROUP_COLS` | hằng danh sách cột của `error_group`; bộ lọc và id qua `$n` |

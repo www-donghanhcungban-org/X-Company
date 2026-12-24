@@ -3,9 +3,23 @@
 import type { TestDb } from "./db.ts";
 import { waitFor } from "./wait.ts";
 
-export async function queuedOnAudit<A, B>(
+export const queuedOnAudit = <A, B>(
   db: TestDb,
   companyId: string,
+  first: () => Promise<A>,
+  second: () => Promise<B>,
+) =>
+  queuedOn(
+    db,
+    ["SELECT pg_advisory_xact_lock(hashtextextended('audit:' || $1, 0))", [companyId]],
+    first,
+    second,
+  );
+
+/** Như `queuedOnAudit` nhưng giữ khoá do `hold` lấy (câu SQL + tham số), vd một dòng nhân viên. */
+export async function queuedOn<A, B>(
+  db: TestDb,
+  hold: [sql: string, params: unknown[]],
   first: () => Promise<A>,
   second: () => Promise<B>,
 ): Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]> {
@@ -19,7 +33,7 @@ export async function queuedOnAudit<A, B>(
   const running: Promise<unknown>[] = [];
   try {
     await holder.query("BEGIN");
-    await holder.query("SELECT pg_advisory_xact_lock(hashtextextended('audit:' || $1, 0))", [companyId]);
+    await holder.query(...hold);
     const a = first();
     running.push(a);
     await waitFor(waiting(1), "thao tác thứ nhất chờ khoá");

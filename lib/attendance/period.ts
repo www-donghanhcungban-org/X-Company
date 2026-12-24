@@ -168,10 +168,12 @@ export async function computeLines(
       device: e.device,
     });
   }
+  // OT và phép đã duyệt từ ngày nghỉ việc (`terminated_on` = ngày đầu tiên không còn làm) không phải công: người đó không còn làm (S-ID-39).
   const ot = await db.query<{ employee_id: string; business_date: string; m: string }>(
     // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = ANY($4::uuid[])" hoặc rỗng); giá trị đi qua tham số $4.
-    `SELECT employee_id, business_date, sum(minutes) AS m FROM ot_request
+    `SELECT employee_id, business_date, sum(minutes) AS m FROM ot_request r
      WHERE company_id = $1 AND status = 'approved' AND business_date BETWEEN $2::date AND $3::date
+       AND NOT EXISTS (SELECT 1 FROM employee x WHERE x.id = r.employee_id AND x.terminated_on <= r.business_date)
      ${employeeIds ? "AND employee_id = ANY($4::uuid[])" : ""} GROUP BY 1, 2`,
     params,
   );
@@ -180,9 +182,10 @@ export async function computeLines(
   if (employeeIds) lvParams.push(employeeIds);
   const lv = await db.query<{ employee_id: string; d: string; m: string }>(
     // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = ANY($5::uuid[])" hoặc rỗng); giá trị đi qua tham số $5.
-    `SELECT employee_id, (start_at AT TIME ZONE $4)::date::text AS d, sum(minutes) AS m FROM leave_request
+    `SELECT employee_id, (start_at AT TIME ZONE $4)::date::text AS d, sum(minutes) AS m FROM leave_request r
      WHERE company_id = $1 AND status = 'approved'
        AND (start_at AT TIME ZONE $4)::date BETWEEN $2::date AND $3::date
+       AND NOT EXISTS (SELECT 1 FROM employee x WHERE x.id = r.employee_id AND x.terminated_on <= (r.start_at AT TIME ZONE $4)::date)
      ${employeeIds ? "AND employee_id = ANY($5::uuid[])" : ""} GROUP BY 1, 2`,
     lvParams,
   );

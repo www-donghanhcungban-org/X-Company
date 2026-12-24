@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { recordEvent } from "../../lib/attendance/events.ts";
+import { listBalances } from "../../lib/attendance/leave-admin.ts";
 import { advancePeriod, createPeriod, lockPeriod } from "../../lib/attendance/period.ts";
 import { postShifts } from "../../lib/attendance/shift-routes.ts";
 import { grantRole } from "../../lib/authz/grants.ts";
@@ -28,6 +29,7 @@ import { localDate } from "../../lib/nen/time.ts";
 import { MS_PER_DAY } from "../../lib/nen/units.ts";
 import { getEmployee } from "../../lib/org/directory.ts";
 import { assignEmployment, createBranch, createDepartment, createEmployee } from "../../lib/org/index.ts";
+import { postAssignment } from "../../lib/org/routes.ts";
 import { addMember, createProject, createTask } from "../../lib/work/tasks.ts";
 import { runEvery } from "../../lib/worker/index.ts";
 import { runRetention } from "../../lib/worker/retention.ts";
@@ -129,6 +131,18 @@ describe("cho nghỉ việc", () => {
     db.admin.query(
       "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, $3, $4)",
       [org.companyId, employeeId, date, tpl],
+    );
+
+  const ot = (
+    u: { userId: string; employeeId: string },
+    date: string,
+    minutes: number,
+    status = "approved",
+  ) =>
+    db.admin.query(
+      `INSERT INTO ot_request (company_id, employee_id, business_date, minutes, reason, employee_consent_at, status, created_by_user_id)
+       VALUES ($1, $2, $3, $4, 'x', now(), $5, $6)`,
+      [org.companyId, u.employeeId, date, minutes, status, u.userId],
     );
 
   before(async () => {
@@ -314,6 +328,9 @@ describe("cho nghỉ việc", () => {
       reason: "x",
     });
     assert.equal(await codeOf(revoke), "LAST_SYSADMIN");
+    // Huỷ lịch nghỉ trả lại quản trị hệ thống: cùng luật với đặt lịch, HR không có access.manage thì không được.
+    assert.equal((await cancel(hr, both.employeeId)).status, 403);
+    assert.equal((await state(both.employeeId)).terminated_on, day(5));
     assert.equal((await cancel(second, both.employeeId)).status, 200);
   });
 
@@ -417,6 +434,12 @@ describe("cho nghỉ việc", () => {
       day(-20),
     ]);
     assert.equal((await terminate(hr, u.employeeId, day(-21))).status, 422);
+    // Gõ nhầm năm: ngày nghỉ quá xa làm lượt lưu giữ xoá liên hệ, không hoàn lại được.
+    const old = await account();
+    const far = await terminate(hr, old.employeeId, day(-91));
+    assert.equal(far.status, 422);
+    assert.match(await far.text(), /90 ngày/);
+    assert.equal((await terminate(hr, old.employeeId, day(-90))).status, 200);
     const event = (kind: "in" | "out", at: Date) =>
       recordEvent(
         db.app,
@@ -436,10 +459,17 @@ describe("cho nghỉ việc", () => {
     const reviewer = await account();
     const exec = await account([{ role: "executive", scopeType: "company" }]);
     const boss = await actor(exec);
-    const view = async () => {
-      const e = (await getEmployee(db.app, await actor(hr), u.employeeId))!;
-      return handoverOf(db.app, org.companyId, e);
+    // Vừa nhân sự vừa lãnh đạo: đọc được dự án. Mọi vai trò khác xem ở test phạm vi bên dưới.
+    const wide = await account([
+      { role: "hr", scopeType: "company" },
+      { role: "executive", scopeType: "company" },
+      { role: "sales", scopeType: "company" },
+    ]);
+    const viewAs = async (by: { userId: string }) => {
+      const a = await actor(by);
+      return handoverOf(db.app, a, (await getEmployee(db.app, a, u.employeeId))!);
     };
+    const view = () => viewAs(wide);
     assert.deepEqual(await view(), []);
     const projectId = await withTx(async (tx) => {
       const p = await createProject(tx, boss, {
@@ -463,17 +493,18 @@ describe("cho nghỉ việc", () => {
       await tx.query("UPDATE task SET status = 'cancelled' WHERE id = $1", [done]);
       return p;
     });
-    await withTx(async (tx) => {
-      const id = await createEmployee(tx, SYSTEM_ACTOR, org.companyId, {
-        code: uniq(),
-        fullName: "Cấp dưới",
+    const report = (fullName: string, departmentId: string) =>
+      withTx(async (tx) => {
+        const id = await createEmployee(tx, SYSTEM_ACTOR, org.companyId, { code: uniq(), fullName });
+        await assignEmployment(tx, SYSTEM_ACTOR, org.companyId, id, {
+          departmentId,
+          managerEmployeeId: u.employeeId,
+          validFrom: "2026-01-01",
+        });
+        return id;
       });
-      await assignEmployment(tx, SYSTEM_ACTOR, org.companyId, id, {
-        departmentId: org.deptId,
-        managerEmployeeId: u.employeeId,
-        validFrom: "2026-01-01",
-      });
-    });
+    await report("Cấp dưới", org.deptId);
+    await report("Người Sài Gòn", sgDept);
     const leaveType = (
       await db.admin.query(
         "INSERT INTO leave_type (company_id, code, name, requires_balance) VALUES ($1, 'P-BG', 'Phép', false) RETURNING id",
@@ -498,8 +529,22 @@ describe("cho nghỉ việc", () => {
           u.userId,
         ],
       );
+    for (const [d, status] of [
+      [day(9), "approved"],
+      [day(10), "approved"],
+      [day(12), "pending"],
+    ])
+      await ot(u, d!, 60, status);
     await shift(u.employeeId, day(-4));
     await shift(u.employeeId, day(11));
+    // Từ ngày 20 thuộc chi nhánh khác: ca sau đó ngoài phạm vi của nhân sự chi nhánh hiện tại.
+    await withTx((tx) =>
+      assignEmployment(tx, SYSTEM_ACTOR, org.companyId, u.employeeId, {
+        departmentId: sgDept,
+        validFrom: day(20),
+      }),
+    );
+    await shift(u.employeeId, day(21));
     await db.admin.query("INSERT INTO inquiry_route (company_id, assignee_user_id) VALUES ($1, $2)", [
       org.companyId,
       u.userId,
@@ -513,15 +558,47 @@ describe("cho nghỉ việc", () => {
         ["tasks", 21],
         ["reviews", 1],
         ["projects", 1],
-        ["reports", 1],
-        ["requests", 1],
+        ["reports", 2],
+        ["requests", 2],
         ["leaves", 1],
-        ["shifts", 1],
+        ["overtime", 1],
+        ["shifts", 2],
         ["routes", 1],
       ],
     );
+    assert.ok([...seen.values()].every((g) => g.hidden === 0));
+    // Nhân sự chi nhánh: đủ số lượng, nhưng không thấy tên dự án, việc, người và ca ngoài phạm vi.
+    const limited = await viewAs(hrBranch);
+    assert.deepEqual(
+      limited.map((g) => [g.kind, g.total, g.hidden, g.items.length]),
+      [
+        ["tasks", 21, 21, 0],
+        ["reviews", 1, 1, 0],
+        ["projects", 1, 1, 0],
+        ["reports", 2, 1, 1],
+        ["requests", 2, 0, 2],
+        ["leaves", 1, 0, 1],
+        ["overtime", 1, 0, 1],
+        ["shifts", 2, 1, 1],
+        ["routes", 1, 1, 0],
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(limited), /Việc|Chờ nghiệm thu|Bàn giao|Sài Gòn/);
+    // Người xem không gắn hồ sơ nhân viên: mục dự án vẫn được đếm là bị che, không lẫn vào "còn mục khác".
+    const bare = await seedUser(org.companyId, {
+      withEmployee: false,
+      grants: [{ role: "hr", scopeType: "company" }],
+    });
+    assert.deepEqual(
+      (await viewAs(bare)).slice(0, 3).map((g) => [g.kind, g.total, g.hidden, g.items.length]),
+      [
+        ["tasks", 21, 21, 0],
+        ["reviews", 1, 1, 0],
+        ["projects", 1, 1, 0],
+      ],
+    );
     assert.equal(seen.get("tasks")!.items.length, 20);
-    assert.match(seen.get("reports")!.items[0]!, /Cấp dưới/);
+    assert.match(seen.get("reports")!.items.join(), /Cấp dưới/);
     await db.admin.query("UPDATE project SET manager_employee_id = $2 WHERE id = $1", [
       projectId,
       heir.employeeId,
@@ -532,6 +609,72 @@ describe("cho nghỉ việc", () => {
     ]);
     const left = (await view()).map((g) => g.kind);
     assert.equal(left.includes("tasks") || left.includes("projects"), false);
+  });
+
+  test("S-ID-38: giao cấp dưới cho quản lý mới SAU ngày nghỉ qua màn hình phân công thì nhóm đó hết", async () => {
+    const u = await account();
+    const heir = await account();
+    const report = await withTx(async (tx) => {
+      const id = await createEmployee(tx, SYSTEM_ACTOR, org.companyId, { code: uniq(), fullName: "Ở lại" });
+      const current = await assignEmployment(tx, SYSTEM_ACTOR, org.companyId, id, {
+        departmentId: org.deptId,
+        managerEmployeeId: u.employeeId,
+        validFrom: "2026-01-01",
+      });
+      return { id, current };
+    });
+    assert.equal((await terminate(hr, u.employeeId, day(-10))).status, 200);
+    const kinds = async () => {
+      const a = await actor(hr);
+      return (await handoverOf(db.app, a, (await getEmployee(db.app, a, u.employeeId))!)).map((g) => g.kind);
+    };
+    assert.deepEqual(await kinds(), ["reports"]);
+    const { rows } = await db.admin.query("SELECT code FROM employee WHERE id = $1", [heir.employeeId]);
+    const r = await post(postAssignment, hr, `${EMP}/${report.id}/assignments`, {
+      department_id: org.deptId,
+      title: null,
+      manager_code: rows[0].code,
+      valid_from: day(0),
+      current_id: report.current,
+    });
+    assert.equal(r.status, 201, await r.clone().text());
+    assert.deepEqual(await kinds(), []);
+  });
+
+  test("S-ID-39: sổ phép vẫn liệt kê người đã nghỉ còn số dư hoặc còn đơn sau ngày nghỉ; hết việc thì thôi", async () => {
+    const type = (
+      await db.admin.query(
+        "INSERT INTO leave_type (company_id, code, name, requires_balance) VALUES ($1, 'P-SO', 'Phép', true) RETURNING id",
+        [org.companyId],
+      )
+    ).rows[0].id;
+    const post = (id: string, minutes: number) =>
+      db.admin.query(
+        "INSERT INTO leave_ledger (company_id, employee_id, leave_type_id, entry_type, minutes, reason) VALUES ($1, $2, $3, 'adjustment', $4, 'x')",
+        [org.companyId, id, type, minutes],
+      );
+    const owed = await account();
+    const booked = await account();
+    const clear = await account();
+    await post(owed.employeeId, 480);
+    await db.admin.query(
+      `INSERT INTO leave_request (company_id, employee_id, leave_type_id, start_at, end_at, minutes, status, created_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, 480, 'approved', $6)`,
+      [org.companyId, booked.employeeId, type, vn(day(3), "08:00:00"), vn(day(3), "17:00:00"), booked.userId],
+    );
+    // `clear` nghỉ đúng hôm nay: ngày đầu tiên không còn làm, không còn gì phải xử lý.
+    for (const u of [owed, booked, clear])
+      assert.equal((await terminate(hr, u.employeeId, day(0))).status, 200);
+    const listed = async (on: string) => {
+      const page = await listBalances(db.app, await actor(hr), type, on, { limit: 200, offset: 0 });
+      return [owed, booked, clear].map((u) => page.items.some((x) => x.employeeId === u.employeeId));
+    };
+    for (const on of [day(0), day(1)]) assert.deepEqual(await listed(on), [true, true, false], on);
+    await post(owed.employeeId, -480);
+    await db.admin.query("UPDATE leave_request SET status = 'cancelled' WHERE employee_id = $1", [
+      booked.employeeId,
+    ]);
+    assert.deepEqual(await listed(day(0)), [false, false, false]);
   });
 
   test("S-ID-39: kỳ công của người đã nghỉ vẫn khoá được; ẩn danh sau đủ 10 năm từ ngày nghỉ", async () => {
@@ -549,8 +692,27 @@ describe("cho nghỉ việc", () => {
         { idempotencyKey: randomUUID(), kind, deviceTime: vn(d1, time), source: "gps" },
         vn(d1, time),
       );
-    assert.equal((await terminate(hr, u.employeeId, "2026-09-02")).status, 200);
+    // OT và phép đã duyệt trước khi biết ngày nghỉ: ngày còn làm thì tính, từ ngày nghỉ thì không.
+    await ot(u, d1, 60);
+    await ot(u, "2026-09-02", 90);
+    await ot(u, "2026-09-05", 120);
+    await db.admin.query(
+      `INSERT INTO leave_request (company_id, employee_id, leave_type_id, start_at, end_at, minutes, status, created_by_user_id)
+       SELECT $1, $2, t.id, $4, $5, 480, 'approved', $3 FROM (SELECT id FROM leave_type WHERE company_id = $1 LIMIT 1) t`,
+      [org.companyId, u.employeeId, u.userId, vn("2026-09-03", "08:00:00"), vn("2026-09-03", "17:00:00")],
+    );
     const by = await actor(hr);
+    // Đồng hồ cố định: route không nhận ngày nghỉ quá 90 ngày trước hôm nay.
+    const { closed } = await withTx(async (tx) =>
+      terminateEmployee(
+        tx,
+        by,
+        u.employeeId,
+        { date: "2026-09-02", reason: "Hết hợp đồng", version: await versionOf(u.employeeId) },
+        vn("2026-09-10", "09:00:00"),
+      ),
+    );
+    assert.equal(closed, true);
     const periodId = await withTx((tx) =>
       createPeriod(tx, by, { code: "2026-09", startDate: "2026-09-01", endDate: "2026-09-30" }),
     );
@@ -558,13 +720,19 @@ describe("cho nghỉ việc", () => {
       await withTx((tx) => advancePeriod(tx, by, periodId, to));
     await withTx((tx) => lockPeriod(tx, by, periodId));
     const lines = await db.admin.query(
-      "SELECT business_date, status, present_minutes FROM period_line WHERE period_id = $1 AND employee_id = $2",
+      "SELECT business_date, status, present_minutes, ot_approved_minutes, leave_minutes FROM period_line WHERE period_id = $1 AND employee_id = $2",
       [periodId, u.employeeId],
     );
     assert.deepEqual(
-      lines.rows.map((l) => [l.business_date, l.status, l.present_minutes]),
-      [[d1, "ok", 480]],
-      "không có dòng vắng cho ca sau ngày nghỉ",
+      lines.rows.map((l) => [
+        l.business_date,
+        l.status,
+        l.present_minutes,
+        l.ot_approved_minutes,
+        l.leave_minutes,
+      ]),
+      [[d1, "ok", 480, 60, 0]],
+      "từ ngày nghỉ không có dòng vắng, OT hay phép",
     );
     const name = async () =>
       (await db.admin.query("SELECT full_name FROM employee WHERE id = $1", [u.employeeId])).rows[0]

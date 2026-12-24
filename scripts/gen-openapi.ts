@@ -1135,7 +1135,7 @@ export const REGISTRY: Registry = {
       tag: "Tổ chức",
       summary: "Đặt ngày nghỉ việc",
       description:
-        "`terminated_on` là ngày đầu tiên không còn làm việc (giờ Việt Nam). Ngày đã tới → đóng tài khoản ngay (`closed: true`). Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`; đã có ngày nghỉ → 409 `INVALID_STATE`.",
+        "`terminated_on` là ngày đầu tiên không còn làm việc (giờ Việt Nam). Ngày đã tới → đóng tài khoản ngay (`closed: true`). Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`; đã có ngày nghỉ → 409 `INVALID_STATE`; quá 90 ngày trước hôm nay → 422.",
       permission:
         "`employee.manage` tại nơi hiện tại của nhân viên; người có vai trò quản trị hệ thống chỉ người có `access.manage` cho nghỉ được.",
       idempotency: "guard",
@@ -1152,7 +1152,8 @@ export const REGISTRY: Registry = {
       tag: "Tổ chức",
       summary: "Huỷ ngày nghỉ việc trước khi tới ngày",
       description: "Đã tới ngày hoặc chưa đặt ngày → 409 `INVALID_STATE`.",
-      permission: "`employee.manage` tại nơi hiện tại của nhân viên.",
+      permission:
+        "`employee.manage` tại nơi hiện tại của nhân viên; lịch nghỉ của người có vai trò quản trị hệ thống chỉ người có `access.manage` huỷ được.",
       idempotency: "guard",
       params: [idParam("Id nhân viên.")],
       body: { kind: "json", schema: "EmployeeTerminateCancelRequest" },

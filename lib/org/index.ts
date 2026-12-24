@@ -273,7 +273,8 @@ export async function updateEmployee(
       WHERE company_id = $1 AND id = $2`,
     [companyId, employeeId, p.fullName, p.workEmail, phone.enc, phone.bidx, p.hiredOn],
   );
-  if (diff.changed.includes("full_name"))
+  // Tài khoản đã xoá theo yêu cầu của chủ thể giữ tên thay thế: chép tên thật vào là hoàn tác việc xoá.
+  if (diff.changed.includes("full_name") && !cur.erased)
     await tx.query("UPDATE app_user SET display_name = $3 WHERE company_id = $1 AND employee_id = $2", [
       companyId,
       employeeId,

@@ -6,10 +6,11 @@ import { ApiForm, KeepRevealed } from "@/app/components/api-form";
 import { DataTable, EmptyState, Field, StatusBadge } from "@/app/components/ui";
 import { isUuid } from "@/app/server/page-params";
 import { requirePageAccess } from "@/app/server/session";
+import { addDays } from "@/lib/attendance/compute";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { EMPTY, formatDate, formatNumber } from "@/lib/i18n/format";
-import { handoverOf, type HandoverKind } from "@/lib/identity/offboarding";
+import { handoverOf, TERMINATE_BACKDATE_DAYS, type HandoverKind } from "@/lib/identity/offboarding";
 import { localDate } from "@/lib/nen/time";
 import { departmentOptions, getEmployee } from "@/lib/org/directory";
 import { PlacementFields } from "../placement-fields";
@@ -24,6 +25,7 @@ const HANDOVER: Record<HandoverKind, { title: string; rule: string }> = {
   reports: { title: t("employee.handoverKind.reports"), rule: t("employee.handoverRule.reports") },
   requests: { title: t("employee.handoverKind.requests"), rule: t("employee.handoverRule.requests") },
   leaves: { title: t("employee.handoverKind.leaves"), rule: t("employee.handoverRule.leaves") },
+  overtime: { title: t("employee.handoverKind.overtime"), rule: t("employee.handoverRule.overtime") },
   shifts: { title: t("employee.handoverKind.shifts"), rule: t("employee.handoverRule.shifts") },
   inquiries: { title: t("employee.handoverKind.inquiries"), rule: t("employee.handoverRule.inquiries") },
   routes: { title: t("employee.handoverKind.routes"), rule: t("employee.handoverRule.routes") },
@@ -37,7 +39,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   if (!e) notFound();
   const departments = await departmentOptions(db, actor, "employee.manage");
   const open = e.history.find((h) => h.valid_to === null);
-  const handover = await handoverOf(db, actor.companyId, e);
+  const handover = await handoverOf(db, actor, e);
+  const earliest = addDays(localDate(new Date()), -TERMINATE_BACKDATE_DAYS);
   const planned = e.terminatedOn !== null && !e.offboarded && e.terminatedOn > localDate(new Date());
   const self = e.id === actor.employeeId;
   return (
@@ -166,7 +169,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
               plain
               confirm={{
                 title: t("employee.terminateTitle"),
-                object: `${e.code} · ${e.fullName}`,
+                object: t("employee.terminateObject", { code: e.code, name: e.fullName }),
+                dateField: "terminated_on",
                 consequence: t("employee.terminateConsequence"),
                 confirmLabel: t("employee.terminate"),
               }}
@@ -174,9 +178,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
               <Field
                 name="terminated_on"
                 label={t("employee.terminateDate")}
-                hint={t("employee.terminateDateHint")}
+                hint={t("employee.terminateDateHint", { days: TERMINATE_BACKDATE_DAYS })}
                 type="date"
-                min={e.hiredOn ?? undefined}
+                min={e.hiredOn !== null && e.hiredOn > earliest ? e.hiredOn : earliest}
                 required
               />
               <Field
@@ -226,9 +230,14 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
                       <li key={i}>{label}</li>
                     ))}
                   </ul>
-                  {g.total > g.items.length && (
-                    <p>{t("employee.handoverMore", { count: formatNumber(g.total - g.items.length) })}</p>
+                  {g.total - g.hidden > g.items.length && (
+                    <p>
+                      {t("employee.handoverMore", {
+                        count: formatNumber(g.total - g.hidden - g.items.length),
+                      })}
+                    </p>
                   )}
+                  {g.hidden > 0 && <p>{t("employee.handoverHidden", { count: formatNumber(g.hidden) })}</p>}
                 </details>
                 <p className="muted">{HANDOVER[g.kind].rule}</p>
               </li>

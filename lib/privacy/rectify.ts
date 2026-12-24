@@ -109,6 +109,15 @@ function requireValid(type: PublicSubject, f: SubjectFields): void {
   if ((f.text ?? "").length > TEXT_MAX[type]) throw bad(t("err.shared.quaDai", { max: TEXT_MAX[type] }));
 }
 
+/** Khoảng trắng hai đầu và kiểu xuống dòng (trình duyệt đổi CRLF thành LF) không phải chỗ sửa: so hai phía cùng một dạng. */
+const normalized = (f: Record<string, string | null>) =>
+  Object.fromEntries(
+    Object.entries(f).map(([k, v]) => {
+      const text = (v ?? "").replace(/\r\n?/g, "\n").trim();
+      return [k, text === "" ? null : text];
+    }),
+  );
+
 /**
  * Sửa trường sai và chuyển yêu cầu sang "đang xử lý" (chưa đóng: người xử lý kiểm lại rồi mới hoàn tất). Hồ sơ đang bị hạn chế xử lý
  * vẫn sửa được — sửa cho đúng là quyền của chủ thể, không phải xử lý tiếp. Trả tên các trường đã đổi (rỗng = không có gì đổi).
@@ -144,7 +153,10 @@ export async function rectifySubject(
   if (cur.version !== version) throw new AppError("VERSION_CONFLICT", 409, t("err.shared.duLieuDaDoi"));
   const { table, text } = PUBLIC_SUBJECT[type];
   const next = { name: f.name, email: f.email?.toLowerCase() ?? null, phone: f.phone, [text]: f.text };
-  const diff = maskedDiff({ name: cur.name, email: cur.email, phone: cur.phone, [text]: cur.text }, next);
+  const diff = maskedDiff(
+    normalized({ name: cur.name, email: cur.email, phone: cur.phone, [text]: cur.text }),
+    normalized(next),
+  );
   if (diff.changed.length === 0) return [];
   const phone = await sealTextAsync(textColumn(table, "phone"), cur.id, f.phone);
   await tx.query(

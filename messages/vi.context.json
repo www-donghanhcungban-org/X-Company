@@ -738,7 +738,8 @@
       "daToiNgayNghiViec": "Huỷ ngày nghỉ việc khi ngày đó đã tới.",
       "nghiTruocNgayVaoLam": "Ngày nghỉ việc sớm hơn ngày vào làm trong hồ sơ.",
       "daVaoCaSauNgayNghi": "Ngày nghỉ việc nằm trước lần vào ca đã ghi nhận.",
-      "chiQuanTriChoNghiSysadmin": "Nhân sự cho nghỉ việc một người còn vai trò quản trị hệ thống."
+      "chiQuanTriChoNghiSysadmin": "Nhân sự cho nghỉ việc một người còn vai trò quản trị hệ thống.",
+      "ngayNghiQuaXa": "Ngày nghỉ việc quá xa trong quá khứ, thường do gõ nhầm năm; {days} là số ngày tối đa."
     },
     "inquiry": {
       "banGuiQuaNhieuLanVui": "Thông báo lỗi nghiệp vụ trả client (AppError RATE_LIMITED 429); miền inquiry. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1191,9 +1192,9 @@
     "terminate": "Tiêu đề vùng và nút đặt ngày nghỉ việc.",
     "terminateIntro": "Giải thích tác dụng của việc đặt ngày nghỉ việc.",
     "terminateDate": "Nhãn ô ngày nghỉ việc; là ngày đầu tiên nghỉ, không phải ngày làm cuối.",
-    "terminateDateHint": "Gợi ý ô ngày nghỉ việc cho người làm ca đêm.",
+    "terminateDateHint": "Gợi ý ô ngày nghỉ việc; {days} là số ngày lùi tối đa.",
     "terminateTitle": "Tiêu đề hộp xác nhận nghỉ việc.",
-    "terminateConsequence": "Hậu quả trong hộp xác nhận nghỉ việc.",
+    "terminateConsequence": "Hậu quả trong hộp xác nhận cho nghỉ việc.",
     "reason": "Nhãn ô lý do khi đặt hoặc huỷ ngày nghỉ việc.",
     "reasonHint": "Gợi ý ô lý do nghỉ việc, vì nhật ký không xoá được.",
     "terminateDone": "Thông báo sau khi đặt ngày nghỉ việc.",
@@ -1213,7 +1214,8 @@
       "leaves": "Nhóm bàn giao: đơn nghỉ đã duyệt còn hiệu lực sau ngày nghỉ việc.",
       "shifts": "Nhóm bàn giao: ca tương lai sẽ bị bỏ.",
       "inquiries": "Nhóm bàn giao: khách liên hệ do người này xử lý.",
-      "routes": "Nhóm bàn giao: quy tắc giao liên hệ mới cho người này; dấu * là quy tắc mặc định."
+      "routes": "Nhóm bàn giao: quy tắc giao liên hệ mới cho người này; dấu * là quy tắc mặc định.",
+      "overtime": "Nhóm bàn giao: đơn làm thêm giờ đã duyệt có ngày từ ngày nghỉ việc trở đi."
     },
     "handoverRule": {
       "tasks": "Cách xử lý nhóm công việc đang mở.",
@@ -1221,11 +1223,14 @@
       "projects": "Cách xử lý nhóm dự án.",
       "reports": "Cách xử lý nhóm nhân viên trực tiếp.",
       "requests": "Cách xử lý nhóm đơn chờ duyệt.",
-      "leaves": "Cách xử lý nhóm đơn nghỉ đã duyệt.",
+      "leaves": "Cách xử lý nhóm đơn nghỉ đã duyệt kéo qua ngày nghỉ việc.",
       "shifts": "Cách xử lý nhóm ca tương lai.",
       "inquiries": "Cách xử lý nhóm yêu cầu liên hệ.",
-      "routes": "Cách xử lý nhóm quy tắc phân công liên hệ."
-    }
+      "routes": "Cách xử lý nhóm quy tắc phân công liên hệ.",
+      "overtime": "Cách xử lý nhóm OT đã duyệt từ ngày nghỉ việc."
+    },
+    "terminateObject": "Đối tượng trong hộp xác nhận cho nghỉ việc; ngày đã chọn được nối vào cuối câu nên giữ khoảng trắng cuối.",
+    "handoverHidden": "Số mục bàn giao người xem không có quyền đọc, chỉ đếm."
   },
   "account": {
     "title": "Tiêu đề trang danh sách tài khoản đăng nhập.",

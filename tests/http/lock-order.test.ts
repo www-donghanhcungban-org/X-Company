@@ -16,7 +16,7 @@ import { postUserReset } from "../../lib/identity/user-routes.ts";
 import { createUser } from "../../lib/identity/users.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { assignEmployment, createEmployee } from "../../lib/org/index.ts";
-import { postEmployee } from "../../lib/org/routes.ts";
+import { postEmployee, postEmployeeUpdate } from "../../lib/org/routes.ts";
 import { completeRequest, insertRequest } from "../../lib/privacy/index.ts";
 import { postDeleteOwnAccount } from "../../lib/privacy/routes.ts";
 import { SELF_DELETE_CONFIRM } from "../../lib/privacy/self-delete.pure.ts";
@@ -36,7 +36,7 @@ import {
   TEST_ORIGIN,
   totpStateOf,
 } from "../helpers/fixtures.ts";
-import { outcome, queuedOnAudit } from "../helpers/locks.ts";
+import { outcome, queuedOn, queuedOnAudit } from "../helpers/locks.ts";
 import { waitFor } from "../helpers/wait.ts";
 
 setTestEnv();
@@ -313,6 +313,92 @@ describe("thứ tự khoá: dòng nghiệp vụ trước, audit sau", () => {
       () => reassign(me.employeeId!),
     );
     assert.deepEqual([outcome(erased), outcome(moved)], [200, "ok"]);
+  });
+
+  const updateBy = async (hr: { email: string }, employeeId: string, body: object) => {
+    const s = await session(hr.email);
+    const { rows } = await db.admin.query<{ version: number; hired_on: string | null }>(
+      "SELECT version, hired_on FROM employee WHERE id = $1",
+      [employeeId],
+    );
+    return () =>
+      postEmployeeUpdate(
+        req("POST", `/api/app/org/employees/${employeeId}/update`, {
+          ...s,
+          body: { full_name: "Tên Thật", work_email: null, phone: null, ...rows[0], ...body },
+        }),
+      ).then((r) => r.status);
+  };
+
+  for (const first of ["sửa họ tên", "tự xoá"] as const)
+    test(`S-ID-30 sửa họ tên × người đó tự xoá tài khoản (${first} trước): không khoá chéo, tên thật không quay lại tài khoản đã xoá`, async () => {
+      const hr = await user("hr");
+      const me = await user("employee");
+      const s = await session(me.email);
+      const rename = await updateBy(hr, me.employeeId!, {});
+      const erase = () =>
+        postDeleteOwnAccount(
+          req("POST", "/api/app/me/delete", {
+            ...s,
+            headers: { "idempotency-key": randomUUID() },
+            body: { password: PASSWORD, confirm: SELF_DELETE_CONFIRM },
+          }),
+        ).then((r) => r.status);
+      const order = first === "tự xoá" ? ([erase, rename] as const) : ([rename, erase] as const);
+      const rs = await queuedOn(
+        db,
+        ["SELECT 1 FROM employee WHERE id = $1 FOR UPDATE", [me.employeeId]],
+        ...order,
+      );
+      assert.deepEqual(rs.map(outcome), [200, 200]);
+      const { rows } = await db.admin.query(
+        "SELECT u.display_name, e.full_name FROM app_user u JOIN employee e ON e.id = u.employee_id WHERE u.id = $1",
+        [me.userId],
+      );
+      assert.equal(rows[0].full_name, "Tên Thật", "hồ sơ lao động phải giữ nên họ tên vẫn sửa được");
+      assert.notEqual(rows[0].display_name, "Tên Thật");
+    });
+
+  test("S-ID-32 giao ca đang ghi dở × dời ngày vào làm: lần sửa chờ rồi thấy ca, 422", async () => {
+    const hr = await user("hr");
+    const who = await user("employee");
+    const move = await updateBy(hr, who.employeeId!, { hired_on: "2026-06-10" });
+    const tpl = await db.admin.query(
+      `INSERT INTO shift_template (company_id, code, name, start_time, end_time, break_minutes)
+       VALUES ($1, 'HC', 'Hành chính', '08:00', '17:00', 60) RETURNING id`,
+      [org.companyId],
+    );
+    // Cùng khoá và cùng lệnh ghi với `assignShifts`, dừng ngay trước COMMIT.
+    const assigning = await db.admin.connect();
+    let moving: Promise<number> | undefined;
+    try {
+      await assigning.query("BEGIN");
+      await assigning.query("SELECT pg_advisory_xact_lock(hashtextextended('att:' || $1, 0))", [
+        who.employeeId,
+      ]);
+      await assigning.query(
+        "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, '2026-06-01', $3)",
+        [org.companyId, who.employeeId, tpl.rows[0].id],
+      );
+      let done = false;
+      moving = move().finally(() => (done = true));
+      await waitFor(
+        async () =>
+          done ||
+          (
+            await db.admin.query(
+              "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            )
+          ).rowCount === 1,
+        "sửa ngày vào làm chờ khoá chấm công",
+      );
+      await assigning.query("COMMIT");
+      assert.equal(await moving, 422);
+    } finally {
+      await assigning.query("ROLLBACK");
+      assigning.release();
+      await Promise.allSettled([moving]);
+    }
   });
 
   for (const other of ["đổi phân công", "tạo tài khoản"] as const)

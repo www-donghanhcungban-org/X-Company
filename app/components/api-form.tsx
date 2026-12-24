@@ -30,7 +30,8 @@ export interface ApiFormProps {
   /** Thông điệp khi thành công (role=status). */
   success: string;
   /** Có → hỏi trước khi gửi. `reasonLabel` + `reasonField`: ô lý do bắt buộc, gửi vào trường đó của body. */
-  confirm?: Omit<ConfirmRequest, "id"> & { reasonField?: string };
+  /** `dateField`: tên ô ngày; hộp thoại nối ngày đã chọn (dd/mm/yyyy) vào sau `object`. */
+  confirm?: Omit<ConfirmRequest, "id"> & { reasonField?: string; dateField?: string };
   /** Hằng số gửi kèm (vd. `version`); thắng ô nhập trùng tên. Form có ô nhập gửi bản đi cùng nội dung đang hiện (`Fields`). */
   values?: JsonObject;
   /**
@@ -180,7 +181,12 @@ function Form(p: ApiFormProps) {
     const values = p.children === undefined ? p.values : shown.current;
     const body: JsonObject = { ...formToJson(form.elements as unknown as Iterable<Control>), ...values };
     if (p.confirm) {
-      const r = await ask(p.confirm);
+      const day = p.confirm.dateField;
+      const r = await ask(
+        day
+          ? { ...p.confirm, object: p.confirm.object + `${body[day]}`.split("-").reverse().join("/") }
+          : p.confirm,
+      );
       if (!r.confirmed) return;
       if (p.confirm.reasonField) setPath(body, p.confirm.reasonField, r.reason);
     }

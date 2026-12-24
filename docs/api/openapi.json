@@ -2182,8 +2182,8 @@
         "operationId": "cancelEmployeeTermination",
         "tags": ["Tổ chức"],
         "summary": "Huỷ ngày nghỉ việc trước khi tới ngày",
-        "description": "Đã tới ngày hoặc chưa đặt ngày → 409 `INVALID_STATE`.\n\nQuyền: `employee.manage` tại nơi hiện tại của nhân viên.",
-        "x-permission": "`employee.manage` tại nơi hiện tại của nhân viên.",
+        "description": "Đã tới ngày hoặc chưa đặt ngày → 409 `INVALID_STATE`.\n\nQuyền: `employee.manage` tại nơi hiện tại của nhân viên; lịch nghỉ của người có vai trò quản trị hệ thống chỉ người có `access.manage` huỷ được.",
+        "x-permission": "`employee.manage` tại nơi hiện tại của nhân viên; lịch nghỉ của người có vai trò quản trị hệ thống chỉ người có `access.manage` huỷ được.",
         "parameters": [
           {
             "name": "id",
@@ -2231,7 +2231,7 @@
         "operationId": "terminateEmployee",
         "tags": ["Tổ chức"],
         "summary": "Đặt ngày nghỉ việc",
-        "description": "`terminated_on` là ngày đầu tiên không còn làm việc (giờ Việt Nam). Ngày đã tới → đóng tài khoản ngay (`closed: true`). Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`; đã có ngày nghỉ → 409 `INVALID_STATE`.\n\nQuyền: `employee.manage` tại nơi hiện tại của nhân viên; người có vai trò quản trị hệ thống chỉ người có `access.manage` cho nghỉ được.",
+        "description": "`terminated_on` là ngày đầu tiên không còn làm việc (giờ Việt Nam). Ngày đã tới → đóng tài khoản ngay (`closed: true`). Quản trị hệ thống cuối cùng → 409 `LAST_SYSADMIN`; chính mình → 409 `SELF_ACCOUNT`; đã có ngày nghỉ → 409 `INVALID_STATE`; quá 90 ngày trước hôm nay → 422.\n\nQuyền: `employee.manage` tại nơi hiện tại của nhân viên; người có vai trò quản trị hệ thống chỉ người có `access.manage` cho nghỉ được.",
         "x-permission": "`employee.manage` tại nơi hiện tại của nhân viên; người có vai trò quản trị hệ thống chỉ người có `access.manage` cho nghỉ được.",
         "parameters": [
           {

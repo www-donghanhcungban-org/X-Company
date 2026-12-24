@@ -459,6 +459,23 @@ describe("API quyền chủ thể dữ liệu (T-040)", () => {
     assert.equal((await rectify(hr, q.requestId)).status, 200);
   });
 
+  test("S-WEB-30: chỉ khác khoảng trắng cuối hoặc kiểu xuống dòng thì không báo là đã sửa", async () => {
+    const a = await subject("job_application");
+    await db.admin.query("UPDATE job_application SET cover_letter = $2, name = name || ' ' WHERE id = $1", [
+      a.id,
+      "Dòng một\r\nDòng hai\n ",
+    ]);
+    const { rows } = await db.admin.query("SELECT version FROM job_application WHERE id = $1", [a.id]);
+    const r = await rectify(hr, a.requestId, {
+      version: rows[0].version,
+      name: "Nguyễn Văn Sai",
+      email: "sai@example.test",
+      phone: null,
+      text: "Dòng một\nDòng hai",
+    });
+    assert.deepEqual(await r.json(), { corrected_fields: ["phone"] });
+  });
+
   test("S-WEB-33: yêu cầu của nhân viên — sửa ở hồ sơ, hoàn tất ghi tên trường đã sửa kể từ khi nhận", async () => {
     const u = await seedUser(companyId, { grants: [{ role: "employee", scopeType: "self" }] });
     let version = 0;

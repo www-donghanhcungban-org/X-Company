@@ -549,7 +549,8 @@
       "daToiNgayNghiViec": "Đã tới ngày nghỉ việc nên không huỷ được nữa",
       "nghiTruocNgayVaoLam": "Ngày nghỉ việc không được trước ngày vào làm",
       "daVaoCaSauNgayNghi": "Nhân viên đã vào ca từ ngày này trở đi, hãy chọn ngày muộn hơn",
-      "chiQuanTriChoNghiSysadmin": "Người này đang có vai trò quản trị hệ thống. Nhờ quản trị hệ thống khác thu hồi vai trò đó trước"
+      "chiQuanTriChoNghiSysadmin": "Người này đang có vai trò quản trị hệ thống. Nhờ quản trị hệ thống khác thu hồi vai trò đó trước",
+      "ngayNghiQuaXa": "Ngày nghỉ việc không được sớm hơn {days} ngày trước hôm nay. Kiểm tra lại năm"
     },
     "inquiry": {
       "banGuiQuaNhieuLanVui": "Bạn gửi quá nhiều lần, vui lòng thử lại sau",
@@ -927,9 +928,9 @@
     "terminate": "Cho nghỉ việc",
     "terminateIntro": "Từ 0 giờ ngày này, người này không đăng nhập được nữa. Hệ thống đăng xuất mọi thiết bị, thu hồi vai trò và bỏ các ca từ ngày này. Bảng công các ngày trước giữ nguyên.",
     "terminateDate": "Ngày đầu tiên không còn làm việc",
-    "terminateDateHint": "Nếu ngày làm cuối có ca đêm qua nửa đêm, chọn muộn thêm một ngày để còn bấm Ra ca được.",
+    "terminateDateHint": "Không sớm hơn {days} ngày trước hôm nay. Nếu ngày làm cuối có ca đêm qua nửa đêm, chọn muộn thêm một ngày để còn bấm Ra ca được.",
     "terminateTitle": "Cho người này nghỉ việc?",
-    "terminateConsequence": "Huỷ được trước ngày đã chọn. Nếu ngày đó là hôm nay hoặc đã qua, tài khoản đóng ngay và không mở lại được.",
+    "terminateConsequence": "Huỷ được trước ngày này. Từ ngày này tài khoản đóng và không mở lại được; số điện thoại, email công việc bị xoá theo thời hạn lưu giữ, không khôi phục được.",
     "reason": "Lý do",
     "reasonHint": "Lý do lưu vĩnh viễn trong nhật ký. Không ghi thông tin sức khoẻ hay chuyện riêng.",
     "terminateDone": "Đã lưu ngày nghỉ việc.",
@@ -949,7 +950,8 @@
       "leaves": "Đơn nghỉ đã duyệt sau ngày nghỉ việc",
       "shifts": "Ca đã giao từ ngày nghỉ việc",
       "inquiries": "Yêu cầu liên hệ đang phụ trách",
-      "routes": "Quy tắc phân công liên hệ"
+      "routes": "Quy tắc phân công liên hệ",
+      "overtime": "OT đã duyệt từ ngày nghỉ việc"
     },
     "handoverRule": {
       "tasks": "Hệ thống không tự chuyển. Quản lý dự án giao lại cho người khác.",
@@ -957,11 +959,14 @@
       "projects": "Hệ thống không tự chuyển. Người có quyền sửa dự án chọn quản lý mới.",
       "reports": "Lưu phân công mới cho từng người với quản lý trực tiếp khác.",
       "requests": "Người duyệt vẫn duyệt hoặc từ chối như thường. Đơn còn chờ sẽ chặn khoá kỳ công.",
-      "leaves": "Hệ thống không tự huỷ. Điều chỉnh ở sổ phép trước khi chốt số phép còn lại.",
+      "leaves": "Hệ thống không tự huỷ. Bảng công không tính đơn bắt đầu từ ngày nghỉ việc. Điều chỉnh ở sổ phép trước khi chốt số phép còn lại.",
       "shifts": "Hệ thống tự bỏ khi tới ngày nghỉ việc.",
       "inquiries": "Hệ thống không tự chuyển. Người phụ trách kinh doanh giao lại.",
-      "routes": "Từ ngày nghỉ việc, liên hệ mới khớp quy tắc này sẽ không có người phụ trách. Đổi người nhận trước ngày đó."
-    }
+      "routes": "Từ ngày nghỉ việc, liên hệ mới khớp quy tắc này sẽ không có người phụ trách. Đổi người nhận trước ngày đó.",
+      "overtime": "Bảng công không tính OT từ ngày nghỉ việc. Nếu người này có làm thật thì kiểm tra lại ngày nghỉ việc."
+    },
+    "terminateObject": "{code} · {name}, nghỉ việc từ ",
+    "handoverHidden": "{count} mục ngoài phạm vi của bạn nên không hiện tên."
   },
   "account": {
     "title": "Tài khoản",

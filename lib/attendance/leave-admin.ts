@@ -152,9 +152,14 @@ export interface BalanceRow {
   balance: number;
   /** Phút trong đơn còn chờ duyệt (chưa trừ). */
   pending: number;
+  /** Ngày đầu tiên không còn làm việc; null = chưa có ngày nghỉ. */
+  terminatedOn: string | null;
 }
 
-/** Số dư một loại nghỉ của nhân viên (đang làm việc) trong phạm vi `leave.adjust`, theo mã. */
+/**
+ * Số dư một loại nghỉ của nhân viên trong phạm vi `leave.adjust`, theo mã: người đang làm, và người đã nghỉ còn việc phải chốt ở loại
+ * này (số dư khác 0, đơn chờ, đơn đã duyệt kéo qua ngày nghỉ).
+ */
 export async function listBalances(
   db: Queryable,
   actor: ActorContext,
@@ -169,15 +174,19 @@ export async function listBalances(
     full_name: string;
     balance: string;
     pending: string;
+    terminated_on: string | null;
   }>(
-    `SELECT e.id, e.code, e.full_name,
+    `SELECT e.id, e.code, e.full_name, e.terminated_on,
             COALESCE((SELECT sum(l.minutes) FROM leave_ledger l WHERE l.employee_id = e.id AND l.leave_type_id = $3), 0) AS balance,
             COALESCE((SELECT sum(r.minutes) FROM leave_request r WHERE r.employee_id = e.id AND r.company_id = e.company_id
               AND r.leave_type_id = $3 AND r.status = 'pending'), 0) AS pending
      FROM employee e
      LEFT JOIN employment_history h ON h.employee_id = e.id AND h.valid_from <= $2::date AND (h.valid_to IS NULL OR h.valid_to > $2::date)
      LEFT JOIN department d ON d.id = h.department_id
-     WHERE e.company_id = $1 AND (e.terminated_on IS NULL OR e.terminated_on >= $2::date)
+     WHERE e.company_id = $1 AND (e.terminated_on IS NULL OR e.terminated_on > $2::date OR e.anonymized_at IS NULL AND (
+         (SELECT sum(l.minutes) FROM leave_ledger l WHERE l.employee_id = e.id AND l.leave_type_id = $3) <> 0
+         OR EXISTS (SELECT 1 FROM leave_request r WHERE r.employee_id = e.id AND r.leave_type_id = $3 AND (r.status = 'pending'
+              OR r.status = 'approved' AND r.end_at > e.terminated_on::timestamp AT TIME ZONE $9))))
        AND ($4 OR d.id = ANY($5::uuid[]) OR d.branch_id = ANY($6::uuid[]))
      ORDER BY e.code, e.id LIMIT $7 OFFSET $8`,
     [
@@ -189,6 +198,7 @@ export async function listBalances(
       s.branchIds,
       fetchLimit(page),
       page.offset,
+      BUSINESS_TZ,
     ],
   );
   return toPage(
@@ -198,6 +208,7 @@ export async function listBalances(
       fullName: r.full_name,
       balance: Number(r.balance),
       pending: Number(r.pending),
+      terminatedOn: r.terminated_on,
     })),
     page,
   );

@@ -2,6 +2,8 @@
 // tiếp). Quyền kiểm ở đây bằng authorize()/requireOn() với chi nhánh/phòng ban cụ thể — `./index.ts` không tự kiểm (`check:lib-writes`).
 import { z } from "zod";
 import { requireOn } from "../attendance/scope.ts";
+import { lockEmployees } from "../attendance/shifts.ts";
+import { lockSysadminChanges } from "../authz/grants.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { authorize, json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -329,6 +331,11 @@ export const postEmployeeUpdate = withActor(
     const employeeId = idFromPath(ctx.req);
     const b = EmployeeUpdateBody.parse(await readJson(ctx.req, kb(8)));
     await withTx(async (tx) => {
+      // Đổi họ tên ghi cả app_user, đổi ngày vào làm đọc ca: lấy khoá sysadmin rồi khoá chấm công TRƯỚC dòng nhân viên, đúng thứ tự
+      // của tự xoá tài khoản và cho nghỉ việc (không khoá chéo) và của giao ca (ca đang ghi dở không lọt qua lần kiểm). Lấy vô điều
+      // kiện: biết trường nào đổi thì phải đọc, mà đọc trước khi khoá là số liệu cũ.
+      await lockSysadminChanges(tx, companyId);
+      await lockEmployees(tx, [employeeId]);
       // Khoá trước khi xét phạm vi: phân công khoá cùng dòng nên phạm vi không đổi giữa lúc kiểm và lúc ghi.
       const { rows } = await tx.query<{ hired_on: string | null }>(
         "SELECT hired_on FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE",

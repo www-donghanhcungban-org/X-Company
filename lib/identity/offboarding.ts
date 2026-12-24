@@ -6,13 +6,16 @@ import type pg from "pg";
 import { appendAudit } from "../audit/index.ts";
 import { requireOn } from "../attendance/scope.ts";
 import { lockEmployees } from "../attendance/shifts.ts";
+import { addDays } from "../attendance/compute.ts";
 import { assertSysadminRemains, lockSysadminChanges } from "../authz/grants.ts";
+import { can, scopeFilterOf, type ActorContext } from "../authz/index.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { log } from "../nen/log.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { employeeScope } from "../org/directory.ts";
+import { projectScope } from "../work/project-read.ts";
 import { destroyUserCredentials } from "./session.ts";
 import { requireMayDisable, type UserActor } from "./users.ts";
 
@@ -85,6 +88,12 @@ export interface Termination {
   version: number;
 }
 
+/**
+ * Ngày nghỉ sớm nhất nhận được so với hôm nay. Gõ nhầm năm thì lượt lưu giữ kế tiếp xoá liên hệ (hoặc ẩn danh cả hồ sơ) theo mốc sai,
+ * không hoàn lại được.
+ */
+export const TERMINATE_BACKDATE_DAYS = 90;
+
 /** Đặt ngày nghỉ việc. Ngày đã tới → đóng tài khoản ngay trong giao dịch này; ngày ở tương lai → worker đóng khi tới ngày. */
 export async function terminateEmployee(
   tx: Queryable,
@@ -97,6 +106,8 @@ export async function terminateEmployee(
   const e = await lockForChange(tx, actor, employeeId, input.version, now);
   if (e.terminatedOn !== null || e.anonymized)
     throw new AppError("INVALID_STATE", 409, t("err.identity.daCoNgayNghiViec"));
+  if (input.date < addDays(localDate(now), -TERMINATE_BACKDATE_DAYS))
+    throw new AppError("VALIDATION", 422, t("err.identity.ngayNghiQuaXa", { days: TERMINATE_BACKDATE_DAYS }));
   if (e.hiredOn !== null && input.date < e.hiredOn)
     throw new AppError("VALIDATION", 422, t("err.identity.nghiTruocNgayVaoLam"));
   // Đã vào ca từ ngày đó nghĩa là còn làm việc: gõ nhầm ngày. Giờ RA của ca đêm hôm trước thì hợp lệ.
@@ -149,6 +160,8 @@ export async function cancelTermination(
   if (e.terminatedOn === null) throw new AppError("INVALID_STATE", 409, t("err.identity.chuaCoNgayNghiViec"));
   if (e.offboarded || e.terminatedOn <= localDate(now))
     throw new AppError("INVALID_STATE", 409, t("err.identity.daToiNgayNghiViec"));
+  // Huỷ là giữ lại vai trò của người đó: cùng luật với đặt lịch, HR không trả lại được quản trị hệ thống.
+  if (e.user && !e.user.disabled) await requireMayDisable(tx, actor, e.user.id);
   await tx.query("UPDATE employee SET terminated_on = NULL WHERE company_id = $1 AND id = $2", [
     actor.companyId,
     employeeId,
@@ -287,6 +300,7 @@ export const HANDOVER_KINDS = [
   "reports",
   "requests",
   "leaves",
+  "overtime",
   "shifts",
   "inquiries",
   "routes",
@@ -296,64 +310,117 @@ export type HandoverKind = (typeof HANDOVER_KINDS)[number];
 export interface HandoverGroup {
   kind: HandoverKind;
   total: number;
-  /** Tối đa HANDOVER_LIMIT mục đầu; chỉ mã, tên, ngày — không có nội dung việc hay lý do đơn. */
+  /** Số mục người xem không đọc được ở màn hình gốc: chỉ đếm, không trả tên. */
+  hidden: number;
+  /** Tối đa HANDOVER_LIMIT mục đầu đọc được; chỉ mã, tên, ngày — không có nội dung việc hay lý do đơn. */
   items: string[];
 }
 
 export const HANDOVER_LIMIT = 20;
 
-/** $1 công ty, $2 nhân viên, $3 ngày nghỉ (hoặc hôm nay khi chưa đặt), $4 múi giờ. Mỗi câu trả cột `label` đã sắp thứ tự. */
+/** Dự án `p` người xem đọc được: cùng luật với `listProjects`. $8 NULL (người xem không có hồ sơ nhân viên) → false, không phải NULL. */
+const PROJECT_SEEN = `COALESCE($6 OR p.id = ANY($7::uuid[]) OR p.manager_employee_id = $8
+       OR EXISTS (SELECT 1 FROM project_member m WHERE m.project_id = p.id AND m.employee_id = $8), false)`;
+/** Phòng ban `d` trong phạm vi của người xem (ScopeFilter của quyền ứng với loại đó). */
+const DEPARTMENT_SEEN = "($9 OR d.branch_id = ANY($10::uuid[]) OR d.id = ANY($11::uuid[]))";
+
+/**
+ * $1 công ty, $2 nhân viên, $3 ngày nghỉ (hoặc hôm nay khi chưa đặt), $4 múi giờ, $5 mốc của cấp dưới; từ $6 là phạm vi người xem ($12 =
+ * xử lý liên hệ). Mỗi câu trả `label` đã sắp thứ tự và `seen` = người xem đọc được mục đó ở màn hình gốc.
+ */
 const HANDOVER_SQL: Record<HandoverKind, string> = {
-  tasks: `SELECT p.code || ' · ' || k.title AS label FROM task k JOIN project p ON p.id = k.project_id
+  // sql-interp-allow: PROJECT_SEEN là hằng SQL ngay phía trên, không chứa đầu vào.
+  tasks: `SELECT p.code || ' · ' || k.title AS label, ${PROJECT_SEEN} AS seen FROM task k JOIN project p ON p.id = k.project_id
      WHERE k.company_id = $1 AND k.responsible_employee_id = $2 AND k.status NOT IN ('done', 'cancelled')
      ORDER BY k.due_date NULLS LAST, k.id`,
-  reviews: `SELECT p.code || ' · ' || k.title AS label FROM task k JOIN project p ON p.id = k.project_id
+  // sql-interp-allow: PROJECT_SEEN là hằng SQL ngay phía trên, không chứa đầu vào.
+  reviews: `SELECT p.code || ' · ' || k.title AS label, ${PROJECT_SEEN} AS seen FROM task k JOIN project p ON p.id = k.project_id
      WHERE k.company_id = $1 AND k.reviewer_employee_id = $2 AND k.status NOT IN ('done', 'cancelled')
      ORDER BY k.due_date NULLS LAST, k.id`,
-  projects: `SELECT code || ' · ' || name AS label FROM project
-     WHERE company_id = $1 AND manager_employee_id = $2 AND status <> 'closed' ORDER BY code`,
-  reports: `SELECT e.code || ' · ' || e.full_name AS label FROM employment_history h JOIN employee e ON e.id = h.employee_id
-     WHERE h.company_id = $1 AND h.manager_employee_id = $2 AND (h.valid_to IS NULL OR h.valid_to > $3::date)
-       AND (e.terminated_on IS NULL OR e.terminated_on > $3::date) GROUP BY e.id ORDER BY e.code`,
-  requests: `SELECT to_char(day, 'DD/MM/YYYY') AS label FROM (
+  // sql-interp-allow: PROJECT_SEEN là hằng SQL ngay phía trên, không chứa đầu vào.
+  projects: `SELECT p.code || ' · ' || p.name AS label, ${PROJECT_SEEN} AS seen FROM project p
+     WHERE p.company_id = $1 AND p.manager_employee_id = $2 AND p.status <> 'closed' ORDER BY p.code`,
+  // Nhiều phân công (hiện tại + sắp tới) của một người: mọi nơi đều trong phạm vi mới hiện tên.
+  // sql-interp-allow: DEPARTMENT_SEEN là hằng SQL ngay phía trên, không chứa đầu vào.
+  reports: `SELECT e.code || ' · ' || e.full_name AS label, bool_and(${DEPARTMENT_SEEN}) AS seen
+      FROM employment_history h JOIN employee e ON e.id = h.employee_id JOIN department d ON d.id = h.department_id
+     WHERE h.company_id = $1 AND h.manager_employee_id = $2 AND (h.valid_to IS NULL OR h.valid_to > $5::date)
+       AND (e.terminated_on IS NULL OR e.terminated_on > $5::date) GROUP BY e.id ORDER BY e.code`,
+  requests: `SELECT to_char(day, 'DD/MM/YYYY') AS label, true AS seen FROM (
        SELECT id, (start_at AT TIME ZONE $4)::date AS day FROM leave_request WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, business_date FROM ot_request WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, (created_at AT TIME ZONE $4)::date FROM attendance_adjustment WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, business_date FROM timesheet_entry WHERE company_id = $1 AND employee_id = $2 AND status = 'submitted') r
      ORDER BY day, id`,
-  leaves: `SELECT to_char(start_at AT TIME ZONE $4, 'DD/MM/YYYY') || ' – ' || to_char(end_at AT TIME ZONE $4, 'DD/MM/YYYY') AS label
+  leaves: `SELECT to_char(start_at AT TIME ZONE $4, 'DD/MM/YYYY') || ' – ' || to_char(end_at AT TIME ZONE $4, 'DD/MM/YYYY') AS label, true AS seen
       FROM leave_request WHERE company_id = $1 AND employee_id = $2 AND status = 'approved'
        AND end_at > $3::date::timestamp AT TIME ZONE $4 ORDER BY start_at, id`,
-  shifts: `SELECT to_char(a.business_date, 'DD/MM/YYYY') || ' · ' || s.name AS label FROM shift_assignment a
-      JOIN shift_template s ON s.id = a.shift_template_id
+  overtime: `SELECT to_char(business_date, 'DD/MM/YYYY') AS label, true AS seen FROM ot_request
+     WHERE company_id = $1 AND employee_id = $2 AND status = 'approved' AND business_date >= $3::date ORDER BY business_date, id`,
+  // Ca thuộc phòng ban của nhân viên ở NGÀY của ca (cùng luật với giao ca), không phải phòng ban hôm nay.
+  // sql-interp-allow: DEPARTMENT_SEEN là hằng SQL ngay phía trên, không chứa đầu vào.
+  shifts: `SELECT to_char(a.business_date, 'DD/MM/YYYY') || ' · ' || s.name AS label, COALESCE(${DEPARTMENT_SEEN}, false) AS seen
+      FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
+      LEFT JOIN employment_history h ON h.employee_id = a.employee_id AND h.valid_from <= a.business_date
+       AND (h.valid_to IS NULL OR h.valid_to > a.business_date)
+      LEFT JOIN department d ON d.id = h.department_id
      WHERE a.company_id = $1 AND a.employee_id = $2 AND a.business_date >= $3::date ORDER BY a.business_date, a.id`,
-  inquiries: `SELECT i.code AS label FROM inquiry i JOIN app_user u ON u.id = i.assignee_user_id
+  inquiries: `SELECT i.code AS label, $12::boolean AS seen FROM inquiry i JOIN app_user u ON u.id = i.assignee_user_id
      WHERE i.company_id = $1 AND u.employee_id = $2 AND i.status NOT IN ('closed', 'processing_stopped') ORDER BY i.due_at, i.id`,
-  routes: `SELECT COALESCE(r.service_slug, '*') AS label FROM inquiry_route r JOIN app_user u ON u.id = r.assignee_user_id
+  routes: `SELECT COALESCE(r.service_slug, '*') AS label, $12::boolean AS seen FROM inquiry_route r JOIN app_user u ON u.id = r.assignee_user_id
      WHERE r.company_id = $1 AND u.employee_id = $2 ORDER BY r.service_slug NULLS FIRST, r.id`,
 };
 
 /**
- * Việc còn gắn với nhân viên, theo loại (bỏ loại trống). Người gọi đã kiểm `employee.manage` trên nhân viên này (getEmployee).
- * `terminatedOn` null = xem trước khi chưa đặt ngày: ca và nghỉ tính từ hôm nay. `offboarded` = ca đã bỏ xong: ca còn lại thuộc kỳ đã
- * khoá hoặc có sự kiện công, không phải việc bàn giao.
+ * Việc còn gắn với nhân viên, theo loại (bỏ loại trống). Người gọi đã kiểm `employee.manage` trên nhân viên này (getEmployee); quyền đó
+ * không mở dự án, người và ca ngoài phạm vi, nên các mục ấy chỉ được đếm (`hidden`). `terminatedOn` null = xem trước khi chưa đặt ngày: ca
+ * và nghỉ tính từ hôm nay. `offboarded` = ca đã bỏ xong: ca còn lại thuộc kỳ đã khoá hoặc có sự kiện công, không phải việc bàn giao.
  */
 export async function handoverOf(
   db: Queryable,
-  companyId: string,
+  actor: ActorContext,
   e: { id: string; terminatedOn: string | null; offboarded: boolean },
   now: Date = new Date(),
 ): Promise<HandoverGroup[]> {
+  const today = localDate(now);
+  const from = e.terminatedOn ?? today;
+  const projects = projectScope(actor, ["project.read", "project.manage"]);
+  const inquiries = can(actor, "inquiry.manage", { companyId: actor.companyId });
   const out: HandoverGroup[] = [];
   for (const kind of HANDOVER_KINDS) {
     if (kind === "shifts" && e.offboarded) continue;
-    const { rows } = await db.query<{ label: string; total: number }>(
+    const scope = scopeFilterOf(actor, kind === "shifts" ? "shift.manage" : "employee.manage");
+    const { rows } = await db.query<{ label: string; seen: boolean; total: number; hidden: number }>(
       // sql-interp-allow: HANDOVER_SQL là hằng theo loại trong tệp này; mọi giá trị qua tham số.
-      `WITH v AS (SELECT $1::uuid, $2::uuid, $3::date, $4::text), x AS (${HANDOVER_SQL[kind]})
-       SELECT label, count(*) OVER ()::int AS total FROM x LIMIT $5`,
-      [companyId, e.id, e.terminatedOn ?? localDate(now), BUSINESS_TZ, HANDOVER_LIMIT],
+      `WITH v AS (SELECT $1::uuid, $2::uuid, $3::date, $4::text, $5::date, $6::boolean, $7::uuid[], $8::uuid, $9::boolean, $10::uuid[], $11::uuid[], $12::boolean),
+         x AS (${HANDOVER_SQL[kind]}), n AS (SELECT label, seen, row_number() OVER () AS pos FROM x)
+       SELECT label, seen, count(*) OVER ()::int AS total, (count(*) FILTER (WHERE NOT seen) OVER ())::int AS hidden
+         FROM n ORDER BY seen DESC, pos LIMIT $13`,
+      [
+        actor.companyId,
+        e.id,
+        from,
+        BUSINESS_TZ,
+        // Giao lại sau ngày nghỉ: phân công cũ đóng ở ngày giao, muộn hơn ngày nghỉ. Mốc phải là hôm nay thì người đã giao mới hết.
+        from > today ? from : today,
+        projects.all,
+        projects.ids,
+        actor.employeeId,
+        scope.all,
+        scope.branchIds,
+        scope.departmentIds,
+        inquiries,
+        HANDOVER_LIMIT,
+      ],
     );
-    if (rows[0]) out.push({ kind, total: rows[0].total, items: rows.map((r) => r.label) });
+    const first = rows[0];
+    if (first)
+      out.push({
+        kind,
+        total: first.total,
+        hidden: first.hidden,
+        items: rows.filter((r) => r.seen).map((r) => r.label),
+      });
   }
   return out;
 }

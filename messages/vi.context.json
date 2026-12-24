@@ -461,7 +461,6 @@
       "heading": "Tiêu đề biểu mẫu đề nghị sửa công khi quên chấm.",
       "kind": "Nhãn ô chọn loại lần chấm cần bổ sung (vào ca/ra ca).",
       "time": "Nhãn ô nhập giờ của lần chấm cần bổ sung.",
-      "reason": "Nhãn ô nhập lý do sửa công; bắt buộc.",
       "submit": "Nút gửi đề nghị sửa công."
     }
   },

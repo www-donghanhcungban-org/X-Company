@@ -6,15 +6,17 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import type { ActorContext, Role, ScopeType } from "../../lib/authz/index.ts";
+import { SYSTEM_ACTOR, type ActorContext, type Role, type ScopeType } from "../../lib/authz/index.ts";
 import { loadActor } from "../../lib/authz/load.ts";
 import { documentVersions, listDocuments } from "../../lib/files/documents.ts";
 import { getFile, postFile } from "../../lib/files/routes.ts";
 import { diskStorage, setStorage } from "../../lib/files/storage.ts";
+import { withTx } from "../../lib/db/index.ts";
 import { MAX_PAGE } from "../../lib/nen/pagination.ts";
+import { assignEmployment } from "../../lib/org/index.ts";
 import { exportEmployeeRecords } from "../../lib/privacy/employee-records.ts";
 import { CHECKLIST_MAX, listChecklist } from "../../lib/work/checklist.ts";
-import { postMember, postMilestone, postProject } from "../../lib/work/project-routes.ts";
+import { postMember, postMemberRemove, postMilestone, postProject } from "../../lib/work/project-routes.ts";
 import { listProjectTasks } from "../../lib/work/project-read.ts";
 import * as work from "../../lib/work/routes.ts";
 import { BOARD_COLUMN_MAX, taskBoard, taskCalendar } from "../../lib/work/task-views.ts";
@@ -155,20 +157,21 @@ const leave = (s: S, from: string, to: string, status = "approved") =>
     [org.companyId, s.employeeId, from, to, status, s.userId],
   );
 
+const user = async (
+  companyId: string,
+  grants: { role: Role; scopeType: ScopeType; scopeId?: string }[] = [],
+): Promise<S> => {
+  const u = await seedUser(companyId, { grants });
+  const r = await loginThrough(u.email);
+  assert.equal(r.status, 200);
+  const { csrf_token } = (await r.clone().json()) as { csrf_token: string };
+  return { cookie: cookieFrom(r), csrf: csrf_token, employeeId: u.employeeId!, userId: u.userId };
+};
+
 before(async () => {
   db = await freshDb();
   setStorage(diskStorage(mkdtempSync(path.join(tmpdir(), "xc-plan-"))));
   org = await seedCompany();
-  const user = async (
-    companyId: string,
-    grants: { role: Role; scopeType: ScopeType; scopeId?: string }[] = [],
-  ): Promise<S> => {
-    const u = await seedUser(companyId, { grants });
-    const r = await loginThrough(u.email);
-    assert.equal(r.status, 200);
-    const { csrf_token } = (await r.clone().json()) as { csrf_token: string };
-    return { cookie: cookieFrom(r), csrf: csrf_token, employeeId: u.employeeId!, userId: u.userId };
-  };
   pm = await user(org.companyId, [{ role: "project_manager", scopeType: "company" }]);
   dev = await user(org.companyId);
   rev = await user(org.companyId);
@@ -368,6 +371,152 @@ describe("kế hoạch tuần (F-007)", () => {
       await notified("task.updated", id),
       [dev, rev, outsider].map((s) => s.employeeId).toSorted(),
     );
+  });
+});
+
+describe("kế hoạch tuần: tải việc, phạm vi và vòng đời phản hồi", () => {
+  const team = async (s: S, project: string | null) =>
+    teamWeek(db.app, await actor(s), WEEK, { projectId: project, backlog: PAGE, people: PAGE });
+  const person = async (s: S, project: string | null, who: S) =>
+    (await team(s, project)).people.items.find((x) => x.id === who.employeeId)!;
+
+  test("S-WK-63: tải việc: lọc dự án không làm mất cảnh báo, việc phối hợp không tính ở cả hai trang, giờ ca trừ nghỉ đã duyệt", async () => {
+    const w = await user(org.companyId);
+    const a = await newProject([w, rev]);
+    const b = await newProject([w, rev]);
+    const due = { due_date: "2027-04-01", responsible_employee_id: w.employeeId, estimate_minutes: 300 };
+    const inA = await newTask(due, a);
+    await newTask(due, b);
+    await newTask(
+      {
+        due_date: "2027-04-01",
+        responsible_employee_id: rev.employeeId,
+        reviewer_employee_id: pm.employeeId,
+        collaborator_ids: [w.employeeId],
+        estimate_minutes: 5000,
+      },
+      a,
+    );
+    await shift(w, "2027-04-01");
+    const load = (x: { estimateMinutes: number; shiftMinutes: number; overload: boolean }) => [
+      x.estimateMinutes,
+      x.shiftMinutes,
+      x.overload,
+    ];
+    const both = async () => {
+      const mine = (await myWeek(db.app, await actor(w), WEEK))!;
+      const p = await person(lead, a, w);
+      assert.deepEqual(load(mine), load(p), "hai trang phải nói cùng một con số");
+      return p;
+    };
+    const p = await both();
+    assert.deepEqual(load(p), [600, 480, true]);
+    assert.deepEqual(
+      p.tasks.map((x) => x.id),
+      [inA],
+      "danh sách vẫn theo dự án đang lọc",
+    );
+    await shift(w, "2027-04-02");
+    assert.deepEqual(load(await both()), [600, 960, false]);
+    // Nghỉ 08:00–12:00 ngày 02/04, và 13:00 tới hết ngày 01/04 (nửa đêm thuộc ngày sau).
+    await leave(w, "2027-04-02T01:00:00Z", "2027-04-02T05:00:00Z");
+    await leave(w, "2027-04-01T06:00:00Z", "2027-04-01T17:00:00Z");
+    const q2 = await both();
+    assert.deepEqual(load(q2), [600, 480, true]);
+    assert.deepEqual(q2.leaves[0]!.hours, { from: "13:00", to: null, allDay: false });
+    // Nghỉ trọn mọi ca: không còn giờ nào mà vẫn có việc → vẫn phải cảnh báo.
+    const off = await user(org.companyId);
+    const c = await newProject([off, rev]);
+    await newTask({ ...due, responsible_employee_id: off.employeeId }, c);
+    await shift(off, "2027-04-01");
+    await leave(off, "2027-03-31T17:00:00Z", "2027-04-01T17:00:00Z");
+    assert.deepEqual(load(await person(lead, c, off)), [300, 0, true]);
+  });
+
+  test("S-WK-64: việc mở hạn trong tuần của người không có trong danh sách vẫn hiện và giao lại được", async () => {
+    const gone = await user(org.companyId);
+    const id = await newProject([gone, rev]);
+    const task = await newTask({ due_date: "2027-04-01", responsible_employee_id: gone.employeeId }, id);
+    const listed = await newTask(
+      {
+        due_date: "2027-04-01",
+        responsible_employee_id: rev.employeeId,
+        reviewer_employee_id: pm.employeeId,
+      },
+      id,
+    );
+    assert.deepEqual((await team(pm, id)).unlisted.items, []);
+    await q("UPDATE employee SET terminated_on = '2027-03-01' WHERE id = $1", [gone.employeeId]);
+    const w = await team(pm, id);
+    assert.deepEqual(
+      w.unlisted.items.map((x) => x.id),
+      [task],
+    );
+    assert.ok(w.assignable.get(id)!.some((x) => x.id === rev.employeeId));
+    assert.deepEqual(
+      w.people.items.flatMap((x) => x.tasks.map((y) => y.id)),
+      [listed],
+    );
+    // Người ở trang khác của danh sách không bị coi là "không có trong danh sách".
+    const first = await teamWeek(db.app, await actor(pm), WEEK, {
+      projectId: id,
+      backlog: PAGE,
+      people: { limit: 1, offset: 0 },
+    });
+    assert.deepEqual(
+      [first.people.items.length, first.people.next_offset, first.unlisted.items.map((x) => x.id)],
+      [1, 1, [task]],
+    );
+  });
+
+  test("S-WK-65: chuyển phòng giữa tuần: mỗi trưởng phòng chỉ thấy ca và nghỉ của những ngày người đó ở phòng mình", async () => {
+    const [before, now] = [
+      await user(org.companyId, [{ role: "team_lead", scopeType: "department", scopeId: org.deptId }]),
+      await user(org.companyId, [{ role: "team_lead", scopeType: "department", scopeId: org.otherDeptId }]),
+    ];
+    const w = await user(org.companyId);
+    for (const [departmentId, validFrom] of [
+      [org.deptId, "2026-01-01"],
+      [org.otherDeptId, "2027-04-01"],
+    ] as const)
+      await withTx((tx) =>
+        assignEmployment(tx, SYSTEM_ACTOR, org.companyId, w.employeeId, { departmentId, validFrom }),
+      );
+    for (const day of ["2027-03-31", "2027-04-01"]) await shift(w, day);
+    await leave(w, "2027-03-30T01:00:00Z", "2027-03-30T05:00:00Z");
+    await leave(w, "2027-04-02T01:00:00Z", "2027-04-02T05:00:00Z");
+    const seen = async (s: S) => {
+      const p = await person(s, null, w);
+      return [p.shifts.map((x) => x.date), p.leaves.map((x) => x.date), p.shiftMinutes];
+    };
+    assert.deepEqual(await seen(before), [["2027-03-31"], ["2027-03-30"], 480]);
+    assert.deepEqual(await seen(now), [["2027-04-01"], ["2027-04-02"], 480]);
+  });
+
+  test("S-WK-66: mở lại việc không làm phản hồi cũ sống lại; rời dự án thì không còn thấy việc đã xong của dự án đó", async () => {
+    const w = await user(org.companyId);
+    const id = await newProject([w]);
+    const task = await newTask(
+      {
+        due_date: "2027-04-01",
+        responsible_employee_id: w.employeeId,
+        reviewer_employee_id: null,
+        requires_acceptance: false,
+      },
+      id,
+    );
+    await expect(feedback(w, task, {}), 201);
+    await expect(act(w, task, "start", 1), 200);
+    assert.equal((await team(pm, id)).feedback.items.length, 1, "bắt đầu làm không phải là xử lý");
+    await expect(act(w, task, "submit", 2), 200);
+    await expect(act(pm, task, "reopen", 3, "Thiếu ảnh"), 200);
+    assert.deepEqual((await team(pm, id)).feedback.items, []);
+    assert.deepEqual((await myWeek(db.app, await actor(w), WEEK))!.feedback, []);
+    await expect(act(w, task, "submit", 4), 200);
+    const mine = async () => (await myWeek(db.app, await actor(w), WEEK))!.tasks.items.map((x) => x.id);
+    assert.deepEqual(await mine(), [task]);
+    await expect(post(pm, postMemberRemove, `projects/${id}/members/${w.employeeId}/remove`), 200);
+    assert.deepEqual(await mine(), []);
   });
 });
 
@@ -575,7 +724,10 @@ describe("tài liệu có phiên bản ở trang việc", () => {
     await expect(upload(dev, id, "bien-ban.pdf", undefined, work.postEvidenceFile), 201);
     const [doc] = await docs(dev, id);
     assert.equal(doc!.evidence, true);
-    for (const s of [pm, rev]) await expect(upload(s, id, "thay.pdf", doc!.id), 403, "FORBIDDEN");
+    // Id viết hoa là cùng một tài liệu: không lách được luật.
+    for (const s of [pm, rev])
+      for (const ref of [doc!.id, doc!.id.toUpperCase()])
+        await expect(upload(s, id, "thay.pdf", ref), 403, "FORBIDDEN");
     await expect(upload(dev, id, "bien-ban-2.pdf", doc!.id), 201);
     await expect(act(dev, id, "start", 1), 200);
     await expect(act(dev, id, "submit", 2), 200);
@@ -583,6 +735,33 @@ describe("tài liệu có phiên bản ở trang việc", () => {
     await expect(upload(dev, id, "sau.pdf", doc!.id), 409, "INVALID_STATE");
     await expect(upload(pm, id, "moi.pdf"), 409, "INVALID_STATE");
     assert.equal((await docs(dev, id))[0]!.versionCount, 2);
+  });
+
+  test("S-WK-67: thay tệp bằng chứng khi chờ nghiệm thu → tăng version: nghiệm thu theo bản đã xem trước đó bị 409", async () => {
+    const id = await newTask();
+    await expect(upload(dev, id, "a.pdf", undefined, work.postEvidenceFile), 201);
+    const [doc] = await docs(dev, id);
+    const version = async () => (await taskDetail(db.app, await actor(dev), id)).version;
+    await expect(upload(dev, id, "b.pdf", doc!.id), 201);
+    assert.equal(await version(), 1, "chưa gửi nghiệm thu thì không đổi");
+    await expect(act(dev, id, "start", 1), 200);
+    await expect(act(dev, id, "submit", 2), 200);
+    await expect(upload(pm, id, "phu-luc.pdf"), 201);
+    assert.equal(await version(), 3, "tài liệu không phải bằng chứng thì không đổi");
+    // Thay tệp chạy trước, nghiệm thu xếp hàng sau với version đã xem.
+    const [up, ok] = await queuedOnAudit(
+      db,
+      org.companyId,
+      () => upload(dev, id, "c.pdf", doc!.id.toUpperCase()).then((r) => r.status),
+      () => act(rev, id, "accept", 3).then((r) => r.status),
+    );
+    assert.deepEqual([outcome(up), outcome(ok)], [201, 409]);
+    assert.equal(await version(), 4);
+    assert.equal(
+      (await listHistory(db.app, await actor(rev), id, PAGE)).items[0]!.action,
+      "evidence_replace",
+    );
+    await expect(act(rev, id, "accept", 4), 200);
   });
 
   test("tải phiên bản mới × đổi việc cùng lúc: khoá dòng việc trước audit, cả hai xong", async () => {

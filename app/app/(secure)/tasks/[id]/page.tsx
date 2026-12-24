@@ -44,6 +44,7 @@ const HISTORY: Record<string, string> = {
   create: t("tasks.history.create"),
   update: t("tasks.history.update"),
   evidence: t("tasks.history.evidence"),
+  evidence_replace: t("tasks.history.evidenceReplace"),
   dependency: t("tasks.history.dependency"),
   feedback: t("tasks.history.feedback"),
   checklist: t("tasks.history.checklist"),

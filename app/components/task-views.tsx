@@ -114,8 +114,6 @@ async function Calendar({
   const { tasks, undated } = await taskCalendar(getPool(), actor, set, span.from, span.to);
   const href = (kind: string, day?: string) =>
     `${base}?xem=lich&kieu=${kind}${day === undefined ? "" : `&ngay=${day}`}${hash}`;
-  // Chuyển kiểu giữ ngày đang xem; ngày đầu của lưới tháng có thể thuộc tháng trước.
-  const at = span.month === null ? span.from : `${span.month}-01`;
   const [year, month] = (span.month ?? "").split("-");
   const Heading = set === null ? "h2" : "h3";
   return (
@@ -130,7 +128,7 @@ async function Calendar({
           <Link
             key={kind}
             className="btn"
-            href={href(kind, at)}
+            href={href(kind, span.at)}
             aria-current={kind === span.kind ? "page" : undefined}
           >
             {label}

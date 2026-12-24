@@ -4,7 +4,7 @@ import Link from "next/link";
 import { dayLabel, shiftHours } from "@/app/server/week";
 import { t } from "@/lib/i18n";
 import { formatDate, formatNumber } from "@/lib/i18n/format";
-import type { Availability, PlanLeave, PlanTask } from "@/lib/work/week-plan";
+import type { Availability, PlanLeave, PlanTask, Workload } from "@/lib/work/week-plan";
 import { StatusBadge } from "./ui";
 import { priorityLabel, TaskStatusBadge } from "./work-ui";
 
@@ -12,8 +12,9 @@ const hours = (minutes: number): string => formatNumber(minutes / 60, { maximumF
 
 function leaveText(l: PlanLeave): string {
   if (l.hours === null) return t("weekPlan.leaveDay");
-  return l.hours.allDay
-    ? t("weekPlan.leaveAllDay")
+  if (l.hours.allDay) return t("weekPlan.leaveAllDay");
+  return l.hours.to === null
+    ? t("weekPlan.leaveToEnd", { from: l.hours.from })
     : t("weekPlan.leaveHours", { from: l.hours.from, to: l.hours.to });
 }
 
@@ -53,10 +54,10 @@ export function AvailabilityList({ a, label }: { a: Availability; label: string 
   );
 }
 
-export function LoadLine(p: { estimateMinutes: number; shiftMinutes: number; overload: boolean }) {
+export function LoadLine(p: Workload & Availability) {
   return (
     <p>
-      {p.shiftMinutes > 0
+      {p.shifts.length > 0
         ? t("weekPlan.load", { estimate: hours(p.estimateMinutes), shift: hours(p.shiftMinutes) })
         : t("weekPlan.loadNoShift", { estimate: hours(p.estimateMinutes) })}{" "}
       {p.overload && <StatusBadge tone="err">{t("weekPlan.overload")}</StatusBadge>}

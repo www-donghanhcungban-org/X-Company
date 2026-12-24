@@ -26,6 +26,7 @@ describe("tuần của lịch ca", () => {
       prev: "2026-12-01",
       next: "2027-02-01",
       month: "2027-01",
+      at: "2027-01-01",
     });
     const feb = calendarOf("thang", jan.next);
     assert.deepEqual(
@@ -36,11 +37,20 @@ describe("tuần của lịch ca", () => {
   });
 
   test("lịch: theo tuần trùng tuần của lịch ca; kiểu hoặc ngày hỏng → tháng này theo giờ Việt Nam", () => {
-    const { kind, month, ...week } = calendarOf("tuan", "2026-12-31");
+    const { kind, month, at: _at, ...week } = calendarOf("tuan", "2026-12-31");
     assert.deepEqual([kind, month, week], ["tuan", null, weekOf("2026-12-31")]);
     const now = new Date("2026-10-31T20:00:00Z"); // đã là 01/11 ở Việt Nam
     for (const bad of [undefined, "2026-02-31", "abc"])
       assert.equal(calendarOf("x", bad, now).month, "2026-11");
+  });
+
+  test("đổi tuần ↔ tháng: khoảng đang xem chứa hôm nay thì sang tuần/tháng của hôm nay", () => {
+    const now = new Date("2027-01-20T03:00:00Z");
+    assert.equal(calendarOf("thang", undefined, now).at, "2027-01-20");
+    assert.equal(calendarOf("thang", "2027-02-01", now).at, "2027-02-01");
+    // Tuần 28/12–03/01 vắt qua hai tháng: hôm nay là 02/01 thì sang tháng 1, không phải tháng 12.
+    assert.equal(calendarOf("tuan", "2026-12-28", new Date("2027-01-02T03:00:00Z")).at, "2027-01-02");
+    assert.equal(calendarOf("tuan", "2026-12-28", now).at, "2026-12-28");
   });
 
   test("nhãn ngày kèm thứ; ca qua đêm ghi rõ", () => {

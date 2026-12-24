@@ -1,6 +1,6 @@
 ---
 title: Allowlist nội suy trong chuỗi SQL
-updated: 2026-10-18
+updated: 2026-12-24
 status: hiệu lực
 ---
 
@@ -28,5 +28,6 @@ thiếu comment hoặc tệp chưa có trong bảng. Thêm chỗ mới = thêm d
 | `lib/privacy/index.ts` | `COLS`, `TABLE_OF[type]` | hằng danh sách cột của `data_subject_request`; bảng chủ thể theo enum SubjectType; mọi giá trị qua `$n` |
 | `lib/privacy/employee-records.ts` | `EXCEPTION_NOTE_OF` | hằng module (điều kiện chọn giải trình kỳ công theo nhân viên); mọi giá trị qua `$n` |
 | `lib/crypto/rotate.ts` | `table`, `column`, `enc`, `bidx` | tên bảng/cột lấy từ sổ `ENCRYPTED_COLUMNS` (hằng trong mã, tập đóng); id dòng, số lô và bản mã luôn qua `$n` |
+| `lib/work/task-views.ts` | `COLUMNS`, `FROM` | hằng module (danh sách cột và điều kiện chung của bảng/lịch công việc, để hai kiểu xem không lệch tập việc); mọi giá trị qua `$n` |
 
 Kiểm: `npm run -s check:sql-interpolation`. CodeQL (`js/sql-injection`, suite `security-extended`) chạy ở `.github/workflows/codeql.yml`.

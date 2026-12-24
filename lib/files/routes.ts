@@ -52,7 +52,10 @@ export const postFile = withActor(
       {
         objectType: ref.object_type,
         objectId: ref.object_id,
-        documentId: typeof documentId === "string" && documentId !== "" ? z.uuid().parse(documentId) : null,
+        documentId:
+          typeof documentId === "string" && documentId !== ""
+            ? z.uuid().parse(documentId).toLowerCase()
+            : null,
         title: typeof title === "string" ? title : null,
         originalName: file.name,
         data: Buffer.from(await file.arrayBuffer()),

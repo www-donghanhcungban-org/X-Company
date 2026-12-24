@@ -26,13 +26,14 @@ Trạng thái: Approved for implementation (D-006)
 
 ## Kế hoạch tuần (F-007, kế hoạch §7)
 Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần là các việc có hạn trong tuần, đọc cùng mốc, ca và nghỉ. Giao việc, đổi người/hạn/đầu ra đi qua đúng luồng việc (W2–W4). Tuần từ Thứ Hai đến Chủ nhật, giờ Việt Nam.
-- **Của tôi** (`/app/ke-hoach-tuan`): việc mình thực hiện hoặc phối hợp có hạn trong tuần, việc tồn (đang mở, hạn trước tuần hoặc chưa có hạn), ca và nghỉ đã duyệt của chính mình.
+- **Của tôi** (`/app/ke-hoach-tuan`): việc mình thực hiện hoặc phối hợp, ở dự án mình còn đọc được, có hạn trong tuần, việc tồn (đang mở, hạn trước tuần hoặc chưa có hạn), ca và nghỉ đã duyệt của chính mình.
 - **Của nhóm** (`/app/ke-hoach-tuan/nhom`): mở được khi có quyền `project.manage`, hoặc quản lý ít nhất một dự án chưa đóng, hoặc có cả `attendance.read` lẫn `project.read` ngoài phạm vi `self`; người khác → 404. Có:
   - mốc chưa đạt có hạn tới hết tuần và việc tồn, của các dự án người xem **đọc được** (cùng luật với danh sách dự án); chỉ dự án mình quản lý mới có biểu mẫu giao;
-  - từng người: thành viên các dự án mình quản lý và nhân viên trong phạm vi `attendance.read`; việc có hạn trong tuần, tổng ước lượng.
+  - từng người: thành viên các dự án mình quản lý và nhân viên trong phạm vi `attendance.read`; việc có hạn trong tuần, tổng ước lượng;
+  - việc mở có hạn trong tuần của người không thuộc danh sách trên (đã nghỉ việc, ngoài phạm vi) nằm ở khối riêng, không bị bỏ im lặng.
 - **Ca và nghỉ của người khác** xét theo từng ngày: có `attendance.read` trên phòng ban của người đó ở ngày đó → thấy ca và giờ nghỉ; chỉ quản lý dự án của họ → chỉ thấy "có nghỉ đã duyệt" theo ngày (cùng mức với `ASSIGNEE_ON_LEAVE`), không thấy ca (R4). Không bao giờ hiện loại nghỉ hay lý do nghỉ.
-- **Cảnh báo quá tải** khi tổng ước lượng của việc mở trong tuần lớn hơn số phút ca (đã trừ nghỉ giữa ca); không thấy ca hoặc không có ca thì không kết luận. Chỉ tính việc ở dự án người xem đọc được, và trang nói rõ điều đó.
-- **Phản hồi** (`POST /api/app/tasks/:id/feedback`): người thực hiện hoặc phối hợp báo `overload` (quá tải) hoặc `missing_condition` (thiếu điều kiện) kèm lý do, khi việc còn mở và đúng `version` đang xem. Ghi một dòng `task_history` (`feedback`), báo quản lý dự án; không đổi trạng thái, hạn hay `version`. Phản hồi còn "chờ xử lý" tới khi việc được sửa (hạn, người, đầu ra, mô tả…) sau đó; người làm báo phần trăm không tính, hoặc việc đóng.
+- **Cảnh báo quá tải** khi tổng ước lượng của việc mở trong tuần lớn hơn số phút ca, đã trừ nghỉ giữa ca và phần trùng đơn nghỉ đã duyệt (không biết giờ nghỉ giữa ca nên có thể trừ dư đúng khoảng đó); không thấy ca hoặc không có ca thì không kết luận. Ước lượng chỉ tính việc người đó **thực hiện**, không tính việc phối hợp, ở cả hai trang. Trang nhóm tính trên mọi dự án người xem đọc được; lọc theo dự án chỉ đổi danh sách hiện ra, không đổi tổng và cảnh báo. Trang nói rõ các điều này.
+- **Phản hồi** (`POST /api/app/tasks/:id/feedback`): người thực hiện hoặc phối hợp báo `overload` (quá tải) hoặc `missing_condition` (thiếu điều kiện) kèm lý do, khi việc còn mở và đúng `version` đang xem. Ghi một dòng `task_history` (`feedback`), báo quản lý dự án; không đổi trạng thái, hạn hay `version`. Phản hồi còn "chờ xử lý" tới khi việc được sửa (hạn, người, đầu ra, mô tả…) sau đó; người làm báo phần trăm không tính, hoặc việc đóng (mở lại không làm phản hồi cũ chờ trở lại).
 
 ## Checklist trong công việc
 - `task_checklist_item(task, seq, text, done, version)`, tối đa 50 mục mỗi việc. Thêm, tích, bỏ tích, lên, xuống, bỏ. Ai đọc được việc thì đọc được; người thực hiện, người phối hợp, quản lý dự án sửa được khi việc còn mở.
@@ -66,7 +67,7 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - Tải về chỉ qua route có xác thực `/api/app/files/:id` → kiểm quyền đối tượng chứa tệp mỗi lần (thu hồi có hiệu lực ngay — §12); không phát URL công khai.
 - `comment(object_type, object_id, author, body, created_at)`; quyền đọc = quyền đọc đối tượng.
 - Trang việc liệt kê tài liệu của việc, mỗi tài liệu có lịch sử phiên bản (số bản, tên tệp, dung lượng, người tải, giờ) và liên kết tải từng bản; bản cũ không bị ghi đè. Phiên bản mới gửi `document_id` tới `/api/app/files`.
-- Việc đã hoàn tất/huỷ không nhận tệp hay phiên bản mới (409 `INVALID_STATE`): hồ sơ đã nghiệm thu không đổi sau lưng người nghiệm thu. Tài liệu đang là bằng chứng chỉ người thực hiện/phối hợp thêm phiên bản được (403 với người khác), cùng luật với thêm bằng chứng.
+- Việc đã hoàn tất/huỷ không nhận tệp hay phiên bản mới (409 `INVALID_STATE`): hồ sơ đã nghiệm thu không đổi sau lưng người nghiệm thu. Tài liệu đang là bằng chứng chỉ người thực hiện/phối hợp thêm phiên bản được (403 với người khác), cùng luật với thêm bằng chứng. Thay tệp bằng chứng khi việc đang chờ nghiệm thu làm tăng `version` của việc và ghi lịch sử: nghiệm thu theo `version` cũ → 409, người nghiệm thu phải xem lại.
 
 ## Dashboard ngoại lệ (F-012)
 - Mỗi cảnh báo có `owner` và `next_action`: việc quá hạn, mốc nguy cơ trễ (planned > accepted + ngưỡng⚙ 10 điểm % và hạn ≤ 7 ngày), việc `blocked` > 3 ngày⚙, công cần xử lý (ngoại lệ chấm công trong phạm vi).
@@ -92,6 +93,11 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - S-WK-60: hai người cùng sửa một mục checklist → người sau 409; hai người cùng thêm mục cuối còn trống → đúng một mục được thêm.
 - S-WK-61: tải phiên bản mới của tài liệu → lịch sử có đủ các bản, tải được từng bản theo quyền; người ngoài 404.
 - S-WK-62: việc đã nghiệm thu không nhận phiên bản mới (409); người không làm việc không thay được tệp bằng chứng (403).
+- S-WK-63: tải việc: lọc theo dự án không làm mất cảnh báo; việc phối hợp không tính ở cả hai trang; giờ ca trừ nghỉ đã duyệt.
+- S-WK-64: việc mở hạn trong tuần của người đã nghỉ việc hoặc ngoài phạm vi vẫn hiện ở khối riêng.
+- S-WK-65: nhân viên chuyển phòng giữa tuần → mỗi trưởng phòng chỉ thấy ca, nghỉ của những ngày người đó ở phòng mình.
+- S-WK-66: mở lại việc không làm phản hồi cũ chờ trở lại; rời dự án → kế hoạch của mình không còn việc đã xong của dự án đó.
+- S-WK-67: thay tệp bằng chứng khi chờ nghiệm thu → nghiệm thu theo `version` cũ 409.
 - Ca biên: dự án không có lá trọng số → `accepted_pct = null` (không phải 0); tổng trọng số 0 → null; reviewer = responsible → 409 `SELF_APPROVAL`.
 
 ## Tiêu chí chấp nhận
@@ -119,6 +125,11 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WK-60 | lỗi | Given hai người cùng sửa một mục, Then người sau 409; cùng thêm vào chỗ cuối cùng Then chỉ một mục được thêm | S-WK-60 |
 | AC-WK-61 | chuẩn | Given tài liệu có hai phiên bản, Then lịch sử hiện đủ và tải được từng bản; người ngoài Then 404 | S-WK-61 |
 | AC-WK-62 | lỗi | Given việc đã nghiệm thu, When gửi phiên bản mới, Then 409; người không làm việc thay tệp bằng chứng Then 403 | S-WK-62 |
+| AC-WK-63 | biên | Given người có việc ở hai dự án, When lọc theo một dự án, Then ước lượng và cảnh báo quá tải không đổi; giờ ca đã trừ nghỉ đã duyệt | S-WK-63 |
+| AC-WK-64 | biên | Given việc mở hạn trong tuần của người đã nghỉ việc, Then việc hiện ở khối riêng và quản lý giao lại được | S-WK-64 |
+| AC-WK-65 | lỗi | Given nhân viên chuyển phòng giữa tuần, Then trưởng phòng cũ không thấy ca, nghỉ từ ngày chuyển; trưởng phòng mới không thấy những ngày trước | S-WK-65 |
+| AC-WK-66 | biên | Given phản hồi rồi việc đóng, When mở lại, Then phản hồi không chờ trở lại; Given đã rời dự án, Then không thấy việc của dự án đó | S-WK-66 |
+| AC-WK-67 | lỗi | Given việc chờ nghiệm thu, When tệp bằng chứng có bản mới, Then nghiệm thu theo `version` cũ → 409 | S-WK-67 |
 
 ## Ca biên
 

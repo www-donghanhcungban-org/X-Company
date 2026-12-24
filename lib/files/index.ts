@@ -8,7 +8,7 @@ import { withTx, type Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { log } from "../nen/log.ts";
 import { fetchLimit, MAX_PAGE, toPage, type PageRequest } from "../nen/pagination.ts";
-import { loadTask, projectAccess, requireEvidenceWriter } from "../work/tasks.ts";
+import { evidenceReplaced, loadTask, projectAccess, requireEvidenceWriter } from "../work/tasks.ts";
 import { checkedFileName } from "./names.ts";
 import { sniff } from "./sniff.ts";
 import { getStorage } from "./storage.ts";
@@ -120,23 +120,25 @@ async function discardOrphanBlob(pool: pg.Pool, storageKey: string): Promise<voi
 
 /**
  * Việc đã đóng không nhận tệp mới: trang nghiệm thu hiện bản mới nhất của tài liệu, thêm bản sau khi nghiệm thu là đổi hồ sơ. Tài liệu
- * đang là bằng chứng: chỉ người thêm được bằng chứng mới thay được bản mới nhất.
+ * đang là bằng chứng: chỉ người thêm được bằng chứng mới thay được bản mới nhất. Trả true khi lần tải này thay bằng chứng.
  */
 async function requireOpenTask(
   tx: Queryable,
   actor: ActorContext,
   taskId: string,
   documentId: string | null,
-): Promise<void> {
+): Promise<boolean> {
   const task = await loadTask(tx, actor, taskId);
   if (["done", "cancelled"].includes(task.status))
     throw new AppError("INVALID_STATE", 409, tr("err.work.khongSuaViecDaHoanTat"));
-  if (documentId === null) return;
+  if (documentId === null) return false;
   const evidence = await tx.query(
-    "SELECT 1 FROM task_evidence WHERE task_id = $1 AND kind = 'file' AND ref = $2 LIMIT 1",
+    "SELECT 1 FROM task_evidence WHERE task_id = $1 AND kind = 'file' AND ref = $2::uuid::text LIMIT 1",
     [taskId, documentId],
   );
-  if ((evidence.rowCount ?? 0) > 0) await requireEvidenceWriter(tx, actor, taskId);
+  if ((evidence.rowCount ?? 0) === 0) return false;
+  await requireEvidenceWriter(tx, actor, taskId);
+  return true;
 }
 
 async function recordUpload(
@@ -149,7 +151,8 @@ async function recordUpload(
   const { storageKey, sha256, name, mime } = blob;
   return withTx(async (tx) => {
     // Khoá dòng việc trước tài liệu và audit, đúng thứ tự của mọi thao tác khác trên việc.
-    if (u.objectType === "task") await requireOpenTask(tx, actor, u.objectId, u.documentId ?? null);
+    const replacesEvidence =
+      u.objectType === "task" && (await requireOpenTask(tx, actor, u.objectId, u.documentId ?? null));
     const f = await tx.query<{ id: string }>(
       `INSERT INTO file_object (company_id, storage_key, sha256, mime, size_bytes, original_name, uploaded_by_user_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
@@ -179,6 +182,7 @@ async function recordUpload(
     );
     // Trước audit: phần ghi kèm khoá dòng nghiệp vụ (vd. việc); mọi thao tác khác trên dòng đó cũng khoá nó rồi mới tới audit.
     await u.onRecorded?.(tx, documentId);
+    if (replacesEvidence) await evidenceReplaced(tx, actor, u.objectId, documentId);
     await appendAudit(tx, {
       actorUserId: actor.userId,
       companyId: actor.companyId,

@@ -4,6 +4,8 @@
 -- comment, task_evidence — docs/privacy/data-map.yaml); có trong bản xuất DSAR theo người tạo.
 -- Đường lùi: ứng dụng bản trước không biết bảng này và chạy nguyên. Gỡ bằng migration "contract" sau khi không còn bản nào ghi:
 --   DROP TABLE task_checklist_item;
+SET LOCAL lock_timeout = '5s'; -- khoá ngoại khoá bảng task trong chốc lát
+
 CREATE TABLE task_checklist_item (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL,

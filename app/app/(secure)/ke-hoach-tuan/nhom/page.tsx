@@ -24,7 +24,7 @@ const BASE = "/app/ke-hoach-tuan/nhom";
 /** Số dự án hiện để lọc và giao việc; dự án khác mở từ trang dự án. */
 const PROJECTS_SHOWN = 50;
 
-/** Giao lại, đặt hạn, đầu ra của một việc tồn: đúng API sửa việc, nên có lịch sử, kiểm phiên bản và báo người liên quan. */
+/** Giao lại, đặt hạn, đầu ra của một việc: đúng API sửa việc, nên có lịch sử, kiểm phiên bản và báo người liên quan. */
 function AssignForm({ task, people }: { task: PlanTask; people: readonly PersonRow[] }) {
   const options = people.map(personOption);
   // Người đang được giao có thể đã nghỉ việc: vẫn phải hiện để biểu mẫu không lặng lẽ đổi người.
@@ -177,6 +177,23 @@ export default async function TeamWeekPage({ searchParams }: { searchParams: Pro
           label={t("weekPlan.backlogPager")}
         />
       </section>
+      {plan.unlisted.items.length > 0 && (
+        <section className="card" aria-labelledby="ngoai-danh-sach">
+          <h2 id="ngoai-danh-sach">{t("weekPlan.unlisted")}</h2>
+          <p className="warn">{t("weekPlan.unlistedHint")}</p>
+          <CutNote page={plan.unlisted} />
+          <ul className="list" aria-labelledby="ngoai-danh-sach">
+            {plan.unlisted.items.map((task) => {
+              const people = plan.assignable.get(task.project_id);
+              return (
+                <PlanTaskItem key={task.id} task={task} today={today} person>
+                  {people && <AssignForm task={task} people={people} />}
+                </PlanTaskItem>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <section className="card" aria-labelledby="tung-nguoi">
         <h2 id="tung-nguoi">{t("weekPlan.people")}</h2>
         <p className="muted">{t("weekPlan.peopleHint")}</p>

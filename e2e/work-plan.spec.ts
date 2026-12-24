@@ -23,16 +23,16 @@ const pdf = (name: string) => ({
 });
 
 /** Quản lý (exec) tạo dự án có Bùi Thị Tư, giao một việc; trả đường dẫn dự án và việc. Kết thúc khi exec còn đăng nhập. */
-async function setUp(page: Page, code: string, task: string) {
+async function setUp(page: Page, code: string, task: string, name = `Dự án ${code}`) {
   await login(page, "exec");
   await page.goto("/app/du-an");
   const create = card(page, "Tạo dự án");
   await create.getByLabel("Mã dự án").fill(code);
-  await create.getByLabel("Tên dự án").fill(`Dự án ${code}`);
+  await create.getByLabel("Tên dự án").fill(name);
   await create.getByLabel("Quản lý dự án").selectOption({ label: "Vũ Giám Đốc (EXEC)" });
   await create.getByRole("button", { name: "Tạo dự án" }).click();
-  await page.getByRole("link", { name: `Dự án ${code}` }).click();
-  await expect(page.getByRole("heading", { level: 1, name: `Dự án ${code}` })).toBeVisible();
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const projectUrl = page.url();
   await page.goto(`${projectUrl}/thanh-vien`);
   const add = card(page, "Thêm thành viên");
@@ -203,5 +203,42 @@ test("kế hoạch tuần: quản lý đặt hạn việc tồn và giao việc 
   const pending = card(page, "Phản hồi chờ xử lý").getByRole("listitem").filter({ hasText: task });
   await expect(pending).toContainText("Trùng hai công trình");
   await check(page);
+  await logout(page);
+});
+
+test("tên dài không có dấu cách không làm trang cuộn ngang ở 320 px", async ({ page }) => {
+  test.setTimeout(180_000);
+  const long = `Tuyen${"ốngdẫnnước".repeat(9)}${Date.now()}`;
+  const { projectUrl, taskPath } = await setUp(page, long.slice(-20), long, long);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  for (const path of [
+    projectUrl,
+    `${projectUrl}?xem=bang`,
+    "/app/ke-hoach-tuan/nhom",
+    taskPath,
+    "/app/du-an",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByText(long).first()).toBeAttached();
+    await expectNoHorizontalScroll(page);
+  }
+  const edit = card(page, "Sửa và giao lại");
+  await page.goto(taskPath);
+  await edit.getByLabel("Hạn", { exact: true }).fill(today);
+  await edit.getByLabel("Lý do").fill("Chốt lịch");
+  await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(edit.getByRole("status")).toHaveText("Đã lưu thay đổi.");
+  for (const path of [`${projectUrl}?xem=lich`, "/app/ke-hoach-tuan/nhom"]) {
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: long }).first()).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  }
+  await logout(page);
+  await login(page, "nv4");
+  for (const path of ["/app/tasks", "/app/tasks?xem=bang", "/app/tasks?xem=lich", "/app/ke-hoach-tuan"]) {
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: long }).first()).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  }
   await logout(page);
 });

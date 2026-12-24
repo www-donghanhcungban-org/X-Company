@@ -240,7 +240,8 @@
       "yes": "Giá trị đúng của trường có/không trong lịch sử.",
       "no": "Giá trị sai của trường có/không trong lịch sử.",
       "feedback": "Dòng lịch sử: người làm phản hồi kế hoạch.",
-      "checklist": "Dòng lịch sử: thay đổi checklist của việc."
+      "checklist": "Dòng lịch sử: thay đổi checklist của việc.",
+      "evidenceReplace": "Dòng lịch sử: tệp bằng chứng có phiên bản mới khi việc chờ nghiệm thu."
     },
     "queued": "Thay cho các nút của một việc khi thao tác đã vào hàng chờ vì mất mạng; {action} là nhãn nút vừa bấm.",
     "view": {
@@ -2384,6 +2385,10 @@
     "projects": "Tiêu đề danh sách dự án mình quản lý để giao việc.",
     "projectsHint": "Hướng dẫn chọn dự án trong kế hoạch tuần.",
     "filtered": "Báo đang lọc kế hoạch theo một dự án.",
-    "clearFilter": "Liên kết bỏ lọc dự án."
+    "clearFilter": "Liên kết bỏ lọc dự án.",
+    "leaveToEnd": "Nghỉ đã duyệt theo giờ, kéo tới hết ngày.",
+    "loadHint": "Giải thích cách tính ước lượng và giờ ca ở kế hoạch của tôi.",
+    "unlisted": "Tiêu đề khối việc của người không hiện trong phần từng người.",
+    "unlistedHint": "Giải thích vì sao có việc ngoài danh sách từng người."
   }
 }

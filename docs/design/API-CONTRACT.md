@@ -80,7 +80,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/tasks/:id/checklist · /tasks/:id/checklist/:itemId/{check,uncheck,up,down,remove} (`version` của mục) | người thực hiện/phối hợp/quản lý dự án, khi việc còn mở; không đổi việc |
 | GET/POST | /api/app/timesheets | giờ của chính mình; duyệt qua `/approvals/timesheet/:id/:decision` (quản lý dự án) |
 | GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |
-| POST · GET | /api/app/files · /api/app/files/:id | quyền đối tượng chứa; `document_id` = phiên bản mới; việc đã đóng → 409, thay tệp bằng chứng: chỉ người thực hiện/phối hợp |
+| POST · GET | /api/app/files · /api/app/files/:id | quyền đối tượng chứa; `document_id` = phiên bản mới; việc đã đóng → 409, thay tệp bằng chứng: chỉ người thực hiện/phối hợp, và tăng `version` của việc khi đang chờ nghiệm thu |
 | GET/POST | /api/app/comments | quyền đọc đối tượng |
 | GET/POST | /api/app/cms/pages (`?state=`) | `cms.edit` / `cms.approve` |
 | POST | /api/app/cms/pages/:id/{draft,slug,archive,restore} (thân kèm `tag`) | `cms.edit` cho `draft`, còn lại `cms.approve` |

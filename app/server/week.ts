@@ -53,6 +53,8 @@ export interface CalendarSpan {
   next: string;
   /** Tháng đang xem (YYYY-MM); null khi xem theo tuần. */
   month: string | null;
+  /** Ngày dùng khi đổi kiểu tuần ↔ tháng: hôm nay nếu nằm trong khoảng đang xem, không thì ngày đầu khoảng. */
+  at: string;
 }
 
 /** Khoảng của lịch công việc: `?kieu=tuan|thang&ngay=YYYY-MM-DD`; tham số hỏng → tháng này. */
@@ -61,8 +63,12 @@ export function calendarOf(
   day: string | string[] | undefined,
   now: Date = new Date(),
 ): CalendarSpan {
-  if (kind === "tuan") return { kind, ...weekOf(day, now), month: null };
-  const month = (dateParam(day) ?? localDate(now)).slice(0, 7);
+  const today = localDate(now);
+  if (kind === "tuan") {
+    const week = weekOf(day, now);
+    return { kind, ...week, month: null, at: week.from <= today && today <= week.to ? today : week.from };
+  }
+  const month = (dateParam(day) ?? today).slice(0, 7);
   const first = `${month}-01`;
   const next = `${addDays(first, 31).slice(0, 7)}-01`;
   return {
@@ -72,6 +78,7 @@ export function calendarOf(
     prev: `${addDays(first, -1).slice(0, 7)}-01`,
     next,
     month,
+    at: today.startsWith(month) ? today : first,
   };
 }
 

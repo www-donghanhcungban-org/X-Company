@@ -63,6 +63,7 @@ export default async function MyWeekPage({ searchParams }: { searchParams: Promi
           <section className="card" aria-labelledby="lich">
             <h2 id="lich">{t("weekPlan.days")}</h2>
             <LoadLine {...plan} />
+            <p className="muted">{t("weekPlan.loadHint")}</p>
             <ol className="list" aria-labelledby="lich">
               {daysOf(week.from, week.to).map((day) => {
                 const due = plan.tasks.items.filter((x) => x.due_date === day);

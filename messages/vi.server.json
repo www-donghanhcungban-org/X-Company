@@ -269,7 +269,8 @@
       "yes": "Có",
       "no": "Không",
       "feedback": "Phản hồi kế hoạch",
-      "checklist": "Checklist"
+      "checklist": "Checklist",
+      "evidenceReplace": "Thay tệp bằng chứng"
     },
     "view": {
       "label": "Kiểu xem",
@@ -2142,7 +2143,7 @@
     "loadNoShift": "Ước lượng việc: {estimate} giờ.",
     "overload": "Quá tải: ước lượng nhiều hơn giờ ca",
     "cut": "Danh sách dài quá nên chỉ hiện {shown} mục đầu.",
-    "tasksCut": "Quá nhiều việc trong tuần: danh sách và tổng ước lượng dưới đây chưa đủ. Lọc theo dự án để xem hết.",
+    "tasksCut": "Quá nhiều việc trong tuần: danh sách việc dưới đây chưa đủ, tổng ước lượng vẫn đủ. Lọc theo dự án để xem hết.",
     "milestones": "Mốc cần đạt",
     "milestonesEmpty": "Không có mốc nào đến hạn.",
     "late": "Trễ hạn",
@@ -2150,7 +2151,7 @@
     "feedbackEmpty": "Không có phản hồi nào chờ xử lý.",
     "feedbackHint": "Phản hồi rời danh sách khi bạn sửa việc (hạn, người, đầu ra) hoặc khi việc đóng.",
     "people": "Từng người",
-    "peopleHint": "Chỉ tính việc ở dự án bạn xem được. Ca chỉ hiện với người bạn có quyền xem công.",
+    "peopleHint": "Ước lượng tính việc người đó thực hiện ở mọi dự án bạn xem được, kể cả khi đang lọc theo dự án. Giờ ca đã trừ nghỉ đã duyệt và chỉ hiện với người bạn có quyền xem công.",
     "peopleEmpty": "Không có ai trong phạm vi của bạn.",
     "peoplePager": "Phân trang nhân viên trong kế hoạch",
     "personFree": "Không có ca, nghỉ hay việc trong tuần.",
@@ -2161,6 +2162,10 @@
     "projects": "Giao việc mới theo dự án",
     "projectsHint": "Chọn dự án để lọc kế hoạch và giao việc cho thành viên. Dự án khác mở từ trang dự án.",
     "filtered": "Đang lọc theo dự án {project}.",
-    "clearFilter": "Xem mọi dự án"
+    "clearFilter": "Xem mọi dự án",
+    "leaveToEnd": "Nghỉ đã duyệt, từ {from} đến hết ngày",
+    "loadHint": "Giờ ca đã trừ nghỉ giữa ca và nghỉ đã duyệt. Ước lượng chỉ tính việc bạn thực hiện, không tính việc phối hợp.",
+    "unlisted": "Việc của người ngoài danh sách",
+    "unlistedHint": "Việc đang mở, đến hạn trong tuần, nhưng người thực hiện không có trong phần Từng người (đã nghỉ việc hoặc ngoài phạm vi của bạn)."
   }
 }

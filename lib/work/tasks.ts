@@ -768,6 +768,34 @@ export async function addEvidence(
   return rows[0]!.id;
 }
 
+/**
+ * Tệp bằng chứng vừa có phiên bản mới (gọi khi đã khoá việc và kiểm người ghi). Việc đang chờ nghiệm thu thì tăng `version`: người
+ * nghiệm thu đang mở bản cũ nhận 409 và phải xem lại, không duyệt nhầm tệp chưa xem.
+ */
+export async function evidenceReplaced(
+  tx: Queryable,
+  actor: ActorContext,
+  taskId: string,
+  documentId: string,
+): Promise<void> {
+  const u = await tx.query(
+    "UPDATE task SET version = version + 1, updated_at = now() WHERE id = $1 AND status = 'awaiting_acceptance'",
+    [taskId],
+  );
+  if ((u.rowCount ?? 0) === 0) return;
+  const status = "awaiting_acceptance";
+  await history(
+    tx,
+    actor,
+    taskId,
+    "evidence_replace",
+    status,
+    status,
+    { kind: "file", ref: documentId },
+    null,
+  );
+}
+
 /** Phụ thuộc FS trong cùng dự án; chặn chu trình. */
 export async function addDependency(
   tx: Queryable,

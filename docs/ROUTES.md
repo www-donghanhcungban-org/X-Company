@@ -127,6 +127,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/me/delete` | `app/api/app/me/delete/route.ts` | động | Tự xoá tài khoản của chính mình, xác thực lại (quyền `account.delete_own`), `no-store` |
 | `/api/app/notifications/read` | `app/api/app/notifications/read/route.ts` | động | Đánh dấu đã đọc thông báo của chính mình, `no-store` |
 | `/api/app/notifications` | `app/api/app/notifications/route.ts` | động | Thông báo trong ứng dụng của chính mình, `no-store` |
+| `/api/app/push-subscriptions/delete` | `app/api/app/push-subscriptions/delete/route.ts` | động | Tắt Web Push trên trình duyệt đang dùng, `no-store` |
+| `/api/app/push-subscriptions` | `app/api/app/push-subscriptions/route.ts` | động | Bật Web Push trên trình duyệt đang dùng (chỉ của chính mình), `no-store` |
 | `/api/app/ot-requests`                 | `app/api/app/ot-requests/route.ts`                   | động   | API có xác thực, `no-store`                                |
 | `/api/app/holidays` | `app/api/app/holidays/route.ts` | động | Thêm ngày nghỉ lễ (quyền `period.manage`), `no-store` |
 | `/api/app/holidays/remove` | `app/api/app/holidays/remove/route.ts` | động | Bỏ ngày nghỉ lễ (quyền `period.manage`), `no-store` |

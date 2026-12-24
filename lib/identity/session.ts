@@ -102,8 +102,16 @@ export async function resolveSession(
     : null;
 }
 
-export async function destroySession(db: Queryable, token: string): Promise<void> {
-  await db.query("DELETE FROM session WHERE token_hash = $1", [sha256(token)]);
+/** Xoá phiên của token, kể cả phiên đã hết hạn; trả chủ phiên, null = không còn hàng nào. */
+export async function destroySession(
+  db: Queryable,
+  token: string,
+): Promise<{ userId: string; companyId: string } | null> {
+  const { rows } = await db.query<{ user_id: string; company_id: string }>(
+    "DELETE FROM session s USING app_user u WHERE s.token_hash = $1 AND u.id = s.user_id RETURNING s.user_id, u.company_id",
+    [sha256(token)],
+  );
+  return rows[0] ? { userId: rows[0].user_id, companyId: rows[0].company_id } : null;
 }
 
 export async function destroyUserSessions(db: Queryable, userId: string): Promise<void> {

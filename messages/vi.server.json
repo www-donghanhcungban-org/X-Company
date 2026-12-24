@@ -90,7 +90,13 @@
     "offlineClock": "Mở ứng dụng, bấm Vào ca hoặc Ra ca trên màn hình Bạn đang ngoại tuyến. Lần chấm được lưu trên thiết bị và tự gửi khi có mạng, lúc ứng dụng đang mở.",
     "offlineTask": "Trang Công việc đang mở sẵn: bấm Bắt đầu, Gửi nghiệm thu, Báo bị chặn hoặc Tiếp tục như thường. Nếu trong lúc đó có người khác đổi công việc, thao tác bị từ chối và lý do hiện ở mục Đồng bộ.",
     "offlineOther": "Gửi đơn, phê duyệt và nghiệm thu cần có mạng.",
-    "back": "Về trang Cá nhân"
+    "back": "Về trang Cá nhân",
+    "push": {
+      "heading": "Thông báo đẩy trên thiết bị này",
+      "intro": "Khi có đơn chờ duyệt, việc mới hoặc việc tới hạn, thiết bị hiện một dòng nhắc chung, không nêu nội dung. Từ 21 giờ đến 7 giờ không gửi, phần đến trong đêm được gộp vào buổi sáng.",
+      "shared": "Không bật được trên máy dùng chung.",
+      "notConfigured": "Máy chủ chưa bật thông báo đẩy. Bạn vẫn xem đủ thông báo trong ứng dụng."
+    }
   },
   "today": {
     "title": "Hôm nay",
@@ -401,7 +407,12 @@
     "title": "Đăng nhập",
     "heading": "Đăng nhập X-Company",
     "shared": "Đây là thiết bị dùng chung",
-    "sharedHint": "Phiên hết hạn sau 30 phút không dùng; thao tác khi mất mạng không được lưu trên máy."
+    "sharedHint": "Phiên hết hạn sau 30 phút không dùng; thao tác khi mất mạng không được lưu trên máy.",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "submit": "Đăng nhập",
+    "submitting": "Đang đăng nhập…",
+    "failed": "Đăng nhập không thành công"
   },
   "err": {
     "attendance": {
@@ -859,6 +870,11 @@
       "maLo": "Mã lô chỉ gồm chữ không dấu, số, dấu . _ - và tối đa 50 ký tự",
       "maLoDaDung": "Mã lô này đã dùng cho một tệp khác. Đặt mã lô mới.",
       "khongCoNguoiChay": "Không có tài khoản đang hoạt động với email này"
+    },
+    "notify": {
+      "dangKyKhongHopLe": "Trình duyệt gửi đăng ký nhận thông báo không hợp lệ",
+      "kenhChuaBat": "Máy chủ chưa bật thông báo đẩy",
+      "mayDungChung": "Không bật thông báo đẩy trên máy dùng chung"
     }
   },
   "msg": {
@@ -1454,7 +1470,9 @@
       "taskAssigned": "Bạn được giao một việc mới",
       "taskUpdated": "Việc của bạn có cập nhật",
       "other": "Có thông báo mới",
-      "taskFeedback": "Người làm phản hồi về kế hoạch của một việc"
+      "taskFeedback": "Người làm phản hồi về kế hoạch của một việc",
+      "taskDueSoon": "Việc của bạn sắp đến hạn",
+      "taskOverdue": "Việc của bạn đã quá hạn"
     },
     "title": "Thông báo",
     "empty": "Chưa có thông báo nào.",
@@ -1466,7 +1484,23 @@
     "prev": "Trang trước",
     "next": "Trang sau",
     "listLabel": "Danh sách thông báo",
-    "pagerLabel": "Phân trang thông báo"
+    "pagerLabel": "Phân trang thông báo",
+    "approval": {
+      "leave": "Có đơn nghỉ mới chờ bạn duyệt",
+      "ot": "Có đơn làm thêm mới chờ bạn duyệt",
+      "adjustment": "Có đề nghị sửa công mới chờ bạn duyệt",
+      "timesheet": "Có giờ dự án mới chờ bạn duyệt",
+      "baseline": "Có kế hoạch gốc mới của dự án chờ bạn duyệt",
+      "consent": "Có đơn làm thêm tạo cho bạn, cần bạn đồng ý",
+      "open": "Mở hộp duyệt",
+      "openBaseline": "Xem kế hoạch dự án"
+    },
+    "digest": {
+      "mailSubject": "Bạn có thông báo mới trong ứng dụng nội bộ",
+      "mailBody": "Bạn có {count} thông báo chưa đọc.\n\nMở ứng dụng để xem: {url}\n\nThư này gửi tự động, không cần trả lời.",
+      "pushTitle": "Bạn có thông báo mới",
+      "pushBody": "Mở ứng dụng để xem."
+    }
   },
   "period": {
     "title": "Kỳ công",
@@ -2505,5 +2539,15 @@
     "empty": "Không tìm thấy mục nào bạn xem được.",
     "more": "Chỉ hiện {count} mục đầu. Gõ từ khoá cụ thể hơn để thu hẹp.",
     "in": "Thuộc: {name}"
+  },
+  "push": {
+    "loading": "Đang kiểm tra…",
+    "unsupported": "Trình duyệt này không nhận được thông báo đẩy. Trên iPhone, iPad cần cài ứng dụng lên màn hình chính trước.",
+    "denied": "Trình duyệt đang chặn thông báo của trang này. Mở cài đặt trang web của trình duyệt để cho phép.",
+    "off": "Chưa bật trên thiết bị này.",
+    "on": "Đang bật trên thiết bị này.",
+    "enable": "Bật thông báo đẩy",
+    "disable": "Tắt thông báo đẩy",
+    "failed": "Không đổi được cài đặt thông báo đẩy. Thử lại sau."
   }
 }

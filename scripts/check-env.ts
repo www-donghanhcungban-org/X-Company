@@ -92,6 +92,11 @@ export const PENDING_EXAMPLE_KEYS = new Set<string>([
   "S3_SECRET_ACCESS_KEY",
   // T-122: thời hạn lưu kho lỗi tự host (error_group) — chờ người thêm vào `.env.example`.
   "RETENTION_ERROR_DAYS",
+  // D-005: email SMTP và Web Push — chờ người thêm vào `.env.example`.
+  "SMTP_URL",
+  "SMTP_FROM",
+  "VAPID_PUBLIC_KEY",
+  "VAPID_PRIVATE_KEY",
 ]);
 
 /** Khoá chỉ script shell vận hành đọc (`scripts/backup.sh`, `restore-*.sh`) — có trong `.env.example` nhưng không thuộc module env. */

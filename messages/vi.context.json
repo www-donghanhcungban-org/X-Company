@@ -500,7 +500,8 @@
     "thanksSuffix": "Phần cuối lời cảm ơn: cam kết thời hạn phản hồi (1 ngày làm việc).",
     "offline": "Thông báo khi mất kết nối lúc gửi; nội dung form được giữ nguyên.",
     "hiddenInvalid": "Biểu mẫu liên hệ/ứng tuyển: dữ liệu trang tự gắn (không có ô nhập) không hợp lệ nên chưa gửi; không được nhắc tới ô đánh dấu vì không có ô nào lỗi.",
-    "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên."
+    "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên.",
+    "checkMarkedFields": "Như common.checkMarkedFields, cho biểu mẫu công khai (website không tải chuỗi của khu nội bộ)."
   },
   "site": {
     "skip": "Liên kết ẩn cho bàn phím và trình đọc màn hình: nhảy tới nội dung chính.",
@@ -1049,6 +1050,11 @@
       "maLo": "Lỗi khi mã lô nhập sai dạng.",
       "maLoDaDung": "Lỗi khi dùng lại mã lô với nội dung khác.",
       "khongCoNguoiChay": "Lỗi khi email người chạy nhập dữ liệu không hợp lệ."
+    },
+    "notify": {
+      "dangKyKhongHopLe": "Lỗi khi endpoint hoặc khoá Web Push trình duyệt gửi lên không dùng được.",
+      "kenhChuaBat": "Lỗi khi bật thông báo đẩy mà quản trị chưa cấu hình khoá VAPID.",
+      "mayDungChung": "Lỗi khi bật thông báo đẩy trong phiên đăng nhập máy dùng chung."
     }
   },
   "msg": {
@@ -1181,7 +1187,9 @@
       "taskUpdated": "Câu thông báo việc liên quan có cập nhật (đổi trạng thái, sửa).",
       "other": "Câu thông báo dự phòng cho chủ đề chưa biết.",
       "inquiryReceived": "Thông báo khi yêu cầu mới không khớp quy tắc phân công; {code} là mã yêu cầu.",
-      "taskFeedback": "Câu thông báo cho quản lý dự án khi người làm báo quá tải hoặc thiếu điều kiện."
+      "taskFeedback": "Câu thông báo cho quản lý dự án khi người làm báo quá tải hoặc thiếu điều kiện.",
+      "taskDueSoon": "Câu nhắc: việc được giao có hạn hôm nay hoặc ngày mai mà chưa xong.",
+      "taskOverdue": "Câu nhắc: việc được giao đã quá hạn mà chưa xong."
     },
     "request": {
       "leaveApproved": "Câu thông báo: đơn nghỉ được duyệt.",
@@ -1197,7 +1205,23 @@
       "leaveCancelled": "Thông báo cho nhân viên khi người duyệt huỷ đơn nghỉ đã duyệt."
     },
     "openInquiry": "Nút mở yêu cầu liên hệ từ thông báo.",
-    "openApplication": "Nút mở hồ sơ ứng viên từ thông báo."
+    "openApplication": "Nút mở hồ sơ ứng viên từ thông báo.",
+    "approval": {
+      "leave": "Câu thông báo cho người duyệt: có đơn nghỉ mới.",
+      "ot": "Câu thông báo cho người duyệt: có đơn làm thêm mới (người lao động đã đồng ý).",
+      "adjustment": "Câu thông báo cho người duyệt: có đề nghị sửa công mới.",
+      "timesheet": "Câu thông báo cho quản lý dự án: có giờ dự án mới khai.",
+      "baseline": "Câu thông báo cho lãnh đạo: có baseline (kế hoạch gốc) mới được đề xuất.",
+      "consent": "Câu thông báo cho người lao động khi người khác tạo đơn làm thêm hộ và còn thiếu đồng ý.",
+      "open": "Liên kết tới hộp phê duyệt từ thông báo có đơn mới.",
+      "openBaseline": "Liên kết tới trang kế hoạch dự án từ thông báo có baseline mới."
+    },
+    "digest": {
+      "mailSubject": "Tiêu đề email bản gộp thông báo; không nêu nội dung cụ thể.",
+      "mailBody": "Thân email bản gộp (văn bản thuần); {count} là số chưa đọc, {url} là địa chỉ trang Thông báo.",
+      "pushTitle": "Tiêu đề thông báo đẩy trên thiết bị; chung chung vì có thể hiện ở màn hình khoá.",
+      "pushBody": "Dòng phụ của thông báo đẩy trên thiết bị."
+    }
   },
   "accountDelete": {
     "heading": "Tiêu đề khối xoá tài khoản trong trang Cá nhân.",
@@ -2413,7 +2437,13 @@
     "offlineClock": "Chấm công khi mất mạng qua trang ngoại tuyến.",
     "offlineTask": "Cập nhật công việc khi mất mạng từ trang đang mở, và cách báo xung đột.",
     "offlineOther": "Việc không làm được khi mất mạng.",
-    "back": "Liên kết quay lại trang Cá nhân."
+    "back": "Liên kết quay lại trang Cá nhân.",
+    "push": {
+      "heading": "Tiêu đề phần bật thông báo đẩy ở trang cài ứng dụng.",
+      "intro": "Giải thích khi nào có thông báo đẩy, nội dung chung chung và giờ yên lặng.",
+      "shared": "Thay cho nút bật khi đang đăng nhập kiểu máy dùng chung.",
+      "notConfigured": "Thay cho nút bật khi quản trị chưa cấu hình khoá thông báo đẩy."
+    }
   },
   "rest": {
     "heading": "Tiêu đề khối cảnh báo nghỉ theo luật trên màn ca và kỳ công.",
@@ -2728,5 +2758,15 @@
     "empty": "Trạng thái rỗng của một nhóm kết quả tìm kiếm.",
     "more": "Câu báo kết quả bị cắt; {count} = số mục tối đa mỗi nhóm.",
     "in": "Nơi chứa kết quả; {name} = tên dự án hoặc tên việc."
+  },
+  "push": {
+    "loading": "Trạng thái lúc đang đọc cài đặt thông báo đẩy của trình duyệt.",
+    "unsupported": "Trạng thái khi trình duyệt không hỗ trợ thông báo đẩy.",
+    "denied": "Trạng thái khi người dùng đã chặn quyền thông báo của trang.",
+    "off": "Trạng thái khi thiết bị này chưa bật.",
+    "on": "Trạng thái khi thiết bị này đang bật.",
+    "enable": "Nút bật thông báo đẩy; bấm mới xin quyền trình duyệt.",
+    "disable": "Nút tắt thông báo đẩy trên thiết bị này.",
+    "failed": "Lỗi khi trình duyệt không đăng ký hoặc huỷ được thông báo đẩy."
   }
 }

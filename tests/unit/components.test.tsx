@@ -667,6 +667,13 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.equal(notificationText("task.feedback", null), "Người làm phản hồi về kế hoạch của một việc");
     assert.equal(notificationText("khac.la", null), "Có thông báo mới");
     assert.equal(
+      notificationText("approval.requested", null, "leave_request"),
+      "Có đơn nghỉ mới chờ bạn duyệt",
+    );
+    assert.equal(notificationText("approval.requested", null, "la"), "Có thông báo mới");
+    assert.equal(notificationText("task.due_soon", null, "task"), "Việc của bạn sắp đến hạn");
+    assert.equal(notificationText("task.overdue", null, "task"), "Việc của bạn đã quá hạn");
+    assert.equal(
       notificationText("request.approved", null, "leave_request"),
       "Đơn nghỉ của bạn đã được duyệt",
     );
@@ -702,6 +709,11 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     });
     for (const ref of ["leave_request", "ot_request", "attendance_adjustment"])
       assert.equal(notificationTarget(ref, "r1")?.href, "/app/don-cua-toi");
+    // Cùng đối tượng, người duyệt mở hộp duyệt chứ không phải "Đơn của tôi"; đơn cần đồng ý thì vẫn là đơn của mình.
+    for (const ref of ["leave_request", "ot_request", "attendance_adjustment", "timesheet_entry"])
+      assert.equal(notificationTarget(ref, "r1", "approval.requested")?.href, "/app/approvals");
+    assert.equal(notificationTarget("ot_request", "r1", "approval.consent_needed")?.href, "/app/don-cua-toi");
+    assert.equal(notificationTarget("project", "p1", "approval.requested")?.href, "/app/du-an/p1/ke-hoach");
     assert.equal(notificationTarget("khac", "x"), null);
   });
 

@@ -55,7 +55,7 @@ export default async function SecureLayout({ children }: { children: ReactNode }
             unread={unread}
           />
         )}
-        <ServiceWorkerRegister />
+        <ServiceWorkerRegister csrf={s.csrf} />
         <RumIfEnabled />
         <ErrorReporting />
       </div>

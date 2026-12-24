@@ -17,7 +17,7 @@ export function invalidInput(issues: readonly Issue[], inputs: ReadonlySet<strin
   const marked = Object.keys(fields).length > 0;
   return {
     kind: "error",
-    message: marked ? t("common.checkMarkedFields") : t("contact.hiddenInvalid"),
+    message: marked ? t("contact.checkMarkedFields") : t("contact.hiddenInvalid"),
     fields,
   };
 }

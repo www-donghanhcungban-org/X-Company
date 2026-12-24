@@ -12,7 +12,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { t } from "@/lib/i18n/client";
+import { t } from "@/lib/i18n/client-app";
 import { api } from "./api";
 import { useConfirm, type ConfirmRequest } from "./confirm-dialog";
 import { focusAfterUnmount, useRestoreFocus } from "./focus";

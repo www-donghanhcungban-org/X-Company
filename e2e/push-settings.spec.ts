@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  openPage,
+  settled,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -58,7 +65,7 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
   test("S-PWA-09: chỉ xin quyền sau khi bấm; bật, tải lại vẫn bật, rồi tắt", async ({ page }) => {
     await fakePush(page);
     await login(page, "nv4");
-    await page.goto("/app/cai-dat");
+    await openPage(page, "/app/cai-dat");
     const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
     await expect(box.getByRole("status")).toHaveText("Chưa bật trên thiết bị này.");
     expect(await asked(page)).toBe(0);
@@ -76,6 +83,7 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
     // Mở lại ứng dụng: đăng ký được gắn sang phiên đang dùng, không bị huỷ.
     const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/app/push-subscriptions"));
     await page.reload();
+    await settled(page);
     expect(await (await refreshed).json()).toEqual({ subscribed: true });
     await expect(box.getByRole("status")).toHaveText("Đang bật trên thiết bị này.");
 
@@ -87,7 +95,7 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
   test("người dùng chặn quyền → nói cách mở lại, không còn nút", async ({ page }) => {
     await fakePush(page, "denied");
     await login(page, "nv4");
-    await page.goto("/app/cai-dat");
+    await openPage(page, "/app/cai-dat");
     const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
     await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
     await expect(box.getByRole("status")).toContainText("Trình duyệt đang chặn thông báo");
@@ -97,7 +105,7 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
   test("máy chủ từ chối → báo lỗi và huỷ đăng ký ở trình duyệt", async ({ page }) => {
     await fakePush(page, "granted", "https://db.internal/x"); // máy chủ không gọi tới tên miền nội bộ
     await login(page, "nv4");
-    await page.goto("/app/cai-dat");
+    await openPage(page, "/app/cai-dat");
     const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
     await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
     await expect(box.getByRole("alert")).toHaveText("Trình duyệt gửi đăng ký nhận thông báo không hợp lệ");
@@ -109,7 +117,7 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
   }) => {
     await fakePush(page);
     await login(page, "nv4");
-    await page.goto("/app/cai-dat");
+    await openPage(page, "/app/cai-dat");
     const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
     const status = box.getByRole("status");
     const held = () => page.evaluate(() => localStorage.getItem("fake-push"));
@@ -138,6 +146,7 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
       };
     });
     await page.reload();
+    await settled(page);
     await expect(status).toHaveText("Chưa bật trên thiết bị này.");
     await expect(box.getByRole("button", { name: "Bật thông báo đẩy" })).toBeVisible();
     expect(await held()).toBeNull();
@@ -148,11 +157,11 @@ test.describe("thông báo đẩy ở trang cài đặt (D-005)", () => {
   }) => {
     await fakePush(page);
     await login(page, "nv4");
-    await page.goto("/app/cai-dat");
+    await openPage(page, "/app/cai-dat");
     const box = page.getByRole("region", { name: "Thông báo đẩy trên thiết bị này" });
     await box.getByRole("button", { name: "Bật thông báo đẩy" }).click();
     await expect(box.getByRole("status")).toHaveText("Đang bật trên thiết bị này.");
-    await page.goto("/app/me");
+    await openPage(page, "/app/me");
     await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeEnabled();
     await page.context().clearCookies(); // máy chủ trả 401 thật
     await page.getByRole("button", { name: "Đăng xuất" }).click();

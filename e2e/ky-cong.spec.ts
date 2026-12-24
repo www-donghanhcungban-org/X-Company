@@ -8,6 +8,7 @@ import {
   logout,
   openPage,
   seed,
+  settled,
 } from "./helpers";
 
 failOnCspViolation();
@@ -274,6 +275,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
   const worksiteId = page.url().split("/").pop()!;
   await page.clock.install();
   await page.reload();
+  await settled(page);
   const first = await path.getAttribute("d");
   await page.clock.fastForward(31_000); // nửa thời hạn 60 s
   await expect(path).not.toHaveAttribute("d", first!);
@@ -360,6 +362,7 @@ test.describe("R-002: giả phản hồi API", () => {
     const url = page.url();
     await page.clock.install();
     await page.reload();
+    await settled(page);
     await expect(code).toBeVisible();
     const notice = page.getByRole("status").filter({ hasText: "Màn hình đang tự thử lại" });
     const api = "**/api/app/attendance/qr/*";

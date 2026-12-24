@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  openPage,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -44,7 +51,7 @@ test.describe("Quản lý ở 320 px", () => {
   }) => {
     await login(page, "nv3");
     await expect(page.getByRole("link", { name: "Quản lý" })).toHaveCount(0);
-    await page.goto("/app/quan-ly");
+    await openPage(page, "/app/quan-ly");
     await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Điều hướng ứng dụng" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Phân hệ quản lý" })).toHaveCount(0);
@@ -57,7 +64,7 @@ test.describe("Quản lý ở 320 px", () => {
 /** Nhân viên nv2 gửi một đơn OT để tl duyệt. Mỗi test một ngày: hạn mức làm thêm tính theo ngày. */
 async function sendOvertime(page: Page, date: string) {
   await login(page, "nv2");
-  await page.goto("/app/attendance");
+  await openPage(page, "/app/attendance");
   const ot = page.locator("form").filter({ has: page.getByRole("heading", { name: "Làm thêm giờ" }) });
   await ot.getByLabel("Ngày").fill(date);
   await ot.getByLabel("Lý do").fill(`Thử ApiForm ${Date.now()}`);
@@ -78,7 +85,7 @@ test.describe("ApiForm một nút (hộp duyệt)", () => {
   }) => {
     await sendOvertime(page, "2026-11-11");
     await login(page, "tl");
-    await page.goto("/app/approvals");
+    await openPage(page, "/app/approvals");
     const items = overtimeItems(page);
     await expect(items.first()).toBeVisible(); // count() không chờ, mà danh sách được truyền dần
     const before = await items.count();
@@ -117,14 +124,14 @@ test.describe("ApiForm một nút (hộp duyệt)", () => {
   }) => {
     await sendOvertime(page, "2026-11-12");
     await login(page, "tl");
-    await page.goto("/app/approvals");
+    await openPage(page, "/app/approvals");
     const items = overtimeItems(page);
     await expect(items.first()).toBeVisible(); // count() không chờ, mà danh sách được truyền dần
     const before = await items.count();
     expect(before).toBeGreaterThan(0);
 
     const other = await context.newPage();
-    await other.goto("/app/approvals");
+    await openPage(other, "/app/approvals");
     await overtimeItems(other).first().getByRole("button", { name: "Duyệt" }).click();
     await expect(overtimeItems(other)).toHaveCount(before - 1);
     await other.close();
@@ -148,7 +155,7 @@ test.describe("ApiForm một nút (hộp duyệt)", () => {
   }) => {
     await sendOvertime(page, "2026-11-13");
     await login(page, "tl");
-    await page.goto("/app/approvals");
+    await openPage(page, "/app/approvals");
     const items = overtimeItems(page);
     await expect(items.first()).toBeVisible(); // count() không chờ, mà danh sách được truyền dần
     const before = await items.count();

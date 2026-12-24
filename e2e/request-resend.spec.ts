@@ -1,7 +1,7 @@
 // Gửi lại đơn từ nháp (SPEC-pwa S-PWA-10, S-PWA-11): máy chủ đã nhận đơn thì không được có đơn thứ hai; nháp không ghi đè ô người
 // dùng vừa sửa, không nằm lại trên máy quá hạn, không có nháp rỗng.
 import { expect, test, type Page } from "@playwright/test";
-import { failOnCspViolation, login, logout } from "./helpers";
+import { failOnCspViolation, login, logout, openPage, settled } from "./helpers";
 
 failOnCspViolation();
 test.use({ serviceWorkers: "block" }); // page.route phải thấy mọi request
@@ -83,6 +83,7 @@ test("S-PWA-11: đã ghi đơn mà mất phản hồi → tải lại, gửi t�
   await sendOt(page);
   await expect(ot(page).getByRole("status")).toContainText("Không kết nối được máy chủ");
   await page.reload();
+  await settled(page);
   await expect(ot(page).getByRole("status")).toContainText("có thể đã được gửi");
   // Sửa rồi trả lại như cũ vẫn là đơn ấy.
   await ot(page).getByLabel("Số phút").fill("31");
@@ -114,6 +115,7 @@ test("S-PWA-11: đơn nghỉ gõ lại lý do khác sau khi mất phản hồi �
   await send.click();
   await expect(status).toContainText("Không kết nối được máy chủ");
   await page.reload();
+  await settled(page);
   await expect(status).toHaveText(/có thể đã được gửi.*đơn của tôi/i);
   await leave(page).getByLabel("Lý do").fill("lý do gõ lại");
   const [refused] = await Promise.all([page.waitForResponse("**/api/app/leave-requests"), send.click()]);
@@ -171,6 +173,7 @@ test("S-PWA-10: ô người dùng sửa khi mã trang về chậm không bị nh
   await page.unroute("**/_next/static/**/*.js");
   await adj(page).getByLabel("Ngày").fill("2027-03-15");
   await page.reload();
+  await settled(page);
   await expect(adj(page).getByLabel("Ngày")).toHaveValue("2027-03-15");
   await expect(kind).toHaveValue("out");
   await logout(page);
@@ -190,7 +193,7 @@ test("S-PWA-10: nháp quá 72 giờ bị xoá khỏi máy ngay ở trang đăng 
     localStorage.setItem("xc-device", JSON.stringify(m));
   });
   await context.clearCookies();
-  await page.goto("/app/login");
+  await openPage(page, "/app/login");
   await expect.poll(() => drafts(page)).toEqual(["adj"]);
   expect(await page.evaluate(() => localStorage.getItem("xc-device"))).not.toContain("nháp cũ");
   await login(page, "nv2");
@@ -211,7 +214,7 @@ test("S-PWA-10: chỉ tích ô đồng ý, hoặc gõ rồi xoá hết → khôn
   expect(await drafts(page)).toEqual(["ot"]);
   await ot(page).getByLabel("Lý do").fill("");
   expect(await drafts(page)).toEqual([]);
-  await page.goto("/app/me");
+  await openPage(page, "/app/me");
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/app\/login$/); // không có hộp thoại chặn lại
 });

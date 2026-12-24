@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { localDate } from "../lib/nen/time.ts";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  openPage,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -23,7 +30,7 @@ test("nhân viên gửi đơn công tác → trưởng nhóm duyệt; hai bên b
   const [from, to, leaveDate, behalf] = [inDays(200), inDays(202), inDays(210), inDays(220)];
 
   await login(page, "nv3");
-  await page.goto("/app/attendance");
+  await openPage(page, "/app/attendance");
   const trip = page.getByRole("form", { name: "Công tác, làm từ xa" });
   await trip.getByLabel("Hình thức").selectOption({ label: "Công tác" });
   await trip.getByLabel("Từ ngày").fill(from);
@@ -43,7 +50,7 @@ test("nhân viên gửi đơn công tác → trưởng nhóm duyệt; hai bên b
   await logout(page);
 
   await login(page, "tl");
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   const mine = page.getByRole("listitem").filter({ hasText: NAME });
   const tripItem = mine.filter({ hasText: "Khảo sát công trường" });
   await expect(tripItem).toContainText(`Công tác · ${vn(from)} – ${vn(to)} · phụ trách: Trần Trưởng Nhóm`);
@@ -60,7 +67,7 @@ test("nhân viên gửi đơn công tác → trưởng nhóm duyệt; hai bên b
   await check(page);
 
   // Tạo hộ: đơn đứng tên nhân viên, người tạo không thấy nó trong hộp duyệt của mình.
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   const open = page.locator("details").filter({ hasText: "Đơn công tác, làm từ xa" });
   await open.locator("summary").click();
   const form = open.locator("form");
@@ -75,13 +82,13 @@ test("nhân viên gửi đơn công tác → trưởng nhóm duyệt; hai bên b
   await check(page);
   await form.getByRole("button", { name: "Gửi đơn công tác, từ xa hộ" }).click();
   await expect(form.getByRole("status")).toBeVisible();
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   await expect(leaveItem).toHaveCount(1);
   await expect(mine.filter({ hasText: vn(behalf) })).toHaveCount(0);
   await logout(page);
 
   await login(page, "nv3");
-  await page.goto("/app/don-cua-toi");
+  await openPage(page, "/app/don-cua-toi");
   const row = (text: string) => page.getByRole("listitem").filter({ hasText: text });
   await expect(row(vn(from))).toContainText("Đã duyệt");
   await row(vn(leaveDate)).getByRole("link", { name: "Bình luận (1)" }).click();
@@ -92,7 +99,7 @@ test("nhân viên gửi đơn công tác → trưởng nhóm duyệt; hai bên b
   await check(page);
   // Dọn: huỷ hai đơn còn chờ.
   for (const day of [leaveDate, behalf]) {
-    await page.goto("/app/don-cua-toi");
+    await openPage(page, "/app/don-cua-toi");
     await row(vn(day)).getByRole("button", { name: "Huỷ đơn" }).click();
     await page
       .getByRole("dialog", { name: "Huỷ đơn này?" })

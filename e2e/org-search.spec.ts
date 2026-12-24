@@ -6,6 +6,7 @@ import {
   failOnCspViolation,
   login,
   logout,
+  openPage,
   ownClientIp,
 } from "./helpers";
 
@@ -20,7 +21,7 @@ test.describe("tổ chức, chuyển dự án, tìm kiếm @desktop", () => {
   }) => {
     const code = `CN-${randomUUID().slice(0, 6)}`;
     await login(page, "hr");
-    await page.goto("/app/quan-ly/chi-nhanh");
+    await openPage(page, "/app/quan-ly/chi-nhanh");
     const create = page.getByRole("form", { name: "Tạo chi nhánh" });
     await create.getByLabel("Mã").fill(code);
     await create.getByLabel("Tên").fill(`Chi nhánh ${code}`);
@@ -37,11 +38,11 @@ test.describe("tổ chức, chuyển dự án, tìm kiếm @desktop", () => {
     await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
     await expect(row).toContainText("Ngừng dùng");
 
-    await page.goto("/app/quan-ly/phong-ban");
+    await openPage(page, "/app/quan-ly/phong-ban");
     await expect(page.getByLabel("Thuộc chi nhánh")).toBeVisible();
     await expect(page.getByLabel("Thuộc chi nhánh").locator("option", { hasText: code })).toHaveCount(0);
 
-    await page.goto("/app/quan-ly/chi-nhanh");
+    await openPage(page, "/app/quan-ly/chi-nhanh");
     await page.getByRole("link", { name: "Sửa Hà Nội" }).click();
     await edit.getByLabel("Đang dùng").uncheck();
     await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
@@ -52,7 +53,7 @@ test.describe("tổ chức, chuyển dự án, tìm kiếm @desktop", () => {
   test("HR: sửa bán kính địa điểm; trang phòng ban có biểu mẫu sửa", async ({ page }) => {
     const code = `DD-${randomUUID().slice(0, 6)}`;
     await login(page, "hr");
-    await page.goto("/app/quan-ly/dia-diem");
+    await openPage(page, "/app/quan-ly/dia-diem");
     const create = page.getByRole("form", { name: "Tạo địa điểm" });
     await create.getByLabel("Mã").fill(code);
     await create.getByLabel("Tên").fill(`Kho ${code}`);
@@ -66,7 +67,7 @@ test.describe("tổ chức, chuyển dự án, tìm kiếm @desktop", () => {
     await expectNoHorizontalScroll(page);
     await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
     await expect(page.getByRole("row").filter({ hasText: code })).toContainText("150");
-    await page.goto("/app/quan-ly/phong-ban");
+    await openPage(page, "/app/quan-ly/phong-ban");
     await page.getByRole("link", { name: "Kỹ thuật" }).click();
     await expect(page.getByRole("form", { name: "Sửa: Kỹ thuật" })).toBeVisible();
     await expectAccessible(page);
@@ -78,7 +79,7 @@ test.describe("tổ chức, chuyển dự án, tìm kiếm @desktop", () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await page.goto("/dich-vu/tu-van-thiet-ke");
+    await openPage(page, "/dich-vu/tu-van-thiet-ke");
     await page.getByRole("link", { name: "Gửi yêu cầu về dịch vụ này" }).click();
     const service = page.getByLabel("Dịch vụ quan tâm (không bắt buộc)");
     await expect(service).toHaveValue("tu-van-thiet-ke");
@@ -104,7 +105,7 @@ test.describe("tổ chức, chuyển dự án, tìm kiếm @desktop", () => {
     const { code } = (await res.json()) as { code: string };
 
     await login(page, "kdda");
-    await page.goto("/app/quan-ly/lien-he");
+    await openPage(page, "/app/quan-ly/lien-he");
     await page.getByRole("link", { name: code }).click();
     await expect(page.getByRole("heading", { level: 1, name: code })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tạo dự án" })).toHaveCount(0);

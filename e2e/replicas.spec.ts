@@ -9,7 +9,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { startS3, type S3Fixture } from "../tests/helpers/s3-fixture.ts";
-import { login, seed } from "./helpers";
+import { login, openPage, seed } from "./helpers";
 import { startRoundRobinProxy, TARGET_HEADER, type RoundRobinProxy } from "./rr-proxy";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -129,9 +129,9 @@ test.describe("2 bản sao sau proxy không sticky, chung Postgres + S3 @desktop
     const before = proxy.served.length;
     // nv5 + việc của nv5: "Lắp đặt tủ điện tầng 3" (nv) bị AT09 (flows.spec) nghiệm thu và biến khỏi danh sách khi chạy cả bộ.
     await login(page, "nv5");
-    await page.goto("/app/tasks");
+    await openPage(page, "/app/tasks");
     await expect(page.getByText(TASK).first()).toBeVisible();
-    await page.goto("/app/today");
+    await openPage(page, "/app/today");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const used = new Set(proxy.served.slice(before));
     expect([...used].sort(), "luồng trình duyệt phải đi qua cả A và B").toEqual(["A", "B"]);

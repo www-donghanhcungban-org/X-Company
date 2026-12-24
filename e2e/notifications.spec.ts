@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login } from "./helpers";
+import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, openPage } from "./helpers";
 
 failOnCspViolation();
 
@@ -58,7 +58,7 @@ test.describe("thông báo trong ứng dụng (AUD-DOC-002)", () => {
 
   test("người chưa có thông báo thấy trạng thái rỗng, tiếp cận được", async ({ page }) => {
     await login(page, "nv4");
-    await page.goto("/app/thong-bao");
+    await openPage(page, "/app/thong-bao");
     // Theo vai trò: lúc React còn truyền trang, bản sao nằm trong khối ẩn làm getByText thấy hai phần tử.
     const empty = page.getByRole("paragraph").filter({ hasText: "Chưa có thông báo nào." });
     await expect(empty).toBeVisible();

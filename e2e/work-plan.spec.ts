@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  openPage,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -25,7 +32,7 @@ const pdf = (name: string) => ({
 /** Quản lý (exec) tạo dự án có Bùi Thị Tư, giao một việc; trả đường dẫn dự án và việc. Kết thúc khi exec còn đăng nhập. */
 async function setUp(page: Page, code: string, task: string, name = `Dự án ${code}`) {
   await login(page, "exec");
-  await page.goto("/app/du-an");
+  await openPage(page, "/app/du-an");
   const create = card(page, "Tạo dự án");
   await create.getByLabel("Mã dự án").fill(code);
   await create.getByLabel("Tên dự án").fill(name);
@@ -34,12 +41,12 @@ async function setUp(page: Page, code: string, task: string, name = `Dự án ${
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const projectUrl = page.url();
-  await page.goto(`${projectUrl}/thanh-vien`);
+  await openPage(page, `${projectUrl}/thanh-vien`);
   const add = card(page, "Thêm thành viên");
   await add.getByLabel("Nhân viên (bắt buộc)").selectOption({ label: `${WORKER} (NV4)` });
   await add.getByRole("button", { name: "Thêm vào dự án" }).click();
   await expect(page.getByRole("table").getByText(WORKER)).toBeVisible();
-  await page.goto(projectUrl);
+  await openPage(page, projectUrl);
   const assign = card(page, "Giao việc mới");
   await assign.getByLabel("Tên việc").fill(task);
   await assign.getByLabel("Người thực hiện").selectOption({ label: `${WORKER} (NV4)` });
@@ -59,7 +66,7 @@ test("checklist và tài liệu có phiên bản ở trang việc (S-WK-58, S-WK
   await logout(page);
 
   await login(page, "nv4");
-  await page.goto(taskPath);
+  await openPage(page, taskPath);
   const list = card(page, "Checklist");
   const items = list.getByRole("listitem");
   for (const [i, text] of ["Mua dây", "Đo điện trở"].entries()) {
@@ -113,14 +120,14 @@ test("bảng và lịch công việc: chuyển bằng liên kết, đổi trạn
   await view.getByRole("link", { name: "Lịch" }).click();
   await expect(page.getByText("Có 1 việc chưa có hạn nên không nằm trên lịch.")).toBeVisible();
   await check(page);
-  await page.goto(projectUrl);
+  await openPage(page, projectUrl);
   await page.getByRole("link", { name: task }).click();
   const edit = card(page, "Sửa và giao lại");
   await edit.getByLabel("Hạn", { exact: true }).fill("2027-12-31");
   await edit.getByLabel("Lý do").fill("Chốt lịch");
   await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(edit.getByRole("status")).toHaveText("Đã lưu thay đổi.");
-  await page.goto(`${projectUrl}?xem=lich&kieu=thang&ngay=2027-12-01`);
+  await openPage(page, `${projectUrl}?xem=lich&kieu=thang&ngay=2027-12-01`);
   const day = page.getByRole("listitem").filter({ hasText: "Thứ Sáu, 31/12/2027" });
   await expect(day.getByRole("link", { name: task })).toBeVisible();
   await check(page);
@@ -132,7 +139,7 @@ test("bảng và lịch công việc: chuyển bằng liên kết, đổi trạn
   await logout(page);
 
   await login(page, "nv4");
-  await page.goto("/app/tasks?xem=bang");
+  await openPage(page, "/app/tasks?xem=bang");
   const mine = page.getByRole("listitem").filter({ hasText: task });
   await mine.getByRole("button", { name: "Bắt đầu" }).press("Enter");
   await expect(
@@ -141,7 +148,7 @@ test("bảng và lịch công việc: chuyển bằng liên kết, đổi trạn
   await expect(mine.getByRole("button", { name: "Gửi nghiệm thu" })).toBeVisible();
   await expect(mine.getByRole("button", { name: "Nghiệm thu", exact: true })).toHaveCount(0);
   await check(page);
-  await page.goto("/app/tasks?xem=lich");
+  await openPage(page, "/app/tasks?xem=lich");
   await check(page);
   await logout(page);
 });
@@ -154,7 +161,7 @@ test("kế hoạch tuần: quản lý đặt hạn việc tồn và giao việc 
   const task = `Lắp máng ${code}`;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
   await setUp(page, code, task);
-  await page.goto("/app/quan-ly");
+  await openPage(page, "/app/quan-ly");
   await page.getByRole("link", { name: "Kế hoạch tuần của nhóm" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Kế hoạch tuần của nhóm" })).toBeVisible();
   await page
@@ -185,7 +192,7 @@ test("kế hoạch tuần: quản lý đặt hạn việc tồn và giao việc 
   await logout(page);
 
   await login(page, "nv4");
-  await page.goto("/app/tasks");
+  await openPage(page, "/app/tasks");
   await page.getByRole("link", { name: "Kế hoạch tuần" }).click();
   const mine = card(page, "Việc đến hạn trong tuần").getByRole("listitem").filter({ hasText: task });
   await mine.getByText("Phản hồi kế hoạch").press("Enter");
@@ -194,12 +201,12 @@ test("kế hoạch tuần: quản lý đặt hạn việc tồn và giao việc 
   await expect(mine.getByRole("status")).toHaveText("Đã gửi phản hồi cho quản lý dự án.");
   await expect(mine.getByText("Quá tải, chờ xử lý: Trùng hai công trình")).toBeVisible();
   await check(page);
-  await page.goto("/app/ke-hoach-tuan/nhom");
+  await openPage(page, "/app/ke-hoach-tuan/nhom");
   await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();
   await logout(page);
 
   await login(page, "exec");
-  await page.goto("/app/ke-hoach-tuan/nhom");
+  await openPage(page, "/app/ke-hoach-tuan/nhom");
   const pending = card(page, "Phản hồi chờ xử lý").getByRole("listitem").filter({ hasText: task });
   await expect(pending).toContainText("Trùng hai công trình");
   await check(page);
@@ -218,25 +225,25 @@ test("tên dài không có dấu cách không làm trang cuộn ngang ở 320 px
     taskPath,
     "/app/du-an",
   ]) {
-    await page.goto(path);
+    await openPage(page, path);
     await expect(page.getByText(long).first()).toBeAttached();
     await expectNoHorizontalScroll(page);
   }
   const edit = card(page, "Sửa và giao lại");
-  await page.goto(taskPath);
+  await openPage(page, taskPath);
   await edit.getByLabel("Hạn", { exact: true }).fill(today);
   await edit.getByLabel("Lý do").fill("Chốt lịch");
   await edit.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(edit.getByRole("status")).toHaveText("Đã lưu thay đổi.");
   for (const path of [`${projectUrl}?xem=lich`, "/app/ke-hoach-tuan/nhom"]) {
-    await page.goto(path);
+    await openPage(page, path);
     await expect(page.getByRole("link", { name: long }).first()).toBeVisible();
     await expectNoHorizontalScroll(page);
   }
   await logout(page);
   await login(page, "nv4");
   for (const path of ["/app/tasks", "/app/tasks?xem=bang", "/app/tasks?xem=lich", "/app/ke-hoach-tuan"]) {
-    await page.goto(path);
+    await openPage(page, path);
     await expect(page.getByRole("link", { name: long }).first()).toBeVisible();
     await expectNoHorizontalScroll(page);
   }

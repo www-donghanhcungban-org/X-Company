@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { localDate } from "../lib/nen/time";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login } from "./helpers";
+import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, openPage } from "./helpers";
 
 failOnCspViolation();
 
@@ -47,7 +47,7 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   const email = `moi${stamp}@e2e.test`;
   const name = `Áo Mới ${stamp}`;
   await login(page, "qt");
-  await page.goto("/app/quan-ly/tai-khoan");
+  await openPage(page, "/app/quan-ly/tai-khoan");
   const create = page.getByRole("form", { name: "Tạo tài khoản" });
   await create.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(create.getByRole("alert")).toBeVisible(); // thiếu ô bắt buộc: báo lỗi, không gửi
@@ -64,7 +64,7 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   // Người mới, thiết bị khác: đăng nhập xong chỉ tới được trang đổi mật khẩu.
   const ctx = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });
   const mine = await ctx.newPage();
-  await mine.goto("/app/login");
+  await openPage(mine, "/app/login");
   await mine.getByLabel("Email").fill(email);
   await mine.getByLabel("Mật khẩu").fill(temp!);
   await mine.getByRole("button", { name: "Đăng nhập" }).click();
@@ -116,7 +116,7 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   await mine.getByLabel("Mật khẩu").fill(temp!);
   await mine.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
-  await mine.goto("/app/me");
+  await openPage(mine, "/app/me");
   await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
   await expectNoHorizontalScroll(mine);
   await expectAccessible(mine);
@@ -126,11 +126,11 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   await change.getByLabel("Nhập lại mật khẩu mới").fill("Mat-khau-rieng-cua-toi-2026");
   await change.getByRole("button", { name: "Đổi mật khẩu" }).click();
   await expect(mine).toHaveURL(/\/app\/today$/);
-  await mine.goto("/app/me");
+  await openPage(mine, "/app/me");
   await expect(mine.getByRole("heading", { level: 2, name: "Đổi mật khẩu" })).toBeVisible();
 
   // Cấp rồi thu hồi vai trò, cuối cùng vô hiệu: phiên của người đó mất hiệu lực.
-  await page.goto("/app/quan-ly/tai-khoan");
+  await openPage(page, "/app/quan-ly/tai-khoan");
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const grant = page.getByRole("form", { name: "Cấp vai trò" });
@@ -151,7 +151,7 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   await confirm.getByLabel("Lý do").fill("Hết thử nghiệm");
   await confirm.getByRole("button", { name: "Vô hiệu tài khoản" }).click();
   await expect(page.getByText("Đã vô hiệu", { exact: true })).toBeVisible();
-  await mine.goto("/app/today");
+  await openPage(mine, "/app/today");
   await expect(mine).toHaveURL(/\/app\/login/);
   await ctx.close();
 });
@@ -161,7 +161,7 @@ test("HR ở 320 px: sửa hồ sơ, đặt rồi huỷ ngày nghỉ việc, cho
   await page.setViewportSize({ width: 320, height: 800 });
   const stamp = `${Date.now()}`;
   await login(page, "hr");
-  await page.goto("/app/quan-ly/nhan-vien");
+  await openPage(page, "/app/quan-ly/nhan-vien");
   const emp = page.getByRole("form", { name: "Tạo nhân viên" });
   await emp.getByLabel("Mã nhân viên (bắt buộc)", { exact: true }).fill(`N${stamp}`);
   await emp.getByLabel("Họ tên").fill(`Nghi ${stamp}`);
@@ -211,7 +211,7 @@ test("HR: tạo phòng ban, nhân viên, chuyển phòng ban", async ({ page }) 
   test.slow();
   const stamp = `${Date.now()}`;
   await login(page, "hr");
-  await page.goto("/app/quan-ly/phong-ban");
+  await openPage(page, "/app/quan-ly/phong-ban");
   const dept = page.getByRole("form", { name: "Tạo phòng ban" });
   await dept.getByLabel("Mã (bắt buộc)", { exact: true }).fill(`P${stamp}`);
   await dept.getByLabel("Tên (bắt buộc)", { exact: true }).fill(`Phòng ${stamp}`);
@@ -219,7 +219,7 @@ test("HR: tạo phòng ban, nhân viên, chuyển phòng ban", async ({ page }) 
   await dept.getByRole("button", { name: "Tạo phòng ban" }).click();
   await expect(dept.getByRole("status")).toContainText("Đã tạo phòng ban");
 
-  await page.goto("/app/quan-ly/nhan-vien");
+  await openPage(page, "/app/quan-ly/nhan-vien");
   const emp = page.getByRole("form", { name: "Tạo nhân viên" });
   await emp.getByLabel("Mã nhân viên (bắt buộc)", { exact: true }).fill(`A${stamp}`);
   await emp.getByLabel("Họ tên").fill(`An ${stamp}`);
@@ -244,7 +244,7 @@ test("HR: tạo phòng ban, nhân viên, chuyển phòng ban", async ({ page }) 
   await expect(page.getByRole("link", { name: "Xem tài khoản đăng nhập" })).toBeVisible();
   await expect(secret).toHaveText(shown!);
 
-  await page.goto("/app/quan-ly/phong-ban");
+  await openPage(page, "/app/quan-ly/phong-ban");
   await page.getByRole("link", { name: `Phòng ${stamp}` }).click();
   const move = page.getByRole("form", { name: "Chuyển phòng ban" });
   await move.getByLabel("Chuyển tới dưới phòng ban").selectOption({ label: "KT · Kỹ thuật" });

@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  openPage,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -28,7 +35,7 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
   const task = `Khảo sát hiện trường ${code}`;
 
   await login(page, "exec");
-  await page.goto("/app/du-an");
+  await openPage(page, "/app/du-an");
   const create = card(page, "Tạo dự án");
   await create.getByLabel("Mã dự án").fill(code);
   await create.getByLabel("Tên dự án").fill(`Dự án ${code}`);
@@ -64,7 +71,7 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
   await expect(baseline.getByRole("button", { name: "Duyệt baseline" })).toHaveCount(0);
   await scan(page);
 
-  await page.goto(projectUrl);
+  await openPage(page, projectUrl);
   const assign = card(page, "Giao việc mới");
   await assign.getByLabel("Tên việc").fill(task);
   await assign.getByLabel("Hạng mục").selectOption({ label: "Khảo sát" });
@@ -89,7 +96,7 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
 
   // Người thực hiện: gửi khi chưa có bằng chứng → bị chặn; tải tệp thật rồi gửi được.
   await login(page, "ed");
-  await page.goto(taskUrl);
+  await openPage(page, taskUrl);
   await expect(page.getByRole("button", { name: "Huỷ việc" })).toHaveCount(0);
   await page.getByRole("button", { name: "Bắt đầu" }).click();
   const submit = page.getByRole("button", { name: "Gửi nghiệm thu" });
@@ -116,7 +123,7 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
   await submit.click();
   await expect(page.getByText("Chờ nghiệm thu").first()).toBeVisible();
   // Ngày không có thật trên URL → lùi về hôm nay, trang không hỏng.
-  await page.goto("/app/gio-du-an?to=2026-02-31");
+  await openPage(page, "/app/gio-du-an?to=2026-02-31");
   const log = card(page, "Khai giờ");
   await log.getByLabel("Công việc").selectOption({ label: `${task} (Dự án ${code})` });
   await log.getByLabel("Số phút").fill("90");
@@ -128,7 +135,7 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
   await logout(page);
 
   await login(page, "ed2");
-  await page.goto(taskUrl);
+  await openPage(page, taskUrl);
   await page.getByRole("button", { name: "Nghiệm thu", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Nghiệm thu việc" }).click();
@@ -137,12 +144,12 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
 
   // Quản lý dự án: mở lại kèm lý do, rồi duyệt giờ trong hộp Phê duyệt chung.
   await login(page, "exec");
-  await page.goto(taskUrl);
+  await openPage(page, taskUrl);
   await page.getByRole("button", { name: "Mở lại" }).click();
   await dialog.getByLabel(/Lý do/).fill("Thiếu ảnh hiện trường");
   await dialog.getByRole("button", { name: "Mở lại việc" }).click();
   await expect(page.getByText("Lý do: Thiếu ảnh hiện trường")).toBeVisible();
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   const entry = page.getByRole("listitem").filter({ hasText: task });
   await expect(entry).toContainText("90 phút");
   await entry.getByRole("button", { name: "Duyệt" }).click();
@@ -152,21 +159,21 @@ test("dự án: tạo, giao việc, bằng chứng, nghiệm thu, mở lại, kh
 
 test("người ngoài dự án: danh sách không có, mở thẳng trang dự án → không tìm thấy", async ({ page }) => {
   await login(page, "nv5");
-  await page.goto("/app/du-an");
+  await openPage(page, "/app/du-an");
   const own = page.getByRole("link", { name: "Dự án E2E", exact: true });
   await expect(own).toBeVisible();
   await expect(card(page, "Tạo dự án")).toHaveCount(0);
   const href = (await own.getAttribute("href"))!;
-  await page.goto(`${href}/ke-hoach`);
+  await openPage(page, `${href}/ke-hoach`);
   await expect(page.getByRole("button", { name: "Thêm mốc" })).toHaveCount(0); // thành viên chỉ xem
   await logout(page);
   await login(page, "nv3");
-  await page.goto("/app/du-an");
+  await openPage(page, "/app/du-an");
   // Theo vai trò: lúc React còn truyền trang, bản sao nằm trong khối ẩn làm getByText thấy hai phần tử.
   const empty = page.getByRole("paragraph").filter({ hasText: "Bạn chưa tham gia dự án nào." });
   await expect(empty).toBeVisible();
   for (const path of [href, `${href}/thanh-vien`, "/app/tasks/khong-phai-uuid"]) {
-    await page.goto(path);
+    await openPage(page, path);
     await expect(page.getByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();
   }
   await logout(page);

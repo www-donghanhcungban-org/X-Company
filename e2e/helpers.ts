@@ -122,16 +122,19 @@ export async function logout(page: Page) {
 
 /** WCAG 2.2 AA (axe, UX-A11Y-001/STD-A11Y-002): KHÔNG có vi phạm nào, ở mọi mức độ. */
 export async function expectAccessible(page: Page) {
-  // Sau điều hướng/refresh phía client, <title> có thể vắng thoáng chốc (metadata nạp sau) → chờ ổn định rồi mới quét,
-  // không bỏ qua luật nào của axe (document-title vẫn bị kiểm).
-  await expect(page).toHaveTitle(/\S/);
-  const r = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
+  const scan = async () => {
+    await expect(page).toHaveTitle(/\S/);
+    const r = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    return r.violations;
+  };
+  let violations = await scan();
+  // Đo được: sau `router.refresh()`, Next có lúc gỡ <title> khoảng 300 ms rồi gắn lại, axe có thể quét trúng khoảng đó. Chỉ khi bị báo
+  // thiếu tiêu đề mới chờ tiêu đề có lại rồi quét lại MỌI luật; trang thật sự thiếu tiêu đề vẫn đỏ ở toHaveTitle.
+  if (violations.some((v) => v.id === "document-title")) violations = await scan();
   expect(
-    r.violations.map(
-      (v) => `${v.impact ?? "?"} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
-    ),
+    violations.map((v) => `${v.impact ?? "?"} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
   ).toEqual([]);
 }
 
@@ -166,10 +169,15 @@ export function failOnCspViolation() {
 }
 
 /**
- * Mở trang rồi chờ React gắn xong nội dung truyền dần. Tới vài trăm ms sau `load`, đoạn ẩn `<div hidden id="S:0">` còn nằm cạnh nội dung đã
- * hiện, nên bộ chọn theo chữ hoặc CSS thấy hai phần tử (strict mode).
+ * Chờ React gắn xong nội dung truyền dần. Tới vài trăm ms sau `load`, đoạn ẩn `<div hidden id="S:0">` còn nằm cạnh nội dung đã hiện, nên
+ * bộ chọn theo chữ hoặc CSS thấy hai phần tử (strict mode).
  */
+export async function settled(page: Page): Promise<void> {
+  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
+}
+
+/** Mở trang rồi chờ nội dung gắn xong (`settled`). */
 export async function openPage(page: Page, url: string): Promise<void> {
   await page.goto(url);
-  await expect(page.locator('div[hidden][id^="S:"] h1')).toHaveCount(0);
+  await settled(page);
 }

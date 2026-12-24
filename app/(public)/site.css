@@ -84,9 +84,11 @@ main.wrap {
   color: var(--muted);
 }
 .contact-form input:not([type="checkbox"]),
-.contact-form textarea {
+.contact-form textarea,
+.contact-form select {
   width: 100%;
   max-width: 32rem;
+  min-height: 44px;
   padding: 0.6rem;
   font: inherit;
   border: 1px solid var(--muted);

@@ -80,7 +80,12 @@ test.describe("tổ chức, chuyển dự án, tìm kiếm @desktop", () => {
     test.setTimeout(120_000);
     await page.goto("/dich-vu/tu-van-thiet-ke");
     await page.getByRole("link", { name: "Gửi yêu cầu về dịch vụ này" }).click();
-    await expect(page.getByLabel("Dịch vụ quan tâm (không bắt buộc)")).toHaveValue("tu-van-thiet-ke");
+    const service = page.getByLabel("Dịch vụ quan tâm (không bắt buộc)");
+    await expect(service).toHaveValue("tu-van-thiet-ke");
+    // Cùng kiểu với ô nhập: đủ cao để chạm, không theo bề rộng của tên dịch vụ dài nhất.
+    const [select, input] = [await service.boundingBox(), await page.getByLabel("Họ tên").boundingBox()];
+    expect(select!.height).toBeGreaterThanOrEqual(input!.height - 2);
+    expect(select!.width).toBe(input!.width);
     await expectAccessible(page);
     await expectNoHorizontalScroll(page);
     const res = await page.request.post("/api/public/inquiries", {

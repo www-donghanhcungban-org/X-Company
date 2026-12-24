@@ -7,7 +7,7 @@ import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { secondsToMs } from "../nen/units.ts";
-import { clockBlocked, closedTo } from "./approval-blocks.ts";
+import { clockBlocked, closedTo, type LockReach } from "./approval-blocks.ts";
 import type { EventKind } from "./compute.ts";
 import { findAssignment } from "./events.ts";
 import { guardPeriodChange } from "./period.ts";
@@ -23,8 +23,11 @@ export interface ReviewItem {
   receivedAt: Date;
   /** Mã lý do nối bằng dấu phẩy; đổi ra chữ bằng `reviewReasonText`. */
   reason: string;
-  /** Chấp nhận sẽ đổi số của kỳ công đã khoá mà người xem không có quyền quản lý kỳ. */
-  lockedToMe: boolean;
+  /**
+   * Kỳ công đã khoá mà người xem không có quyền quản lý: `own` = ngày của chính lần chấm (không chấp nhận, không bác được);
+   * `adjacent` = chỉ ca liền kề bị đổi số khi chấp nhận (vẫn bác được); null = làm được cả hai.
+   */
+  lockedToMe: LockReach | null;
 }
 
 /** Lần chấm chờ xác minh của nhân viên trong phạm vi (phòng ban hôm nay, cùng ngày xét với `reviewEvent`), cũ nhất trước; không gồm của mình. */

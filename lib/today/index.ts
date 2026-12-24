@@ -2,7 +2,7 @@
 // số việc chờ tôi duyệt. Chỉ dữ liệu của chính người dùng.
 import type { ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
-import { pendingApprovals } from "../attendance/approvals.ts";
+import { countPendingApprovals } from "../attendance/approvals.ts";
 import { addDays, shiftWindows } from "../attendance/compute.ts";
 import { localDate } from "../nen/time.ts";
 import { myTasks } from "../work/routes.ts";
@@ -114,6 +114,6 @@ export async function todayView(
     );
     view.myPending = Number(p.rows[0]?.n ?? 0);
   }
-  view.toApprove = (await pendingApprovals(db, actor)).length;
+  view.toApprove = await countPendingApprovals(db, actor);
   return view;
 }

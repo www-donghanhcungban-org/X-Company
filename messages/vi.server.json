@@ -371,6 +371,9 @@
     "blocked": {
       "awaiting_consent": "Chưa duyệt được: {name} cần bấm Đồng ý ở Đơn của tôi trước.",
       "needs_ot_exception": "Đơn vượt hạn mức làm thêm: chỉ Nhân sự duyệt được.",
+      "ot_limit_no_basis": "Đơn vượt hạn mức làm thêm mà không có căn cứ nên không duyệt được. Hãy từ chối để gửi lại kèm căn cứ.",
+      "leave_balance": "Số dư phép không đủ nên chưa duyệt được.",
+      "leave_overlap": "Trùng thời gian với đơn nghỉ đã duyệt nên không duyệt được.",
       "locked_period": "Ngày của đơn thuộc kỳ công đã khoá: chỉ Nhân sự duyệt được."
     }
   },
@@ -798,7 +801,8 @@
       "leaveCancelPeriodRef": "huỷ nghỉ {id}",
       "leaveTakenLedger": "đơn nghỉ được duyệt",
       "adjustmentPeriodRef": "điều chỉnh {id}",
-      "reviewPeriodRef": "xác minh lần chấm {id}"
+      "reviewPeriodRef": "xác minh lần chấm {id}",
+      "clockRejected": "người quản lý đã bác, lần chấm này không được tính vào công"
     },
     "approvals": {
       "summaryLeave": "{name} · {from} – {to} · {minutes} phút",
@@ -2195,6 +2199,7 @@
     "reason": "Lý do: {reason}",
     "receivedAt": "Máy chủ nhận lúc {time}",
     "locked": "Lần chấm này đổi số của kỳ công đã khoá: chỉ Nhân sự xử lý được.",
+    "lockedAccept": "Chấp nhận sẽ đổi số của kỳ công đã khoá liền kề: chỉ Nhân sự chấp nhận được. Bạn vẫn bác được.",
     "accept": "Chấp nhận",
     "acceptTitle": "Chấp nhận lần chấm?",
     "acceptConsequence": "Lần chấm được tính vào bảng công. Không hoàn tác được ở đây; muốn bỏ thì gửi đề nghị sửa công.",
@@ -2261,7 +2266,7 @@
     "to": "Đến hết ngày",
     "toHint": "Tối đa 31 ngày một đơn.",
     "responsible": "Người phụ trách",
-    "responsibleHint": "Người theo dõi công việc của bạn trong những ngày này.",
+    "responsibleHint": "Người theo dõi công việc trong những ngày này.",
     "reason": "Lý do",
     "submit": "Gửi đơn công tác, từ xa",
     "sent": "Đã gửi đơn, chờ duyệt."

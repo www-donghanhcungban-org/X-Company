@@ -5025,8 +5025,16 @@
           "createdAt": { "type": "string", "format": "date-time" },
           "blockedReason": {
             "type": ["string", "null"],
-            "enum": ["awaiting_consent", "needs_ot_exception", "locked_period", null],
-            "description": "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được); null = duyệt được."
+            "enum": [
+              "awaiting_consent",
+              "needs_ot_exception",
+              "ot_limit_no_basis",
+              "leave_balance",
+              "leave_overlap",
+              "locked_period",
+              null
+            ],
+            "description": "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được), xét ở lúc đọc; null = duyệt được."
           }
         },
         "required": ["type", "id", "employeeId", "employeeName", "summary", "createdAt", "blockedReason"]
@@ -5221,9 +5229,16 @@
         "type": "object",
         "properties": {
           "event_id": { "type": "string", "format": "uuid" },
-          "status": { "type": "string", "enum": ["accepted", "needs_review"] },
+          "status": {
+            "type": "string",
+            "enum": ["accepted", "needs_review", "rejected"],
+            "description": "`rejected` chỉ trả khi gửi lặp một lần chấm mà người quản lý đã bác."
+          },
           "review_reason": { "type": ["string", "null"] },
-          "review_text": { "type": ["string", "null"], "description": "Câu tiếng Việt cho review_reason." },
+          "review_text": {
+            "type": ["string", "null"],
+            "description": "Câu tiếng Việt cho review_reason; `rejected` thì là câu báo lần chấm không được tính."
+          },
           "server_received_at": { "type": "string", "format": "date-time" },
           "shift_assignment_id": { "type": ["string", "null"], "format": "uuid" },
           "geo_stored": { "type": "boolean" }
@@ -5669,11 +5684,15 @@
               "properties": {
                 "id": { "type": "string", "format": "uuid" },
                 "ok": { "type": "boolean" },
-                "status": { "type": "string", "enum": ["accepted", "needs_review"] },
+                "status": {
+                  "type": "string",
+                  "enum": ["accepted", "needs_review", "rejected"],
+                  "description": "`rejected` chỉ trả khi gửi lặp một lần chấm mà người quản lý đã bác."
+                },
                 "reviewReason": { "type": ["string", "null"] },
                 "reviewText": {
                   "type": ["string", "null"],
-                  "description": "Câu tiếng Việt cho reviewReason."
+                  "description": "Như review_text của EventResult."
                 },
                 "eventId": { "type": "string", "format": "uuid" },
                 "httpStatus": { "type": "integer" },

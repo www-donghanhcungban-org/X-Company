@@ -12,9 +12,18 @@ import {
   type ClockChange,
   type EventMark,
 } from "./events.ts";
+import { checkOtLimitsFor, otPolicies } from "./ot.ts";
 
-/** Chờ người lao động đồng ý làm thêm · cần quyền duyệt vượt hạn mức · ngày thuộc kỳ công đã khoá. Từ chối thì luôn được. */
-export type BlockedReason = "awaiting_consent" | "needs_ot_exception" | "locked_period";
+/** Từ chối thì luôn được, dù chưa duyệt được vì lý do nào dưới đây. */
+export const BLOCKED_REASONS = [
+  "awaiting_consent", // người lao động chưa đồng ý làm thêm
+  "needs_ot_exception", // vượt hạn mức, có căn cứ, người xem không có quyền duyệt vượt
+  "ot_limit_no_basis", // vượt hạn mức mà đơn không có căn cứ: không ai duyệt được
+  "leave_balance", // số dư phép không đủ
+  "leave_overlap", // trùng thời gian với đơn nghỉ đã duyệt
+  "locked_period", // đổi số của kỳ công đã khoá
+] as const;
+export type BlockedReason = (typeof BLOCKED_REASONS)[number];
 
 export interface LockedRange {
   start_date: string;
@@ -34,20 +43,70 @@ export async function closedTo(db: Queryable, actor: ActorContext): Promise<Lock
 const within = (closed: readonly LockedRange[], date: string) =>
   closed.some((p) => date >= p.start_date && date <= p.end_date);
 
-export function otBlocked(
+/** Lý do theo id đơn; đơn vắng mặt trong kết quả = duyệt được. */
+export type Blocks = Map<string, BlockedReason>;
+
+/** Đơn làm thêm, xét cùng thứ tự với `decideOt`: đồng ý → hạn mức của lúc này → kỳ công. */
+export async function otBlocks(
+  db: Queryable,
   actor: ActorContext,
-  scope: Resource,
   closed: readonly LockedRange[],
-  o: { date: string; awaitingConsent: boolean; hasBasis: boolean },
-): BlockedReason | null {
-  if (o.awaitingConsent) return "awaiting_consent";
-  if (o.hasBasis && !can(actor, "attendance.ot_exception", scope)) return "needs_ot_exception";
-  return within(closed, o.date) ? "locked_period" : null;
+  requests: readonly {
+    id: string;
+    employeeId: string;
+    date: string;
+    minutes: number;
+    awaitingConsent: boolean;
+    hasBasis: boolean;
+    scope: Resource;
+  }[],
+): Promise<Blocks> {
+  const out: Blocks = new Map();
+  if (requests.length === 0) return out;
+  const agreed = requests.filter((r) => !r.awaitingConsent);
+  const policyAt = await otPolicies(db, actor.companyId);
+  const over = await checkOtLimitsFor(
+    db,
+    agreed.map((r) => ({ ...r, requestId: r.id, policy: policyAt(r.date) })),
+  );
+  for (const r of requests) if (r.awaitingConsent) out.set(r.id, "awaiting_consent");
+  agreed.forEach((r, i) => {
+    if (over[i]!.length > 0 && !r.hasBasis) out.set(r.id, "ot_limit_no_basis");
+    else if (over[i]!.length > 0 && !can(actor, "attendance.ot_exception", r.scope))
+      out.set(r.id, "needs_ot_exception");
+    else if (within(closed, r.date)) out.set(r.id, "locked_period");
+  });
+  return out;
 }
 
-/** Phút phép tính vào ngày (giờ VN) bắt đầu đơn (D-012). */
-export const leaveBlocked = (closed: readonly LockedRange[], startAt: Date): BlockedReason | null =>
-  within(closed, localDate(startAt)) ? "locked_period" : null;
+/** Đơn nghỉ, xét cùng thứ tự với `decideLeave`: trùng đơn đã duyệt → kỳ công (theo ngày bắt đầu, giờ VN, D-012) → số dư. */
+export async function leaveBlocks(
+  db: Queryable,
+  companyId: string,
+  closed: readonly LockedRange[],
+  ids: readonly string[],
+): Promise<Blocks> {
+  const out: Blocks = new Map();
+  if (ids.length === 0) return out;
+  const { rows } = await db.query<{ id: string; start_at: Date; overlap: boolean; short: boolean }>(
+    `SELECT r.id, r.start_at,
+            EXISTS (SELECT 1 FROM leave_request o WHERE o.employee_id = r.employee_id AND o.status = 'approved' AND o.id <> r.id
+                      AND tstzrange(o.start_at, o.end_at, '[)') && tstzrange(r.start_at, r.end_at, '[)')) AS overlap,
+            t.requires_balance AND r.minutes > COALESCE((SELECT sum(l.minutes) FROM leave_ledger l
+                      WHERE l.employee_id = r.employee_id AND l.leave_type_id = r.leave_type_id), 0) AS short
+     FROM leave_request r JOIN leave_type t ON t.id = r.leave_type_id WHERE r.company_id = $1 AND r.id = ANY($2::uuid[])`,
+    [companyId, ids],
+  );
+  for (const r of rows) {
+    if (r.overlap) out.set(r.id, "leave_overlap");
+    else if (within(closed, localDate(r.start_at))) out.set(r.id, "locked_period");
+    else if (r.short) out.set(r.id, "leave_balance");
+  }
+  return out;
+}
+
+/** Kỳ đã khoá chứa ngày của chính lần chấm (`own`), hay chỉ chứa ca liền kề bị lần chấm đó đổi số (`adjacent`). */
+export type LockReach = "own" | "adjacent";
 
 /**
  * Lần chấm thuộc ngày của kỳ đã khoá, hoặc thay đổi (`change`: thêm hay huỷ nó) làm đổi số của ca liền kề thuộc kỳ đã khoá — cùng luật
@@ -59,48 +118,41 @@ export async function clockBlocked(
   e: { companyId: string; employeeId: string; kind: EventKind; at: Date },
   mark: EventMark,
   change: (a: AssignedShift) => Promise<ClockChange>,
-): Promise<boolean> {
+): Promise<LockReach | null> {
   const day = localDate(e.at);
   // Ca và nhóm ca liền kề chỉ lấy trong một ngày mỗi bên (`findAssignment`): xa kỳ khoá hơn thì khỏi tính.
-  if (![-1, 0, 1].some((n) => within(closed, addDays(day, n)))) return false;
+  if (![-1, 0, 1].some((n) => within(closed, addDays(day, n)))) return null;
   const a = await findAssignment(db, e.companyId, e.employeeId, e.at, e.kind, mark);
-  if (within(closed, a?.business_date ?? day)) return true;
+  if (within(closed, a?.business_date ?? day)) return "own";
   const dates = new Set(a?.groupDates.filter((d) => within(closed, d)));
-  return a !== null && dates.size > 0 && changesDates(db, e.employeeId, a, dates, await change(a));
+  const changed =
+    a !== null && dates.size > 0 && (await changesDates(db, e.employeeId, a, dates, await change(a)));
+  return changed ? "adjacent" : null;
 }
 
-/** Đơn sửa công còn chờ: xét như lúc duyệt. */
+/** Đơn sửa công còn chờ: xét như lúc duyệt. `targetEventId` có giá trị = đơn huỷ lần chấm đó. */
 export async function adjustmentBlocked(
   db: Queryable,
   closed: readonly LockedRange[],
-  id: string,
-): Promise<BlockedReason | null> {
-  if (closed.length === 0) return null;
-  const { rows } = await db.query<{
-    company_id: string;
-    employee_id: string;
-    target_event_id: string | null;
+  j: {
+    companyId: string;
+    employeeId: string;
     kind: EventKind;
     at: Date;
+    targetEventId: string | null;
     device: string | null;
-  }>(
-    `SELECT j.company_id, j.employee_id, j.target_event_id, COALESCE(j.new_kind, e.kind) AS kind,
-            COALESCE(j.new_at, e.device_time) AS at, e.device
-     FROM attendance_adjustment j LEFT JOIN attendance_event e ON e.id = j.target_event_id WHERE j.id = $1`,
-    [id],
-  );
-  const j = rows[0];
-  if (!j) return null;
-  const target = j.target_event_id;
-  const blocked = await clockBlocked(
+  },
+): Promise<BlockedReason | null> {
+  const target = j.targetEventId;
+  const lock = await clockBlocked(
     db,
     closed,
-    { companyId: j.company_id, employeeId: j.employee_id, kind: j.kind, at: j.at },
+    j,
     target ? { eventId: target, device: j.device } : {},
     async (a) =>
       target
         ? { voidedId: target }
-        : { kind: j.kind, at: j.at, device: await manualEventDevice(db, j.employee_id, a, j.kind, j.at) },
+        : { kind: j.kind, at: j.at, device: await manualEventDevice(db, j.employeeId, a, j.kind, j.at) },
   );
-  return blocked ? "locked_period" : null;
+  return lock === null ? null : "locked_period";
 }

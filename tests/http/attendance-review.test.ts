@@ -5,6 +5,7 @@ import { after, before, describe, test } from "node:test";
 import { POST as postReview } from "../../app/api/app/attendance/events/[id]/review/route.ts";
 import { computeLines } from "../../lib/attendance/period.ts";
 import { listReviews } from "../../lib/attendance/review.ts";
+import { postSync } from "../../lib/offline/sync-route.ts";
 import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
 import { setTestEnv } from "../helpers/fixtures.ts";
 
@@ -160,7 +161,7 @@ describe("xác minh lần chấm", () => {
     const out = await event(w.emp, "out", "2026-07-10T05:00:00Z", "LATE_FOR_LOCKED_PERIOD");
     const row = async (s: Session) =>
       (await listReviews(w.db.app, await w.actor(s), PAGE)).items.find((x) => x.id === out)!;
-    assert.deepEqual([(await row(w.lead)).lockedToMe, (await row(w.hr)).lockedToMe], [true, false]);
+    assert.deepEqual([(await row(w.lead)).lockedToMe, (await row(w.hr)).lockedToMe], ["own", null]);
     for (const d of ["accept", "reject"]) expectError(await review(w.lead, out, d), 403, "FORBIDDEN");
     assert.equal(await versionOf("2026-07-01"), 1);
     assert.equal((await review(w.hr, out, "accept")).status, 200);
@@ -186,5 +187,37 @@ describe("xác minh lần chấm", () => {
     assert.equal((await stored(out)).status, "needs_review");
     assert.equal((await review(w.hr, out, "accept")).status, 200);
     assert.equal(await versionOf("2026-07-01"), before + 1);
+  });
+
+  test("S-AT-63 lần chấm chỉ làm đổi số của kỳ khoá liền kề: trưởng nhóm không chấp nhận được nhưng bác được", async () => {
+    await shift(w.emp, "2026-07-31", "22:00", "06:00");
+    await shift(w.emp, "2026-08-01", "06:00", "14:00");
+    await event(w.emp, "in", "2026-07-31T15:00:00Z", null);
+    const out = await event(w.emp, "out", "2026-08-01T07:00:00Z", "LATE_FOR_LOCKED_PERIOD");
+    const row = async (s: Session) =>
+      (await listReviews(w.db.app, await w.actor(s), PAGE)).items.find((x) => x.id === out)!;
+    assert.deepEqual([(await row(w.lead)).lockedToMe, (await row(w.hr)).lockedToMe], ["adjacent", null]);
+    expectError(await review(w.lead, out, "accept"), 403, "FORBIDDEN");
+    const before = await versionOf("2026-07-01");
+    assert.equal((await review(w.lead, out, "reject")).status, 200);
+    assert.equal((await stored(out)).status, "rejected");
+    assert.equal(await versionOf("2026-07-01"), before);
+  });
+
+  test("S-AT-63 gửi lặp lần chấm đã bị bác → rejected kèm câu nói không được tính", async () => {
+    const item = {
+      id: randomUUID(),
+      kind: "attendance",
+      created_at: new Date().toISOString(),
+      payload: { kind: "in", device_time: new Date(Date.now() + 3_600_000).toISOString(), source: "gps" },
+    };
+    const send = async () =>
+      (await w.post(postSync, "/sync", w.colleague, { items: [item] })).body.results[0];
+    const first = await send();
+    assert.equal(first.status, "needs_review");
+    assert.equal((await review(w.lead, first.eventId, "reject")).status, 200);
+    const again = await send();
+    assert.deepEqual([again.ok, again.status, again.eventId], [true, "rejected", first.eventId]);
+    assert.match(again.reviewText, /không được tính/);
   });
 });

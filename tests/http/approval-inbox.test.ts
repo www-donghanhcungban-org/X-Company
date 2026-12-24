@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { getApprovals, postDecision } from "../../lib/attendance/request-routes.ts";
+import { pendingApprovals } from "../../lib/attendance/approvals.ts";
+import type { Queryable } from "../../lib/db/index.ts";
+import { todayView } from "../../lib/today/index.ts";
 import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
 import { setTestEnv } from "../helpers/fixtures.ts";
 
@@ -15,10 +18,10 @@ describe("hộp Phê duyệt: đơn chưa duyệt được", () => {
 
   const insert = async (sql: string, params: unknown[]): Promise<string> =>
     (await w.db.admin.query<{ id: string }>(sql, params)).rows[0]!.id;
-  const ot = (date: string, extra: { consent?: boolean; basis?: string } = {}) =>
+  const ot = (date: string, extra: { consent?: boolean; basis?: string; minutes?: number } = {}) =>
     insert(
       `INSERT INTO ot_request (company_id, employee_id, business_date, minutes, reason, employee_consent_at, exception_basis, created_by_user_id)
-       VALUES ($1, $2, $3, 300, 'gấp', $4, $5, $6) RETURNING id`,
+       VALUES ($1, $2, $3, $7, 'gấp', $4, $5, $6) RETURNING id`,
       [
         w.org.companyId,
         w.emp.employeeId,
@@ -26,13 +29,14 @@ describe("hộp Phê duyệt: đơn chưa duyệt được", () => {
         extra.consent === false ? null : new Date(),
         extra.basis ?? null,
         w.emp.userId,
+        extra.minutes ?? 300,
       ],
     );
-  const leave = (start: string) =>
+  const leave = (start: string, type: string = leaveType) =>
     insert(
       `INSERT INTO leave_request (company_id, employee_id, leave_type_id, start_at, end_at, minutes, created_by_user_id)
        VALUES ($1, $2, $3, $4::timestamptz, $4::timestamptz + interval '4 hours', 240, $5) RETURNING id`,
-      [w.org.companyId, w.emp.employeeId, leaveType, start, w.emp.userId],
+      [w.org.companyId, w.emp.employeeId, type, start, w.emp.userId],
     );
   const addEvent = (kind: string, at: string) =>
     insert(
@@ -98,6 +102,71 @@ describe("hộp Phê duyệt: đơn chưa duyệt được", () => {
     assert.equal((await decide(w.hr, "ot", id, "approve")).status, 200);
     const other = await ot("2026-10-03", { basis: "Quyết định 13" });
     assert.equal((await decide(w.lead, "ot", other, "reject")).status, 200);
+  });
+
+  test("S-AT-62 làm thêm có căn cứ nhưng không vượt hạn mức: trưởng nhóm duyệt được", async () => {
+    const id = await ot("2026-10-05", { basis: "để phòng hờ", minutes: 60 });
+    assert.equal(await reason(w.lead, id), null);
+    assert.equal((await decide(w.lead, "ot", id, "approve")).status, 200);
+  });
+
+  test("S-AT-62 đơn cùng ngày vừa duyệt làm đơn sau vượt hạn mức mà không có căn cứ: cả trưởng nhóm và HR chỉ từ chối được", async () => {
+    const first = await ot("2026-10-06", { minutes: 200 });
+    const second = await ot("2026-10-06", { minutes: 200 });
+    assert.equal(await reason(w.lead, second), null);
+    assert.equal((await decide(w.lead, "ot", first, "approve")).status, 200);
+    for (const s of [w.lead, w.hr]) {
+      assert.equal(await reason(s, second), "ot_limit_no_basis");
+      expectError(await decide(s, "ot", second, "approve"), 422, "OT_LIMIT_DAY");
+    }
+    assert.equal((await decide(w.lead, "ot", second, "reject")).status, 200);
+  });
+
+  test("S-AT-62 đơn nghỉ thiếu số dư hoặc trùng đơn đã duyệt: nêu lý do, từ chối được; đủ số dư thì duyệt được", async () => {
+    const annual = await insert(
+      "INSERT INTO leave_type (company_id, code, name, requires_balance) VALUES ($1, 'PN', 'Phép năm', true) RETURNING id",
+      [w.org.companyId],
+    );
+    const id = await leave("2026-10-12T01:00:00Z", annual);
+    for (const s of [w.lead, w.hr]) {
+      assert.equal(await reason(s, id), "leave_balance");
+      expectError(await decide(s, "leave", id, "approve"), 422, "INSUFFICIENT_BALANCE");
+    }
+    await w.db.admin.query(
+      `INSERT INTO leave_ledger (company_id, employee_id, leave_type_id, entry_type, minutes, reason, created_by_user_id)
+       VALUES ($1, $2, $3, 'accrual', 240, 'cộng phép', $4)`,
+      [w.org.companyId, w.emp.employeeId, annual, w.hr.userId],
+    );
+    assert.equal(await reason(w.lead, id), null);
+    assert.equal((await decide(w.lead, "leave", id, "approve")).status, 200);
+    const same = await leave("2026-10-12T03:00:00Z");
+    assert.equal(await reason(w.lead, same), "leave_overlap");
+    expectError(await decide(w.lead, "leave", same, "approve"), 409, "LEAVE_OVERLAP");
+    assert.equal((await decide(w.lead, "leave", same, "reject")).status, 200);
+  });
+
+  test("số truy vấn của hộp duyệt không tăng theo số đơn xa kỳ đã khoá; trang Hôm nay không xét lý do cho đơn sát kỳ khoá", async () => {
+    const lead = await w.actor(w.lead);
+    const count = async (run: (db: Queryable) => Promise<unknown>): Promise<number> => {
+      let n = 0;
+      const query = (sql: string, params?: unknown[]) => (n++, w.db.app.query(sql, params));
+      await run({ query } as unknown as Queryable);
+      return n;
+    };
+    const inbox = () => count((db) => pendingApprovals(db, lead));
+    const today = () => count((db) => todayView(db, lead));
+    // Các lần gọi dùng chung ngày làm thêm: phạm vi xét theo từng cặp nhân viên và ngày.
+    const fill = async (date: string) => {
+      for (let i = 10; i < 20; i++) await addEvent("in", `${date}T01:${i}:00Z`);
+      for (const d of ["01", "02", "03"]) await ot(`2026-11-${d}`, { minutes: 30 });
+      for (const d of ["04", "05", "06"]) await leave(`2026-11-${d}T01:00:00Z`);
+    };
+    await fill("2026-09-20");
+    const before = [await inbox(), await today()];
+    await fill("2026-09-21");
+    assert.deepEqual([await inbox(), await today()], before);
+    for (let i = 10; i < 20; i++) await addEvent("in", `2026-08-01T01:${i}:00Z`);
+    assert.equal(await today(), before[1]);
   });
 
   test("S-AT-62 đơn nghỉ, sửa công của ngày thuộc kỳ đã khoá: trưởng nhóm bị chặn, vẫn từ chối được; HR duyệt được", async () => {

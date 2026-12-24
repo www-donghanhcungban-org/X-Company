@@ -42,22 +42,24 @@ export async function ReviewSection({ actor, params }: { actor: ActorContext; pa
                 <span className="muted">
                   {t("reviews.receivedAt", { time: formatDateTime(r.receivedAt) })}
                 </span>
-                {r.lockedToMe ? (
-                  <p className="warn">{t("reviews.locked")}</p>
-                ) : (
+                {r.lockedToMe === "own" && <p className="warn">{t("reviews.locked")}</p>}
+                {r.lockedToMe === "adjacent" && <p className="warn">{t("reviews.lockedAccept")}</p>}
+                {r.lockedToMe !== "own" && (
                   <div className="row row-actions">
-                    <ApiForm
-                      {...shared}
-                      submit={t("reviews.accept")}
-                      success={t("reviews.accepted")}
-                      values={{ decision: "accept" }}
-                      confirm={{
-                        ...dialog,
-                        title: t("reviews.acceptTitle"),
-                        consequence: t("reviews.acceptConsequence"),
-                        confirmLabel: t("reviews.accept"),
-                      }}
-                    />
+                    {r.lockedToMe === null && (
+                      <ApiForm
+                        {...shared}
+                        submit={t("reviews.accept")}
+                        success={t("reviews.accepted")}
+                        values={{ decision: "accept" }}
+                        confirm={{
+                          ...dialog,
+                          title: t("reviews.acceptTitle"),
+                          consequence: t("reviews.acceptConsequence"),
+                          confirmLabel: t("reviews.accept"),
+                        }}
+                      />
+                    )}
                     <ApiForm
                       {...shared}
                       submit={t("reviews.reject")}

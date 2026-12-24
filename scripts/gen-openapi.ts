@@ -9,6 +9,7 @@ import path from "node:path";
 import * as prettier from "prettier";
 import * as z from "zod";
 import { EventBody, ReviewBody } from "../lib/attendance/routes.ts";
+import { BLOCKED_REASONS } from "../lib/attendance/approval-blocks.ts";
 import { APPROVAL_TYPES } from "../lib/attendance/approvals.ts";
 import { AttendancePolicyBody, OtPolicyBody } from "../lib/attendance/policy-routes.ts";
 import {
@@ -136,6 +137,11 @@ type Registry = Record<string, Partial<Record<"GET" | "POST", Op>>>;
 const uuid = { type: "string", format: "uuid" };
 const dateTime = { type: "string", format: "date-time" };
 const nullable = (s: Json): Json => ({ ...s, type: [s.type, "null"] });
+const eventStatus = {
+  type: "string",
+  enum: ["accepted", "needs_review", "rejected"],
+  description: "`rejected` chỉ trả khi gửi lặp một lần chấm mà người quản lý đã bác.",
+};
 const idParam = (what: string): Param => ({
   name: "id",
   in: "path",
@@ -457,8 +463,9 @@ const SCHEMAS: Record<string, Json> = {
     createdAt: dateTime,
     blockedReason: {
       type: ["string", "null"],
-      enum: ["awaiting_consent", "needs_ot_exception", "locked_period", null],
-      description: "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được); null = duyệt được.",
+      enum: [...BLOCKED_REASONS, null],
+      description:
+        "Vì sao người gọi chưa duyệt được đơn này (vẫn từ chối được), xét ở lúc đọc; null = duyệt được.",
     },
   }),
   ApprovalPage: pageOf("ApprovalItem"),
@@ -542,9 +549,12 @@ const SCHEMAS: Record<string, Json> = {
   },
   EventResult: obj({
     event_id: uuid,
-    status: { type: "string", enum: ["accepted", "needs_review"] },
+    status: eventStatus,
     review_reason: nullable({ type: "string" }),
-    review_text: nullable({ type: "string", description: "Câu tiếng Việt cho review_reason." }),
+    review_text: nullable({
+      type: "string",
+      description: "Câu tiếng Việt cho review_reason; `rejected` thì là câu báo lần chấm không được tính.",
+    }),
     server_received_at: dateTime,
     shift_assignment_id: nullable(uuid),
     geo_stored: { type: "boolean" },
@@ -720,9 +730,9 @@ const SCHEMAS: Record<string, Json> = {
         properties: {
           id: uuid,
           ok: { type: "boolean" },
-          status: { type: "string", enum: ["accepted", "needs_review"] },
+          status: eventStatus,
           reviewReason: nullable({ type: "string" }),
-          reviewText: nullable({ type: "string", description: "Câu tiếng Việt cho reviewReason." }),
+          reviewText: nullable({ type: "string", description: "Như review_text của EventResult." }),
           eventId: uuid,
           httpStatus: { type: "integer" },
           code: { type: "string" },

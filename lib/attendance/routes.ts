@@ -104,7 +104,10 @@ export function eventResponseBody(r: Awaited<ReturnType<typeof recordEvent>>) {
     event_id: r.eventId,
     status: r.status,
     review_reason: r.reviewReason,
-    review_text: r.reviewReason && reviewReasonText(r.reviewReason),
+    review_text:
+      r.status === "rejected"
+        ? t("msg.attendance.clockRejected")
+        : r.reviewReason && reviewReasonText(r.reviewReason),
     server_received_at: r.serverReceivedAt.toISOString(),
     shift_assignment_id: r.shiftAssignmentId,
     geo_stored: r.geoStored,

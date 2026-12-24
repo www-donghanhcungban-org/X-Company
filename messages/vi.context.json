@@ -343,6 +343,9 @@
     "blocked": {
       "awaiting_consent": "Hộp Phê duyệt, dưới đơn làm thêm mà người lao động chưa đồng ý; {name} là tên nhân viên. Nút Duyệt bị ẩn.",
       "needs_ot_exception": "Hộp Phê duyệt, dưới đơn làm thêm có căn cứ vượt hạn mức khi người xem không có quyền duyệt vượt hạn mức. Nút Duyệt bị ẩn.",
+      "ot_limit_no_basis": "Hộp Phê duyệt, dưới đơn làm thêm vượt hạn mức mà không ghi căn cứ (không ai duyệt được, kể cả Nhân sự). Nút Duyệt bị ẩn.",
+      "leave_balance": "Hộp Phê duyệt, dưới đơn nghỉ có số phút lớn hơn số dư phép còn lại. Nút Duyệt bị ẩn.",
+      "leave_overlap": "Hộp Phê duyệt, dưới đơn nghỉ chồng giờ với một đơn nghỉ khác đã duyệt của cùng nhân viên. Nút Duyệt bị ẩn.",
       "locked_period": "Hộp Phê duyệt, dưới đơn làm đổi số của kỳ công đã khoá khi người xem không có quyền quản lý kỳ công. Nút Duyệt bị ẩn."
     }
   },
@@ -987,7 +990,8 @@
       "leaveCancelPeriodRef": "Lý do ghi vào nhật ký khi huỷ đơn nghỉ đã duyệt đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveTakenLedger": "Lý do dòng sổ phép (trừ phép) tạo khi duyệt đơn nghỉ.",
       "adjustmentPeriodRef": "Lý do phát hành lại bảng công đã khoá khi duyệt đề nghị sửa công; {id} = mã đề nghị. Không kèm lý do của nhân viên vì bản xuất không sửa được.",
-      "reviewPeriodRef": "Lý do ghi ở bản xuất bảng công mới khi chấp nhận lần chấm thuộc kỳ đã khoá; {id} là mã lần chấm."
+      "reviewPeriodRef": "Lý do ghi ở bản xuất bảng công mới khi chấp nhận lần chấm thuộc kỳ đã khoá; {id} là mã lần chấm.",
+      "clockRejected": "Lý do đặt sau trạng thái Bị từ chối ở hàng chờ đồng bộ, khi thiết bị gửi lại một lần chấm mà người quản lý đã bác."
     },
     "approvals": {
       "summaryLeave": "Tóm tắt một đơn nghỉ trong hộp phê duyệt; {name} = loại nghỉ, {from}/{to} = ngày bắt đầu/kết thúc dd/mm/yyyy, {minutes} = số phút.",
@@ -2418,6 +2422,7 @@
     "reason": "Vì sao lần chấm cần xác minh; {reason} là câu tiếng Việt, nhiều lý do nối bằng dấu phẩy.",
     "receivedAt": "Giờ máy chủ nhận lần chấm, để so với giờ của thiết bị.",
     "locked": "Hiện thay cho hai nút Chấp nhận, Bác khi người xem không có quyền quản lý kỳ công.",
+    "lockedAccept": "Hiện thay cho nút Chấp nhận khi chỉ kỳ công liền kề đã khoá bị đổi số và người xem không có quyền quản lý kỳ công; nút Bác vẫn còn.",
     "accept": "Nút chấp nhận một lần chấm cần xác minh.",
     "acceptTitle": "Tiêu đề hộp thoại xác nhận chấp nhận lần chấm.",
     "acceptConsequence": "Hậu quả trong hộp thoại chấp nhận lần chấm.",
@@ -2484,7 +2489,7 @@
     "to": "Nhãn ô ngày cuối, tính cả ngày đó.",
     "toHint": "Gợi ý dưới ô ngày cuối.",
     "responsible": "Nhãn ô chọn người theo dõi công việc trong chuyến công tác hoặc đợt làm từ xa.",
-    "responsibleHint": "Gợi ý dưới ô người phụ trách.",
+    "responsibleHint": "Gợi ý dưới ô người phụ trách; dùng cả ở đơn của mình và đơn tạo hộ nên không nói \"của bạn\".",
     "reason": "Nhãn ô lý do đi công tác hoặc làm từ xa.",
     "submit": "Nút gửi đơn công tác hoặc làm từ xa.",
     "sent": "Thông báo sau khi gửi đơn công tác hoặc làm từ xa."

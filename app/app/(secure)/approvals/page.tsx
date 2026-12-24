@@ -23,6 +23,9 @@ const TYPE: Record<string, string> = {
 const BLOCKED: Record<BlockedReason, (name: string) => string> = {
   awaiting_consent: (name) => t("approvals.blocked.awaiting_consent", { name }),
   needs_ot_exception: () => t("approvals.blocked.needs_ot_exception"),
+  ot_limit_no_basis: () => t("approvals.blocked.ot_limit_no_basis"),
+  leave_balance: () => t("approvals.blocked.leave_balance"),
+  leave_overlap: () => t("approvals.blocked.leave_overlap"),
   locked_period: () => t("approvals.blocked.locked_period"),
 };
 

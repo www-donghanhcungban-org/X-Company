@@ -46,7 +46,8 @@ export interface EventInput {
 
 export interface EventResult {
   eventId: string;
-  status: "accepted" | "needs_review";
+  /** `rejected` chỉ có ở lần gửi lặp: người quản lý đã bác lần chấm. */
+  status: "accepted" | "needs_review" | "rejected";
   reviewReason: string | null;
   serverReceivedAt: Date;
   shiftAssignmentId: string | null;
@@ -250,7 +251,7 @@ async function replayOrConflict(
   const prev = await db.query<{
     id: string;
     request_hash: string;
-    status: "accepted" | "needs_review";
+    status: EventResult["status"];
     review_reason: string | null;
     server_received_at: Date;
     shift_assignment_id: string | null;

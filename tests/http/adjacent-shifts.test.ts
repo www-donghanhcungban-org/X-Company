@@ -167,5 +167,40 @@ describe("ca liền kề", () => {
       await mark(out.eventId, "needs_review");
       assert.equal((await removeOne(mid)).status, 200);
     });
+
+    test("đơn huỷ giờ ra bấm nhầm đang chờ, đã có giờ ra cuối ngày → 409; đơn huỷ bị rút → bỏ được", async () => {
+      const date = "2026-09-04";
+      const mid = await day(w.emp, date);
+      await clock(w.emp, "in", `${date}T08:00`);
+      const wrong = await clock(w.emp, "out", `${date}T12:00`);
+      await clock(w.emp, "out", `${date}T21:00`);
+      const { rows } = await w.db.admin.query<{ id: string }>(
+        `INSERT INTO attendance_adjustment (company_id, employee_id, action, target_event_id, reason, after, created_by_user_id)
+         VALUES ($1, $2, 'void_event', $3, 'bấm nhầm', '{}', $4) RETURNING id`,
+        [w.org.companyId, w.emp.employeeId, wrong.eventId, w.emp.userId],
+      );
+      expectError(await removeOne(mid), 409, "SHIFT_HAS_EVENTS");
+      await w.db.admin.query("UPDATE attendance_adjustment SET status = 'cancelled' WHERE id = $1", [
+        rows[0]!.id,
+      ]);
+      assert.equal((await removeOne(mid)).status, 200);
+    });
+
+    test("một nghìn lần chấm chờ xác minh trong nhóm ca → bỏ ca vẫn trả lời nhanh", async () => {
+      const date = "2026-09-05";
+      const first = await assign(w.emp, a, date);
+      const last = await assign(w.emp, c, date);
+      await w.db.admin.query(
+        `INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time, source, device, status, review_reason, shift_assignment_id)
+         SELECT $1, $2, gen_random_uuid(), 'x', CASE WHEN g % 2 = 0 THEN 'in' ELSE 'out' END,
+                $3::timestamptz + g * interval '10 seconds', 'gps', 'd1', 'needs_review', 'FUTURE_TIME', $4
+         FROM generate_series(1, 1000) g`,
+        [w.org.companyId, w.emp.employeeId, `${date}T01:00:00Z`, first],
+      );
+      const t0 = performance.now();
+      assert.equal((await removeOne(last)).status, 200);
+      const ms = performance.now() - t0;
+      assert.ok(ms < 2000, `mất ${Math.round(ms)} ms`);
+    });
   });
 });

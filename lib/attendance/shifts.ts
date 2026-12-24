@@ -452,7 +452,7 @@ interface AssignmentKey {
  * Xoá các ca, trừ khi có ca đã có sự kiện công: sự kiện gắn với ca (kể cả đã huỷ hiệu lực — là bằng chứng gốc), sự kiện chưa
  * gắn ca nào nằm trong cửa sổ của ca (chấm trước khi ca được giao, bảng công đang tính cho ca này), hoặc bảng công đang tính ca
  * khác vắng — cặp vào–ra vắt qua nhiều ca liền kề cho ca giữa có công dù không sự kiện nào gắn riêng với nó. Sự kiện cần xác
- * minh và đơn xin thêm lần chấm đang chờ cũng được tính: duyệt sau khi bỏ ca thì công của ca giữa mất.
+ * minh, đơn xin thêm và đơn huỷ lần chấm đang chờ cũng được tính: duyệt sau khi bỏ ca thì công của ca giữa mất.
  */
 async function removeRows(tx: Queryable, actor: ActorContext, rows: readonly AssignmentKey[]) {
   for (const r of rows) requireNotOwnPast(actor, [r.employee_id], [r.business_date]);

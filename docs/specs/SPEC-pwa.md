@@ -25,8 +25,9 @@ Trạng thái: Approved for implementation (D-006)
 
 ## Thông báo đẩy và email (D-005)
 - Kênh tắt khi máy chủ chưa có khoá (`VAPID_*`, `SMTP_*`); thông báo trong ứng dụng luôn đủ. Nội dung đẩy và email chung chung ("Bạn có thông báo mới"), bấm vào mở `/app/thong-bao`.
-- Bật ở `/app/cai-dat`, chỉ xin quyền sau khi bấm; không có trên máy dùng chung. Đăng ký gắn với phiên: đăng xuất, đổi mật khẩu hay vô hiệu tài khoản là thôi gửi; đổi mật khẩu xong phải bật lại. Người khác đăng nhập trên trình duyệt đó → đăng ký của người trước bị gỡ, không tự bật cho người mới.
+- Bật ở `/app/cai-dat`, chỉ xin quyền sau khi bấm; không có trên máy dùng chung. Đăng ký gắn với phiên: đăng xuất, đổi mật khẩu hay vô hiệu tài khoản là thôi gửi; đổi mật khẩu xong phải bật lại. Bấm Đăng xuất khi phiên đã hết hạn cũng thôi gửi. Người khác đăng nhập trên trình duyệt đó → đăng ký của người trước bị gỡ, không tự bật cho người mới.
 - Giờ yên lặng 21:00–07:00 giờ Việt Nam: hoãn, sáng ra gộp một bản. Email cho một người cách nhau ít nhất 60 phút. Đã đọc hết trong ứng dụng thì không gửi.
+- Máy chủ thư hoặc dịch vụ push hỏng tạm: thử lại trong vài giờ, vẫn một bản. Hộp thư bị từ chối hẳn: ngừng email cho người đó 7 ngày. Đăng ký push bị từ chối hẳn: xoá, trang cài đặt về "chưa bật" ở lần mở sau.
 
 ## Chấm công từ trang ngoại tuyến
 - **Dấu đăng nhập** ở `localStorage` (`xc-device`): `userId`, tên gọi (một từ), hạn tuyệt đối của phiên, phiên bản lược đồ, số bản chờ lần cuối biết, số bản đã mất. Chỉ trang nội bộ vừa được máy chủ dựng cho đúng phiên mới tạo dấu. Đăng xuất, xoá tài khoản, người khác đăng nhập, hoặc đăng nhập kiểu thiết bị dùng chung đều gỡ dấu.

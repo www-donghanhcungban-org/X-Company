@@ -2,6 +2,7 @@
 // nội dung không có thông tin của đối tượng. Postgres thật, đi trọn outbox; người gửi là hàm giả.
 import assert from "node:assert/strict";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { withTx } from "../../lib/db/index.ts";
 import { disableUser } from "../../lib/identity/auth.ts";
@@ -369,5 +370,35 @@ describe("bản gộp", () => {
         { mail: 0, push: 0 },
         later,
       );
+  });
+
+  test("câu đóng việc ở RUNBOOK Rollback: chỉ đóng việc worker tự sinh, việc khác giữ nguyên", async () => {
+    const runbook = readFileSync(new URL("../../docs/ops/RUNBOOK.md", import.meta.url), "utf8");
+    const sql = /-c "(update outbox_event set status = 'done'[^"]+)"/.exec(runbook)?.[1];
+    assert.ok(sql, "RUNBOOK phải có câu đóng việc");
+    await db.admin.query(
+      "INSERT INTO outbox_event (topic, payload) SELECT x, '{}' FROM unnest($1::text[]) AS x",
+      [
+        [
+          "notify.digest_mail",
+          "notify.digest_push",
+          "approval.requested",
+          "approval.consent_needed",
+          "task.due_soon",
+          "task.overdue",
+          "task.assigned",
+          "request.approved",
+          "files.blob_delete",
+        ],
+      ],
+    );
+    await db.admin.query(sql);
+    const open = await db.admin.query(
+      "SELECT topic FROM outbox_event WHERE status = 'pending' ORDER BY topic",
+    );
+    assert.deepEqual(
+      open.rows.map((r) => r.topic),
+      ["files.blob_delete", "request.approved", "task.assigned"],
+    );
   });
 });

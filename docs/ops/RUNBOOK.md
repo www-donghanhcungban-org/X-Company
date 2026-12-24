@@ -72,19 +72,27 @@ ADMIN_EMAIL="<email>" ADMIN_NAME="<họ tên>" COMPANY_NAME="<tên công ty>" np
 # Đọc "Lùi về bản trước migration …" bên dưới TRƯỚC: có việc phải làm khi bản mới còn chạy.
 git checkout <SHA-bản-trước>
 npm ci --include=dev && npm run build
-pm2 reload x-company                   # web lùi TRƯỚC (ngược với Deploy): từ đây không sinh thêm loại việc mới
+pm2 reload x-company                   # web lùi TRƯỚC (ngược với Deploy): từ đây web không sinh thêm loại việc mới
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
 # Chờ worker MỚI (tiến trình đang chạy còn mã mới) xử lý hết việc, tối đa 5 phút. Đừng khởi động lại worker trong lúc chờ.
+# Không chờ bản gộp email/push: chúng có thể nằm chờ tới 07:00 hoặc tới khi kênh có khoá.
 for i in $(seq 60); do
-  n="$(psql "$DATABASE_URL" -Atc "select count(*) from outbox_event where status in ('pending','processing')")"
+  n="$(psql "$DATABASE_URL" -Atc "select count(*) from outbox_event where status in ('pending','processing') and topic not like 'notify.digest_%'")"
   [ "$n" = 0 ] && break
   sleep 5
 done
 psql "$DATABASE_URL" -c "select topic, status, count(*), max(attempts), min(next_attempt_at) from outbox_event where status in ('pending','processing') group by 1, 2"
-if [ "$n" = 0 ]; then pm2 reload x-company-worker; else echo "CÒN VIỆC trong outbox: chưa lùi worker, đọc đoạn dưới"; fi
+if [ "$n" = 0 ]; then
+  # Worker mới tự quét đơn chờ duyệt, việc tới hạn và gom bản gộp MỖI PHÚT nên phải dừng hẳn, đóng phần nó vừa sinh ra, rồi mới chạy bản cũ.
+  # Lùi về bản đã có migration 0055 thì bỏ câu update.
+  pm2 stop x-company-worker
+  psql "$DATABASE_URL" -c "update outbox_event set status = 'done', processed_at = now(), locked_until = null where status in ('pending','processing') and (topic like 'notify.digest_%' or topic like 'approval.%' or topic in ('task.due_soon','task.overdue'))"
+  pm2 restart x-company-worker
+else echo "CÒN VIỆC trong outbox: chưa lùi worker, đọc đoạn dưới"; fi
 ```
 Bảng còn hàng của loại việc bản cũ không biết thì sửa nguyên nhân (kho tệp, kênh gửi) hoặc chờ thêm; lùi worker lúc đó là đẩy chúng vào `dead`.
-Chỉ còn loại việc bản cũ đã biết thì chạy tay `pm2 reload x-company-worker`, worker cũ xử lý tiếp.
+Chỉ còn loại việc bản cũ đã biết thì chạy tay ba lệnh trong nhánh `if` (dừng, đóng, chạy lại), worker cũ xử lý tiếp.
+Câu `update` không làm mất thông báo trong ứng dụng đã có; phần bị đóng là email/push chưa gửi và lời báo của lượt quét cuối (đơn vẫn nằm trong hộp duyệt).
 
 Rollback **mã** không lùi **dữ liệu**: migration đã áp là append-only (runner so checksum, không sửa tệp đã áp). Vì vậy migration viết theo kiểu mở rộng
 trước/thu hẹp sau (thêm cột nullable, chưa xoá cột cũ) để bản mã cũ vẫn chạy được; muốn lùi dữ liệu thật sự thì viết migration mới hoặc khôi phục từ sao lưu
@@ -96,7 +104,7 @@ nhầm bản mới nhất. Kiểm trước khi lùi: `date --version | head -1` 
 hiện hành (chỉ là script vận hành, không phụ thuộc schema; có `EPOCHREALTIME`) cho cron sao lưu, hoặc đặt `BACKUP_KEEP` đủ lớn tới khi
 lên lại bản mới.
 
-**Lùi về bản trước migration 0036–0051 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
+**Lùi về bản trước migration 0036–0055 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
 1. Yêu cầu rút đồng ý theo mục đích: bản cũ bỏ qua `purposes` và sẽ rút MỌI đồng ý, dừng cả hồ sơ. HR hoàn tất hoặc từ chối hết các yêu cầu
    này trước: `select id from data_subject_request where purposes is not null and closed_at is null`.
 2. Trang website xuất bản lại sau khi gỡ: bản cũ coi `archived_at` là cờ ẩn nên trang đang hiện thành 404. Bỏ mốc gỡ của các trang đó:
@@ -108,7 +116,7 @@ lên lại bản mới.
    `with u as (update app_user set disabled_at = now(), auth_version = auth_version + 1 where must_change_password and disabled_at is null returning id) delete from session where user_id in (select id from u)`.
 4. Outbox: bản cũ không biết `request.approved`, `request.rejected`, `request.cancelled`, `inquiry.received`, `files.blob_delete`, `approval.*`, `task.due_soon`, `task.overdue`, `notify.digest_*`. Lùi worker khi còn những việc này
    thì người lao động mất thông báo duyệt đơn, liên hệ chưa có người phụ trách không được báo, và **tệp của người đã yêu cầu xoá còn nằm trong kho**.
-   Làm đúng thứ tự ở khối lệnh Rollback: web, chờ hết việc, rồi worker.
+   Làm đúng thứ tự ở khối lệnh Rollback: web, chờ hết việc, dừng worker mới, đóng việc do worker tự quét, rồi chạy worker cũ.
 5. Nghỉ việc (0049): bản cũ không chặn đăng nhập theo ngày nghỉ việc và worker cũ không đóng tài khoản khi tới ngày. **Sau khi web và worker đã lùi**, khoá
    mọi người đã tới ngày: `with u as (update app_user a set disabled_at = now(), auth_version = auth_version + 1 from employee e where e.id = a.employee_id and e.terminated_on <= (now() at time zone 'Asia/Ho_Chi_Minh')::date and a.disabled_at is null returning a.id) delete from session where user_id in (select id from u)`.
    Còn người có `terminated_on` ở tương lai thì chạy lại câu này mỗi ngày tới khi lên lại bản mới.
@@ -118,11 +126,12 @@ Hệ quả khi đang chạy bản cũ (không phải làm gì, cần báo ngư�
 - Loại nghỉ đã ngừng dùng (0041) hiện lại trong danh sách chọn khi gửi đơn.
 - Chính sách "cần bằng chứng vị trí" (0043) coi như tắt: lần chấm không có mã QR và toạ độ được nhận thẳng, không vào diện cần xác minh.
 - Thông báo kết quả duyệt đơn và giờ dự án (0042, 0046) hiện câu chung, không có liên kết.
+- Đăng ký thông báo đẩy và email bản gộp (0055) nằm yên, không gửi; thông báo dẫn tới dự án hiện câu chung.
 - 0044, 0045 và 0047 không cần xử lý: bản cũ không đọc cột phiên bản của dự án, mốc; hai tệp sau chỉ đổi chú thích cột.
 
 Khi **lên lại** bản mới:
 - Mở lại các tài khoản đã khoá ở bước 3 (`update app_user set disabled_at = null where id in (…)`); cờ còn nguyên nên họ vẫn bị buộc đổi mật khẩu.
-- Redrive hàng `dead` của bốn loại việc ở bước 4: `select id, topic from outbox_event where status = 'dead' and last_error like 'không có handler%'` rồi làm theo mục DLQ.
+- Redrive hàng `dead` của các loại việc ở bước 4: `select id, topic from outbox_event where status = 'dead' and last_error like 'không có handler%'` rồi làm theo mục DLQ.
 - Chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
   trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
 
@@ -157,8 +166,11 @@ có dòng `kênh gửi ra ngoài` nêu kênh nào đang bật. Đặt một nử
 ```bash
 node -e 'const k=require("node:crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"});const b=s=>Buffer.from(s,"base64url");console.log(Buffer.concat([Buffer.from([4]),b(k.x),b(k.y)]).toString("base64url")+"\n"+k.d)'
 ```
-- Đổi khoá VAPID: đăng ký cũ hết dùng được. Xoá chúng (`delete from push_subscription`) và báo nhân viên bật lại.
-- Lần đầu bật kênh: mỗi người nhận một bản cho phần chưa đọc trong 3 ngày gần nhất. Việc gửi hỏng nằm ở DLQ với topic `notify.digest_mail`/`notify.digest_push`; `last_error` chỉ có mã trả lời.
+- Đổi khoá VAPID: đăng ký cũ hết dùng được; dịch vụ push trả 403 thì worker tự xoá dần. Nên xoá ngay (`delete from push_subscription`) và báo nhân viên bật lại.
+- Lần đầu bật kênh: mỗi người nhận một bản cho phần chưa đọc trong 3 ngày gần nhất. Lỗi tạm được thử lại khoảng 3 đến 6 giờ rồi mới vào DLQ với topic `notify.digest_mail`/`notify.digest_push`; `last_error` chỉ có mã trả lời.
+- Lỗi của riêng một người không vào DLQ: hộp thư bị từ chối (audit `mail.reject`) thì ngừng gửi email cho người đó 7 ngày, đăng ký push bị từ chối thì bị xoá (audit `push.expire`).
+  Sửa xong hộp thư thì cho gửi lại ngay: `update app_user set mail_rejected_at = null where id = '<uuid>'`.
+- RCPT bị trả mã 5.7.x (vd "relay access denied") và push trả 401 là lỗi cấu hình phía mình (tài khoản SMTP, khoá VAPID, đồng hồ máy chủ): vào DLQ ngay, sửa rồi redrive.
 - Worker phải ra được Internet cổng 443 (Web Push) và cổng SMTP. Endpoint phân giải ra địa chỉ nội bộ bị từ chối.
 
 ### Lưu giữ dữ liệu

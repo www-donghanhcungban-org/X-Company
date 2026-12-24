@@ -45,6 +45,8 @@ export interface ApiFormProps {
    * form cùng giá trị đang hiện; nơi khác làm mới thì `KeepRevealed` giữ). Không có (bản phát lại) → "—".
    */
   reveal?: string;
+  /** Tên trường chuỗi của phản hồi nối sau `success` (vd. câu cảnh báo). Khác `reveal`: trang vẫn làm mới, lần gửi sau thì mất. */
+  note?: string;
   /** Nút thường thay vì nút chính (hành động phụ trên dòng). */
   plain?: boolean;
   /** id của tiêu đề đặt tên cho form. */
@@ -196,7 +198,8 @@ function Form(p: ApiFormProps) {
       if (r.status === 409 && p.children === undefined) setMsg({ err: r.error, stale: true });
       return;
     }
-    setMsg({ ok: p.reveal ? `${p.success} ${r.data?.[p.reveal] ?? "—"}` : p.success });
+    const extra = p.reveal ?? p.note;
+    setMsg({ ok: extra ? `${p.success} ${r.data?.[extra] ?? "—"}` : p.success });
     if (p.reset) form.reset();
     if (p.reveal) return;
     refresh(form, () => setSaves((n) => n + 1)); // dựng lại ô nhập từ bản mới, cùng phiên bản mới

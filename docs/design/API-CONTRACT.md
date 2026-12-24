@@ -57,7 +57,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
 | POST | /api/app/attendance/shifts · /shifts/remove · /shifts/:id/remove | `shift.manage` theo phòng ban của nhân viên ở ngày của ca; kỳ đã khoá → 409 `PERIOD_LOCKED`, ca có sự kiện công → 409 `SHIFT_HAS_EVENTS`, chồng giờ → 409 `SHIFT_OVERLAP`, ca của chính mình từ hôm nay về trước → 409 `SELF_APPROVAL`; giao ca trả thêm cảnh báo nghỉ (`rest_note`, `rest_warnings`), không chặn |
 | POST | /api/app/attendance/shift-templates · /:id (kèm `version`) | `shift.manage` cấp công ty |
-| POST | /api/app/attendance/location-proof | `period.manage` — bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực |
+| POST | /api/app/attendance/location-proof | `period.manage` — bật/tắt yêu cầu bằng chứng vị trí có ngày hiệu lực; ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED` |
 | GET · POST | /api/app/attendance/policy · /attendance/ot-policy (POST kèm `tag` lấy từ GET) | `period.manage` — ngưỡng chấm công, hạn mức làm thêm theo ngày hiệu lực; lịch đã đổi → 409 `VERSION_CONFLICT`, ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`, hạn mức cao hơn luật → 422 `OT_POLICY_OVER_LAW` |
 | POST | /api/app/leave-types · /:id (kèm `version`) | `leave.type_manage` (hr) |
 | POST | /api/app/leave-ledger | `leave.adjust` (hr), lý do bắt buộc, không tự ghi cho mình |

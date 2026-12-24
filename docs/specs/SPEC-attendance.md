@@ -56,7 +56,8 @@ Trạng thái: Approved for implementation (D-006)
 ## Chính sách có ngày hiệu lực
 - Ngưỡng chấm công (`attendance_policy`) và hạn mức làm thêm (`ot_policy`) đặt bằng `period.manage` cấp công ty, ở `/app/quan-ly/chinh-sach-cong` và `/app/quan-ly/han-muc-lam-them`. Chỉ thêm phiên bản: bản đã có hiệu lực không sửa, không xoá được (trigger ở cơ sở dữ liệu); bản hẹn cho tương lai được thay bằng cách đặt lại đúng ngày đó.
 - Ngưỡng chấm công có hiệu lực sớm nhất từ lúc lưu; hạn mức làm thêm xét theo ngày nghiệp vụ nên sớm nhất từ ngày mai. Ngày hiệu lực chạm kỳ đã khoá → 409 `PERIOD_LOCKED`. Biểu mẫu gửi lại dấu (`tag`) của lịch đã thấy; lịch đã đổi → 409 `VERSION_CONFLICT`.
-- Mỗi phiên bản ngưỡng chấm công mang đủ bộ. Đặt ngưỡng từ ngày D thì các bản hẹn sau D chưa tự đổi ngưỡng đó cũng nhận giá trị mới; nếu không, bản hẹn bật bằng chứng vị trí sẽ âm thầm trả ngưỡng về mức cũ. Hạn mức làm thêm không lan: mỗi bản hẹn là một bộ do HR nhập kèm nguồn.
+- Mỗi phiên bản chính sách chấm công mang đủ bộ: các ngưỡng và cờ bằng chứng vị trí. Đổi một mức từ ngày D thì các bản hẹn sau D cũng nhận mức mới, dừng ở bản đầu tiên đã tự đổi mức đó; nếu không, bản hẹn sẽ âm thầm trả mức về như cũ. Áp dụng cho cả ngưỡng lẫn cờ, cả bật và tắt. Lưu xong màn hình nêu các ngày bị đổi theo, audit ghi `carriedTo`. Hạn mức làm thêm không lan: mỗi bản hẹn là một bộ do HR nhập kèm nguồn.
+- Lần chấm xét theo chính sách lúc **máy chủ nhận**, không theo giờ thiết bị: lần chấm ngoại tuyến từ trước ngày hiệu lực mà gửi sau đó thì xét theo mức mới. Màn hình đặt ngưỡng nói rõ điều này.
 - Hạn mức làm thêm không được cao hơn trần luật ở ngày hiệu lực (`rulesAt`; năm 300 giờ chỉ khi cờ ngành bật), tổng ngày không dưới một ngày làm bình thường, nguồn căn cứ bắt buộc.
 
 ## Nghỉ phép (F-005)
@@ -134,7 +135,8 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-55: huỷ đơn đã duyệt: thiếu lý do → 400; đơn của mình → 409 `SELF_APPROVAL`; phòng khác → 403, công ty khác → 404; huỷ hai lần cùng lúc → một bên 409; kỳ đã khoá → trưởng nhóm 403, HR huỷ được và phát hành phiên bản mới.
 - S-AT-56: đơn làm thêm gửi chưa có đồng ý → chưa duyệt được; chính chủ bấm đồng ý ở Đơn của tôi → duyệt được; người khác, bấm lần hai hoặc đơn đã xử lý → 404.
 - S-AT-57: đơn 300 phút: thiếu căn cứ → 422 `OT_LIMIT_DAY`; có căn cứ → nhận đơn, căn cứ hiện ở hộp Phê duyệt và không vào audit; trưởng nhóm duyệt → 403, HR (`attendance.ot_exception`) duyệt được.
-- S-AT-58: giao ca 22:00–06:00 rồi ca 08:00 cùng ngày kết thúc → vẫn giao, phản hồi nêu cảnh báo nghỉ giữa hai ca; màn Ca làm việc và kỳ công liệt kê cùng cảnh báo, chỉ với nhân viên trong phạm vi, kể cả khi ca kia nằm ngoài tuần đang xem.
+- S-AT-58: giao ca 22:00–06:00 rồi ca 08:00 cùng ngày kết thúc → vẫn giao, phản hồi nêu cảnh báo nghỉ giữa hai ca; màn Ca làm việc và kỳ công liệt kê cùng cảnh báo, chỉ với nhân viên trong phạm vi, kể cả khi ca kia nằm ngoài tuần đang xem; đúng bảy ngày liền đều có ca, hoặc giao từng tuần nối nhau → cảnh báo nghỉ tuần.
+- S-AT-59: đã hẹn ngưỡng từ ngày +5, bật (hoặc tắt) cờ bằng chứng vị trí từ hôm nay → ngày +5 vẫn bật (tắt), ngưỡng đã hẹn giữ nguyên; bản hẹn đã tự đổi cờ thì không bị đè; ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -194,6 +196,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-56 | chuẩn | Given đơn làm thêm chờ đồng ý, When chính chủ đồng ý, Then ghi thời điểm và đơn duyệt được; người khác Then 404 | S-AT-56 |
 | AC-AT-57 | chuẩn | Given đơn vượt hạn mức có căn cứ, When duyệt, Then chỉ người có quyền ngoại lệ duyệt được; thiếu căn cứ Then không nhận đơn | S-AT-57 |
 | AC-AT-58 | biên | Given ca giao không đủ thời gian nghỉ theo luật, When giao ca hoặc xem màn ca, kỳ công, Then có cảnh báo trong phạm vi quản lý và ca vẫn được giao | S-AT-58 |
+| AC-AT-59 | biên | Given đã có bản hẹn muộn hơn, When bật hoặc tắt cờ bằng chứng vị trí, Then bản hẹn chưa tự đổi cờ nhận cờ mới và giữ ngưỡng của nó | S-AT-59 |
 
 ## Ca biên
 
@@ -216,3 +219,4 @@ Nhóm theo PM-SPEC-003 (8 nhóm). "Phủ bởi" nêu test đã có; "chưa có t
 - Giá trị quy tắc ca/OT/nghỉ chưa được HR chốt (F02) — Đã quyết: D-007 (cấu hình có ngày hiệu lực, mặc định ⚙; HR chốt trước pilot).
 - I3 (vào lần 2 khi có ca mở) mâu thuẫn S-AT-02 — Đã quyết: D-011 (chỉ cửa sổ trùng ⚙2 phút từ thiết bị khác).
 - Phút nghỉ phép của đơn nhiều ngày / qua hai kỳ — Đã quyết: D-012 (tính vào ngày bắt đầu đơn và kỳ chứa ngày đó).
+- Ca gãy (hai ca trong cùng một ngày, ví dụ 08:00–12:00 và 13:00–17:00) hiện bị cảnh báo nghỉ dưới 12 giờ giữa hai ca như hai ca khác ngày — Chờ HR xác nhận có miễn cảnh báo này không; trước đó giữ cách hiểu chặt, chỉ cảnh báo.

@@ -2,7 +2,7 @@
 // Quyết định làm rõ (ghi ở SPEC): thời điểm cắt về phút nguyên (bỏ giây) để tổng và các đoạn theo ngày khớp tuyệt đối;
 // nghỉ cố định (không ghi sự kiện nghỉ) tính vào ngày lịch chứa điểm giữa ca.
 import { epochSeconds, secondsToMs } from "../nen/units.ts";
-import { localDate } from "../nen/time.ts";
+import { localDate, perZone } from "../nen/time.ts";
 
 export type EventKind = "in" | "out" | "break_start" | "break_end";
 
@@ -48,10 +48,8 @@ const MIN = 60_000;
 
 // ---- Múi giờ -----------------------------------------------------------------------------------------------------
 
-/** Độ lệch (phút) của múi giờ `tz` tại instant `t`: local = UTC + offset. */
-export function tzOffsetMinutes(t: Date, tz: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
+const clock = perZone(
+  {
     hourCycle: "h23",
     year: "numeric",
     month: "2-digit",
@@ -59,7 +57,13 @@ export function tzOffsetMinutes(t: Date, tz: string): number {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-  }).formatToParts(t);
+  },
+  "en-US",
+);
+
+/** Độ lệch (phút) của múi giờ `tz` tại instant `t`: local = UTC + offset. */
+export function tzOffsetMinutes(t: Date, tz: string): number {
+  const parts = clock(tz).formatToParts(t);
   const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
   const asUtc = Date.UTC(
     get("year"),

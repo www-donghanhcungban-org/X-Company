@@ -3,14 +3,20 @@ import { MS_PER_DAY } from "./units.ts";
 // eslint-disable-next-line no-restricted-syntax -- nguồn duy nhất của múi giờ nghiệp vụ (AUD-XFEAT-005)
 export const BUSINESS_TZ = "Asia/Ho_Chi_Minh";
 
+/** Bộ định dạng nhớ theo múi giờ: dựng `Intl.DateTimeFormat` tốn hơn dùng nó hàng chục lần, mà nơi gọi thường lặp theo ca/ngày. */
+export function perZone(options: Intl.DateTimeFormatOptions, locale: string) {
+  const made = new Map<string, Intl.DateTimeFormat>();
+  return (tz: string): Intl.DateTimeFormat => {
+    let f = made.get(tz);
+    if (!f) made.set(tz, (f = new Intl.DateTimeFormat(locale, { ...options, timeZone: tz })));
+    return f;
+  };
+}
+const isoDate = perZone({ year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
+
 /** YYYY-MM-DD của instant `d` theo múi giờ `tz`. */
 export function localDate(d: Date, tz: string = BUSINESS_TZ): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
+  return isoDate(tz).format(d);
 }
 
 /** Thứ trong tuần (0 = CN … 6 = T7) của instant theo múi giờ. */

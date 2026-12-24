@@ -696,7 +696,7 @@
       "summaryAdjustmentVoid": "Sửa công: huỷ {kind} lúc {at} · {reason}",
       "summaryTimesheet": "{work} · {date} · {minutes} phút",
       "summaryTimesheetNote": "{work} · {date} · {minutes} phút · {note}",
-      "summaryOtException": "{text} · Vượt hạn mức, căn cứ: {basis}"
+      "summaryOtException": "{text} · Có căn cứ vượt hạn mức: {basis}"
     },
     "cms": {
       "imageMissingAlt": "Ảnh {src} thiếu văn bản thay thế"
@@ -1307,7 +1307,7 @@
     "proofTurnOn": "Bật",
     "proofTurnOff": "Tắt",
     "proofFrom": "Có hiệu lực từ ngày",
-    "proofFromHint": "Chọn hôm nay thì áp dụng ngay.",
+    "proofFromHint": "Chọn hôm nay thì áp dụng ngay. Bản đã hẹn cho ngày sau cũng đổi theo, trừ khi bản đó đã tự đổi yêu cầu này.",
     "proofSave": "Lưu chính sách",
     "proofSaved": "Đã lưu chính sách."
   },
@@ -1889,11 +1889,13 @@
     "pair": "{label}: {value}",
     "seconds": "{n} giây",
     "minutes": "{n} phút",
-    "secondsRange": "Tính bằng giây, từ {min} đến {max}."
+    "secondsRange": "Tính bằng giây, từ {min} đến {max}.",
+    "carried": "Các bản đã hẹn cũng đổi theo: {dates}.",
+    "carriedNone": "Không bản hẹn nào khác phải đổi theo."
   },
   "attendancePolicy": {
     "title": "Chính sách chấm công",
-    "intro": "Lần chấm vượt ngưỡng vẫn được lưu và vào diện cần xác minh. Chính sách mới chỉ áp dụng từ ngày hiệu lực; các lần chấm và kỳ công đã khoá giữ nguyên.",
+    "intro": "Lần chấm vượt ngưỡng vẫn được lưu và vào diện cần xác minh. Mỗi lần chấm được xét theo mức áp dụng lúc máy chủ nhận, kể cả lần chấm ngoại tuyến gửi muộn. Các lần chấm đã nhận và kỳ công đã khoá giữ nguyên.",
     "clockSkew": "Lệch giờ thiết bị tối đa",
     "offlineAge": "Hạn gửi khi ngoại tuyến",
     "future": "Giờ chấm ở tương lai tối đa",
@@ -1902,7 +1904,7 @@
     "duplicate": "Cửa sổ chấm trùng",
     "qrOffline": "Hạn mã QR gửi từ hàng chờ",
     "effectiveHint": "Chọn hôm nay thì áp dụng ngay.",
-    "consequence": "Lần chấm từ ngày hiệu lực được xét theo mức mới. Phiên bản đã có hiệu lực không sửa hay xoá được; sai thì đặt lại bằng phiên bản mới.",
+    "consequence": "Lần chấm máy chủ nhận từ ngày hiệu lực được xét theo mức mới, kể cả lần chấm ngoại tuyến trước đó gửi muộn. Bản đã hẹn cho ngày sau cũng nhận mức vừa đổi, trừ khi bản đó đã tự đặt mức khác. Phiên bản đã có hiệu lực không sửa hay xoá được; sai thì đặt lại bằng phiên bản mới.",
     "proofLink": "Đặt yêu cầu bằng chứng vị trí ở trang Mã QR chấm công"
   },
   "otPolicy": {

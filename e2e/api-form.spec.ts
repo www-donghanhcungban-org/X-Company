@@ -212,3 +212,20 @@ test("ô bắt buộc chỉ có khoảng trắng, nhóm ô tích bắt buộc ch
   await expect(page.getByText("Đã gán.")).toBeVisible();
   expect(bodies).toEqual([{ roles: ["b"] }]);
 });
+
+test("câu nối từ phản hồi (note): hiện sau khi lưu, lần gửi sau bị từ chối thì chỉ còn câu lỗi", async ({
+  page,
+}) => {
+  await open(page);
+  await page.route("**/api/app/giao", (r) => r.fulfill({ json: { note: "Có 1 cảnh báo." } }));
+  const send = page.getByRole("button", { name: "Giao" });
+  await send.click();
+  await expect(page.getByText("Đã giao. Có 1 cảnh báo.")).toBeVisible();
+  await page.route("**/api/app/giao", (r) =>
+    r.fulfill({ status: 409, json: { code: "SHIFT_OVERLAP", error: { message: "Chồng giờ" } } }),
+  );
+  await expect(send).toHaveAttribute("aria-disabled", "false");
+  await send.click();
+  await expect(page.getByRole("alert")).toHaveText("Chồng giờ");
+  await expect(page.getByText("Đã giao.")).toHaveCount(0);
+});

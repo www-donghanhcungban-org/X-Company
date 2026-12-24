@@ -74,7 +74,7 @@ describe("cảnh báo nghỉ", () => {
     );
   });
 
-  test("S-AT-58 ca liền trước nằm ngoài khoảng đang xem vẫn được tính; bảy ngày liền không nghỉ → nghỉ tuần", async () => {
+  test("S-AT-58 ca liền trước nằm ngoài khoảng đang xem vẫn được tính; tám ngày liền không nghỉ → nghỉ tuần", async () => {
     // Đêm 14/02 (tuần trước) hết lúc 06:00 ngày 15; ca 08:00 ngày 15 cách 2 giờ.
     await assign(w.lead, [w.colleague], night, "2027-02-14");
     await assign(w.lead, [w.colleague], day, "2027-02-15");
@@ -87,6 +87,25 @@ describe("cảnh báo nghỉ", () => {
       r.body.rest_warnings.map((v: { code: string; business_date: string }) => [v.code, v.business_date]),
       [["WEEKLY_REST", "2027-03-01"]],
     );
+  });
+
+  test("S-AT-58 đúng bảy ngày liền rồi không có ca → cảnh báo ngay; làm sáu ngày thì không", async () => {
+    const weekly = (r: { body: { rest_warnings: { code: string; business_date: string }[] } }) =>
+      r.body.rest_warnings.filter((v) => v.code === "WEEKLY_REST").map((v) => v.business_date);
+    assert.deepEqual(weekly(await assign(w.hr, [w.outsider], day, "2027-05-03", "2027-05-08")), []);
+    assert.deepEqual(weekly(await assign(w.hr, [w.outsider], day, "2027-05-09")), ["2027-05-03"]);
+    assert.deepEqual(await seen(w.hr, "2027-05-03", "2027-05-09"), [
+      [w.outsider.employeeId, "2027-05-03", "WEEKLY_REST", 900],
+    ]);
+  });
+
+  test("S-AT-58 giao từng tuần: mỗi tuần đủ bảy ca đều cảnh báo; giao thêm một ngày nối vào bảy ngày trước cũng cảnh báo", async () => {
+    const codes = async (from: string, to = from) =>
+      (await assign(w.hr, [w.lead], day, from, to)).body.rest_warnings.map((v: { code: string }) => v.code);
+    assert.deepEqual(await codes("2027-06-07", "2027-06-13"), ["WEEKLY_REST"]);
+    assert.deepEqual(await codes("2027-06-14", "2027-06-20"), ["WEEKLY_REST"]);
+    assert.deepEqual(await codes("2027-06-21"), ["WEEKLY_REST"], "ngày thứ mười lăm");
+    assert.deepEqual(await codes("2027-06-23"), [], "đã nghỉ trọn ngày 22");
   });
 
   test("S-AT-58 chỉ thấy trong phạm vi quản lý: trưởng nhóm phòng mình, HR cả công ty, nhân viên và công ty khác không thấy gì", async () => {

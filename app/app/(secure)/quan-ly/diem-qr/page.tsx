@@ -36,6 +36,7 @@ async function LocationProof({ companyId }: { companyId: string }) {
         action="/api/app/attendance/location-proof"
         submit={t("qr.proofSave")}
         success={t("qr.proofSaved")}
+        note="carried_note"
         labelledBy="bang-chung"
       >
         <Field

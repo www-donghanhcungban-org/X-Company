@@ -81,6 +81,7 @@ function Page() {
           </ApiForm>
         )}
       </KeepRevealed>
+      <ApiForm action="/api/app/giao" submit="Giao" success="Đã giao." note="note" />
       <ApiForm action="/api/app/group" submit="Gán" success="Đã gán.">
         <Field name="roles" label="Vai trò" type="checkbox" options={options} required />
       </ApiForm>

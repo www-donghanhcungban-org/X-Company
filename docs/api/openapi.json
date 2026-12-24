@@ -308,7 +308,7 @@
         "operationId": "setLocationProof",
         "tags": ["Chấm công"],
         "summary": "Bật/tắt yêu cầu bằng chứng vị trí từ một ngày",
-        "description": "Tạo phiên bản chính sách chấm công mới có hiệu lực từ đầu ngày `effective_on` (giờ Việt Nam; hôm nay = ngay lúc này). Khi bật, lần chấm không có mã QR hợp lệ và không có toạ độ được lưu vào `needs_review` với `NO_LOCATION_PROOF`. Mặc định tắt.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "description": "Tạo phiên bản chính sách chấm công mới có hiệu lực từ đầu ngày `effective_on` (giờ Việt Nam; hôm nay = ngay lúc này). Khi bật, lần chấm không có mã QR hợp lệ và không có toạ độ được lưu vào `needs_review` với `NO_LOCATION_PROOF`. Mặc định tắt. Bản hẹn muộn hơn chưa tự đổi cờ thì nhận cờ mới. 409 `PERIOD_LOCKED`: ngày chạm kỳ đã khoá.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
         "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
@@ -4803,8 +4803,14 @@
       },
       "LocationProofResult": {
         "type": "object",
-        "properties": { "valid_from": { "type": "string", "format": "date-time" } },
-        "required": ["valid_from"]
+        "properties": {
+          "valid_from": { "type": "string", "format": "date-time" },
+          "carried_note": {
+            "type": "string",
+            "description": "Câu nêu các bản đã hẹn bị đổi theo, để hiện cho người lưu."
+          }
+        },
+        "required": ["valid_from", "carried_note"]
       },
       "AttendancePolicyLevels": {
         "type": "object",

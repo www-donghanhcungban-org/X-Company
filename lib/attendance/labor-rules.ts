@@ -176,17 +176,22 @@ export function nightOverlapMinutes(r: LaborRules, start: Date, end: Date, tz: s
   return total;
 }
 
-/** Cảnh báo (KHÔNG chặn) vi phạm nghỉ giữa ca / giữa hai ca / nghỉ tuần cho các ca của MỘT nhân viên. */
+/**
+ * Cảnh báo (KHÔNG chặn) vi phạm nghỉ giữa ca / giữa hai ca / nghỉ tuần cho các ca của MỘT nhân viên. `completeUntil`: `spans` có đủ
+ * mọi ca tới mốc này, nên khoảng trống trước mốc là nghỉ thật; không khai thì chỉ kết luận nghỉ tuần tới lúc hết ca cuối.
+ */
 export function restViolations(
   r: LaborRules,
   spans: readonly ShiftSpan[],
   tz: string = BUSINESS_TZ,
+  completeUntil?: Date,
 ): RestViolation[] {
   const s = [...spans].sort((a, b) => a.start.getTime() - b.start.getTime());
   const out: RestViolation[] = [];
   s.forEach((x, i) => {
     const len = (x.end.getTime() - x.start.getTime()) / MIN;
-    if (len >= r.breakRequiredFromMinutes) {
+    // Đã nghỉ đủ mức cao nhất thì khỏi tính giờ đêm (tốn nhất trong hàm này).
+    if (len >= r.breakRequiredFromMinutes && x.breakMinutes < Math.max(r.breakMinutes, r.nightBreakMinutes)) {
       const night = nightOverlapMinutes(r, x.start, x.end, tz) >= r.nightShiftMinOverlapMinutes;
       const need = night ? r.nightBreakMinutes : r.breakMinutes;
       if (x.breakMinutes < need)
@@ -205,7 +210,7 @@ export function restViolations(
     }
   });
   // Nghỉ tuần: trong mỗi cửa sổ 7 ngày bắt đầu từ một ca phải có khoảng trống liên tục ≥ 24 giờ (kể cả đầu/cuối cửa sổ).
-  const lastEnd = s.length > 0 ? Math.max(...s.map((x) => x.end.getTime())) : 0;
+  const lastEnd = Math.max(completeUntil?.getTime() ?? 0, ...s.map((x) => x.end.getTime()));
   let lastFlaggedUntil = -Infinity;
   s.forEach((x, i) => {
     const wStart = x.start.getTime();

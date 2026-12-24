@@ -137,10 +137,57 @@ function effectiveFrom(date: string, now: Date): Date {
   return date === today ? now : zonedToUtc(date, "00:00", BUSINESS_TZ);
 }
 
+/** Mốc hiệu lực vừa đặt và mốc của các bản hẹn muộn hơn bị đổi theo. */
+export interface PolicyChange {
+  from: Date;
+  carried: Date[];
+}
+
+/**
+ * Mỗi phiên bản mang đủ bộ mức, nên bản hẹn muộn hơn `from` còn giữ mức cũ sẽ âm thầm trả mức vừa đổi về như trước. Mức nào vừa đổi
+ * thì chép sang các bản hẹn sau đó, dừng ở bản đầu tiên đã tự đổi mức ấy. Trả các bản bị đổi theo.
+ */
+async function carryForward(
+  tx: Queryable,
+  companyId: string,
+  from: Date,
+  old: AttendancePolicy,
+  next: AttendancePolicy,
+): Promise<{ id: string; validFrom: Date }[]> {
+  let changed = THRESHOLDS.filter((k) => next[k] !== old[k]);
+  let flag = next.requireLocationProof !== old.requireLocationProof;
+  const { rows } = await tx.query<PolicyDbRow>(
+    "SELECT * FROM attendance_policy WHERE company_id = $1 AND valid_from > $2 ORDER BY valid_from",
+    [companyId, from],
+  );
+  const carried: { id: string; validFrom: Date }[] = [];
+  for (const r of rows) {
+    const p = toPolicy(r);
+    changed = changed.filter((k) => p[k] === old[k]);
+    flag &&= p.requireLocationProof === old.requireLocationProof;
+    if (changed.length === 0 && !flag) break;
+    for (const k of changed) p[k] = next[k];
+    if (flag) p.requireLocationProof = next.requireLocationProof;
+    await tx.query(
+      `UPDATE attendance_policy SET clock_skew_max_sec = $2, offline_max_age_sec = $3, future_tolerance_sec = $4, qr_ttl_sec = $5,
+         qr_clock_leeway_sec = $6, duplicate_window_sec = $7, qr_offline_review_sec = $8, require_location_proof = $9 WHERE id = $1`,
+      [r.id, ...thresholdParams(p), p.requireLocationProof],
+    );
+    carried.push({ id: r.id, validFrom: r.valid_from });
+  }
+  return carried;
+}
+
+/** Câu báo sau khi lưu: các ngày đã hẹn bị đổi theo. */
+export const carriedNote = (c: PolicyChange): string =>
+  c.carried.length === 0
+    ? t("policy.carriedNone")
+    : t("policy.carried", { dates: c.carried.map((d) => formatDate(d)).join(", ") });
+
 /**
  * Bật/tắt "cần bằng chứng vị trí" từ đầu ngày `date` (giờ Việt Nam; hôm nay = từ lúc này). Tạo PHIÊN BẢN chính sách mới chép các
  * ngưỡng đang áp dụng ở mốc đó; bản đã có hiệu lực không bị sửa (sự kiện đã chấm trỏ tới nó). Bản hẹn cho tương lai cùng mốc
- * thì đổi được — đó là cách huỷ lịch. Trả mốc hiệu lực.
+ * thì đổi được — đó là cách huỷ lịch. Bản hẹn muộn hơn theo luật ở `carryForward`. Ngày chạm kỳ đã khoá → 409.
  */
 export async function setLocationProof(
   tx: Queryable,
@@ -148,12 +195,13 @@ export async function setLocationProof(
   required: boolean,
   date: string,
   now?: Date,
-): Promise<Date> {
+): Promise<PolicyChange> {
   const { companyId } = actor;
   const object = { type: "attendance_policy", id: companyId };
   await requireOn(tx, actor, "period.manage", { companyId }, object);
   await lockPolicy(tx, companyId);
   const from = effectiveFrom(date, now ?? new Date()); // lấy giờ SAU khi có khoá: bản sau luôn muộn hơn bản trước
+  await requireNoLockedFrom(tx, companyId, date);
   const p = await policyAt(tx, companyId, from);
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO attendance_policy (company_id, valid_from, clock_skew_max_sec, offline_max_age_sec, future_tolerance_sec,
@@ -163,11 +211,12 @@ export async function setLocationProof(
      RETURNING id`,
     [companyId, from, ...thresholdParams(p), required],
   );
+  const carried = await carryForward(tx, companyId, from, p, { ...p, requireLocationProof: required });
   await auditDecision(tx, actor, "attendance.policy.location_proof", "attendance_policy", rows[0]!.id, {
     before: { required: p.requireLocationProof },
-    after: { required, validFrom: from.toISOString() },
+    after: { required, validFrom: from.toISOString(), carriedTo: carried.map((c) => c.id) },
   });
-  return from;
+  return { from, carried: carried.map((c) => c.validFrom) };
 }
 
 /** Cờ đang áp dụng và các mốc đổi đã hẹn (gần nhất trước, tối đa 10). */
@@ -221,15 +270,13 @@ export async function listPolicies(
 
 /**
  * Đặt các ngưỡng từ đầu ngày `effectiveOn` (hôm nay = từ lúc này). Thêm PHIÊN BẢN mới, giữ cờ bằng chứng vị trí đang áp dụng ở mốc
- * đó; đã hẹn đúng mốc đó thì thay bản hẹn. Mỗi bản mang đủ bộ ngưỡng, nên bản hẹn muộn hơn (vd. hẹn bật bằng chứng vị trí) còn giá
- * trị cũ sẽ âm thầm trả ngưỡng về như trước: ngưỡng nào bản hẹn không tự đổi thì nhận giá trị mới. `tag` khác lịch hiện tại → 409.
- * Trả mốc hiệu lực.
+ * đó; đã hẹn đúng mốc đó thì thay bản hẹn. Bản hẹn muộn hơn theo luật ở `carryForward`. `tag` khác lịch hiện tại → 409.
  */
 export async function setThresholds(
   tx: Queryable,
   actor: ActorContext,
   i: { values: Thresholds; effectiveOn: string; sourceNote: string | null; tag: string },
-): Promise<Date> {
+): Promise<PolicyChange> {
   const { companyId } = actor;
   await requireOn(tx, actor, "period.manage", { companyId }, { type: "attendance_policy", id: companyId });
   await lockPolicy(tx, companyId);
@@ -251,29 +298,12 @@ export async function setThresholds(
      RETURNING id`,
     [companyId, from, ...thresholdParams(v), old.requireLocationProof, i.sourceNote],
   );
-  const later = await tx.query<PolicyDbRow>(
-    "SELECT * FROM attendance_policy WHERE company_id = $1 AND valid_from > $2 ORDER BY valid_from",
-    [companyId, from],
-  );
-  let follow = THRESHOLDS.filter((k) => v[k] !== old[k]);
-  const carriedTo: string[] = [];
-  for (const r of later.rows) {
-    const p = toPolicy(r);
-    follow = follow.filter((k) => p[k] === old[k]);
-    if (follow.length === 0) break;
-    for (const k of follow) p[k] = v[k];
-    await tx.query(
-      `UPDATE attendance_policy SET clock_skew_max_sec = $2, offline_max_age_sec = $3, future_tolerance_sec = $4, qr_ttl_sec = $5,
-         qr_clock_leeway_sec = $6, duplicate_window_sec = $7, qr_offline_review_sec = $8 WHERE id = $1`,
-      [r.id, ...thresholdParams(p)],
-    );
-    carriedTo.push(r.id);
-  }
+  const carried = await carryForward(tx, companyId, from, old, { ...old, ...v });
   const view = (p: Thresholds) => Object.fromEntries(THRESHOLDS.map((k) => [k, p[k]]));
   await auditDecision(tx, actor, "attendance.policy.thresholds", "attendance_policy", rows[0]!.id, {
     before: view(old),
-    after: { ...view(v), validFrom: from.toISOString(), carriedTo },
+    after: { ...view(v), validFrom: from.toISOString(), carriedTo: carried.map((c) => c.id) },
     reason: i.sourceNote,
   });
-  return from;
+  return { from, carried: carried.map((c) => c.validFrom) };
 }

@@ -7,7 +7,14 @@ import { t } from "../i18n/index.ts";
 import { dateField } from "../nen/date-field.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { listOtPolicies, setOtPolicy, type OtLimits } from "./ot-policy.ts";
-import { listPolicies, setThresholds, THRESHOLD_RANGE, type Threshold, type Thresholds } from "./policy.ts";
+import {
+  carriedNote,
+  listPolicies,
+  setThresholds,
+  THRESHOLD_RANGE,
+  type Threshold,
+  type Thresholds,
+} from "./policy.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
 /** Độ dài tối đa của nguồn căn cứ. */
@@ -88,7 +95,7 @@ export const getAttendancePolicy = withActor(async (ctx) => {
 
 export const postAttendancePolicy = withActor(async (ctx) => {
   const b = AttendancePolicyBody.parse(await readJson(ctx.req));
-  const validFrom = await withTx((tx) =>
+  const change = await withTx((tx) =>
     setThresholds(tx, ctx.actor, {
       values: {
         clockSkewMaxSec: b.clock_skew_max_sec,
@@ -104,7 +111,7 @@ export const postAttendancePolicy = withActor(async (ctx) => {
       tag: b.tag,
     }),
   );
-  return json({ valid_from: validFrom.toISOString() });
+  return json({ valid_from: change.from.toISOString(), carried_note: carriedNote(change) });
 }, IDEMPOTENT);
 
 export const getOtPolicy = withActor(async (ctx) => {

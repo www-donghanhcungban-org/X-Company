@@ -215,11 +215,56 @@ describe("chính sách có ngày hiệu lực", () => {
     assert.equal(await tagOf(w.hr), tag, "lịch công ty này không đổi");
   });
 
+  test("S-AT-59 bật rồi tắt cờ bằng chứng vị trí khi đã hẹn ngưỡng muộn hơn: bản hẹn theo cả hai chiều, ngưỡng của nó giữ nguyên, phản hồi và audit nêu bản đổi theo", async () => {
+    const s = w.hrOther; // đã hẹn qr_ttl 33 từ ngày mai
+    assert.equal((await setPolicy({ qr_ttl_sec: 44 }, day(5), s)).status, 200);
+    const flag = (require: boolean, effective_on: string) =>
+      w.post(postLocationProof, "/attendance/location-proof", s, { require, effective_on });
+    const at = (n: number) =>
+      policyAt(w.db.app, w.other.companyId, n === 0 ? new Date() : new Date(`${day(n)}T12:00:00+07:00`));
+    const flags = async (...n: number[]) =>
+      Promise.all(n.map(async (x) => (await at(x)).requireLocationProof));
+    const on = await flag(true, today);
+    assert.equal(on.status, 200);
+    assert.deepEqual(await flags(0, 1, 5), [true, true, true]);
+    assert.deepEqual([(await at(1)).qrTtlSec, (await at(5)).qrTtlSec], [33, 44]);
+    const dmy = (d: string) => d.split("-").reverse().join("/");
+    assert.match(on.body.carried_note, new RegExp(dmy(day(1))));
+    assert.match(on.body.carried_note, new RegExp(dmy(day(5))));
+    const { rows } = await w.db.admin.query(
+      `SELECT jsonb_array_length((after::jsonb)->'carriedTo') AS n FROM audit_event
+       WHERE company_id = $1 AND action = 'attendance.policy.location_proof'`,
+      [w.other.companyId],
+    );
+    assert.deepEqual(rows, [{ n: 2 }]);
+    assert.equal((await flag(false, today)).status, 200);
+    assert.deepEqual(await flags(0, 1, 5), [false, false, false]);
+    // Bản hẹn đã tự đổi cờ thì chặn việc lan: bật từ ngày +5, tắt từ ngày +8; bật sớm hơn không đè ngày +8.
+    assert.equal((await flag(true, day(5))).status, 200);
+    assert.equal((await flag(false, day(8))).status, 200);
+    assert.equal((await flag(true, day(2))).status, 200);
+    assert.deepEqual(await flags(1, 2, 5, 8), [false, true, true, false]);
+  });
+
+  test("S-AT-50 lưu ngưỡng: phản hồi nêu các ngày đã hẹn bị đổi theo, không có thì nói rõ", async () => {
+    const dmy = (d: string) => d.split("-").reverse().join("/");
+    const some = await setPolicy({ qr_ttl_sec: 33, clock_skew_max_sec: 500 }, day(1), w.hrOther);
+    assert.match(some.body.carried_note, new RegExp(dmy(day(5))));
+    const none = await setPolicy({ qr_ttl_sec: 33, clock_skew_max_sec: 500 }, day(1), w.hrOther);
+    assert.equal(none.body.carried_note, "Không bản hẹn nào khác phải đổi theo.");
+  });
+
   test("S-AT-51 S-AT-53 ngày hiệu lực chạm kỳ đã khoá → 409 PERIOD_LOCKED; sau kỳ thì được", async () => {
     await w.lockedPeriod(day(40), day(45));
     for (const d of [day(39), day(45)]) {
       expectError(await setPolicy({}, d), 409, "PERIOD_LOCKED");
       expectError(await setOt({}, d), 409, "PERIOD_LOCKED");
+      const proof = { require: true, effective_on: d };
+      expectError(
+        await w.post(postLocationProof, "/attendance/location-proof", w.hr, proof),
+        409,
+        "PERIOD_LOCKED",
+      );
     }
     assert.equal((await setPolicy({}, day(46))).status, 200);
     assert.equal((await setOt({}, day(46))).status, 201);

@@ -535,7 +535,13 @@ const SCHEMAS: Record<string, Json> = {
       d: { type: "string", description: "Path SVG của mã QR mở trang xác nhận chấm công." },
     }),
   }),
-  LocationProofResult: obj({ valid_from: dateTime }),
+  LocationProofResult: obj({
+    valid_from: dateTime,
+    carried_note: {
+      type: "string",
+      description: "Câu nêu các bản đã hẹn bị đổi theo, để hiện cho người lưu.",
+    },
+  }),
   AttendancePolicyLevels: obj({ ...THRESHOLD_PROPS, require_location_proof: { type: "boolean" } }),
   AttendancePolicyItem: obj({
     id: uuid,
@@ -1244,12 +1250,12 @@ export const REGISTRY: Registry = {
       tag: "Chấm công",
       summary: "Bật/tắt yêu cầu bằng chứng vị trí từ một ngày",
       description:
-        "Tạo phiên bản chính sách chấm công mới có hiệu lực từ đầu ngày `effective_on` (giờ Việt Nam; hôm nay = ngay lúc này). Khi bật, lần chấm không có mã QR hợp lệ và không có toạ độ được lưu vào `needs_review` với `NO_LOCATION_PROOF`. Mặc định tắt.",
+        "Tạo phiên bản chính sách chấm công mới có hiệu lực từ đầu ngày `effective_on` (giờ Việt Nam; hôm nay = ngay lúc này). Khi bật, lần chấm không có mã QR hợp lệ và không có toạ độ được lưu vào `needs_review` với `NO_LOCATION_PROOF`. Mặc định tắt. Bản hẹn muộn hơn chưa tự đổi cờ thì nhận cờ mới. 409 `PERIOD_LOCKED`: ngày chạm kỳ đã khoá.",
       permission: "`period.manage` (HR) ở phạm vi công ty.",
       idempotency: "guard",
       body: { kind: "json", schema: "LocationProofRequest" },
       ok: idemOk(200, "LocationProofResult", "Đã lưu chính sách"),
-      errors: [403, 422],
+      errors: [403, 409, 422],
     },
   },
   "/api/app/attendance/policy": {

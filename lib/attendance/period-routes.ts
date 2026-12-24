@@ -10,7 +10,7 @@ import { parsePage } from "../nen/pagination.ts";
 import { addDays } from "./compute.ts";
 import { advancePeriod, createPeriod, explainException, lockPeriod } from "./period.ts";
 import { downloadExport, listExceptions, listPeriods } from "./period-view.ts";
-import { setLocationProof } from "./policy.ts";
+import { carriedNote, setLocationProof } from "./policy.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
 
@@ -125,6 +125,6 @@ export const getPeriodExport = withActor(async (ctx) => {
 
 export const postLocationProof = withActor(async (ctx) => {
   const b = LocationProofBody.parse(await readJson(ctx.req));
-  const validFrom = await withTx((tx) => setLocationProof(tx, ctx.actor, b.require, b.effective_on));
-  return json({ valid_from: validFrom.toISOString() });
+  const change = await withTx((tx) => setLocationProof(tx, ctx.actor, b.require, b.effective_on));
+  return json({ valid_from: change.from.toISOString(), carried_note: carriedNote(change) });
 }, IDEMPOTENT);

@@ -883,7 +883,7 @@
       "summaryAdjustmentVoid": "Tóm tắt đề nghị HUỶ hiệu lực một lần chấm; {kind} = loại lần chấm (Vào ca/Ra ca…), {at} = ngày giờ, {reason} = lý do do nhân viên nhập.",
       "summaryTimesheet": "Tóm tắt dòng giờ dự án chờ duyệt: dự án và việc, ngày, số phút.",
       "summaryTimesheetNote": "Tóm tắt dòng giờ dự án chờ duyệt kèm ghi chú của người khai.",
-      "summaryOtException": "Dòng tóm tắt đơn làm thêm vượt hạn mức trong hộp Phê duyệt. {text}: tóm tắt đơn; {basis}: căn cứ người gửi nêu."
+      "summaryOtException": "Dòng tóm tắt đơn làm thêm có nêu căn cứ vượt hạn mức, kể cả khi đơn không vượt. {text}: tóm tắt đơn; {basis}: căn cứ người gửi nêu."
     },
     "cms": {
       "imageMissingAlt": "Cảnh báo khi duyệt nội dung (WCAG 1.1.1): ảnh Markdown không có văn bản thay thế; {src} = địa chỉ ảnh."
@@ -2112,7 +2112,9 @@
     "pair": "Một mức trong danh sách. {label}: tên mức; {value}: giá trị.",
     "seconds": "Giá trị tính bằng giây.",
     "minutes": "Giá trị tính bằng phút.",
-    "secondsRange": "Gợi ý dưới ô ngưỡng. {min}, {max}: khoảng cho phép."
+    "secondsRange": "Gợi ý dưới ô ngưỡng. {min}, {max}: khoảng cho phép.",
+    "carried": "Nối sau câu Đã lưu chính sách khi có bản hẹn bị đổi theo. {dates}: các ngày hiệu lực.",
+    "carriedNone": "Nối sau câu Đã lưu chính sách khi không bản hẹn nào bị đổi theo."
   },
   "attendancePolicy": {
     "title": "Tiêu đề trang đặt ngưỡng chấm công.",

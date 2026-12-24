@@ -57,6 +57,7 @@ export default async function AttendancePolicyPage({
         action="/api/app/attendance/policy"
         submit={t("policy.save")}
         success={t("policy.saved")}
+        note="carried_note"
         labelledBy="dat"
         values={{ tag: page.tag }}
         confirm={{

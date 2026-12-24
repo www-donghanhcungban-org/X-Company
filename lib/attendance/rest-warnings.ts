@@ -1,12 +1,14 @@
 // Cảnh báo nghỉ theo luật (S-AT-12) trên ca ĐÃ GIAO: nghỉ giữa ca, nghỉ giữa hai ca, nghỉ tuần. Chỉ cảnh báo, không chặn giao ca.
 // Tính lúc đọc từ `restViolations`, không lưu bảng riêng.
+import { setImmediate } from "node:timers/promises";
 import type { ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { formatDate } from "../i18n/format.ts";
 import type { Page, PageRequest } from "../nen/pagination.ts";
 import { daysToMs } from "../nen/units.ts";
-import { addDays } from "./compute.ts";
+import { BUSINESS_TZ } from "../nen/time.ts";
+import { addDays, zonedToUtc } from "./compute.ts";
 import { restViolations, rulesAt, type RestCode } from "./labor-rules.ts";
 import { actionScope } from "./scope.ts";
 
@@ -36,8 +38,14 @@ interface SpanRow {
   visible: boolean;
 }
 
-/** Ngày xét thêm hai đầu: nghỉ tuần cần đủ bảy ngày quanh ca, nghỉ giữa hai ca cần ca liền trước và liền sau. */
-const MARGIN_DAYS = 7;
+/**
+ * Ngày xét thêm hai đầu. Sau: bảy ngày tính từ một ca ở ngày cuối phải nằm trọn trong dữ liệu. Trước: chỉ sáu, để bảy ngày bắt đầu
+ * từ mọi ca nạp thêm đều chạm ngày đầu của khoảng; lùi nữa thì chuỗi vi phạm nằm hẳn trước khoảng che mất chuỗi có chạm.
+ */
+const DAYS_BEFORE = 6;
+const DAYS_AFTER = 7;
+/** Tính xong ngần này nhân viên thì nhường vòng lặp sự kiện, để yêu cầu khác không chờ cả lần tính. */
+const YIELD_EVERY = 10;
 
 /**
  * Cảnh báo chạm ít nhất một ca trong [from, to] của nhân viên actor quản lý theo `action` ở ngày của ca (hoặc đúng `employeeIds`,
@@ -50,24 +58,28 @@ export async function restWarnings(
 ): Promise<RestWarning[]> {
   const s = actionScope(actor, f.action);
   const { rows } = await db.query<SpanRow>(
-    `WITH seen AS (
-       SELECT a.id, a.employee_id FROM shift_assignment a
-       LEFT JOIN employment_history h ON h.employee_id = a.employee_id AND h.valid_from <= a.business_date
-         AND (h.valid_to IS NULL OR h.valid_to > a.business_date)
-       LEFT JOIN department d ON d.id = h.department_id
-       WHERE a.company_id = $1 AND a.business_date BETWEEN $2::date AND $3::date
-         AND ($4::uuid[] IS NULL OR a.employee_id = ANY($4::uuid[]))
-         AND ($5 OR d.id = ANY($6::uuid[]) OR d.branch_id = ANY($7::uuid[]))
-     )
-     SELECT a.id, a.employee_id, e.code AS employee_code, e.full_name, a.business_date, s.name AS shift_name, s.break_minutes,
-            (a.business_date + s.start_time) AT TIME ZONE s.tz AS start,
-            (a.business_date + s.end_time + CASE WHEN s.end_time <= s.start_time THEN interval '1 day' ELSE interval '0' END)
-              AT TIME ZONE s.tz AS "end",
-            EXISTS (SELECT 1 FROM seen v WHERE v.id = a.id) AS visible
-     FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id JOIN employee e ON e.id = a.employee_id
-     WHERE a.company_id = $1 AND a.business_date BETWEEN $8::date AND $9::date
-       AND a.employee_id IN (SELECT employee_id FROM seen)
-     ORDER BY a.employee_id, start, a.id`,
+    // Một lượt quét: `visible` = ca trong khoảng và trong phạm vi; giữ mọi ca của người có ít nhất một ca như vậy. Tự nối lại bảng
+    // ca thì PostgreSQL ước lượng sai và chọn vòng lặp lồng (8 giây cho 200 người × 62 ngày).
+    `SELECT x.id, x.employee_id, e.code AS employee_code, e.full_name, x.business_date, s.name AS shift_name, s.break_minutes,
+            (x.business_date + s.start_time) AT TIME ZONE s.tz AS start,
+            (x.business_date + s.end_time + CASE WHEN s.end_time <= s.start_time THEN interval '1 day' ELSE interval '0' END)
+              AT TIME ZONE s.tz AS "end", x.visible
+     FROM (
+       SELECT y.*, bool_or(y.visible) OVER (PARTITION BY y.employee_id) AS keep
+       FROM (
+         SELECT a.id, a.employee_id, a.business_date, a.shift_template_id,
+                a.business_date BETWEEN $2::date AND $3::date
+                  AND COALESCE($5 OR d.id = ANY($6::uuid[]) OR d.branch_id = ANY($7::uuid[]), false) AS visible
+         FROM shift_assignment a
+         LEFT JOIN employment_history h ON h.employee_id = a.employee_id AND h.valid_from <= a.business_date
+           AND (h.valid_to IS NULL OR h.valid_to > a.business_date)
+         LEFT JOIN department d ON d.id = h.department_id
+         WHERE a.company_id = $1 AND a.business_date BETWEEN $8::date AND $9::date
+           AND ($4::uuid[] IS NULL OR a.employee_id = ANY($4::uuid[]))
+       ) y
+     ) x JOIN shift_template s ON s.id = x.shift_template_id JOIN employee e ON e.id = x.employee_id
+     WHERE x.keep
+     ORDER BY x.employee_id, start, x.id`,
     [
       actor.companyId,
       f.from,
@@ -76,8 +88,8 @@ export async function restWarnings(
       s.company,
       s.departmentIds,
       s.branchIds,
-      addDays(f.from, -MARGIN_DAYS),
-      addDays(f.to, MARGIN_DAYS),
+      addDays(f.from, -DAYS_BEFORE),
+      addDays(f.to, DAYS_AFTER),
     ],
   );
   const byEmployee = new Map<string, SpanRow[]>();
@@ -87,10 +99,13 @@ export async function restWarnings(
     else byEmployee.set(r.employee_id, [r]);
   }
   const rules = rulesAt(f.from);
+  const completeUntil = zonedToUtc(addDays(f.to, DAYS_AFTER + 1), "00:00", BUSINESS_TZ);
   const out: RestWarning[] = [];
+  let done = 0;
   for (const shifts of byEmployee.values()) {
+    if (++done % YIELD_EVERY === 0) await setImmediate();
     const spans = shifts.map((x) => ({ start: x.start, end: x.end, breakMinutes: x.break_minutes }));
-    for (const v of restViolations(rules, spans)) {
+    for (const v of restViolations(rules, spans, BUSINESS_TZ, completeUntil)) {
       const at = shifts[v.index]!;
       const weekEnd = at.start.getTime() + daysToMs(7);
       const touched =

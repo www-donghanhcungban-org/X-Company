@@ -61,7 +61,7 @@ describe("làm thêm: đồng ý sau và vượt hạn mức", () => {
     const r = await send({ ...big, exception_basis: "Quyết định 12 của Nguyễn Văn Kín" });
     assert.equal(r.status, 201);
     const item = (await pendingApprovals(w.db.app, await w.actor(w.lead))).find((x) => x.id === r.body.id)!;
-    assert.match(item.summary, /Vượt hạn mức, căn cứ: Quyết định 12/);
+    assert.match(item.summary, /Có căn cứ vượt hạn mức: Quyết định 12/);
     expectError(await approve(w.lead, r.body.id), 403, "FORBIDDEN");
     assert.equal((await approve(w.hr, r.body.id)).status, 200);
     const { rows } = await w.db.admin.query<{ x: string }>(

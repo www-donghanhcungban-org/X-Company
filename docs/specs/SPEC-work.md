@@ -97,7 +97,7 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - S-WK-64: việc mở hạn trong tuần của người đã nghỉ việc hoặc ngoài phạm vi vẫn hiện ở khối riêng.
 - S-WK-65: nhân viên chuyển phòng giữa tuần → mỗi trưởng phòng chỉ thấy ca, nghỉ của những ngày người đó ở phòng mình.
 - S-WK-66: mở lại việc không làm phản hồi cũ chờ trở lại; rời dự án → kế hoạch của mình không còn việc đã xong của dự án đó.
-- S-WK-67: thay tệp bằng chứng khi chờ nghiệm thu → nghiệm thu theo `version` cũ 409.
+- S-WK-67: thêm hoặc thay bằng chứng khi chờ nghiệm thu → nghiệm thu theo `version` cũ 409.
 - Ca biên: dự án không có lá trọng số → `accepted_pct = null` (không phải 0); tổng trọng số 0 → null; reviewer = responsible → 409 `SELF_APPROVAL`.
 
 ## Tiêu chí chấp nhận
@@ -129,7 +129,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WK-64 | biên | Given việc mở hạn trong tuần của người đã nghỉ việc, Then việc hiện ở khối riêng và quản lý giao lại được | S-WK-64 |
 | AC-WK-65 | lỗi | Given nhân viên chuyển phòng giữa tuần, Then trưởng phòng cũ không thấy ca, nghỉ từ ngày chuyển; trưởng phòng mới không thấy những ngày trước | S-WK-65 |
 | AC-WK-66 | biên | Given phản hồi rồi việc đóng, When mở lại, Then phản hồi không chờ trở lại; Given đã rời dự án, Then không thấy việc của dự án đó | S-WK-66 |
-| AC-WK-67 | lỗi | Given việc chờ nghiệm thu, When tệp bằng chứng có bản mới, Then nghiệm thu theo `version` cũ → 409 | S-WK-67 |
+| AC-WK-67 | lỗi | Given việc chờ nghiệm thu, When thêm bằng chứng hoặc tệp bằng chứng có bản mới, Then nghiệm thu theo `version` cũ → 409 | S-WK-67 |
 
 ## Ca biên
 

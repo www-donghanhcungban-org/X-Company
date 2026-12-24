@@ -73,7 +73,7 @@ Trạng thái: Approved for implementation (D-006)
 | Việc đang mở (chịu trách nhiệm, nghiệm thu), dự án đang quản lý | không tự chuyển; quản lý dự án giao lại, tên còn nguyên trong lịch sử |
 | Nhân viên trực tiếp | không tự chuyển; HR lưu phân công mới (trước hay sau ngày nghỉ đều được, phân công mới có hiệu lực thì hết) |
 | Đơn nghỉ, OT, sửa công, giờ dự án đang chờ | người duyệt quyết như thường (đơn chờ chặn khoá kỳ công) |
-| Đơn nghỉ đã duyệt kéo qua ngày nghỉ | không tự huỷ; HR điều chỉnh sổ phép (người đã nghỉ còn số dư hoặc còn đơn vẫn có trong trang sổ phép) |
+| Đơn nghỉ đã duyệt kéo qua ngày nghỉ | không tự huỷ; HR huỷ đơn ở trang Đơn nghỉ đã duyệt (phép được hoàn), chỉ điều chỉnh sổ phép cho phần đã nghỉ thật của đơn vắt qua ngày nghỉ |
 | OT đã duyệt từ ngày nghỉ | không tự huỷ; bảng công không tính |
 | Ca từ ngày nghỉ | hệ thống tự bỏ khi đóng, trừ ca đã có sự kiện công hoặc thuộc kỳ đã khoá |
 | Yêu cầu liên hệ, quy tắc phân công liên hệ | không tự chuyển; liên hệ mới khớp quy tắc của người đã nghỉ ở `new`, báo mọi người có `inquiry.manage` |

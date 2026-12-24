@@ -124,7 +124,11 @@ export default async function LeaveLedgerPage({ searchParams }: { searchParams: 
               type="checkbox"
               options={page.items.map((e) => ({
                 value: e.employeeId,
-                label: t("shifts.employeeOption", { code: e.code, name: e.fullName }),
+                label:
+                  t("shifts.employeeOption", { code: e.code, name: e.fullName }) +
+                  (e.terminatedOn === null
+                    ? ""
+                    : ` — ${t("employee.terminatedLine", { date: formatDate(e.terminatedOn) })}`),
               }))}
               required
             />

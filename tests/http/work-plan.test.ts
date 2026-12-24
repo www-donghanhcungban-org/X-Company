@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, mock, test } from "node:test";
 import { SYSTEM_ACTOR, type ActorContext, type Role, type ScopeType } from "../../lib/authz/index.ts";
 import { loadActor } from "../../lib/authz/load.ts";
 import { documentVersions, listDocuments } from "../../lib/files/documents.ts";
@@ -467,6 +467,49 @@ describe("kế hoạch tuần: tải việc, phạm vi và vòng đời phản h
       [first.people.items.length, first.people.next_offset, first.unlisted.items.map((x) => x.id)],
       [1, 1, [task]],
     );
+  });
+
+  test("S-WK-64: nghỉ việc giữa tuần này → việc chuyển sang khối riêng; đã hẹn nghỉ → ca từ ngày đó không tính", async () => {
+    const who = await user(org.companyId);
+    const id = await newProject([who, rev]);
+    const task = await newTask({ due_date: "2027-04-02", responsible_employee_id: who.employeeId }, id);
+    const [shift] = await q<{ id: string }>(
+      `INSERT INTO shift_template (company_id, code, name, start_time, end_time, break_minutes)
+       VALUES ($1, $2, 'Ca ngày', '08:00', '16:00', 0) RETURNING id`,
+      [org.companyId, randomUUID().slice(0, 8)],
+    );
+    for (const day of ["2027-03-29", "2027-03-31", "2027-04-02"])
+      await q(
+        "INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id) VALUES ($1, $2, $3, $4)",
+        [org.companyId, who.employeeId, day, shift!.id],
+      );
+    const hr = await user(org.companyId, [
+      { role: "hr", scopeType: "company" },
+      { role: "executive", scopeType: "company" },
+    ]);
+    const mine = async () => (await team(hr, id)).people.items.find((x) => x.id === who.employeeId);
+    // Hẹn nghỉ từ Thứ Tư 31/03 (hôm nay còn trước đó): vẫn trong danh sách, chỉ còn ca Thứ Hai.
+    await q("UPDATE employee SET terminated_on = '2027-03-31' WHERE id = $1", [who.employeeId]);
+    const scheduled = await mine();
+    assert.deepEqual(
+      [scheduled!.terminatedOn, scheduled!.shifts.map((x) => x.date)],
+      ["2027-03-31", ["2027-03-29"]],
+    );
+    // Đã nghỉ (ngày nghỉ không sau hôm nay) dù tuần đang xem bắt đầu trước đó: việc phải giao lại được.
+    mock.timers.enable({ apis: ["Date"], now: new Date("2027-04-01T03:00:00Z") });
+    try {
+      const w = await team(hr, id);
+      assert.equal(
+        w.people.items.some((x) => x.id === who.employeeId),
+        false,
+      );
+      assert.deepEqual(
+        w.unlisted.items.map((x) => x.id),
+        [task],
+      );
+    } finally {
+      mock.timers.reset();
+    }
   });
 
   test("S-WK-65: chuyển phòng giữa tuần: mỗi trưởng phòng chỉ thấy ca và nghỉ của những ngày người đó ở phòng mình", async () => {

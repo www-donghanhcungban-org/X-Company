@@ -129,6 +129,7 @@ async function availability(
        WHERE l.employee_id = a.employee_id AND l.status = 'approved' AND l.start_at < w.hi AND l.end_at > w.lo) o
      WHERE a.company_id = $1 AND a.employee_id = ANY($2::uuid[]) AND a.business_date BETWEEN $3::date AND $4::date
        AND (a.employee_id = $5 OR $6 OR d.id = ANY($7::uuid[]) OR d.branch_id = ANY($8::uuid[]))
+       AND NOT EXISTS (SELECT 1 FROM employee g WHERE g.id = a.employee_id AND g.terminated_on <= a.business_date)
      ORDER BY a.business_date, x.start_time, a.id`,
     [actor.companyId, employeeIds, week.from, week.to, ...scope],
   );
@@ -318,6 +319,8 @@ export interface PlanMilestone {
   project_name: string;
 }
 export interface PlanPerson extends PersonRow, Availability, Workload {
+  /** Ngày đầu tiên không còn làm việc, nếu đã hẹn nghỉ. */
+  terminatedOn: string | null;
   tasks: PlanTask[];
 }
 export interface TeamWeek {
@@ -396,18 +399,19 @@ export async function teamWeek(
 
   // Đọc trọn (id, tên) rồi cắt trang ở đây: cần đủ danh sách để biết việc nào thuộc người không có trong đó.
   const s = scopeFilterOf(actor, "attendance.read");
-  const peopleRows = await db.query<PersonRow & { member: boolean }>(
-    `SELECT e.id, e.code, e.full_name AS name, m.member FROM employee e
+  const today = localDate(new Date());
+  const peopleRows = await db.query<PersonRow & { member: boolean; terminated_on: string | null }>(
+    `SELECT e.id, e.code, e.full_name AS name, m.member, e.terminated_on FROM employee e
      CROSS JOIN LATERAL (SELECT EXISTS (
        SELECT 1 FROM project_member x WHERE x.employee_id = e.id AND x.project_id = ANY($4::uuid[])) AS member) m
-     WHERE e.company_id = $1 AND (e.terminated_on IS NULL OR e.terminated_on > $2::date)
+     WHERE e.company_id = $1 AND (e.terminated_on IS NULL OR e.terminated_on > greatest($2::date, $9::date))
        AND (m.member OR $5 OR EXISTS (
          SELECT 1 FROM employment_history h JOIN department d ON d.id = h.department_id
          WHERE h.employee_id = e.id AND h.valid_from <= $3::date AND (h.valid_to IS NULL OR h.valid_to > $2::date)
            AND (d.id = ANY($6::uuid[]) OR d.branch_id = ANY($7::uuid[]))))
        AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM project_member y WHERE y.employee_id = e.id AND y.project_id = $8))
      ORDER BY e.full_name, e.id`,
-    [c, week.from, week.to, managedIds, s.all, s.departmentIds, s.branchIds, project?.id ?? null],
+    [c, week.from, week.to, managedIds, s.all, s.departmentIds, s.branchIds, project?.id ?? null, today],
   );
   const { offset } = opts.people;
   const people = toPage(peopleRows.rows.slice(offset, offset + fetchLimit(opts.people)), opts.people);
@@ -446,7 +450,7 @@ export async function teamWeek(
      WHERE x.rn <= $3 ORDER BY x.project_id, x.rn`,
     [
       managedIds.filter((id) => [...backlog.items, ...unlisted.items].some((t) => t.project_id === id)),
-      localDate(new Date()),
+      today,
       MAX_PAGE.limit,
     ],
   );
@@ -460,10 +464,11 @@ export async function teamWeek(
     backlog,
     people: {
       ...people,
-      items: people.items.map(({ id, code, name }) => {
+      items: people.items.map(({ id, code, name, terminated_on }) => {
         const a = free.get(id)!;
         const tasks = due.items.filter((x) => x.responsible_employee_id === id);
-        return { id, code, name, ...a, tasks, ...workload(estimate.get(id) ?? 0, a) };
+        const load = workload(estimate.get(id) ?? 0, a);
+        return { id, code, name, terminatedOn: terminated_on, ...a, tasks, ...load };
       }),
     },
     tasksCut: due.next_offset !== null,

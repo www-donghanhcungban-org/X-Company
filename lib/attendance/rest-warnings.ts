@@ -78,7 +78,7 @@ export async function restWarnings(
            AND ($4::uuid[] IS NULL OR a.employee_id = ANY($4::uuid[]))
        ) y
      ) x JOIN shift_template s ON s.id = x.shift_template_id JOIN employee e ON e.id = x.employee_id
-     WHERE x.keep
+     WHERE x.keep AND (e.terminated_on IS NULL OR x.business_date < e.terminated_on)
      ORDER BY x.employee_id, start, x.id`,
     [
       actor.companyId,

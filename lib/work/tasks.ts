@@ -765,6 +765,11 @@ export async function addEvidence(
   // Ghi chú là văn bản tự do (có thể chứa dữ liệu cá nhân): lịch sử/nhật ký chỉ giữ loại và id bằng chứng.
   const trace = { kind: e.kind, evidenceId: rows[0]!.id, ...(e.kind === "note" ? {} : { ref: e.ref }) };
   await history(tx, actor, taskId, "evidence", t.status, t.status, trace, null);
+  // Đang chờ nghiệm thu: người duyệt đang mở bản cũ nhận 409 và xem lại, không duyệt khi chưa thấy bằng chứng mới.
+  await tx.query(
+    "UPDATE task SET version = version + 1, updated_at = now() WHERE id = $1 AND status = 'awaiting_acceptance'",
+    [taskId],
+  );
   return rows[0]!.id;
 }
 

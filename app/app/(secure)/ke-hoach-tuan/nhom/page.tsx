@@ -202,7 +202,10 @@ export default async function TeamWeekPage({ searchParams }: { searchParams: Pro
         {plan.people.items.map((p) => (
           <section key={p.id} aria-labelledby={`nv-${p.id}`}>
             <h3 id={`nv-${p.id}`}>{personOption(p).label}</h3>
-            {p.tasks.length + p.shifts.length + p.leaves.length === 0 ? (
+            {p.terminatedOn !== null && (
+              <p className="warn">{t("employee.terminatedLine", { date: formatDate(p.terminatedOn) })}</p>
+            )}
+            {p.estimateMinutes + p.shifts.length + p.leaves.length + p.tasks.length === 0 ? (
               <EmptyState>{t("weekPlan.personFree")}</EmptyState>
             ) : (
               <>

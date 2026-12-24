@@ -1039,7 +1039,7 @@
       "projects": "Hệ thống không tự chuyển. Người có quyền sửa dự án chọn quản lý mới.",
       "reports": "Lưu phân công mới cho từng người với quản lý trực tiếp khác.",
       "requests": "Người duyệt vẫn duyệt hoặc từ chối như thường. Đơn còn chờ sẽ chặn khoá kỳ công.",
-      "leaves": "Hệ thống không tự huỷ. Bảng công không tính đơn bắt đầu từ ngày nghỉ việc. Điều chỉnh ở sổ phép trước khi chốt số phép còn lại.",
+      "leaves": "Hệ thống không tự huỷ. Bảng công không tính đơn bắt đầu từ ngày nghỉ việc. Huỷ đơn ở trang Đơn nghỉ đã duyệt để hoàn phép; chỉ chỉnh sổ phép cho phần người đó đã nghỉ thật.",
       "shifts": "Hệ thống tự bỏ khi tới ngày nghỉ việc.",
       "inquiries": "Hệ thống không tự chuyển. Người phụ trách kinh doanh giao lại.",
       "routes": "Từ ngày nghỉ việc, liên hệ mới khớp quy tắc này sẽ không có người phụ trách. Đổi người nhận trước ngày đó.",

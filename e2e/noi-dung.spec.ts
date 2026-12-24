@@ -358,7 +358,9 @@ test.describe("kho lỗi và quyền vào trang", () => {
     await login(page, "sys2");
     await page.goto("/app/quan-ly");
     await page.getByRole("list", { name: "Phân hệ quản lý" }).getByRole("link", { name: "Kho lỗi" }).click();
-    await page.getByRole("link", { name: "TypeError" }).first().click();
+    // Đúng nhóm lỗi đã gieo: spec chặn service worker làm Playwright trả đăng ký rỗng, trình duyệt cũng báo một TypeError khác.
+    const seeded = page.getByRole("row").filter({ hasText: "Không đọc được thuộc tính của undefined" });
+    await seeded.getByRole("link", { name: "TypeError" }).click();
     await expect(page.getByRole("region", { name: "Dấu vết gọi hàm" })).toContainText("render");
     await checkHere(page);
     await logout(page);

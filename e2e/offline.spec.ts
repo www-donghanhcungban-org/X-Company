@@ -356,6 +356,7 @@ test("hướng dẫn cài: mở từ trang Cá nhân, phần của thiết bị 
   await expect(page).toHaveURL(/\/app\/cai-dat$/);
   const mine = test.info().project.name.startsWith("mobile") ? /Android/ : /Máy tính/;
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(mine);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5); // 3 loại thiết bị, dùng khi mất mạng, thông báo đẩy
+  await expect(page.getByRole("heading", { level: 2 }).last()).toHaveText("Thông báo đẩy trên thiết bị này");
   await logout(page);
 });

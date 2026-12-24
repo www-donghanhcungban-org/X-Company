@@ -75,6 +75,7 @@ CREATE TABLE period_receipt (
   CONSTRAINT period_receipt_export_fkey FOREIGN KEY (period_id, version)
     REFERENCES period_export (period_id, version) ON DELETE RESTRICT
 );
+CREATE INDEX period_receipt_period_idx ON period_receipt (company_id, period_id); -- khoá ngoại tới kỳ công
 REVOKE UPDATE, DELETE, TRUNCATE ON period_receipt FROM xc_app_rw;
 
 -- Sửa một ngày lễ = bỏ rồi thêm lại (mỗi thao tác có audit), nên ứng dụng không có quyền UPDATE.

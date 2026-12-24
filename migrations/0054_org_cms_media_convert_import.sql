@@ -42,14 +42,14 @@ ALTER TABLE cms_revision ADD COLUMN cover_media_id uuid;
 ALTER TABLE cms_revision ADD CONSTRAINT cms_revision_cover_fkey
   FOREIGN KEY (company_id, cover_media_id) REFERENCES cms_media (company_id, id) ON DELETE RESTRICT NOT VALID;
 ALTER TABLE cms_revision VALIDATE CONSTRAINT cms_revision_cover_fkey;
-CREATE INDEX cms_revision_cover_idx ON cms_revision (cover_media_id, company_id) WHERE cover_media_id IS NOT NULL;
+CREATE INDEX cms_revision_cover_idx ON cms_revision (cover_media_id, company_id);
 
 -- Dự án tạo từ một yêu cầu liên hệ: mỗi yêu cầu tối đa một dự án (UNIQUE quyết định khi hai người cùng bấm).
 ALTER TABLE project ADD COLUMN source_inquiry_id uuid;
 ALTER TABLE project ADD CONSTRAINT project_source_inquiry_fkey
   FOREIGN KEY (company_id, source_inquiry_id) REFERENCES inquiry (company_id, id) ON DELETE RESTRICT NOT VALID;
 ALTER TABLE project VALIDATE CONSTRAINT project_source_inquiry_fkey;
-CREATE UNIQUE INDEX project_source_inquiry_key ON project (source_inquiry_id, company_id) WHERE source_inquiry_id IS NOT NULL;
+CREATE UNIQUE INDEX project_source_inquiry_key ON project (source_inquiry_id, company_id);
 
 -- Nhập dữ liệu ban đầu: mã lô chống chạy lại, khoá tự nhiên của từng dòng chống nhân đôi giữa các lô. Khoá lưu dạng băm vì có thể
 -- chứa mã nhân viên. Hai bảng chỉ thêm.

@@ -402,7 +402,7 @@ describe("cột PII mã hoá trong Postgres", () => {
     );
     const inDb = new Map(rows.map((r) => [r.key as string, r.description as string]));
     const implemented = map.filter((m) => m.status === "implemented");
-    assert.equal(implemented.length, 50);
+    assert.equal(implemented.length, 51);
     assert.deepEqual(
       [...inDb.keys()].sort(),
       implemented.map((m) => m.key).sort(),

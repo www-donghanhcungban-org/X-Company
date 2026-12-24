@@ -400,6 +400,24 @@ describe("đối chiếu kỳ công (F-006)", () => {
       assert.deepEqual(
         [(await mine()).state, (await mine()).employee!.note],
         ["disputed", "Ngày 2 tôi ra lúc 17:00"],
+    test("nghỉ đã chấm sát giờ vào hoặc giờ ra không thành đi muộn, về sớm", async () => {
+      const day = async (date: string, from: string, to: string, out = "17:00") => {
+        await assign(w.lead, date);
+        await punch(w.lead, date, [
+          ["in", "08:00"],
+          ["break_start", from],
+          ["break_end", to],
+          ["out", out],
+        ]);
+        const [l] = await computeLines(w.db.app, w.org.companyId, date, date, w.lead.employeeId);
+        return [l!.status, l!.presentMinutes, l!.lateMinutes, l!.earlyMinutes];
+      };
+      assert.deepEqual(await day("2025-10-06", "16:30", "17:00"), ["ok", 510, 0, 0]);
+      assert.deepEqual(await day("2025-10-07", "08:00", "08:30"), ["ok", 510, 0, 0]);
+      assert.deepEqual(await day("2025-10-08", "16:20", "16:50", "16:50"), ["ok", 500, 0, 10], "về sớm thật");
+      assert.deepEqual(await day("2025-10-09", "08:00", "17:00"), ["ok", 0, 0, 0], "nghỉ phủ cả ca");
+    });
+
       );
       assert.equal((await say("confirmed")).status, 200);
       assert.equal((await mine()).state, "confirmed");

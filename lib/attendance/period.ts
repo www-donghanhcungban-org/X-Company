@@ -132,14 +132,12 @@ export async function loadPeriod(
 
 // ---- Tính số liệu ------------------------------------------------------------------------------------------------
 
-/** Đi muộn, về sớm so với giờ ca, tính theo hai đầu khoảng làm việc của ca. */
+/** Đi muộn, về sớm so với giờ ca, tính theo giờ đến và giờ về; nghỉ sát hai đầu ca không phải đi muộn, về sớm. */
 function lateEarly(r: ShiftResult): Pick<Line, "lateMinutes" | "earlyMinutes"> {
-  const first = r.intervals[0];
-  const last = r.intervals.at(-1);
-  if (r.status !== "ok" || !first || !last) return { lateMinutes: null, earlyMinutes: null };
+  if (r.status !== "ok" || !r.arrivedAt || !r.leftAt) return { lateMinutes: null, earlyMinutes: null };
   return {
-    lateMinutes: Math.max(0, msToMinutes(first.from.getTime() - r.shiftStart.getTime())),
-    earlyMinutes: Math.max(0, msToMinutes(r.shiftEnd.getTime() - last.to.getTime())),
+    lateMinutes: Math.max(0, msToMinutes(r.arrivedAt.getTime() - r.shiftStart.getTime())),
+    earlyMinutes: Math.max(0, msToMinutes(r.shiftEnd.getTime() - r.leftAt.getTime())),
   };
 }
 

@@ -672,7 +672,15 @@
       "ngayVaoLamSauNgayNghi": "Ngày vào làm không được sau ngày nghỉ việc",
       "ngayVaoLamSauCa": "Nhân viên đã có ca hoặc lần chấm công trước ngày vào làm này",
       "hoSoDaAnDanh": "Hồ sơ đã được ẩn danh, không sửa được",
-      "lienHeDaXoaTheoYeuCau": "Email và số điện thoại đã xoá theo yêu cầu của nhân viên, không nhập lại được"
+      "lienHeDaXoaTheoYeuCau": "Email và số điện thoại đã xoá theo yêu cầu của nhân viên, không nhập lại được",
+      "chiNhanhNgungDung": "Chi nhánh này đã ngừng dùng",
+      "phongBanNgungDung": "Phòng ban này đã ngừng dùng",
+      "khongTimThayChiNhanh": "Không tìm thấy chi nhánh",
+      "khongTimThayDiaDiem": "Không tìm thấy địa điểm",
+      "chiNhanhConDung": "Chưa ngừng được: chi nhánh còn phòng ban hoặc địa điểm đang dùng. Ngừng dùng chúng trước.",
+      "phongBanConCapDuoi": "Chưa ngừng được: còn phòng ban con đang dùng. Chuyển hoặc ngừng dùng chúng trước.",
+      "phongBanConNguoi": "Chưa ngừng được: còn nhân viên được phân công ở phòng ban này. Chuyển họ sang phòng ban khác trước.",
+      "diaDiemConCa": "Chưa ngừng được: còn ca từ hôm nay trở đi ở địa điểm này. Bỏ hoặc đổi địa điểm các ca đó trước."
     },
     "privacy": {
       "khongTimThayChuTheTheo": "Không tìm thấy chủ thể theo mã đã nhập",
@@ -980,7 +988,17 @@
     "radius": "Bán kính chấm công (mét)",
     "noLocation": "Chưa có toạ độ",
     "createWorksite": "Tạo địa điểm",
-    "worksiteCreated": "Đã tạo địa điểm."
+    "worksiteCreated": "Đã tạo địa điểm.",
+    "edit": "Sửa: {name}",
+    "editLink": "Sửa",
+    "editLinkFor": "Sửa {name}",
+    "action": "Thao tác",
+    "save": "Lưu thay đổi",
+    "saved": "Đã lưu thay đổi.",
+    "activeField": "Đang dùng",
+    "activeBranchHint": "Bỏ tích để ngừng dùng. Chi nhánh không được còn phòng ban hoặc địa điểm đang dùng.",
+    "activeDepartmentHint": "Bỏ tích để ngừng dùng: phòng ban ẩn khỏi ô chọn, lịch sử giữ nguyên. Không được còn nhân viên hoặc phòng ban con đang dùng.",
+    "activeWorksiteHint": "Bỏ tích để ngừng dùng: địa điểm ẩn khỏi ô chọn và không phát mã QR. Không được còn ca từ hôm nay trở đi."
   },
   "employee": {
     "title": "Nhân viên",
@@ -1167,7 +1185,8 @@
       "newPassword": "Vui lòng nhập mật khẩu mới",
       "confirmPassword": "Mật khẩu nhập lại chưa khớp",
       "version": "Thiếu phiên bản dữ liệu, hãy tải lại trang",
-      "terminatedOn": "Vui lòng chọn ngày nghỉ việc"
+      "terminatedOn": "Vui lòng chọn ngày nghỉ việc",
+      "active": "Chọn đang dùng hoặc ngừng dùng"
     }
   },
   "shifts": {

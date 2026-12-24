@@ -556,7 +556,14 @@ reviewed_non_pii:
   - table: job_application
     column: phone_bidx
     reason: "chỉ mục mù HMAC-SHA256 (không đảo ngược được nếu không có khoá DATA_INDEX_KEY) của job_application.phone (T-048) — dữ liệu cá nhân gốc đã khai ở cột bản rõ tương ứng; cột này không chứa bản rõ"
+  - table: cms_revision
+    column: cover_media_id
+    reason: "id ảnh đại diện của trang website, không phải dữ liệu cá nhân"
 linked_tables:
+  - table: cms_media
+    note: "ảnh của website theo người tải lên; metadata (vị trí chụp, thiết bị) bị bỏ trước khi lưu; ảnh có người thật chỉ đăng khi đã có đồng ý của họ"
+  - table: import_batch
+    note: "lô nhập dữ liệu ban đầu theo người chạy; dòng nhập chỉ lưu băm của khoá tự nhiên"
   - table: mfa_challenge
     note: "thử thách xác thực hai bước theo người dùng (băm token, bí mật tạm mã hoá; ≤ 5 phút)"
   - table: mfa_failure

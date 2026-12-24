@@ -580,7 +580,8 @@
       "newPassword": "Lỗi khi thiếu mật khẩu mới.",
       "confirmPassword": "Lỗi khi hai lần nhập mật khẩu mới khác nhau.",
       "version": "Thân yêu cầu không có số phiên bản để chống ghi đè.",
-      "terminatedOn": "Thiếu hoặc sai ngày nghỉ việc."
+      "terminatedOn": "Thiếu hoặc sai ngày nghỉ việc.",
+      "active": "Lỗi khi trạng thái đang dùng của đơn vị thiếu hoặc sai kiểu."
     }
   },
   "err": {
@@ -861,7 +862,15 @@
       "ngayVaoLamSauNgayNghi": "Ngày vào làm mới nằm sau ngày nghỉ việc đã ghi.",
       "ngayVaoLamSauCa": "Ngày vào làm mới muộn hơn ca hoặc lần chấm công đã có.",
       "hoSoDaAnDanh": "Sửa hồ sơ nhân viên đã hết hạn lưu và bị ẩn danh.",
-      "lienHeDaXoaTheoYeuCau": "Nhập lại liên hệ cho nhân viên đã được xoá dữ liệu theo yêu cầu quyền dữ liệu."
+      "lienHeDaXoaTheoYeuCau": "Nhập lại liên hệ cho nhân viên đã được xoá dữ liệu theo yêu cầu quyền dữ liệu.",
+      "chiNhanhNgungDung": "Lỗi khi gắn phòng ban hoặc địa điểm vào chi nhánh đã ngừng dùng.",
+      "phongBanNgungDung": "Lỗi khi phân công hoặc gắn vào phòng ban đã ngừng dùng.",
+      "khongTimThayChiNhanh": "Lỗi 404 khi sửa chi nhánh.",
+      "khongTimThayDiaDiem": "Lỗi 404 khi sửa địa điểm làm việc.",
+      "chiNhanhConDung": "Lỗi khi ngừng dùng chi nhánh còn đơn vị bên trong.",
+      "phongBanConCapDuoi": "Lỗi khi ngừng dùng phòng ban còn phòng ban con.",
+      "phongBanConNguoi": "Lỗi khi ngừng dùng phòng ban còn phân công đang mở.",
+      "diaDiemConCa": "Lỗi khi ngừng dùng địa điểm còn ca đã giao."
     },
     "privacy": {
       "khongTimThayChuTheTheo": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1245,7 +1254,17 @@
     "radius": "Nhãn cột/ô bán kính cho phép chấm công quanh địa điểm.",
     "noLocation": "Ô bán kính khi địa điểm chưa khai toạ độ.",
     "createWorksite": "Tiêu đề và nút của biểu mẫu tạo địa điểm.",
-    "worksiteCreated": "Thông báo sau khi tạo địa điểm."
+    "worksiteCreated": "Thông báo sau khi tạo địa điểm.",
+    "edit": "Tiêu đề biểu mẫu sửa một chi nhánh, phòng ban hoặc địa điểm; {name} = tên đơn vị.",
+    "editLink": "Liên kết mở biểu mẫu sửa trên một dòng danh sách đơn vị.",
+    "editLinkFor": "Tên đọc cho trình đọc màn hình của liên kết Sửa; {name} = tên đơn vị.",
+    "action": "Tiêu đề cột thao tác của danh sách đơn vị.",
+    "save": "Nút lưu biểu mẫu sửa đơn vị.",
+    "saved": "Thông báo sau khi sửa đơn vị.",
+    "activeField": "Ô tích: đơn vị còn đang dùng.",
+    "activeBranchHint": "Gợi ý ô đang dùng của chi nhánh.",
+    "activeDepartmentHint": "Gợi ý ô đang dùng của phòng ban.",
+    "activeWorksiteHint": "Gợi ý ô đang dùng của địa điểm."
   },
   "employee": {
     "title": "Tiêu đề trang danh sách nhân viên.",

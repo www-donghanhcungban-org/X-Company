@@ -382,10 +382,11 @@ export async function assignShifts(
   );
   if (!tpl.rows[0]?.active) throw invalid(t("err.attendance.mauCaKhongDungDuoc"));
   if (i.worksiteId) {
-    const w = await tx.query("SELECT 1 FROM worksite WHERE company_id = $1 AND id = $2 AND active", [
-      actor.companyId,
-      i.worksiteId,
-    ]);
+    // Giữ dòng tới hết giao dịch: ngừng dùng địa điểm cùng lúc phải chờ rồi thấy ca vừa giao (`updateWorksite`).
+    const w = await tx.query(
+      "SELECT 1 FROM worksite WHERE company_id = $1 AND id = $2 AND active FOR KEY SHARE",
+      [actor.companyId, i.worksiteId],
+    );
     if (w.rows.length === 0) throw invalid(t("err.attendance.diaDiemKhongDungDuoc"));
   }
   // Khoá TRƯỚC khi đọc ngày nghỉ việc: cho nghỉ việc giữ cùng khoá lúc bỏ ca, nên không ca nào lọt lại sau ngày nghỉ.

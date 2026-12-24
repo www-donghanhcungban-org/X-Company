@@ -30,6 +30,8 @@ export interface BranchRow {
   id: string;
   code: string;
   name: string;
+  active: boolean;
+  version: number;
 }
 
 /** Chi nhánh actor quản lý được. Grant phạm vi phòng ban không gồm chi nhánh (đúng như can()). */
@@ -37,12 +39,14 @@ export async function listBranches(
   db: Queryable,
   actor: ActorContext,
   page: PageRequest,
+  activeOnly = false,
 ): Promise<Page<BranchRow>> {
   const f = scopeFilterOf(actor, "org.manage");
   const { rows } = await db.query<BranchRow>(
-    `SELECT id, code, name FROM branch WHERE company_id = $1 AND ($2 OR id = ANY($3::uuid[]))
+    `SELECT id, code, name, active, version FROM branch
+      WHERE company_id = $1 AND ($2 OR id = ANY($3::uuid[])) AND (active OR NOT $6)
       ORDER BY code, id LIMIT $4 OFFSET $5`,
-    [actor.companyId, f.all, f.branchIds, fetchLimit(page), page.offset],
+    [actor.companyId, f.all, f.branchIds, fetchLimit(page), page.offset, activeOnly],
   );
   return toPage(rows, page);
 }
@@ -55,25 +59,29 @@ export interface DepartmentRow {
   branch_name: string;
   parent_id: string | null;
   parent_name: string | null;
+  active: boolean;
+  version: number;
 }
 
 /** $5 null = mọi phòng ban trong phạm vi; có = đúng một phòng ban. */
-const DEPARTMENTS = `SELECT d.id, d.code, d.name, d.branch_id, b.name AS branch_name, d.parent_id, p.name AS parent_name
+const DEPARTMENTS = `SELECT d.id, d.code, d.name, d.branch_id, b.name AS branch_name, d.parent_id, p.name AS parent_name, d.active, d.version
   FROM department d JOIN branch b ON b.id = d.branch_id LEFT JOIN department p ON p.id = d.parent_id
  WHERE d.company_id = $1 AND ($2 OR d.branch_id = ANY($3::uuid[]) OR d.id = ANY($4::uuid[]))
-   AND ($5::uuid IS NULL OR d.id = $5) ORDER BY d.code, d.id LIMIT $6 OFFSET $7`;
+   AND ($5::uuid IS NULL OR d.id = $5) AND (d.active OR NOT $8) ORDER BY d.code, d.id LIMIT $6 OFFSET $7`;
 
 export async function listDepartments(
   db: Queryable,
   actor: ActorContext,
   page: PageRequest,
   action: Action = "org.manage",
+  activeOnly = false,
 ): Promise<Page<DepartmentRow>> {
   const { rows } = await db.query<DepartmentRow>(DEPARTMENTS, [
     ...scopeParams(actor, scopeFilterOf(actor, action)),
     null,
     fetchLimit(page),
     page.offset,
+    activeOnly,
   ]);
   return toPage(rows, page);
 }
@@ -89,20 +97,21 @@ export async function getDepartment(
     id,
     1,
     0,
+    false,
   ]);
   return rows[0] ?? null;
 }
 
-/** Lựa chọn cho <select>: chi nhánh / phòng ban trong phạm vi (tối đa 500 mục, theo mã). */
+/** Lựa chọn cho <select>: chi nhánh / phòng ban ĐANG DÙNG trong phạm vi (tối đa 500 mục, theo mã). */
 export async function branchOptions(db: Queryable, actor: ActorContext): Promise<BranchRow[]> {
-  return (await listBranches(db, actor, { limit: MAX_OPTIONS, offset: 0 })).items;
+  return (await listBranches(db, actor, { limit: MAX_OPTIONS, offset: 0 }, true)).items;
 }
 export async function departmentOptions(
   db: Queryable,
   actor: ActorContext,
   action: Action,
 ): Promise<DepartmentRow[]> {
-  return (await listDepartments(db, actor, { limit: MAX_OPTIONS, offset: 0 }, action)).items;
+  return (await listDepartments(db, actor, { limit: MAX_OPTIONS, offset: 0 }, action, true)).items;
 }
 
 export interface WorksiteRow {
@@ -110,10 +119,13 @@ export interface WorksiteRow {
   code: string;
   name: string;
   address: string | null;
+  branch_id: string | null;
   branch_name: string | null;
+  lat: number | null;
+  lng: number | null;
   radius_m: number | null;
-  has_location: boolean;
   active: boolean;
+  version: number;
 }
 
 /** Địa điểm actor quản lý được; địa điểm không gắn chi nhánh chỉ thuộc phạm vi toàn công ty. */
@@ -121,14 +133,15 @@ export async function listWorksites(
   db: Queryable,
   actor: ActorContext,
   page: PageRequest,
+  id: string | null = null,
 ): Promise<Page<WorksiteRow>> {
   const f = scopeFilterOf(actor, "org.manage");
   const { rows } = await db.query<WorksiteRow>(
-    `SELECT w.id, w.code, w.name, w.address, b.name AS branch_name, w.radius_m, (w.lat IS NOT NULL) AS has_location, w.active
+    `SELECT w.id, w.code, w.name, w.address, w.branch_id, b.name AS branch_name, w.lat, w.lng, w.radius_m, w.active, w.version
        FROM worksite w LEFT JOIN branch b ON b.id = w.branch_id
-      WHERE w.company_id = $1 AND ($2 OR w.branch_id = ANY($3::uuid[]))
+      WHERE w.company_id = $1 AND ($2 OR w.branch_id = ANY($3::uuid[])) AND ($6::uuid IS NULL OR w.id = $6)
       ORDER BY w.code, w.id LIMIT $4 OFFSET $5`,
-    [actor.companyId, f.all, f.branchIds, fetchLimit(page), page.offset],
+    [actor.companyId, f.all, f.branchIds, fetchLimit(page), page.offset, id],
   );
   return toPage(rows, page);
 }

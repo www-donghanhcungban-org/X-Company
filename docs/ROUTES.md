@@ -133,9 +133,12 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/tasks/[id]/[action]`         | `app/api/app/tasks/[id]/[action]/route.ts`           | động   | API có xác thực, `no-store`                                |
 | `/api/app/tasks`                       | `app/api/app/tasks/route.ts`                         | động   | API có xác thực, `no-store`                                |
 | `/api/app/org/branches` | `app/api/app/org/branches/route.ts` | động | Tạo chi nhánh (quyền `org.manage` toàn công ty), `no-store` |
+| `/api/app/org/branches/[id]/update` | `app/api/app/org/branches/[id]/update/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/org/departments` | `app/api/app/org/departments/route.ts` | động | Tạo phòng ban (quyền `org.manage` tại phòng ban cha/chi nhánh), `no-store` |
+| `/api/app/org/departments/[id]/update` | `app/api/app/org/departments/[id]/update/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/org/departments/[id]/move` | `app/api/app/org/departments/[id]/move/route.ts` | động | Chuyển phòng ban trong cây (quyền `org.manage` ở cả hai đầu), `no-store` |
 | `/api/app/org/worksites` | `app/api/app/org/worksites/route.ts` | động | Tạo địa điểm (quyền `org.manage`), `no-store` |
+| `/api/app/org/worksites/[id]/update` | `app/api/app/org/worksites/[id]/update/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/org/employees` | `app/api/app/org/employees/route.ts` | động | Tạo nhân viên kèm phân công đầu tiên (quyền `employee.manage`), `no-store` |
 | `/api/app/org/employees/[id]/update` | `app/api/app/org/employees/[id]/update/route.ts` | động | Sửa hồ sơ nhân viên (quyền `employee.manage`), `no-store` |
 | `/api/app/org/employees/[id]/terminate` | `app/api/app/org/employees/[id]/terminate/route.ts` | động | Đặt ngày nghỉ việc (quyền `employee.manage`), `no-store` |

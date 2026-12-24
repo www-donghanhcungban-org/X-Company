@@ -399,9 +399,9 @@ export interface ScopeOption {
 export async function grantScopeOptions(db: Queryable, actor: ActorContext): Promise<ScopeOption[]> {
   if (!isAccessManager(actor)) return [];
   const { rows } = await db.query<ScopeOption>(
-    `(SELECT 'branch:' || id AS value, 'branch' AS kind, name FROM branch WHERE company_id = $1 ORDER BY name, id LIMIT 500)
+    `(SELECT 'branch:' || id AS value, 'branch' AS kind, name FROM branch WHERE company_id = $1 AND active ORDER BY name, id LIMIT 500)
      UNION ALL
-     (SELECT 'department:' || id, 'department', name FROM department WHERE company_id = $1 ORDER BY name, id LIMIT 500)
+     (SELECT 'department:' || id, 'department', name FROM department WHERE company_id = $1 AND active ORDER BY name, id LIMIT 500)
      UNION ALL
      (SELECT 'project:' || id, 'project', name FROM project WHERE company_id = $1 ORDER BY name, id LIMIT 500)`,
     [actor.companyId],

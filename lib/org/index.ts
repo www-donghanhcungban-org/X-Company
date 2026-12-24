@@ -6,7 +6,7 @@ import { appendAudit, maskedDiff } from "../audit/index.ts";
 import { openTextAsync, sealTextAsync, textColumn } from "../crypto/columns.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
-import { BUSINESS_TZ } from "../nen/time.ts";
+import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { t } from "../i18n/index.ts";
 
 export interface Actor {
@@ -91,6 +91,8 @@ export async function createDepartment(
   companyId: string,
   input: { code: string; name: string; branchId: string; parentId?: string | null },
 ) {
+  await requireActiveBranch(tx, companyId, input.branchId);
+  if (input.parentId) await requireActiveDepartment(tx, companyId, input.parentId);
   const id = await insertReturningId(
     tx,
     "INSERT INTO department (company_id, branch_id, parent_id, code, name) VALUES ($1, $2, $3, $4, $5) RETURNING id",
@@ -114,6 +116,7 @@ export async function moveDepartment(
 ) {
   // Hai lần chuyển song song (A vào B, B vào A) không thấy nhau trong trigger chống chu trình → tuần tự hoá theo công ty.
   await lockDepartmentTree(tx, companyId);
+  if (parentId !== null) await requireActiveDepartment(tx, companyId, parentId);
   try {
     const r = await tx.query("UPDATE department SET parent_id = $3 WHERE company_id = $1 AND id = $2", [
       companyId,
@@ -159,6 +162,7 @@ export async function createWorksite(
     radiusM?: number | null;
   },
 ) {
+  if (input.branchId) await requireActiveBranch(tx, companyId, input.branchId);
   const id = await insertReturningId(
     tx,
     `INSERT INTO worksite (company_id, branch_id, code, name, address, lat, lng, radius_m)
@@ -176,6 +180,198 @@ export async function createWorksite(
   );
   await audit(tx, actor, companyId, "worksite.create", "worksite", id, input);
   return id;
+}
+
+// ---- Sửa, ngừng dùng đơn vị ------------------------------------------------------------------------------------------
+// Mã không đổi được (báo cáo, dữ liệu nhập dùng mã). Ngừng dùng khoá dòng đơn vị FOR UPDATE rồi mới đếm người dùng nó; mọi nơi gắn
+// thêm vào đơn vị giữ FOR KEY SHARE qua `requireActive*`, nên bên nào tới sau cũng thấy kết quả của bên trước.
+
+const inUse = (message: string) => new AppError("IN_USE", 409, message);
+const staleUnit = () => new AppError("VERSION_CONFLICT", 409, t("err.org.duLieuDaDoi"));
+
+export async function requireActiveBranch(tx: Queryable, companyId: string, branchId: string): Promise<void> {
+  const { rows } = await tx.query<{ active: boolean }>(
+    "SELECT active FROM branch WHERE company_id = $1 AND id = $2 FOR KEY SHARE",
+    [companyId, branchId],
+  );
+  if (rows[0] === undefined)
+    throw new AppError("INVALID_REFERENCE", 422, t("err.org.thamChieuKhongHopLeHoac"));
+  if (!rows[0].active) throw new AppError("INVALID_REFERENCE", 422, t("err.org.chiNhanhNgungDung"));
+}
+
+export async function requireActiveDepartment(
+  tx: Queryable,
+  companyId: string,
+  departmentId: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ active: boolean }>(
+    "SELECT active FROM department WHERE company_id = $1 AND id = $2 FOR KEY SHARE",
+    [companyId, departmentId],
+  );
+  if (rows[0] === undefined)
+    throw new AppError("INVALID_REFERENCE", 422, t("err.org.thamChieuKhongHopLeHoac"));
+  if (!rows[0].active) throw new AppError("INVALID_REFERENCE", 422, t("err.org.phongBanNgungDung"));
+}
+
+/** Ghi audit chỉ các trường đổi, có giá trị trước và sau. Không gì đổi → false, không ghi. */
+async function auditUnitChange(
+  tx: Queryable,
+  actor: Actor,
+  companyId: string,
+  type: "branch" | "department" | "worksite",
+  id: string,
+  cur: Record<string, unknown>,
+  next: Record<string, unknown>,
+): Promise<void> {
+  const changed = Object.keys(next).filter((k) => next[k] !== cur[k]);
+  const only = (v: Record<string, unknown>) => Object.fromEntries(changed.map((k) => [k, v[k]]));
+  await appendAudit(tx, {
+    actorUserId: actor.userId,
+    companyId,
+    action: `${type}.update`,
+    objectType: type,
+    objectId: id,
+    before: only(cur),
+    after: only(next),
+    requestId: actor.requestId ?? null,
+  });
+}
+const same = (cur: Record<string, unknown>, next: Record<string, unknown>) =>
+  Object.keys(next).every((k) => next[k] === cur[k]);
+
+export interface UnitChange {
+  name: string;
+  active: boolean;
+}
+
+export async function updateBranch(
+  tx: Queryable,
+  actor: Actor,
+  companyId: string,
+  id: string,
+  version: number,
+  next: UnitChange,
+): Promise<void> {
+  const { rows } = await tx.query<{ version: number; name: string; active: boolean }>(
+    "SELECT version, name, active FROM branch WHERE company_id = $1 AND id = $2 FOR UPDATE",
+    [companyId, id],
+  );
+  const cur = rows[0];
+  if (!cur) throw new AppError("NOT_FOUND", 404, t("err.org.khongTimThayChiNhanh"));
+  if (cur.version !== version) throw staleUnit();
+  if (same({ ...cur }, { ...next })) return;
+  if (cur.active && !next.active) {
+    const used = await tx.query(
+      `SELECT 1 FROM department WHERE company_id = $1 AND branch_id = $2 AND active
+       UNION ALL SELECT 1 FROM worksite WHERE company_id = $1 AND branch_id = $2 AND active LIMIT 1`,
+      [companyId, id],
+    );
+    if (used.rows.length > 0) throw inUse(t("err.org.chiNhanhConDung"));
+  }
+  await tx.query("UPDATE branch SET name = $3, active = $4 WHERE company_id = $1 AND id = $2", [
+    companyId,
+    id,
+    next.name,
+    next.active,
+  ]);
+  await auditUnitChange(tx, actor, companyId, "branch", id, { ...cur }, { ...next });
+}
+
+export async function updateDepartment(
+  tx: Queryable,
+  actor: Actor,
+  companyId: string,
+  id: string,
+  version: number,
+  next: UnitChange,
+  now: Date = new Date(),
+): Promise<void> {
+  const { rows } = await tx.query<{
+    version: number;
+    name: string;
+    active: boolean;
+    branch_id: string;
+    parent_id: string | null;
+  }>(
+    "SELECT version, name, active, branch_id, parent_id FROM department WHERE company_id = $1 AND id = $2 FOR UPDATE",
+    [companyId, id],
+  );
+  const cur = rows[0];
+  if (!cur) throw new AppError("NOT_FOUND", 404, t("err.org.khongTimThayPhongBan"));
+  if (cur.version !== version) throw staleUnit();
+  if (same({ ...cur }, { ...next })) return;
+  if (cur.active && !next.active) {
+    const child = await tx.query(
+      "SELECT 1 FROM department WHERE company_id = $1 AND parent_id = $2 AND active LIMIT 1",
+      [companyId, id],
+    );
+    if (child.rows.length > 0) throw inUse(t("err.org.phongBanConCapDuoi"));
+    // Người đã nghỉ việc giữ phân công cuối trong lịch sử: không tính, không thì phòng ban đó không bao giờ ngừng được.
+    const people = await tx.query(
+      `SELECT 1 FROM employment_history h JOIN employee e ON e.id = h.employee_id
+        WHERE h.company_id = $1 AND h.department_id = $2 AND (h.valid_to IS NULL OR h.valid_to > $3::date)
+          AND (e.terminated_on IS NULL OR e.terminated_on > $3::date) LIMIT 1`,
+      [companyId, id, localDate(now)],
+    );
+    if (people.rows.length > 0) throw inUse(t("err.org.phongBanConNguoi"));
+  }
+  if (!cur.active && next.active) {
+    await requireActiveBranch(tx, companyId, cur.branch_id);
+    if (cur.parent_id !== null) await requireActiveDepartment(tx, companyId, cur.parent_id);
+  }
+  await tx.query("UPDATE department SET name = $3, active = $4 WHERE company_id = $1 AND id = $2", [
+    companyId,
+    id,
+    next.name,
+    next.active,
+  ]);
+  await auditUnitChange(tx, actor, companyId, "department", id, { ...cur }, { ...next });
+}
+
+export interface WorksiteChange extends UnitChange {
+  branch_id: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  radius_m: number | null;
+}
+
+/** `authorizeOn`: người gọi kiểm quyền trên chi nhánh hiện tại, SAU khi dòng đã khoá (chi nhánh của địa điểm đổi được). */
+export async function updateWorksite(
+  tx: Queryable,
+  actor: Actor,
+  companyId: string,
+  id: string,
+  version: number,
+  next: WorksiteChange,
+  authorizeOn: (branchId: string | null) => Promise<void>,
+  now: Date = new Date(),
+): Promise<void> {
+  const { rows } = await tx.query<WorksiteChange & { version: number }>(
+    `SELECT version, name, active, branch_id, address, lat, lng, radius_m
+       FROM worksite WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+    [companyId, id],
+  );
+  const cur = rows[0];
+  if (!cur) throw new AppError("NOT_FOUND", 404, t("err.org.khongTimThayDiaDiem"));
+  await authorizeOn(cur.branch_id);
+  if (cur.version !== version) throw staleUnit();
+  if (same({ ...cur }, { ...next })) return;
+  if (cur.active && !next.active) {
+    const shifts = await tx.query(
+      "SELECT 1 FROM shift_assignment WHERE company_id = $1 AND worksite_id = $2 AND business_date >= $3::date LIMIT 1",
+      [companyId, id, localDate(now)],
+    );
+    if (shifts.rows.length > 0) throw inUse(t("err.org.diaDiemConCa"));
+  }
+  if (next.branch_id !== null && (next.branch_id !== cur.branch_id || (!cur.active && next.active)))
+    await requireActiveBranch(tx, companyId, next.branch_id);
+  await tx.query(
+    `UPDATE worksite SET name = $3, active = $4, branch_id = $5, address = $6, lat = $7, lng = $8, radius_m = $9
+      WHERE company_id = $1 AND id = $2`,
+    [companyId, id, next.name, next.active, next.branch_id, next.address, next.lat, next.lng, next.radius_m],
+  );
+  await auditUnitChange(tx, actor, companyId, "worksite", id, { ...cur }, { ...next });
 }
 
 export async function createEmployee(
@@ -335,6 +531,7 @@ export async function assignEmployment(
     companyId,
     employeeId,
   ]);
+  await requireActiveDepartment(tx, companyId, a.departmentId);
   const open = await tx.query<{ id: string; valid_from: string }>(
     "SELECT id, valid_from FROM employment_history WHERE company_id = $1 AND employee_id = $2 AND valid_to IS NULL",
     [companyId, employeeId],

@@ -51,7 +51,9 @@ import {
   DepartmentMoveBody,
   EmployeeBody,
   EmployeeUpdateBody,
+  UnitUpdateBody,
   WorksiteBody,
+  WorksiteUpdateBody,
 } from "../lib/org/routes.ts";
 import { ApplicationInput, InquiryInput } from "../lib/inquiry/index.ts";
 import { ApplicationStatusBody, InquiryRouteBody, InquiryUpdateBody } from "../lib/inquiry/routes.ts";
@@ -781,6 +783,9 @@ function requestSchemas(): Record<string, Json> {
     BranchRequest: fromZod(BranchBody),
     DepartmentRequest: fromZod(DepartmentBody),
     DepartmentMoveRequest: fromZod(DepartmentMoveBody),
+    BranchUpdateRequest: fromZod(UnitUpdateBody),
+    DepartmentUpdateRequest: fromZod(UnitUpdateBody),
+    WorksiteUpdateRequest: fromZod(WorksiteUpdateBody),
     WorksiteRequest: fromZod(WorksiteBody),
     EmployeeRequest: fromZod(EmployeeBody),
     EmployeeUpdateRequest: fromZod(EmployeeUpdateBody),
@@ -1126,6 +1131,55 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "WorksiteRequest" },
       ok: created("IdResult", "Đã tạo địa điểm"),
       errors: [403, 409, 422],
+    },
+  },
+  "/api/app/org/branches/{id}/update": {
+    POST: {
+      source: "lib/org/routes.ts#postBranchUpdate",
+      operationId: "updateBranch",
+      tag: "Tổ chức",
+      summary: "Sửa hoặc ngừng dùng chi nhánh",
+      description:
+        "Mã không đổi được. `version` cũ → 409 `VERSION_CONFLICT`; ngừng dùng khi còn được dùng → 409 `IN_USE`.",
+      permission: "`org.manage` phạm vi toàn công ty.",
+      idempotency: "guard",
+      params: [idParam("Id chi nhánh.")],
+      body: { kind: "json", schema: "BranchUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/departments/{id}/update": {
+    POST: {
+      source: "lib/org/routes.ts#postDepartmentUpdate",
+      operationId: "updateDepartment",
+      tag: "Tổ chức",
+      summary: "Sửa hoặc ngừng dùng phòng ban",
+      description:
+        "Mã không đổi được. `version` cũ → 409 `VERSION_CONFLICT`; ngừng dùng khi còn được dùng → 409 `IN_USE`.",
+      permission: "`org.manage` tại phòng ban cha, hoặc tại chi nhánh khi không có cha.",
+      idempotency: "guard",
+      params: [idParam("Id phòng ban.")],
+      body: { kind: "json", schema: "DepartmentUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu"),
+      errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/org/worksites/{id}/update": {
+    POST: {
+      source: "lib/org/routes.ts#postWorksiteUpdate",
+      operationId: "updateWorksite",
+      tag: "Tổ chức",
+      summary: "Sửa hoặc ngừng dùng địa điểm",
+      description:
+        "Mã không đổi được. `version` cũ → 409 `VERSION_CONFLICT`; ngừng dùng khi còn được dùng → 409 `IN_USE`.",
+      permission:
+        "`org.manage` tại chi nhánh hiện tại và chi nhánh mới; không chi nhánh → phạm vi toàn công ty.",
+      idempotency: "guard",
+      params: [idParam("Id địa điểm.")],
+      body: { kind: "json", schema: "WorksiteUpdateRequest" },
+      ok: idemOk(200, "OkResult", "Đã lưu"),
+      errors: [403, 404, 409, 422],
     },
   },
   "/api/app/org/employees": {

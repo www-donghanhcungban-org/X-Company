@@ -4,7 +4,7 @@ features: [F-001, F-002]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # SPEC — Danh tính, tổ chức, phân quyền, nhật ký kiểm toán (F-001, F-002)
@@ -120,6 +120,10 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-37: Given ngày nghỉ ở tương lai — When huỷ — Then dùng bình thường như trước; Given đã tới ngày — When huỷ — Then 409 `INVALID_STATE`; ngày trước ngày vào làm, trước lần vào ca đã có hoặc quá 90 ngày trước hôm nay — Then 422.
 - S-ID-38: Given nhân viên có việc mở, dự án, nhân viên trực tiếp, đơn chờ, ca tương lai, liên hệ — When mở hồ sơ — Then thấy đủ từng loại và số lượng; bàn giao xong loại nào (kể cả sau ngày nghỉ) thì loại đó biến mất; mục người xem không đọc được chỉ hiện số lượng.
 - S-ID-39: Given người đã nghỉ có công trong kỳ — When HR chốt và khoá kỳ — Then dòng công của người đó có trong kỳ, OT và phép từ ngày nghỉ thì không; hạn lưu tính từ ngày nghỉ, đủ 10 năm mới ẩn danh.
+- S-ID-60: HR sửa tên chi nhánh, phòng ban, địa điểm (kèm toạ độ, bán kính) → audit có giá trị trước và sau của đúng trường đổi; mã không đổi được.
+- S-ID-61: ngừng dùng phòng ban còn người hoặc còn phòng ban con, chi nhánh còn phòng ban/địa điểm, địa điểm còn ca từ hôm nay → 409; người đã nghỉ việc không tính.
+- S-ID-62: đơn vị ngừng dùng ẩn khỏi mọi ô chọn, không nhận phân công, phòng ban con, ca hay địa điểm mới, giữ trong lịch sử; dùng lại được khi đơn vị cấp trên còn dùng; địa điểm ngừng dùng không phát QR.
+- S-ID-63: hai người cùng sửa một đơn vị → người sau 409; ngừng dùng cùng lúc với phân công/giao ca → đúng một bên thành công, không có người hay ca nằm ở đơn vị đã ngừng.
 - Ca biên: grant hết hạn (`valid_to` quá khứ) = không có; cây phòng ban có chu trình bị chặn bằng ràng buộc khi ghi; email so sánh không phân biệt hoa thường.
 
 ## Tiêu chí chấp nhận
@@ -156,6 +160,10 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-ID-37 | lỗi | Given ngày nghỉ tương lai, When huỷ Then như cũ; đã tới ngày Then 409; ngày sai Then 422 | S-ID-37 |
 | AC-ID-38 | chuẩn | Given việc còn gắn với nhân viên, When mở hồ sơ Then thấy đủ loại, số lượng và cách xử lý | S-ID-38 |
 | AC-ID-39 | chuẩn | Given người đã nghỉ có công trong kỳ, When khoá kỳ Then có dòng công; đủ 10 năm từ ngày nghỉ mới ẩn danh | S-ID-39 |
+| AC-ID-60 | chuẩn | Given đơn vị trong phạm vi, When sửa Then audit có giá trị trước/sau; gửi kèm mã Then 400; ngoài phạm vi Then 403; công ty khác Then 404 | S-ID-60 |
+| AC-ID-61 | lỗi | Given đơn vị còn được dùng, When ngừng dùng Then 409 `IN_USE` và không đổi gì; hết người dùng Then ngừng được | S-ID-61 |
+| AC-ID-62 | biên | Given đơn vị đã ngừng dùng, When gắn thêm vào nó Then 422; mở lịch sử Then vẫn thấy tên; phát QR Then 404 | S-ID-62 |
+| AC-ID-63 | lỗi | Given bản đang xem đã cũ, When lưu Then 409 `VERSION_CONFLICT`; ngừng dùng đua với phân công hoặc giao ca Then chỉ một bên thành công | S-ID-63 |
 
 ## Ca biên
 

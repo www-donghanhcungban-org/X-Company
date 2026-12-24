@@ -113,6 +113,7 @@ while IFS='|' read -r name file signature why; do
 done <<'EOF'
 giữ N bản gần nhất|scripts/backup.sh|+%Y%m%dT%H%M%S%3NZ|backup.sh cũ đặt tên bằng `date %3N`, không đơn điệu với uutils (Ubuntu 26.04); sửa ở PR #99 (D-074)
 COMMENT PII khớp hai chiều với data-map.yaml|tests/db/encryption.test.ts|COMMENT PII khớp hai chiều với data-map.yaml|SAME_VERSION: data-map của bản cũ đếm cố định cột PII, schema HEAD có cột PII mới; HEAD chạy kiểm này trên cây của nó (D-079)
+CASCADE chỉ trong allowlist|tests/db/reliability.test.ts|40.000 bút toán phép (sau ANALYZE)|SAME_VERSION: v0.3.0 đối chiếu đúng danh sách khoá CASCADE của nó, schema HEAD có khoá CASCADE mới đã duyệt; HEAD chạy kiểm này trên cây của nó. Chữ ký là một dòng chỉ v0.3.0 có, nên hết hiệu lực ở bản phát hành kế (D-087)
 EOF
 # Chạy bằng with-test-db.sh của HEAD (có DATABASE_URL thì dùng thẳng, không thì dựng cụm tạm).
 "$ROOT/scripts/with-test-db.sh" node --import tsx --test --test-concurrency=1 "${skip_args[@]}" \

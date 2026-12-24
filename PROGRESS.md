@@ -16,7 +16,7 @@
 5. Cần người thêm: `SMTP_URL`, `SMTP_FROM`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` vào `.env.example`; pháp chế xác nhận Web Push; HR chốt số giờ hạn duyệt; diễn tập lùi bản chưa đo lại.
 
 ## Quyết định
-- D-014…D-086 ở `docs/autopilot/DECISIONS.md`; D-056 thiết kế xoá GPS (chờ pháp chế); D-070…D-072 PLAN-harden 2026-11-05 (phân loại MUST mở); D-073 S3 tự host; D-074 N−1 KNOWN_FIXED; D-075 phạm vi xoá tài khoản tự phục vụ.
+- D-014…D-087 ở `docs/autopilot/DECISIONS.md`; D-056 thiết kế xoá GPS (chờ pháp chế); D-070…D-072 PLAN-harden 2026-11-05 (phân loại MUST mở); D-073 S3 tự host; D-074 N−1 KNOWN_FIXED; D-075 phạm vi xoá tài khoản tự phục vụ.
 - Bằng chứng hạ tầng mang nhãn faithful-fixture (máy dev), không phải production.
 - Công cụ vận hành ghim hash ở `scripts/tools/install-tool.mjs` → `.tools/bin` (gitleaks, OpenBao, restic, Prometheus, Alertmanager, Caddy, ZAP); lệnh Kiểm blueprint cần `PATH=$PWD/.tools/bin:$PATH`.
 

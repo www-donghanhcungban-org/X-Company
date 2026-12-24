@@ -625,3 +625,10 @@
 - Chọn: Phương án (1)
 - Lý do (tiêu chí chất lượng cuối): Từ chối thì HR kẹt với lịch nhập nhầm; tách ở ngày nghỉ tương lai cũng làm kẹt như vậy vì bản tách lại là một lịch tương lai
 - Đường lùi: Đổi cancelAssignment sang trả 422
+
+### D-087 · 2026-12-24T15:37:45+00:00 · N−1: test đối chiếu danh sách CASCADE của v0.3.0 đỏ trên schema có khoá CASCADE mới đã duyệt (0055)
+
+- Phương án: (1) Bỏ qua đúng test đó của v0.3.0, chữ ký chỉ có ở bản v0.3.0 · (2) Đổi hai khoá CASCADE thành trigger để test cũ tự qua
+- Chọn: Bỏ qua đúng test đó của v0.3.0, chữ ký chỉ có ở bản v0.3.0
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án đồng ý; test so danh mục khoá của chính bản đó, không nói gì về tương thích lùi bản; test cùng tên trên HEAD vẫn chạy; trigger làm cascade thoát danh sách duyệt
+- Đường lùi: Xoá dòng trong scripts/test-prev-release.sh

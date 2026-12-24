@@ -15,7 +15,7 @@ import {
   registerDigests,
   REMINDER_WINDOW_DAYS,
   runEvery,
-  runLoop,
+  runLoops,
   scanReminders,
 } from "../lib/worker/index.ts";
 
@@ -42,7 +42,7 @@ try {
     : Promise.resolve();
   if (alerts.enabled) log.info("[worker] bật đánh giá cảnh báo", { interval_ms: alerts.intervalMs });
   await Promise.all([
-    runLoop(ctl.signal, {
+    runLoops(ctl.signal, {
       registry: registerDigests(defaultRegistry(), channels),
       maxAttempts: env("WORKER_MAX_ATTEMPTS"),
       batchSize: env("WORKER_BATCH_SIZE"),

@@ -18,7 +18,12 @@ import https from "node:https";
 import net from "node:net";
 import { hoursToMs, msToSeconds } from "../lib/nen/units.ts";
 import { parsePushEndpoint } from "../lib/notify/push.ts";
-import { PermanentJobError, type PushSender, type PushTarget } from "../lib/worker/index.ts";
+import {
+  PermanentJobError,
+  RecipientRejectedError,
+  type PushSender,
+  type PushTarget,
+} from "../lib/worker/index.ts";
 
 interface Address {
   address: string;
@@ -151,7 +156,7 @@ export function webPushSender(cfg: WebPushConfig): PushSender {
   return {
     async send(target, payload) {
       const endpoint = parsePushEndpoint(target.endpoint);
-      if (endpoint === null) throw new PermanentJobError("Web Push: endpoint không hợp lệ");
+      if (endpoint === null) throw new RecipientRejectedError("Web Push: endpoint không hợp lệ");
       const url = new URL(endpoint);
       const body = encryptPayload(Buffer.from(payload), target);
       const signal = AbortSignal.timeout(timeoutMs);
@@ -163,7 +168,7 @@ export function webPushSender(cfg: WebPushConfig): PushSender {
             if (signal.aborted) return;
             if (addrs.length === 0) throw new Error("Web Push: không phân giải được tên miền");
             if (!addrs.every((a) => allow(a.address)))
-              throw new PermanentJobError("Web Push: endpoint trỏ vào địa chỉ nội bộ");
+              throw new RecipientRejectedError("Web Push: endpoint trỏ vào địa chỉ nội bộ");
             const pinned = addrs[0]!;
             const rq = https.request(
               {
@@ -209,7 +214,10 @@ export function webPushSender(cfg: WebPushConfig): PushSender {
       if (status >= 200 && status < 300) return "sent";
       if (status === 404 || status === 410) return "gone";
       const text = `Web Push: dịch vụ trả HTTP ${status}`;
-      throw status === 429 || status >= 500 ? new Error(text) : new PermanentJobError(text);
+      if (status === 408 || status === 429 || status >= 500) throw new Error(text);
+      // 401 (chữ ký VAPID/đồng hồ máy chủ) và 413 (nội dung quá dài) là lỗi phía mình → DLQ. Còn lại (400, 403 sai khoá, 405, chuyển hướng…)
+      // là endpoint này không dùng được nữa.
+      throw status === 401 || status === 413 ? new PermanentJobError(text) : new RecipientRejectedError(text);
     },
   };
 }

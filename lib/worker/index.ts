@@ -6,17 +6,19 @@
 // Worker chết → thuê hết hạn → việc được lấy lại.
 // Mỗi lượt lấy sinh `lease_id` mới (0037); gia hạn/kết thúc việc phải khớp dấu này → worker quá hạn thuê không ghi đè việc đã sang
 // tay worker khác (giao dịch của nó lùi, kết quả tính là `lost`).
+// Gọi mạng chậm không chặn thông báo trong ứng dụng: `runLoops` chia hàng đợi thành làn theo topic, email và Web Push có làn riêng (AUD-ARCH-005).
 // Handler có `effect` (gọi mạng, vd xoá blob S3) chạy effect TRƯỚC giao dịch (2), ngoài mọi giao dịch (DB-TX-003); effect lũy đẳng.
 import type pg from "pg";
 import { getPool, withTx, type Queryable } from "../db/index.ts";
 import { log, redactString } from "../nen/log.ts";
 import { DEFAULT_MAX_ATTEMPTS, nextAttemptDelay } from "./backoff.pure.ts";
 import { ChannelDisabledError, PermanentJobError } from "./channels.ts";
+import { DIGEST_MAIL_TOPIC, DIGEST_PUSH_TOPIC } from "../notify/digest.ts";
 import { defaultRegistry, type Handler, type JobEvent, type Registry } from "./handlers.ts";
 import { msToSeconds } from "../nen/units.ts";
 
 export { DEFAULT_MAX_ATTEMPTS, nextAttemptDelay } from "./backoff.pure.ts";
-export { ChannelDisabledError, PermanentJobError, logChannel } from "./channels.ts";
+export { ChannelDisabledError, PermanentJobError, RecipientRejectedError, logChannel } from "./channels.ts";
 export type {
   Channel,
   DeliveryMessage,
@@ -31,8 +33,15 @@ export { BLOB_DELETE_TOPIC, defaultRegistry, Registry } from "./handlers.ts";
 export type { Handler, JobEvent } from "./handlers.ts";
 export { REMINDER_WINDOW_DAYS, scanReminders } from "./reminders.ts";
 
+/** Phần hàng đợi một vòng lặp được lấy; vắng cả hai = mọi topic. */
+export interface TopicFilter {
+  only?: readonly string[];
+  except?: readonly string[];
+}
+
 export interface WorkerOptions {
   registry?: Registry;
+  topics?: TopicFilter;
   /** Số việc tối đa mỗi lần lấy. */
   batchSize?: number;
   maxAttempts?: number;
@@ -68,12 +77,13 @@ const MAX_ERROR_CHARS = 500;
 const errorText = (e: unknown): string =>
   redactString(e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, MAX_ERROR_CHARS);
 
-/** Lấy tối đa `limit` việc đến hạn (pending, hoặc processing quá hạn thuê) và đánh dấu processing; không lấy trùng giữa các worker. */
+/** Lấy tối đa `limit` việc đến hạn trong `topics` (pending, hoặc processing quá hạn thuê) và đánh dấu processing; không lấy trùng giữa các worker. */
 export async function claimEvents(
   pool: pg.Pool,
   limit: number,
   leaseMs: number,
   now: Date = new Date(),
+  topics: TopicFilter = {},
 ): Promise<Claimed[]> {
   const r = await withTx(
     (tx) =>
@@ -87,8 +97,8 @@ export async function claimEvents(
       }>(
         `WITH picked AS (
          SELECT id FROM outbox_event
-          WHERE (status = 'pending' AND next_attempt_at <= $2)
-             OR (status = 'processing' AND locked_until < $2)
+          WHERE ((status = 'pending' AND next_attempt_at <= $2) OR (status = 'processing' AND locked_until < $2))
+            AND ($4::text[] IS NULL OR topic = ANY ($4)) AND ($5::text[] IS NULL OR topic <> ALL ($5))
           ORDER BY next_attempt_at, id
           LIMIT $1
           FOR UPDATE SKIP LOCKED)
@@ -98,7 +108,7 @@ export async function claimEvents(
          FROM picked
         WHERE e.id = picked.id
        RETURNING e.id, e.company_id, e.topic, e.payload, e.attempts, e.lease_id`,
-        [limit, now, msToSeconds(leaseMs)],
+        [limit, now, msToSeconds(leaseMs), topics.only ?? null, topics.except ?? null],
       ),
     pool,
   );
@@ -232,7 +242,8 @@ async function failed(
     );
     return (r.rowCount ?? 0) > 0 ? "deferred" : "lost";
   }
-  if (err instanceof PermanentJobError || ev.attempts >= o.maxAttempts)
+  const own = o.registry.findAll(ev.topic).map((h) => h.maxAttempts ?? o.maxAttempts);
+  if (err instanceof PermanentJobError || ev.attempts >= Math.max(...own))
     return markDead(pool, ev, errorText(err), now);
   const delay = nextAttemptDelay(ev.attempts, o.rand());
   const r = await pool.query(
@@ -248,6 +259,7 @@ async function failed(
 export async function runOnce(opts: WorkerOptions = {}): Promise<RunStats> {
   const o: Required<WorkerOptions> = {
     registry: opts.registry ?? defaultRegistry(),
+    topics: opts.topics ?? {},
     batchSize: opts.batchSize ?? 10,
     maxAttempts: opts.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
     leaseMs: opts.leaseMs ?? 60_000,
@@ -256,7 +268,7 @@ export async function runOnce(opts: WorkerOptions = {}): Promise<RunStats> {
     rand: opts.rand ?? Math.random,
     pool: opts.pool ?? getPool(),
   };
-  const events = await claimEvents(o.pool, o.batchSize, o.leaseMs, o.now());
+  const events = await claimEvents(o.pool, o.batchSize, o.leaseMs, o.now(), o.topics);
   const stats: RunStats = { claimed: events.length, done: 0, retried: 0, deferred: 0, dead: 0, lost: 0 };
   for (const ev of events) {
     const out = await processOne(o.pool, ev, o);
@@ -288,6 +300,25 @@ export async function runLoop(
     }
     if (!busy && !signal.aborted) await sleep(pollMs, signal);
   }
+}
+
+/** Số vòng gửi push song song: một người đăng ký nhiều endpoint im lặng (mỗi cái chờ hết timeout) không giữ hết đường gửi của người khác. */
+const PUSH_LANES = 4;
+
+/**
+ * Các vòng lặp của tiến trình worker. Email và Web Push có làn riêng nên máy chủ thư hay endpoint push treo chỉ làm chậm chính kênh đó; làn
+ * chính nhận mọi topic còn lại, kể cả topic lạ. Làn gọi mạng lấy từng việc một để SIGTERM chỉ phải chờ lượt gửi đang dở.
+ */
+export async function runLoops(
+  signal: AbortSignal,
+  opts: Omit<WorkerOptions, "topics"> & { pollMs?: number } = {},
+): Promise<void> {
+  const lane = (topic: string) => runLoop(signal, { ...opts, batchSize: 1, topics: { only: [topic] } });
+  await Promise.all([
+    runLoop(signal, { ...opts, topics: { except: [DIGEST_MAIL_TOPIC, DIGEST_PUSH_TOPIC] } }),
+    lane(DIGEST_MAIL_TOPIC),
+    ...Array.from({ length: PUSH_LANES }, () => lane(DIGEST_PUSH_TOPIC)),
+  ]);
 }
 
 /** Việc định kỳ chạy cùng tiến trình worker (vd đóng tài khoản nghỉ việc): lượt lỗi ghi log rồi chờ lượt sau; `signal` huỷ thì xong lượt rồi dừng. */

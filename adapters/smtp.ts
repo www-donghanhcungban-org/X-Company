@@ -6,7 +6,12 @@
 //  - địa chỉ chỉ nhận ASCII in được, không khoảng trắng, không `<>` → không chèn được lệnh SMTP.
 import net, { type Socket } from "node:net";
 import tls from "node:tls";
-import { PermanentJobError, type MailMessage, type MailSender } from "../lib/worker/index.ts";
+import {
+  PermanentJobError,
+  RecipientRejectedError,
+  type MailMessage,
+  type MailSender,
+} from "../lib/worker/index.ts";
 
 export interface SmtpConfig {
   /** smtp://[user:pass@]host[:587] (STARTTLS) hoặc smtps://…[:465] (TLS ngay). */
@@ -149,6 +154,15 @@ function buildMessage(from: string, m: MailMessage, now: Date): string {
   ].join("\r\n");
 }
 
+/**
+ * RCPT bị từ chối 5xx là lỗi của chính hộp thư (không tồn tại, đầy, tên sai), không phải của cấu hình gửi? Mã mở rộng (RFC 3463) nói rõ nhất:
+ * 5.1/5.2 = địa chỉ/hộp thư; còn lại (5.7 = chính sách, vd "relay access denied") phải tới tay vận hành vì có thể hỏng với mọi người.
+ */
+function mailboxRejected(r: Reply): boolean {
+  const enhanced = /^5\.(\d{1,3})\.\d/.exec(r.lines[0] ?? "");
+  return enhanced ? enhanced[1] === "1" || enhanced[1] === "2" : r.code >= 550 && r.code <= 553;
+}
+
 export function smtpSender(cfg: SmtpConfig): MailSender {
   const u = new URL(cfg.url);
   const implicit = u.protocol === "smtps:";
@@ -166,7 +180,8 @@ export function smtpSender(cfg: SmtpConfig): MailSender {
 
   return {
     async send(m) {
-      if (!ADDRESS_RE.test(m.to)) throw new PermanentJobError("SMTP: địa chỉ người nhận không dùng được");
+      if (!ADDRESS_RE.test(m.to))
+        throw new RecipientRejectedError("SMTP: địa chỉ người nhận không dùng được");
       const target = { host: cfg.connectHost ?? bareHost, port };
       const socket = implicit ? tls.connect({ ...tlsOptions, ...target }) : net.connect(target);
       const c = new Conversation(socket);
@@ -201,7 +216,10 @@ export function smtpSender(cfg: SmtpConfig): MailSender {
           } else throw new Error("SMTP: máy chủ không có cách xác thực PLAIN/LOGIN");
         }
         expect(await c.ask(`MAIL FROM:<${cfg.from}>`), 250, "MAIL");
-        expect(await c.ask(`RCPT TO:<${m.to}>`), 250, "RCPT", true);
+        const rcpt = await c.ask(`RCPT TO:<${m.to}>`);
+        if (mailboxRejected(rcpt)) throw new RecipientRejectedError(`SMTP: RCPT bị trả ${rcpt.code}`);
+        // 251 (sẽ chuyển tiếp) và 252 (không kiểm được nhưng nhận) cũng là chấp nhận (RFC 5321 §4.2.3).
+        if (rcpt.code !== 251 && rcpt.code !== 252) expect(rcpt, 250, "RCPT", true);
         expect(await c.ask("DATA"), 354, "DATA");
         c.write(`${buildMessage(cfg.from, m, new Date())}\r\n.\r\n`);
         expect(await c.read(), 250, "nội dung", true);

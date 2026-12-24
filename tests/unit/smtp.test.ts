@@ -8,7 +8,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import tls from "node:tls";
 import { smtpSender } from "../../adapters/smtp.ts";
-import { PermanentJobError } from "../../lib/worker/index.ts";
+import { PermanentJobError, RecipientRejectedError } from "../../lib/worker/index.ts";
 
 let dir: string;
 let key: string, cert: string;
@@ -47,7 +47,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 interface FakeOpts {
   starttls?: boolean;
   auth?: string;
-  /** Trả lời thay cho mặc định theo lệnh đầu dòng (vd RCPT). */
+  /** Trả lời thay cho mặc định theo lệnh đầu dòng (vd RCPT) hoặc nguyên dòng. */
   replies?: Record<string, string>;
   /** Không trả lời gì (kiểm hết giờ). */
   mute?: boolean;
@@ -83,7 +83,7 @@ async function fakeSmtp(o: FakeOpts = {}) {
         buf = buf.slice(nl + 2);
         seen.commands.push(line);
         const verb = line.split(/[ :]/)[0]!.toUpperCase();
-        const custom = o.replies?.[verb];
+        const custom = o.replies?.[line] ?? o.replies?.[verb];
         if (custom !== undefined) s.write(custom);
         else if (verb === "EHLO") {
           const ext = [
@@ -207,10 +207,43 @@ describe("gửi email qua SMTP", () => {
     }
   });
 
-  test("5xx ở RCPT → lỗi vĩnh viễn, không chép nguyên văn địa chỉ; 4xx → lỗi tạm", async () => {
-    for (const [reply, permanent] of [
-      ["550 5.1.1 <nv@x.test> khong ton tai\r\n", true],
-      ["451 4.3.0 thu lai\r\n", false],
+  test("AUTH LOGIN đủ ba bước thành công → gửi được", async () => {
+    const b64 = (s: string) => Buffer.from(s).toString("base64");
+    const srv = await fakeSmtp({
+      auth: "LOGIN",
+      replies: {
+        AUTH: "334 VXNlcm5hbWU6\r\n",
+        [b64("user")]: "334 UGFzc3dvcmQ6\r\n",
+        [b64("mk")]: "235 ok\r\n",
+      },
+    });
+    try {
+      await smtpSender({ url: `smtp://user:mk@localhost:${srv.port}`, from: "a@x.test" }).send(MAIL);
+      assert.equal(decode(srv.seen.data), MAIL.text.replace(/\n/g, "\r\n"));
+    } finally {
+      await srv.close();
+    }
+  });
+
+  test("RCPT trả 251/252 là chấp nhận (RFC 5321 §4.2.3) → vẫn gửi", async () => {
+    for (const reply of ["251 User not local; will forward\r\n", "252 se thu giao\r\n"]) {
+      const srv = await fakeSmtp({ replies: { RCPT: reply } });
+      try {
+        await smtpSender({ url: `smtp://localhost:${srv.port}`, from: "a@x.test" }).send(MAIL);
+        assert.notEqual(srv.seen.data, "", reply);
+      } finally {
+        await srv.close();
+      }
+    }
+  });
+
+  test("5xx ở RCPT → hộp thư bị từ chối; vì chính sách (5.7.x) → lỗi vận hành; không chép nguyên văn địa chỉ; 4xx → lỗi tạm", async () => {
+    for (const [reply, permanent, rejected] of [
+      ["550 5.1.1 <nv@x.test> khong ton tai\r\n", true, true],
+      ["550 khong co hop thu\r\n", true, true],
+      ["550 5.7.1 khong duoc chuyen tiep\r\n", true, false],
+      ["530 phai xac thuc\r\n", true, false],
+      ["451 4.3.0 thu lai\r\n", false, false],
     ] as const) {
       const srv = await fakeSmtp({ replies: { RCPT: reply } });
       try {
@@ -218,6 +251,7 @@ describe("gửi email qua SMTP", () => {
           smtpSender({ url: `smtp://localhost:${srv.port}`, from: "a@x.test" }).send(MAIL),
           (e: Error) => {
             assert.equal(e instanceof PermanentJobError, permanent, reply);
+            assert.equal(e instanceof RecipientRejectedError, rejected, reply);
             assert.doesNotMatch(e.message, /nv@x\.test/);
             assert.match(e.message, new RegExp(reply.slice(0, 3)));
             return true;

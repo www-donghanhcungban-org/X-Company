@@ -34,6 +34,12 @@ export class PermanentJobError extends Error {
   }
 }
 
+/**
+ * Chính người nhận này không nhận được nữa (hộp thư không tồn tại, đăng ký push bị từ chối), không phải lỗi vận hành sửa được: nơi gọi đóng
+ * việc và thôi gửi cho người nhận đó, không để lại một hàng DLQ ở mỗi bản gộp.
+ */
+export class RecipientRejectedError extends PermanentJobError {}
+
 /** Kênh mặc định: chỉ ghi log (payload đã được logger che PII/bí mật). */
 export const logChannel: Channel = {
   name: "log",
@@ -61,7 +67,7 @@ export interface PushTarget {
   auth: string;
 }
 export interface PushSender {
-  /** "gone" = trình duyệt đã bỏ đăng ký (404/410): nơi gọi xoá đăng ký. */
+  /** "gone" = trình duyệt đã bỏ đăng ký (404/410): nơi gọi xoá đăng ký; `RecipientRejectedError` (bị từ chối hẳn) cũng vậy. */
   send(target: PushTarget, payload: string): Promise<"sent" | "gone">;
 }
 

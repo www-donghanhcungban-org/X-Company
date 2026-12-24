@@ -17,6 +17,9 @@ ALTER TABLE notification VALIDATE CONSTRAINT notification_ref_type_check;
 ALTER TABLE notification ADD COLUMN mail_queued_at timestamptz;
 ALTER TABLE notification ADD COLUMN push_queued_at timestamptz;
 
+-- Lúc máy chủ thư từ chối hẳn hộp thư của người này (RCPT 5xx); NULL = chưa. Bảy ngày sau đó không gom email cho họ, rồi thử lại.
+ALTER TABLE app_user ADD COLUMN mail_rejected_at timestamptz;
+
 -- Một trình duyệt đã bật Web Push (RFC 8030/8291). Gắn với PHIÊN đã bật: đăng xuất, vô hiệu tài khoản, đổi mật khẩu, nghỉ việc hay dọn phiên
 -- hết hạn đều xoá phiên → đăng ký mất theo, không nơi nào phải nhớ xoá riêng. Không lưu tên/loại thiết bị.
 CREATE TABLE push_subscription (

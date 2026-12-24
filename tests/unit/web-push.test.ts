@@ -20,7 +20,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { encryptPayload, isPublicAddress, webPushSender } from "../../adapters/web-push.ts";
 import { parsePushEndpoint, validSubscriptionKeys } from "../../lib/notify/push.ts";
-import { PermanentJobError } from "../../lib/worker/index.ts";
+import { PermanentJobError, RecipientRejectedError } from "../../lib/worker/index.ts";
 
 const b = (s: string) => Buffer.from(s, "base64url");
 
@@ -103,6 +103,10 @@ describe("chống SSRF", () => {
       "https://push.example.com:8443/x",
       "https://push.example.com/x#a",
       `https://push.example.com/${"a".repeat(1000)}`,
+      "HTTPS://push.example.com/x",
+      " https://push.example.com/x",
+      "https:push.example.com/x",
+      "https://push.example.com/a\u0000b",
       "file:///etc/passwd",
       "khong phai url",
       "",
@@ -212,21 +216,27 @@ describe("gửi tới máy chủ push giả", () => {
     );
   });
 
-  test("404/410 → gone; 429/5xx → lỗi tạm; 4xx khác → vĩnh viễn; 302 không đi theo", async () => {
+  test("404/410 → gone; 429/5xx → lỗi tạm; 3xx/4xx khác → từ chối hẳn đăng ký; 401/413 (lỗi phía mình) → vĩnh viễn; 302 không đi theo", async () => {
     for (const [code, kind] of [
       [404, "gone"],
       [410, "gone"],
       [429, "tam"],
       [503, "tam"],
-      [400, "vinh-vien"],
-      [302, "vinh-vien"],
+      [408, "tam"],
+      [400, "tu-choi"],
+      [403, "tu-choi"],
+      [405, "tu-choi"],
+      [302, "tu-choi"],
+      [401, "vinh-vien"],
+      [413, "vinh-vien"],
     ] as const) {
       hits = [];
       status = code;
       if (kind === "gone") assert.equal(await sender().send(sub, "x"), "gone");
       else
         await assert.rejects(sender().send(sub, "x"), (e: Error) => {
-          assert.equal(e instanceof PermanentJobError, kind === "vinh-vien", String(code));
+          assert.equal(e instanceof RecipientRejectedError, kind === "tu-choi", String(code));
+          assert.equal(e instanceof PermanentJobError, kind !== "tam", String(code));
           assert.ok(!e.message.includes("abc"), "không chép endpoint (có khoá) vào lỗi");
           return true;
         });

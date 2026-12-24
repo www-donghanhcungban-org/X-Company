@@ -11,12 +11,15 @@ import { addNotifications, markRead } from "../../lib/notify/index.ts";
 import { subscribePush } from "../../lib/notify/push.ts";
 import {
   PermanentJobError,
+  RecipientRejectedError,
   registerDigests,
   Registry,
+  runLoops,
   runOnce,
   type MailMessage,
   type OutboundChannels,
 } from "../../lib/worker/index.ts";
+import { z } from "zod";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
 
@@ -37,8 +40,9 @@ describe("bản gộp", () => {
   let mails: MailMessage[] = [];
   let pushes: { endpoint: string; payload: string }[] = [];
   let pushResult: "sent" | "gone" | Error = "sent";
+  let mailError: Error | null = null;
   const channels: OutboundChannels = {
-    mail: { send: (m) => Promise.resolve(void mails.push(m)) },
+    mail: { send: (m) => (mailError ? Promise.reject(mailError) : Promise.resolve(void mails.push(m))) },
     push: {
       send: (t, payload) => {
         pushes.push({ endpoint: t.endpoint, payload });
@@ -63,6 +67,8 @@ describe("bản gộp", () => {
     mails = [];
     pushes = [];
     pushResult = "sent";
+    mailError = null;
+    await db.admin.query("UPDATE app_user SET mail_rejected_at = NULL");
   });
 
   /** Thông báo tạo lúc `when` cho từng người. */
@@ -151,6 +157,7 @@ describe("bản gộp", () => {
     await subscribe(a);
     await notify(at("09:00:00"), a);
     assert.deepEqual(await queueDigests(db.app, both, at("09:01:00")), { mail: 1, push: 1 });
+    assert.equal((await work(at("09:01:00"))).done, 2);
     await notify(at("09:10:00"), a);
     assert.deepEqual(await queueDigests(db.app, both, at("09:11:00")), { mail: 0, push: 1 });
     assert.deepEqual(await queueDigests(db.app, both, at("10:02:00")), { mail: 1, push: 0 });
@@ -225,5 +232,142 @@ describe("bản gộp", () => {
     await notify(at("09:00:00", "2026-11-29"), a);
     assert.equal((await queueDigests(db.app, { mail: false, push: false }, at("09:00:00"))).mail, 0);
     assert.equal((await queueDigests(db.app, both, at("09:00:00"))).mail, 1);
+  });
+
+  /** Trạng thái các việc bản gộp còn trong outbox. */
+  const jobs = async () =>
+    (await db.admin.query("SELECT topic, status, attempts, last_error FROM outbox_event ORDER BY id")).rows;
+
+  test("kênh ngoài treo: việc khác trong outbox vẫn chạy ngay; email treo không chặn push (AUD-ARCH-005)", async () => {
+    await subscribe(a);
+    await notify(at("09:00:00"), a, b);
+    assert.deepEqual(await queueDigests(db.app, both, at("09:01:00")), { mail: 2, push: 1 });
+    let release = () => {};
+    const hung = new Promise<void>((r) => (release = r));
+    let probed = () => {};
+    const probe = new Promise<string>((r) => (probed = () => r("đã chạy")));
+    let pushed = () => {};
+    const push = new Promise<string>((r) => (pushed = () => r("đã đẩy")));
+    const ctl = new AbortController();
+    const registry = new Registry().register({
+      consumer: "probe",
+      match: "probe.in_app",
+      schema: z.object({}),
+      handle: () => Promise.resolve(probed()),
+    });
+    const running = runLoops(ctl.signal, {
+      registry: registerDigests(
+        registry,
+        {
+          mail: { send: () => hung },
+          push: { send: () => (pushed(), hung.then(() => "sent" as const)) },
+        },
+        () => at("09:01:00"),
+      ),
+      pollMs: 20,
+    });
+    const late = new Promise<string>((r) => setTimeout(() => r("bị chặn"), 5_000).unref());
+    try {
+      assert.equal(await Promise.race([push, late]), "đã đẩy");
+      await db.admin.query("INSERT INTO outbox_event (topic, payload) VALUES ('probe.in_app', '{}')");
+      assert.equal(await Promise.race([probe, late]), "đã chạy");
+    } finally {
+      ctl.abort();
+      release();
+      await running;
+    }
+  });
+
+  test("máy chủ thư/push hỏng tạm mười phút rồi hồi phục → vẫn gửi đúng một bản; hỏng mãi mới vào DLQ", async () => {
+    await subscribe(a);
+    await notify(at("09:00:00"), a);
+    await queueDigests(db.app, both, at("09:01:00"));
+    const start = Date.now() + 1_000;
+    let clock = start;
+    const tick = () =>
+      runOnce({
+        registry: registerDigests(new Registry(), channels, () => at("09:01:00")),
+        now: () => new Date(clock),
+        rand: () => 0,
+      });
+    mailError = new Error("SMTP: RCPT bị trả 451");
+    pushResult = new Error("Web Push: dịch vụ trả HTTP 503");
+    for (; clock < start + 600_000; clock += 5_000) assert.equal((await tick()).dead, 0);
+    assert.equal(mails.length, 0);
+    pushes = [];
+    mailError = null;
+    pushResult = "sent";
+    for (; clock < start + 1_800_000; clock += 60_000) await tick();
+    assert.deepEqual([mails.length, pushes.length], [1, 1]);
+    assert.deepEqual(
+      (await jobs()).map((j) => j.status),
+      ["done", "done"],
+    );
+
+    await notify(at("13:00:00"), a);
+    await queueDigests(db.app, { mail: true, push: false }, at("13:01:00"));
+    mailError = new Error("SMTP: RCPT bị trả 451");
+    const again = clock;
+    let dead = 0;
+    for (; dead === 0 && clock < again + 24 * 3_600_000; clock += 60_000) dead = (await tick()).dead;
+    assert.equal(dead, 1, "có trần, không thử mãi");
+    assert.ok(clock - again > 2 * 3_600_000, "phủ được vài giờ hỏng");
+  });
+
+  test("hộp thư bị từ chối → đóng việc, ghi audit, ngừng gom email cho người đó bảy ngày; không vào DLQ, người khác không ảnh hưởng", async () => {
+    await notify(at("09:00:00"), a);
+    await queueDigests(db.app, both, at("09:01:00"));
+    mailError = new RecipientRejectedError("SMTP: RCPT bị trả 550");
+    assert.equal((await work(at("09:01:00"))).done, 1);
+    const audit = await db.admin.query(
+      "SELECT actor_user_id, object_id FROM audit_event WHERE action = 'mail.reject'",
+    );
+    assert.deepEqual(audit.rows, [{ actor_user_id: null, object_id: a.userId }]);
+    mailError = null;
+    await notify(at("11:00:00"), a, b);
+    assert.equal((await queueDigests(db.app, both, at("11:01:00"))).mail, 1, "chỉ người kia");
+    await db.admin.query("DELETE FROM notification");
+    await notify(at("09:00:00", "2026-12-08"), a);
+    assert.equal(
+      (await queueDigests(db.app, both, at("09:00:30", "2026-12-08"))).mail,
+      0,
+      "chưa đủ bảy ngày",
+    );
+    assert.equal(
+      (await queueDigests(db.app, both, at("09:01:01", "2026-12-08"))).mail,
+      1,
+      "hết hạn thì thử lại",
+    );
+  });
+
+  test("dịch vụ push từ chối hẳn đăng ký → xoá đăng ký có audit, không vào DLQ, lần sau không gom", async () => {
+    await subscribe(a);
+    await notify(at("09:00:00"), a);
+    await queueDigests(db.app, { mail: false, push: true }, at("09:01:00"));
+    pushResult = new RecipientRejectedError("Web Push: dịch vụ trả HTTP 403");
+    assert.equal((await work(at("09:01:00"))).done, 1);
+    assert.equal((await db.admin.query("SELECT 1 FROM push_subscription")).rowCount, 0);
+    await notify(at("09:10:00"), a);
+    assert.equal((await queueDigests(db.app, both, at("09:11:00"))).push, 0);
+  });
+
+  test("bản gộp còn chờ qua đêm → 07:00 chỉ một email và một push, đủ số chưa đọc; phút sau không gửi thêm", async () => {
+    await subscribe(a);
+    await notify(at("20:58:00"), a);
+    assert.deepEqual(await queueDigests(db.app, both, at("20:59:58")), { mail: 1, push: 1 });
+    assert.equal((await work(at("21:00:00"))).deferred, 2);
+    await notify(at("23:00:00"), a);
+    const morning = at("07:00:00", "2026-12-02");
+    assert.deepEqual(await queueDigests(db.app, both, morning), { mail: 0, push: 0 });
+    await db.admin.query("UPDATE outbox_event SET next_attempt_at = now()");
+    assert.equal((await work(morning)).done, 2);
+    assert.deepEqual([mails.length, pushes.length], [1, 1]);
+    assert.match(mails[0]!.text, /2 thông báo chưa đọc/);
+    for (const later of ["07:01:00", "07:59:00", "08:30:00"])
+      assert.deepEqual(
+        await queueDigests(db.app, both, at(later, "2026-12-02")),
+        { mail: 0, push: 0 },
+        later,
+      );
   });
 });

@@ -30,6 +30,8 @@ export interface Handler<S extends z.ZodType = z.ZodType> {
   /** Topic khớp: chuỗi (đúng bằng) hoặc RegExp. */
   match: string | RegExp;
   schema: S;
+  /** Số lần thử riêng của topic này; vắng = theo cấu hình worker. */
+  maxAttempts?: number;
   /**
    * Tác động NGOÀI giao dịch (gọi mạng: kho tệp S3, API…) — DB-TX-003: worker chạy nó TRƯỚC giao dịch đánh dấu xong, không mở
    * giao dịch và không giữ kết nối pool trong lúc chờ. Ít nhất một lần (worker chết sau effect, trước commit → lượt sau chạy lại)

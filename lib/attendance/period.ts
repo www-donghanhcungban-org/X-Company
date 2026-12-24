@@ -13,6 +13,7 @@ import {
   type ShiftResult,
 } from "./compute.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
+import { requireSettled } from "./confirmations.ts";
 import { findAssignment, manualEventDevice, type EventMark } from "./events.ts";
 import { auditDecision, employeeResource, notifyDecision, requireNotSelf, requireOn } from "./scope.ts";
 import { t as tr } from "../i18n/index.ts";
@@ -484,7 +485,8 @@ export async function explainException(
 
 /**
  * Chuyển kỳ sang bước KẾ TIẾP (không nhảy, không lùi). Bước cuối (khoá) dùng `lockPeriod`. Mở đối chiếu phải kèm hạn
- * `reviewDeadline` (từ hôm nay); hạn chỉ để thông báo, không tự chuyển bước.
+ * `reviewDeadline` (từ hôm nay); hạn chỉ để thông báo, không tự chuyển bước. Sang bước quản lý đã xác nhận thì mọi người có ngoại lệ hoặc
+ * đang báo sai phải được quản lý xác nhận đúng số liệu hiện hành (S-AT-62).
  */
 export async function advancePeriod(
   tx: Queryable,
@@ -506,6 +508,8 @@ export async function advancePeriod(
         next: next ?? tr("err.attendance.noNextStep"),
       }),
     );
+  if (to === "manager_confirmed")
+    await requireSettled(tx, actor.companyId, p, await periodFacts(tx, actor.companyId, p));
   const today = localDate(new Date());
   if (to === "employee_review" && (reviewDeadline === null || reviewDeadline < today))
     throw new AppError("VALIDATION", 422, tr("err.attendance.hanDoiChieuDaQua"));
@@ -540,6 +544,7 @@ export async function lockPeriod(
     throw new AppError("PERIOD_HAS_EXCEPTIONS", 409, tr("err.attendance.conNgoaiLeChuaXuLy"), {
       exceptions: open.map((e) => ({ ref: e.ref, kind: e.kind, employeeId: e.employeeId })),
     });
+  await requireSettled(tx, actor.companyId, p, { lines, exceptions });
   await insertLines(tx, p.id, 1, lines);
   await tx.query(
     "UPDATE attendance_period SET status = 'locked', locked_at = now(), locked_by_user_id = $2, current_version = 1 WHERE id = $1",

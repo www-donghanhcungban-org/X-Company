@@ -1,13 +1,15 @@
-// Phần ĐỌC của kỳ công cho HR và kế toán (F-006): danh sách kỳ, chi tiết, ngoại lệ có phân trang, phiên bản xuất, tải CSV.
+// Phần ĐỌC của kỳ công cho HR, kế toán và người duyệt công (F-006): danh sách kỳ, chi tiết, ngoại lệ có phân trang, phiên bản xuất, tải CSV.
 // Kỳ công là dữ liệu cả công ty nên quyền xét ở phạm vi công ty: `period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã
-// khoá. Tải CSV cần THÊM `export.sensitive` (R6: không suy ra từ vai trò nào).
-import { can, type ActorContext } from "../authz/index.ts";
+// khoá; người duyệt công (`attendance.approve`) thấy kỳ đang đối chiếu để xác nhận, còn từng nhân viên lọc theo
+// phạm vi (period-confirm.ts). Tải CSV cần THÊM `export.sensitive` (R6: không suy ra từ vai trò nào).
+import { can, canSomewhere, type ActorContext } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import {
   getExport,
+  PERIOD_FLOW,
   periodFacts,
   type ExportFile,
   type Period,
@@ -28,8 +30,18 @@ export const canReadPeriods = (a: ActorContext): boolean =>
 export const canExportPeriods = (a: ActorContext): boolean =>
   canReadPeriods(a) && can(a, "export.sensitive", { companyId: a.companyId });
 
+export const canReviewPeriods = (a: ActorContext): boolean => canSomewhere(a, "attendance.approve");
+/** Mở được trang Kỳ công. */
+export const canViewPeriods = (a: ActorContext): boolean => canReadPeriods(a) || canReviewPeriods(a);
+
+/** Các bước của kỳ mà người này được thấy. */
+function visibleStatuses(a: ActorContext): readonly PeriodStatus[] {
+  if (canManagePeriods(a)) return PERIOD_FLOW;
+  return [...(canReviewPeriods(a) ? REVIEWABLE : []), ...(canReadPeriods(a) ? (["locked"] as const) : [])];
+}
+
 async function requireRead(db: Queryable, actor: ActorContext, id: string | null): Promise<void> {
-  if (!canManagePeriods(actor))
+  if (!canViewPeriods(actor))
     await requireOn(
       db,
       actor,
@@ -50,7 +62,7 @@ export interface PeriodRow {
   review_deadline: string | null;
 }
 
-/** Kỳ mới nhất trước. Người chỉ có quyền đọc bảng đã khoá không thấy kỳ đang xử lý. */
+/** Kỳ mới nhất trước, chỉ những bước người này được thấy (`visibleStatuses`). */
 export async function listPeriods(
   db: Queryable,
   actor: ActorContext,
@@ -58,19 +70,19 @@ export async function listPeriods(
 ): Promise<Page<PeriodRow>> {
   await requireRead(db, actor, null);
   const { rows } = await db.query<PeriodRow>(
-    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline FROM attendance_period WHERE company_id = $1 AND ($2 OR status = 'locked')
+    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline FROM attendance_period WHERE company_id = $1 AND status = ANY($2::text[])
      ORDER BY start_date DESC, id LIMIT $3 OFFSET $4`,
-    [actor.companyId, canManagePeriods(actor), fetchLimit(page), page.offset],
+    [actor.companyId, visibleStatuses(actor), fetchLimit(page), page.offset],
   );
   return toPage(rows, page);
 }
 
-/** Một kỳ; không có, công ty khác, hoặc chưa khoá với người chỉ đọc → 404. */
+/** Một kỳ; không có, công ty khác, hoặc ở bước người này không được thấy → 404. */
 export async function getPeriod(db: Queryable, actor: ActorContext, id: string): Promise<PeriodRow> {
   await requireRead(db, actor, id);
   const { rows } = await db.query<PeriodRow>(
-    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline FROM attendance_period WHERE company_id = $1 AND id = $2 AND ($3 OR status = 'locked')`,
-    [actor.companyId, id, canManagePeriods(actor)],
+    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline FROM attendance_period WHERE company_id = $1 AND id = $2 AND status = ANY($3::text[])`,
+    [actor.companyId, id, visibleStatuses(actor)],
   );
   if (!rows[0]) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayKyCong"));
   return rows[0];

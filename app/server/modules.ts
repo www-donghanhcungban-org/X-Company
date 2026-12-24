@@ -2,7 +2,7 @@
 // Thêm phân hệ = thêm một mục (docs/design/ADMIN-UI.md). `visible` chỉ quyết định hiện liên kết; trang tự kiểm bằng
 // requirePageAccess và mọi thao tác vẫn qua can() ở server.
 import { can, canSomewhere, type Action, type ActorContext } from "@/lib/authz";
-import { canManagePeriods, canReadPeriods } from "@/lib/attendance/period-view";
+import { canManagePeriods, canViewPeriods } from "@/lib/attendance/period-view";
 import { canShowQr } from "@/lib/attendance/qr-display";
 import { t } from "@/lib/i18n";
 import { teamPlanByRole } from "@/lib/work/week-plan";
@@ -123,7 +123,7 @@ export const MODULES: readonly AdminModule[] = [
     href: "/app/quan-ly/ky-cong",
     title: t("period.title"),
     description: t("manage.module.periods"),
-    visible: canReadPeriods,
+    visible: canViewPeriods,
   },
   {
     href: "/app/quan-ly/ngay-le",

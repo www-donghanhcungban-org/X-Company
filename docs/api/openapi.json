@@ -2511,8 +2511,8 @@
         "operationId": "listPeriods",
         "tags": ["Kỳ công"],
         "summary": "Danh sách kỳ công",
-        "description": "Quyền: `period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
-        "x-permission": "`period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
+        "description": "Quyền: `period.manage` thấy mọi kỳ; `attendance.approve` chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ thấy kỳ đã khoá.",
+        "x-permission": "`period.manage` thấy mọi kỳ; `attendance.approve` chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ thấy kỳ đã khoá.",
         "parameters": [
           { "$ref": "#/components/parameters/Limit" },
           { "$ref": "#/components/parameters/Offset" }
@@ -2571,7 +2571,7 @@
         "operationId": "advancePeriod",
         "tags": ["Kỳ công"],
         "summary": "Chuyển kỳ sang bước kế tiếp",
-        "description": "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "description": "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này. Sang `manager_confirmed` khi còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`, mã nhân viên ở `details.employees`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
         "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
         "parameters": [
           {
@@ -2793,7 +2793,7 @@
         "operationId": "lockPeriod",
         "tags": ["Kỳ công"],
         "summary": "Khoá kỳ, phát hành bảng công phiên bản 1",
-        "description": "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "description": "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`; còn người chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
         "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
         "parameters": [
           {

@@ -48,8 +48,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/quan-ly/han-muc-lam-them` | `app/app/(secure)/quan-ly/han-muc-lam-them/page.tsx` | động | Hạn mức làm thêm theo ngày hiệu lực (`period.manage`) |
 | `/app/don-cua-toi/vuot-han-muc` | `app/app/(secure)/don-cua-toi/vuot-han-muc/page.tsx` | động | Gửi đơn làm thêm vượt hạn mức kèm căn cứ |
 | `/app/quan-ly/ngay-le` | `app/app/(secure)/quan-ly/ngay-le/page.tsx` | động | Lịch nghỉ lễ của công ty (`period.manage`) |
-| `/app/quan-ly/ky-cong/[id]` | `app/app/(secure)/quan-ly/ky-cong/[id]/page.tsx` | động | Chi tiết kỳ: chuyển bước, ngoại lệ, khoá, phiên bản xuất |
-| `/app/quan-ly/ky-cong` | `app/app/(secure)/quan-ly/ky-cong/page.tsx` | động | Danh sách kỳ công (HR; kế toán chỉ thấy kỳ đã khoá) |
+| `/app/quan-ly/ky-cong/[id]` | `app/app/(secure)/quan-ly/ky-cong/[id]/page.tsx` | động | Chi tiết kỳ: chuyển bước, đối chiếu từng người (`?nv=` mở bảng công để quản lý xác nhận), ngoại lệ, khoá, phiên bản xuất |
+| `/app/quan-ly/ky-cong` | `app/app/(secure)/quan-ly/ky-cong/page.tsx` | động | Danh sách kỳ công (HR; người duyệt công chỉ thấy kỳ đang đối chiếu; kế toán chỉ thấy kỳ đã khoá) |
 | `/app/quan-ly/lien-he/phan-cong` | `app/app/(secure)/quan-ly/lien-he/phan-cong/page.tsx` | động | Quy tắc phân công liên hệ, quyền `inquiry.manage` |
 | `/app/quan-ly/lien-he/[id]` | `app/app/(secure)/quan-ly/lien-he/[id]/page.tsx` | động | Một yêu cầu liên hệ, quyền `inquiry.manage` |
 | `/app/quan-ly/lien-he` | `app/app/(secure)/quan-ly/lien-he/page.tsx` | động | Danh sách liên hệ, quyền `inquiry.manage` |
@@ -129,7 +129,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/periods/[id]/lock` | `app/api/app/periods/[id]/lock/route.ts` | động | Khoá kỳ, phát hành phiên bản 1 (quyền `period.manage`), `no-store` |
 | `/api/app/periods/[id]/confirm` | `app/api/app/periods/[id]/confirm/route.ts` | động | Nhân viên xác nhận công của mình; quản lý xác nhận công nhân viên trong phạm vi `attendance.approve`, `no-store` |
 | `/api/app/periods/[id]/receipt` | `app/api/app/periods/[id]/receipt/route.ts` | động | Kế toán xác nhận nhận đúng phiên bản xuất (đọc được kỳ + `export.sensitive`), `no-store` |
-| `/api/app/periods` | `app/api/app/periods/route.ts` | động | Danh sách/mở kỳ công (`period.manage`; `period.read_locked` chỉ thấy kỳ đã khoá), `no-store` |
+| `/api/app/periods` | `app/api/app/periods/route.ts` | động | Danh sách/mở kỳ công (`period.manage`; `attendance.approve` chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ thấy kỳ đã khoá), `no-store` |
 | `/api/app/privacy/requests/[id]/rectify` | `app/api/app/privacy/requests/[id]/rectify/route.ts` | động | Sửa dữ liệu theo yêu cầu chỉnh sửa (quyền `privacy.manage`), `no-store` |
 | `/api/app/privacy/requests/[id]/[action]` | `app/api/app/privacy/requests/[id]/[action]/route.ts` | động | Xử lý/xuất dữ liệu yêu cầu chủ thể (quyền `privacy.manage`), `no-store` |
 | `/api/app/privacy/requests` | `app/api/app/privacy/requests/route.ts` | động | Danh sách/tạo yêu cầu chủ thể (quyền `privacy.manage`), `no-store` |

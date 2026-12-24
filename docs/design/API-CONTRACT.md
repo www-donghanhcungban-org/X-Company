@@ -68,8 +68,8 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/ot-requests/:id/consent | chính chủ, đơn còn chờ và chưa đồng ý; khác → 404 |
 | GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
 | POST | /api/app/holidays · /holidays/remove | `period.manage`; ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED` |
-| GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
-| POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích (mở đối chiếu kèm `review_deadline` từ hôm nay), `explain` kèm `previous_note` để chống ghi đè |
+| GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `attendance.approve` chỉ GET, chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
+| POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích (mở đối chiếu kèm `review_deadline` từ hôm nay), `explain` kèm `previous_note` để chống ghi đè; còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận → `advance` sang `manager_confirmed` và `lock` trả 409 `PERIOD_NOT_CONFIRMED` (mã nhân viên ở `details.employees`) |
 | GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |
 | POST | /api/app/periods/:id/confirm | chính chủ khi kỳ ở `employee_review`; kèm `employee_id` → `attendance.approve` trên nhân viên đó, ≠ chính mình, tới trước khi khoá; `line_hash` cũ → 409 `VERSION_CONFLICT` |
 | POST | /api/app/periods/:id/receipt | cùng quyền với tải bản xuất; kèm `version` + `checksum`, lệch → 409 `CHECKSUM_MISMATCH`; gửi lại không đổi gì |

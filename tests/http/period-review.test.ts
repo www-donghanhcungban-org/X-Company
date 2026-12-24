@@ -8,19 +8,32 @@ import { POST as postHolidayRemove } from "../../app/api/app/holidays/remove/rou
 import { POST as postHoliday } from "../../app/api/app/holidays/route.ts";
 import { POST as postAdvance } from "../../app/api/app/periods/[id]/advance/route.ts";
 import { POST as postConfirm } from "../../app/api/app/periods/[id]/confirm/route.ts";
+import { GET as getExceptionsRoute } from "../../app/api/app/periods/[id]/exceptions/route.ts";
 import { POST as postLock } from "../../app/api/app/periods/[id]/lock/route.ts";
 import { POST as postReceipt } from "../../app/api/app/periods/[id]/receipt/route.ts";
-import { POST as postPeriod } from "../../app/api/app/periods/route.ts";
+import { GET as getPeriods, POST as postPeriod } from "../../app/api/app/periods/route.ts";
 import { addDays } from "../../lib/attendance/compute.ts";
-import { computeLines, decideAdjustment, requestAdjustment } from "../../lib/attendance/period.ts";
-import { confirmPeriod, myPeriods, mySheet } from "../../lib/attendance/period-confirm.ts";
-import { listExports, listShortBreaks } from "../../lib/attendance/period-view.ts";
+import {
+  computeLines,
+  decideAdjustment,
+  explainException,
+  requestAdjustment,
+} from "../../lib/attendance/period.ts";
+import {
+  confirmPeriod,
+  myPeriods,
+  mySheet,
+  periodPeople,
+  personSheet,
+} from "../../lib/attendance/period-confirm.ts";
+import { getPeriod, listExceptions, listExports, listShortBreaks } from "../../lib/attendance/period-view.ts";
 import { loadActor } from "../../lib/authz/load.ts";
 import { withTx } from "../../lib/db/index.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { localDate } from "../../lib/nen/time.ts";
-import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
+import { attendanceWorld, expectError, type Reply, type Session, type World } from "../helpers/attendance.ts";
 import { seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { queuedOn } from "../helpers/locks.ts";
 
 setTestEnv();
 
@@ -495,6 +508,203 @@ describe("đối chiếu kỳ công (F-006)", () => {
         409,
         "INVALID_STATE",
       );
+    });
+  });
+
+  describe("S-AT-62: quản lý xác nhận là điều kiện chuyển bước và khoá", () => {
+    const codeOf = async (s: Session) =>
+      (await w.db.admin.query("SELECT code FROM employee WHERE id = $1", [s.employeeId])).rows[0]
+        .code as string;
+    /** Quản lý xác nhận theo đúng những gì màn hình đang hiện. */
+    const approve = async (id: string, by: Session, target: Session, over: object = {}) => {
+      const s = await personSheet(w.db.app, await w.actor(w.hr), id, target.employeeId);
+      return confirm(id, by, {
+        employee_id: target.employeeId,
+        decision: "confirmed",
+        note: null,
+        line_hash: s.review!.hash,
+        dispute_id: s.dispute?.id ?? null,
+        ...over,
+      });
+    };
+    const dispute = async (id: string, by: Session, note: string) =>
+      confirm(id, by, { decision: "disputed", note, line_hash: (await sheet(by, id)).review!.hash });
+    const explainAll = async (id: string) => {
+      const hr = await w.actor(w.hr);
+      const page = await listExceptions(w.db.app, hr, id, { limit: 200, offset: 0 });
+      for (const e of page.items)
+        await withTx((tx) => explainException(tx, hr, id, e.ref, "Đã đối chiếu camera"));
+    };
+    const blockedBy = async (r: Reply, ...who: Session[]) => {
+      expectError(r, 409, "PERIOD_NOT_CONFIRMED");
+      const codes = (await Promise.all(who.map(codeOf))).sort();
+      assert.deepEqual(r.body.error.details.employees, codes);
+      for (const c of codes)
+        assert.ok(String(r.body.error.message).includes(c), String(r.body.error.message));
+    };
+
+    test("người có ngoại lệ hoặc báo sai phải được quản lý xác nhận; không phản hồi thì không chặn", async () => {
+      const id = await openPeriod("2024-01-01", "2024-01-31");
+      for (const s of [w.emp, w.colleague, w.lead]) await assign(s, "2024-01-02");
+      await assign(w.emp, "2024-01-03");
+      await punch(w.emp, "2024-01-02", [["in", "08:00"]]); // quên ra
+      await clock(w.colleague, "2024-01-02", "08:00", "17:00");
+      expectError(await approve0(id, w.lead, w.emp), 409, "INVALID_STATE"); // kỳ chưa mở đối chiếu
+      await review(id);
+      await blockedBy(await advance(id, "manager_confirmed"), w.emp);
+
+      assert.equal((await approve(id, w.lead, w.emp)).status, 200);
+      assert.equal((await dispute(id, w.colleague, "Tôi về lúc 18:00")).status, 200);
+      await blockedBy(await advance(id, "manager_confirmed"), w.colleague);
+      expectError(await approve(id, w.lead, w.colleague, { dispute_id: null }), 409, "VERSION_CONFLICT");
+      expectError(await approve(id, w.lead, w.colleague), 422, "VALIDATION");
+      assert.equal((await approve(id, w.lead, w.colleague, { note: "Camera ghi 17:00" })).status, 200);
+      // Báo sai lại sau khi đã trả lời: phải trả lời lần nữa.
+      assert.equal((await dispute(id, w.colleague, "Vẫn sai")).status, 200);
+      await blockedBy(await advance(id, "manager_confirmed"), w.colleague);
+      assert.equal((await approve(id, w.lead, w.colleague, { note: "Đã xem lại" })).status, 200);
+
+      const people = await periodPeople(
+        w.db.app,
+        await w.actor(w.hr),
+        await getPeriod(w.db.app, await w.actor(w.hr), id),
+        {
+          limit: 20,
+          offset: 0,
+        },
+      );
+      assert.deepEqual(people.counts, { none: 2, confirmed: 0, disputed: 1, stale: 0 });
+      assert.equal(people.waiting, 0);
+      assert.equal(
+        (await advance(id, "manager_confirmed")).status,
+        200,
+        "hai người chưa đối chiếu không chặn",
+      );
+
+      // Quản lý cho rằng còn sai thì người đó lại chặn, tới khi quản lý xác nhận.
+      assert.equal(
+        (await approve(id, w.lead, w.emp, { decision: "disputed", note: "Chờ sửa công" })).status,
+        200,
+      );
+      assert.equal((await advance(id, "hr_closed")).status, 200);
+      await explainAll(id);
+      await blockedBy(await lock(id), w.emp);
+      assert.equal((await approve(id, w.lead, w.emp)).status, 200);
+
+      // Số liệu đổi sau khi quản lý xác nhận: xác nhận cũ không còn giá trị.
+      await punch(w.emp, "2024-01-03", [["in", "08:00"]]);
+      await explainAll(id);
+      await blockedBy(await lock(id), w.emp);
+      assert.equal((await approve(id, w.lead, w.emp)).status, 200);
+      assert.equal((await lock(id)).status, 200);
+      expectError(await approve0(id, w.lead, w.emp), 409, "INVALID_STATE");
+    });
+
+    /** Xác nhận khi kỳ không cho xem bảng công (chưa mở, đã khoá): dấu nào cũng phải bị chặn vì bước, không vì dấu. */
+    const approve0 = (id: string, by: Session, target: Session) =>
+      confirm(id, by, {
+        employee_id: target.employeeId,
+        decision: "confirmed",
+        note: null,
+        line_hash: "0".repeat(64),
+      });
+
+    test("api5-bfla POST /api/app/periods/[id]/confirm — ngoài phạm vi 403, của chính mình 409; trưởng nhóm chỉ thấy kỳ đang đối chiếu và người của mình", async () => {
+      const id = await openPeriod("2024-02-01", "2024-02-29");
+      const open = await openPeriod("2024-03-01", "2024-03-31");
+      for (const s of [w.emp, w.lead, w.outsider, w.hr]) await assign(s, "2024-02-05");
+      await review(id);
+      expectError(await approve(id, w.lead, w.outsider), 403, "FORBIDDEN");
+      expectError(await approve(id, w.lead, w.lead), 409, "SELF_APPROVAL");
+      expectError(await approve(id, w.hr, w.hr), 409, "SELF_APPROVAL");
+      assert.equal((await approve(id, w.hr, w.lead)).status, 200);
+      expectError(await approve(id, w.hrOther, w.emp), 404, "NOT_FOUND");
+
+      const lead = await w.actor(w.lead);
+      const page = { limit: 50, offset: 0 };
+      const seen = (await w.get(getPeriods, "/periods?limit=200", w.lead)).body.items as {
+        id: string;
+        status: string;
+      }[];
+      assert.ok(seen.some((p) => p.id === id));
+      assert.ok(seen.every((p) => ["employee_review", "manager_confirmed", "hr_closed"].includes(p.status)));
+      const status = (n: number) => (e: unknown) => e instanceof AppError && e.status === n;
+      await assert.rejects(getPeriod(w.db.app, lead, open), status(404));
+      const period = await getPeriod(w.db.app, lead, id);
+      const ids = async (s: Session) =>
+        (await periodPeople(w.db.app, await w.actor(s), period, page)).items.map((x) => x.employeeId).sort();
+      assert.deepEqual(await ids(w.lead), [w.emp.employeeId, w.lead.employeeId].sort());
+      assert.deepEqual(await ids(w.hr), [w.emp, w.lead, w.outsider, w.hr].map((s) => s.employeeId).sort());
+      assert.deepEqual(await ids(w.emp), []);
+      await assert.rejects(personSheet(w.db.app, lead, id, w.outsider.employeeId), status(403));
+      await assert.rejects(personSheet(w.db.app, await w.actor(w.emp), id, w.lead.employeeId), status(403));
+      await assert.rejects(getPeriod(w.db.app, await w.actor(w.emp), id), status(403));
+      await assert.rejects(personSheet(w.db.app, await w.actor(w.hr), open, w.emp.employeeId), status(404));
+      expectError(await w.get(getExceptionsRoute, `/periods/${id}/exceptions`, w.lead), 403, "FORBIDDEN");
+    });
+
+    test("báo sai và chuyển bước cùng lúc: ai tới trước thì bên kia thấy kết quả đó, không lọt báo sai chưa trả lời", async () => {
+      const hold = (id: string): [string, unknown[]] => [
+        "SELECT 1 FROM attendance_period WHERE id = $1 FOR UPDATE",
+        [id],
+      ];
+      const a = await openPeriod("2024-04-01", "2024-04-30");
+      await review(a);
+      const [said, moved] = await queuedOn(
+        w.db,
+        hold(a),
+        () => dispute(a, w.emp, "Thiếu ca ngày 5"),
+        () => advance(a, "manager_confirmed"),
+      );
+      assert.equal(said.status === "fulfilled" && said.value.status, 200);
+      assert.equal(moved.status, "fulfilled");
+      if (moved.status === "fulfilled") await blockedBy(moved.value, w.emp);
+
+      const b = await openPeriod("2024-05-01", "2024-05-31");
+      await review(b);
+      const [moved2, said2] = await queuedOn(
+        w.db,
+        hold(b),
+        () => advance(b, "manager_confirmed"),
+        () => dispute(b, w.emp, "Thiếu ca ngày 5"),
+      );
+      assert.equal(moved2.status === "fulfilled" && moved2.value.status, 200);
+      assert.equal(said2.status, "fulfilled");
+      if (said2.status === "fulfilled") expectError(said2.value, 409, "INVALID_STATE");
+    });
+
+    test("kỳ đã qua bước đối chiếu trước khi có xác nhận: khoá không đòi hồi tố, vẫn chặn báo sai chưa trả lời", async () => {
+      const id = await openPeriod("2024-06-01", "2024-06-30");
+      await assign(w.emp, "2024-06-03");
+      await punch(w.emp, "2024-06-03", [["in", "08:00"]]);
+      await w.db.admin.query("UPDATE attendance_period SET status = 'manager_confirmed' WHERE id = $1", [id]);
+      assert.equal((await advance(id, "hr_closed")).status, 200);
+      assert.equal((await row(id)).review_deadline, null);
+      await explainAll(id);
+      assert.equal(
+        (await approve(id, w.lead, w.emp, { decision: "disputed", note: "Còn thiếu" })).status,
+        200,
+      );
+      await blockedBy(await lock(id), w.emp);
+      assert.equal((await approve(id, w.lead, w.emp)).status, 200);
+      await punch(w.emp, "2024-06-03", [["break_start", "12:00"]]);
+      assert.equal((await lock(id)).status, 200);
+    });
+
+    test("nhiều người còn thiếu: câu lỗi nêu mười mã đầu và số còn lại, chi tiết đủ mã", async () => {
+      const id = await openPeriod("2024-07-01", "2024-07-31");
+      await w.db.admin.query(
+        `WITH e AS (INSERT INTO employee (company_id, code, full_name)
+                    SELECT $1, 'Z' || lpad(i::text, 2, '0'), 'Người ' || i FROM generate_series(1, 12) AS i RETURNING id, code)
+         INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time, source, status, review_reason)
+         SELECT $1, id, 'nhieu-' || code, 'x', 'in', '2024-07-02T01:00:00Z', 'gps', 'needs_review', 'CLOCK_SKEW' FROM e`,
+        [w.org.companyId],
+      );
+      await review(id);
+      const r = await advance(id, "manager_confirmed");
+      expectError(r, 409, "PERIOD_NOT_CONFIRMED");
+      assert.equal(r.body.error.details.employees.length, 12);
+      assert.match(r.body.error.message, /Z01, .*Z10 và 2 người khác/);
     });
   });
 });

@@ -2033,7 +2033,8 @@ export const REGISTRY: Registry = {
       operationId: "listPeriods",
       tag: "Kỳ công",
       summary: "Danh sách kỳ công",
-      permission: "`period.manage` thấy mọi kỳ; `period.read_locked` chỉ thấy kỳ đã khoá.",
+      permission:
+        "`period.manage` thấy mọi kỳ; `attendance.approve` chỉ thấy kỳ đang đối chiếu; `period.read_locked` chỉ thấy kỳ đã khoá.",
       idempotency: "none",
       paged: true,
       ok: { 200: { description: "Một trang kỳ công, mới nhất trước.", schema: "PeriodPage" } },
@@ -2058,7 +2059,7 @@ export const REGISTRY: Registry = {
       tag: "Kỳ công",
       summary: "Chuyển kỳ sang bước kế tiếp",
       description:
-        "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này.",
+        "Mở bước `employee_review` phải kèm `review_deadline` từ hôm nay (thiếu → 400, đã qua → 422); bước khác không nhận trường này. Sang `manager_confirmed` khi còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`, mã nhân viên ở `details.employees`.",
       permission: "`period.manage` (HR) ở phạm vi công ty.",
       idempotency: "guard",
       params: [idParam("Id kỳ công.")],
@@ -2174,7 +2175,8 @@ export const REGISTRY: Registry = {
       operationId: "lockPeriod",
       tag: "Kỳ công",
       summary: "Khoá kỳ, phát hành bảng công phiên bản 1",
-      description: "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`.",
+      description:
+        "Còn ngoại lệ chưa giải trình → 409 `PERIOD_HAS_EXCEPTIONS`; còn người chưa được quản lý xác nhận → 409 `PERIOD_NOT_CONFIRMED`.",
       permission: "`period.manage` (HR) ở phạm vi công ty.",
       idempotency: "guard",
       params: [idParam("Id kỳ công.")],

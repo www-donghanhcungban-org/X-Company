@@ -18,8 +18,10 @@ async function confirmed(page: Page, button: string, confirm: string) {
 }
 
 // Kỳ một ngày ở ngày ngẫu nhiên 2030–2099 để chạy lặp không chồng kỳ cũ; đơn OT chờ duyệt đúng ngày đó là ngoại lệ thật.
-test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toán tải CSV", async ({ page }) => {
-  test.setTimeout(120_000);
+test("F-006: HR mở kỳ → nhân viên báo sai → quản lý trả lời → HR giải trình, khoá → kế toán tải CSV và xác nhận nhận", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
   const day = new Date(Date.UTC(2030, 0, 1 + Math.floor(Math.random() * 25_000))).toISOString().slice(0, 10);
   const code = `E2E-${day}`;
 
@@ -51,7 +53,10 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
   await link.click();
   await expect(page.getByRole("heading", { level: 1, name: `Kỳ công ${code}` })).toBeVisible();
   await expect(page.getByText("1 ngoại lệ, 1 chưa giải trình.")).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: "Bùi Thị Tư" });
+  const row = page
+    .locator('section[aria-labelledby="ngoai-le"]')
+    .getByRole("row")
+    .filter({ hasText: "Bùi Thị Tư" });
   await expect(row).toContainText("Đơn chờ duyệt");
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
@@ -60,10 +65,52 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
     new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()),
   );
   await page.getByLabel("Hạn đối chiếu (bắt buộc)").fill(today);
-  for (const step of ["Nhân viên rà soát", "Quản lý đã xác nhận", "HR đã chốt"]) {
+  const advance = async (step: string) => {
     await confirmed(page, `Chuyển sang: ${step}`, "Chuyển bước");
     await expect(page.locator(".badge", { hasText: step })).toBeVisible();
-  }
+  };
+  await advance("Nhân viên rà soát");
+  await expect(page.getByText(/^Hạn đối chiếu: /)).toBeVisible();
+  await expect(page.getByText(/^Còn 1 người có ngoại lệ hoặc báo sai/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Chuyển sang/ })).toHaveCount(0);
+  const url = page.url();
+  await logout(page);
+
+  // Nhân viên báo sai công của mình.
+  await login(page, "nv4");
+  await page.goto("/app/me");
+  await page.getByRole("link", { name: "Bảng công của tôi" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Bảng công của tôi" })).toBeVisible();
+  await page.goto(`/app/bang-cong?ky=${url.split("/").pop()}`);
+  await expect(page.getByRole("heading", { name: `Kỳ công ${code}` })).toBeVisible();
+  await expect(page.locator(".badge", { hasText: "Chưa đối chiếu" })).toBeVisible();
+  await page.getByText("Bảng công có chỗ sai").click();
+  await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
+  await page.getByLabel("Chỗ sai (bắt buộc)").fill("Đơn làm thêm chưa được duyệt");
+  await page.getByRole("button", { name: "Gửi báo sai" }).click();
+  await expect(page.locator(".badge", { hasText: "Báo sai" })).toBeVisible();
+  await logout(page);
+
+  // Trưởng nhóm đọc, trả lời và xác nhận.
+  await login(page, "tl");
+  await page.goto(url);
+  await expect(page.getByRole("button", { name: /^Chuyển sang/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "Bùi Thị Tư" }).click();
+  const person = page.locator('section[aria-labelledby="bang-cong"]');
+  await expect(person.getByText("Đơn làm thêm chưa được duyệt")).toBeVisible();
+  await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
+  await person.getByLabel("Trả lời nhân viên (bắt buộc)").fill("Xử lý sau khi khoá kỳ");
+  await person.getByRole("button", { name: "Trả lời và xác nhận" }).click();
+  await expect(person.getByText(/^Quản lý xác nhận lúc /)).toBeVisible();
+  await expect(person.getByRole("button", { name: "Trả lời và xác nhận" })).toHaveCount(0);
+  await logout(page);
+
+  await login(page, "hr");
+  await page.goto(url);
+  await advance("Quản lý đã xác nhận");
+  await advance("HR đã chốt");
   await expect(page.getByText("Còn 1 ngoại lệ chưa giải trình nên chưa khoá được.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Khoá kỳ" })).toHaveCount(0);
   await row.getByRole("button", { name: "Lưu giải trình" }).click();
@@ -74,8 +121,8 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
   await expect(page.getByText(/^Khoá lúc /)).toBeVisible();
   await expect(page.getByText("Cần được cấp quyền xuất dữ liệu nhạy cảm để tải tệp.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Tải CSV/ })).toHaveCount(0);
+  await expect(page.locator(".badge", { hasText: "Chưa nhận" })).toBeVisible();
   await expectAccessible(page);
-  const url = page.url();
   await logout(page);
 
   await login(page, "kt");
@@ -87,6 +134,9 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
   const file = await waiting;
   expect(file.suggestedFilename()).toBe(`bang-cong-${code}-v1.csv`);
   expect(readFileSync(await file.path(), "utf8")).toMatch(/^\ufeffma_nv,ho_ten,ngay,/);
+  await confirmed(page, "Đã nhận phiên bản 1", "Tôi đã nhận đúng bản này");
+  await expect(page.locator(".badge", { hasText: "Chưa nhận" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Đã nhận phiên bản 1" })).toHaveCount(0);
   await page.goto("/app/quan-ly/ky-cong");
   await expect(page.getByRole("button", { name: "Mở kỳ mới" })).toHaveCount(0);
   await logout(page);
@@ -100,6 +150,29 @@ test("F-006: HR mở kỳ → giải trình ngoại lệ → khoá → kế toá
   await page.getByRole("dialog").getByLabel("Lý do từ chối").fill("Đơn thử");
   await page.getByRole("dialog").getByRole("button", { name: "Từ chối đơn" }).click();
   await expect(mine).toHaveCount(left - 1);
+  await logout(page);
+});
+
+test("F-006: HR thêm rồi bỏ một ngày nghỉ lễ", async ({ page }) => {
+  test.setTimeout(90_000);
+  const day = new Date(Date.UTC(2030, 0, 1 + Math.floor(Math.random() * 25_000))).toISOString().slice(0, 10);
+  const name = `Lễ thử ${day}`;
+  await login(page, "hr");
+  await page.goto("/app/quan-ly");
+  await page
+    .getByRole("list", { name: "Phân hệ quản lý" })
+    .getByRole("link", { name: "Ngày nghỉ lễ" })
+    .click();
+  await page.getByLabel("Ngày (bắt buộc)").fill(day);
+  await page.getByLabel("Tên ngày lễ (bắt buộc)").fill(name);
+  await page.getByRole("button", { name: "Thêm ngày lễ" }).click();
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row).toBeVisible();
+  await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
+  await row.getByRole("button", { name: "Bỏ ngày lễ" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bỏ ngày lễ" }).click();
+  await expect(row).toHaveCount(0);
   await logout(page);
 });
 
@@ -156,6 +229,7 @@ test("R-002: màn hình QR tự đổi mã; nhân viên quét khi chưa đăng n
 
   await page.goto("/app/attendance");
   const history = page.getByRole("listitem").filter({ hasText: /Vào ca|Ra ca/ });
+  await expect(history.first()).toBeVisible(); // đếm trước khi danh sách tải xong thì ra 0
   const total = await history.count();
   const latest = history.first();
   await latest.getByRole("button", { name: "Huỷ hiệu lực" }).click();

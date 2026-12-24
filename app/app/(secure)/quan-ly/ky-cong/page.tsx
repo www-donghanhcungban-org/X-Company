@@ -5,7 +5,12 @@ import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { PERIOD_STATUS } from "@/app/server/period-labels";
 import { requirePageAccess } from "@/app/server/session";
-import { canManagePeriods, canReadPeriods, listPeriods } from "@/lib/attendance/period-view";
+import {
+  canManagePeriods,
+  canReviewPeriods,
+  canViewPeriods,
+  listPeriods,
+} from "@/lib/attendance/period-view";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { formatDate } from "@/lib/i18n/format";
@@ -14,7 +19,7 @@ export const metadata: Metadata = { title: t("period.title") };
 const BASE = "/app/quan-ly/ky-cong";
 
 export default async function PeriodsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { actor } = await requirePageAccess(canReadPeriods);
+  const { actor } = await requirePageAccess(canViewPeriods);
   const params = await searchParams;
   const manage = canManagePeriods(actor);
   const page = await listPeriods(getPool(), actor, { limit: 20, offset: offsetOf(params.offset) });
@@ -24,7 +29,13 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
       <DataTable
         caption={t("period.title")}
         head={[t("period.code"), t("period.range"), t("period.statusLabel")]}
-        empty={manage ? t("period.empty") : t("period.emptyLocked")}
+        empty={
+          manage
+            ? t("period.empty")
+            : canReviewPeriods(actor)
+              ? t("period.emptyReview")
+              : t("period.emptyLocked")
+        }
       >
         {page.items.map((p) => (
           <tr key={p.id}>

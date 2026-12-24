@@ -75,7 +75,7 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 
 ## Tìm kiếm
 - `/app/tim-kiem` (liên kết ở đầu mọi trang nội bộ) và `GET /api/app/search?q=`: tìm việc, dự án (tên, mã), tiêu đề tài liệu; 2 đến 100 ký tự, khớp một phần, `%` và `_` khớp theo nghĩa đen. Phân biệt dấu tiếng Việt.
-- Quyền lọc trong truy vấn, cùng điều kiện với danh sách dự án; tối đa 20 mục mỗi loại, còn nữa thì nói rõ. Từ khoá không ghi vào log.
+- Quyền lọc trong truy vấn, cùng điều kiện với danh sách dự án; tối đa 20 mục mỗi loại, còn nữa thì nói rõ. Từ khoá không ghi vào log của ứng dụng lẫn của reverse proxy (bộ lọc `log_format` trong `ops/caddy/Caddyfile`, thử bằng `npm run -s staging:drill`); proxy khác thì phải tự che tham số `q`.
 
 ## Kịch bản
 - S-WK-01 (AT09): task `evidence_required`, chuyển `awaiting_acceptance` không tệp → 422.

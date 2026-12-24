@@ -1,22 +1,55 @@
 // staging:drill (T-055): phần thuần — Caddyfile/kế hoạch ZAP sinh ra, kiểm SAN; install-tool: hash SHA-512 và ZapVersions.xml.
 // Phần chạy thật (Caddy TLS, ZAP qua https) nằm ở `npm run -s staging:drill` (job CI staging-tls).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 // @ts-expect-error -- script .mjs thuần JS, không có khai báo kiểu
 import * as drill from "../../scripts/staging-drill.mjs";
 // @ts-expect-error -- script .mjs thuần JS
 import * as installTool from "../../scripts/tools/install-tool.mjs";
 
+const sample = readFileSync("ops/caddy/Caddyfile", "utf8");
+
 describe("staging-drill: cấu hình sinh ra (T-055)", () => {
   test("Caddyfile: CA nội bộ, không admin API, không cài CA hệ thống; http → https 308 giữ đường dẫn", () => {
-    const c = drill.renderDrillCaddyfile({ httpPort: 8080, httpsPort: 8443, appPort: 3500 }) as string;
+    const c = drill.renderDrillCaddyfile({
+      httpPort: 8080,
+      httpsPort: 8443,
+      appPort: 3500,
+      logFormat: "(log_format) {\n}",
+      logFile: "/tmp/c.log",
+    }) as string;
     for (const line of ["admin off", "local_certs", "skip_install_trust", "tls internal"])
       assert.ok(c.includes(`\t${line}`), line);
     assert.match(
       c,
-      /^https:\/\/staging\.localhost:8443 \{\n\ttls internal\n\treverse_proxy 127\.0\.0\.1:3500\n\}/m,
+      /^https:\/\/staging\.localhost:8443 \{\n\ttls internal\n\treverse_proxy 127\.0\.0\.1:3500\n\tlog \{/m,
     );
+    assert.ok(c.startsWith("(log_format) {\n}\n"));
+    assert.equal(c.match(/output file \/tmp\/c\.log\n\t\timport log_format/g)?.length, 2);
     assert.match(c, /redir https:\/\/staging\.localhost:8443\{uri\} 308/);
+  });
+
+  test("Caddyfile mẫu: mọi khối log dùng bộ lọc che từ khoá tìm kiếm và bỏ header", () => {
+    const f = drill.sampleLogFormat(sample) as string;
+    assert.match(f, /request>uri query \{\n\s+replace q REDACTED\n/);
+    assert.match(f, /request>headers delete\n\s+resp_headers delete\n/);
+    const logs = sample.match(/^\tlog \{[\s\S]*?^\t\}/gm) ?? [];
+    assert.equal(logs.length, 2, "log mặc định (lỗi) và log truy cập");
+    for (const l of logs) assert.match(l, /\n\t\timport log_format\n\t\}$/);
+    assert.throws(() => drill.sampleLogFormat("{\n}\n"));
+  });
+
+  test("checkProxyLog: đỏ khi còn từ khoá, khi log rỗng hoặc thiếu log lỗi", () => {
+    const line = (logger: string, uri: string) => JSON.stringify({ logger, request: { uri } });
+    const access = line("http.log.access.log0", "/app/tim-kiem?q=REDACTED");
+    const error = line("http.log.error.log0", "/app/tim-kiem?q=REDACTED");
+    const check = (...lines: string[]) =>
+      (drill.checkProxyLog(`${lines.join("\n")}\n`, "lạ") as string[]).length;
+    assert.equal(check(access, error), 0);
+    assert.equal(check(access, error, line("http.log.error", "/x?q=lạ")), 1);
+    assert.equal(check(access), 1);
+    assert.equal(check(), 2);
   });
 
   test("kế hoạch ZAP: spider + chờ passive + báo cáo JSON truyền thống, phạm vi đúng target", () => {

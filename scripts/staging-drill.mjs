@@ -40,20 +40,32 @@ const NOT_PROVEN = [
   "TLS: kiểm phiên bản giao thức, chuỗi chứng chỉ, SAN; không chấm điểm bộ mã hoá kiểu SSL Labs, không kiểm OCSP stapling/CT.",
 ];
 
-/** Caddyfile cho drill: CA nội bộ, không admin API, không cài CA vào hệ thống; http → https 308. */
-export function renderDrillCaddyfile({ httpPort, httpsPort, appPort }) {
+/** Khối `(log_format)` của Caddyfile mẫu, nguyên văn: drill chạy đúng bộ lọc log sẽ dùng thật. Không có khối đó → lỗi. */
+export function sampleLogFormat(caddyfile) {
+  const m = /^\(log_format\) \{\n[\s\S]*?^\}$/m.exec(caddyfile);
+  if (m === null) throw new Error("Caddyfile mẫu thiếu khối (log_format)");
+  return m[0];
+}
+
+/** Caddyfile cho drill: CA nội bộ, không admin API, không cài CA vào hệ thống; http → https 308; log ra `logFile`. */
+export function renderDrillCaddyfile({ httpPort, httpsPort, appPort, logFormat, logFile }) {
+  const log = ["\tlog {", `\t\toutput file ${logFile}`, "\t\timport log_format", "\t}"];
   return [
+    logFormat,
+    "",
     "{",
     "\tadmin off",
     "\tlocal_certs",
     "\tskip_install_trust",
     `\thttp_port ${httpPort}`,
     `\thttps_port ${httpsPort}`,
+    ...log,
     "}",
     "",
     `https://${HOST}:${httpsPort} {`,
     "\ttls internal",
     `\treverse_proxy 127.0.0.1:${appPort}`,
+    ...log,
     "}",
     "",
     `http://${HOST}:${httpPort} {`,
@@ -61,6 +73,27 @@ export function renderDrillCaddyfile({ httpPort, httpsPort, appPort }) {
     "}",
     "",
   ].join("\n");
+}
+
+/**
+ * Kiểm log của Caddy sau khi đã gửi từ khoá `word`: không còn từ khoá ở bất kỳ đâu, mà log truy cập và log lỗi vẫn có ghi
+ * (log rỗng cũng "không có từ khoá"). Trả danh sách lỗi, rỗng = đạt.
+ */
+export function checkProxyLog(text, word) {
+  const lines = text.split("\n").filter((l) => l !== "");
+  const uris = (logger) =>
+    lines
+      .map((l) => JSON.parse(l))
+      .filter((r) => String(r.logger ?? "").startsWith(logger))
+      .map((r) => String(r.request?.uri ?? ""));
+  const errors = [];
+  const leaked = lines.filter((l) => l.includes(word)).length;
+  if (leaked > 0) errors.push(`${leaked} dòng còn từ khoá`);
+  if (!uris("http.log.access").some((u) => u.includes("q=REDACTED")))
+    errors.push("log truy cập không có lượt tìm nào");
+  if (!uris("http.log.error").some((u) => u.includes("q=REDACTED")))
+    errors.push("log lỗi không có lượt tìm nào");
+  return errors;
 }
 
 /** Kế hoạch automation framework của ZAP tương đương zap-baseline.py: spider + chờ passive scan + báo cáo JSON truyền thống. */
@@ -291,7 +324,12 @@ async function main() {
     const h = prepare({ prefix: "STAGING" });
     app = await h.start(APP_PORT, { TRUST_PROXY_HOPS: "1" }, origin);
     const caddyfile = path.join(work, "Caddyfile");
-    writeFileSync(caddyfile, renderDrillCaddyfile({ httpPort, httpsPort, appPort: APP_PORT }));
+    const caddyLog = path.join(work, "caddy.log");
+    const logFormat = sampleLogFormat(readFileSync(SAMPLE_CADDYFILE, "utf8"));
+    writeFileSync(
+      caddyfile,
+      renderDrillCaddyfile({ httpPort, httpsPort, appPort: APP_PORT, logFormat, logFile: caddyLog }),
+    );
     const cd = startDaemon(
       caddy,
       ["run", "--config", caddyfile, "--adapter", "caddyfile"],
@@ -302,7 +340,8 @@ async function main() {
     try {
       await waitFor("CA gốc của Caddy", async () => existsSync(rootCrt), 30_000);
     } catch (e) {
-      throw new Error(`${e.message}\n[caddy] ${cd.log()}`);
+      const log = existsSync(caddyLog) ? readFileSync(caddyLog, "utf8").slice(-3000) : "";
+      throw new Error(`${e.message}\n[caddy] ${cd.log()}${log}`);
     }
     const ca = readFileSync(rootCrt);
     const home = await waitFor(
@@ -477,6 +516,46 @@ async function main() {
         `${JSON.stringify(zapReport, null, 2)}\n`,
       );
     }
+
+    // Từ khoá tìm kiếm không vào log proxy: ở địa chỉ, Referer, Location của chuyển hướng, và cả khi app không trả lời (log lỗi).
+    // Chạy sau cùng vì phải dừng app.
+    const word = "TuKhoaLa7f3c";
+    const search = `/app/tim-kiem?q=${word}`;
+    const form = { origin, "content-type": "application/x-www-form-urlencoded" };
+    const sent = await tlsRequest({
+      port: httpsPort,
+      ca,
+      method: "POST",
+      path: "/app/tim-kiem/tim",
+      headers: form,
+      body: `q=${word}`,
+    });
+    await tlsRequest({ port: httpsPort, ca, path: search });
+    await tlsRequest({
+      port: httpsPort,
+      ca,
+      path: `/api/app/search?q=${word}`,
+      headers: { referer: `${origin}${search}` },
+    });
+    app.stop();
+    const down = await waitFor(
+      "proxy báo app đã dừng",
+      async () => {
+        const r = await tlsRequest({ port: httpsPort, ca, path: search });
+        return r.status === 502 && r;
+      },
+      30_000,
+    );
+    const logErrs = checkProxyLog(readFileSync(caddyLog, "utf8"), word);
+    if (sent.headers.location !== search) logErrs.push(`form tìm kiếm không chuyển tới ${search}`);
+    step(
+      "log",
+      "từ khoá tìm kiếm không có trong log truy cập và log lỗi của proxy",
+      logErrs.length === 0,
+      logErrs.length === 0
+        ? `POST ${sent.status}, GET, API, app dừng (HTTP ${down.status}): q=REDACTED`
+        : logErrs.join("; "),
+    );
   } catch (e) {
     step("drill", "chạy hết", false, String(e?.message ?? e).slice(0, 1500));
   } finally {

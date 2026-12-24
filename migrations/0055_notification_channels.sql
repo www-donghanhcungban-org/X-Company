@@ -37,3 +37,4 @@ CREATE TABLE push_subscription (
 );
 CREATE INDEX push_subscription_user_idx ON push_subscription (company_id, user_id);
 CREATE INDEX push_subscription_session_idx ON push_subscription (session_id);
+COMMENT ON COLUMN push_subscription.endpoint IS 'PII: địa chỉ Web Push của trình duyệt đã bật thông báo; class=PII; enc=no';

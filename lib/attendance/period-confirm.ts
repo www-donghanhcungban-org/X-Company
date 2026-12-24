@@ -191,9 +191,6 @@ async function sheetOf(
   };
 }
 
-const OWN_COLUMNS =
-  "id, code, start_date, end_date, status, current_version, locked_at, review_deadline FROM attendance_period";
-
 /** Các kỳ đã mở đối chiếu của công ty, kỳ đang đối chiếu trước, rồi mới nhất trước. Kỳ đang mở thì nhân viên chưa thấy. */
 export async function myPeriods(
   db: Queryable,
@@ -201,8 +198,8 @@ export async function myPeriods(
   page: PageRequest,
 ): Promise<Page<PeriodRow>> {
   const { rows } = await db.query<PeriodRow>(
-    // sql-interp-allow: OWN_COLUMNS là hằng danh sách cột ở trên.
-    `SELECT ${OWN_COLUMNS} WHERE company_id = $1 AND status <> 'open'
+    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline
+     FROM attendance_period WHERE company_id = $1 AND status <> 'open'
      ORDER BY (status = 'employee_review') DESC, start_date DESC, id LIMIT $2 OFFSET $3`,
     [actor.companyId, fetchLimit(page), page.offset],
   );
@@ -213,8 +210,8 @@ export async function myPeriods(
 export async function mySheet(db: Queryable, actor: ActorContext, periodId: string): Promise<Sheet> {
   if (actor.employeeId === null) throw new AppError("NO_EMPLOYEE", 403, t("err.shared.taiKhoanKhongGanHoSo"));
   const { rows } = await db.query<PeriodRow>(
-    // sql-interp-allow: OWN_COLUMNS là hằng danh sách cột ở trên.
-    `SELECT ${OWN_COLUMNS} WHERE company_id = $1 AND id = $2 AND status <> 'open'`,
+    `SELECT id, code, start_date, end_date, status, current_version, locked_at, review_deadline
+     FROM attendance_period WHERE company_id = $1 AND id = $2 AND status <> 'open'`,
     [actor.companyId, periodId],
   );
   if (!rows[0]) throw new AppError("NOT_FOUND", 404, t("err.attendance.khongTimThayKyCong"));

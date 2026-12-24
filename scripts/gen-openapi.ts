@@ -16,6 +16,7 @@ import {
   DecisionBody,
   LeaveRequestBody,
   OtRequestBody,
+  TripBody,
 } from "../lib/attendance/request-routes.ts";
 import { PERIOD_FLOW } from "../lib/attendance/period.ts";
 import {
@@ -78,6 +79,7 @@ import { CHECKLIST_OPS } from "../lib/work/checklist.ts";
 import * as work from "../lib/work/schemas.ts";
 import { REF_TYPES as NOTIFICATION_REF_TYPES } from "../lib/notify/index.ts";
 import { ReadBody as NotificationReadBody } from "../lib/notify/routes.ts";
+import { TRIP_KINDS } from "../lib/attendance/trips.ts";
 import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, PAGE_MAX_OFFSET } from "../lib/nen/pagination.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -503,7 +505,13 @@ const SCHEMAS: Record<string, Json> = {
     leave_type: nullable({ type: "string", description: "Tên loại nghỉ (đơn nghỉ)." }),
     start_at: nullable({ ...dateTime, description: "Nghỉ: từ lúc; sửa công: giờ sự kiện." }),
     end_at: nullable(dateTime),
-    business_date: nullable({ type: "string", format: "date", description: "Ngày của đơn làm thêm." }),
+    business_date: nullable({
+      type: "string",
+      format: "date",
+      description: "Ngày của đơn làm thêm; ngày đầu của đơn công tác, làm từ xa.",
+    }),
+    end_date: nullable({ type: "string", format: "date", description: "Ngày cuối (công tác, từ xa)." }),
+    trip_kind: { type: ["string", "null"], enum: [...TRIP_KINDS, null], description: "Công tác hay từ xa." },
     event_kind: nullable({ type: "string", description: "Loại sự kiện (sửa công)." }),
     action: nullable({
       type: "string",
@@ -792,6 +800,7 @@ function requestSchemas(): Record<string, Json> {
     LeaveTypeUpdateRequest: fromZod(LeaveTypeUpdateBody),
     LeaveLedgerRequest: fromZod(LeaveLedgerBody),
     LeaveCancelRequest: fromZod(LeaveCancelBody),
+    TripRequestInput: fromZod(TripBody),
     EventReviewRequest: fromZod(ReviewBody),
     LocationProofRequest: fromZod(LocationProofBody),
     AttendancePolicyRequest: fromZod(AttendancePolicyBody),
@@ -1530,6 +1539,22 @@ export const REGISTRY: Registry = {
       errors: [403, 404, 409, 422],
     },
   },
+  "/api/app/trip-requests": {
+    POST: {
+      source: "lib/attendance/request-routes.ts#postTrip",
+      operationId: "requestTrip",
+      tag: "Chấm công",
+      summary: "Gửi đơn công tác hoặc làm từ xa",
+      description:
+        "Tối đa 31 ngày; người phụ trách khác nhân viên của đơn. Đơn duyệt trước lúc máy chủ nhận lần chấm thì lần chấm trong các ngày đó không bị nghi sai địa điểm hay thiếu bằng chứng vị trí. 409 `TRIP_OVERLAP` (chồng đơn chờ hoặc đã duyệt); 422 `PERIOD_LOCKED`.",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "TripRequestInput" },
+      ok: created("IdResult", "Đã gửi đơn"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/leave-ledger": {
     POST: {
       source: "lib/attendance/leave-routes.ts#postLeaveLedger",
@@ -1578,7 +1603,7 @@ export const REGISTRY: Registry = {
       source: "lib/attendance/leave-routes.ts#getMyRequests",
       operationId: "listMyRequests",
       tag: "Nghỉ phép",
-      summary: "Đơn nghỉ, làm thêm, sửa công và số dư phép của tôi",
+      summary: "Đơn nghỉ, làm thêm, sửa công, công tác và số dư phép của tôi",
       permission: "Phiên hợp lệ; chỉ đơn của chính người gọi.",
       idempotency: "none",
       paged: true,

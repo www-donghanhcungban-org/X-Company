@@ -1,5 +1,5 @@
 // Route đơn từ + phê duyệt: GET /api/app/approvals, POST /api/app/approvals/:type/:id/:decision,
-// POST /api/app/leave-requests, POST /api/app/ot-requests[/:id/consent], POST /api/app/adjustments.
+// POST /api/app/leave-requests, POST /api/app/ot-requests[/:id/consent], POST /api/app/adjustments, POST /api/app/trip-requests.
 import { z } from "zod";
 import * as mini from "zod/mini";
 import { getPool, withTx } from "../db/index.ts";
@@ -12,6 +12,8 @@ import { giveOtConsent, requestOt } from "./ot.ts";
 import { requestAdjustment } from "./period.ts";
 import { AdjustmentInput, LeaveInput, OtInput } from "./request-schema.pure.ts";
 import { pathId } from "./shift-routes.ts";
+import { requestTrip, TRIP_KINDS } from "./trips.ts";
+import { dateField } from "../nen/date-field.ts";
 import { t } from "../i18n/index.ts";
 
 /** POST ghi nghiệp vụ: bắt buộc Idempotency-Key (ARC-INT-001, BE-API-008). */
@@ -104,6 +106,35 @@ export const postAdjustment = withActor(async (ctx) => {
       newKind: b.new_kind,
       newAt: b.new_at ? new Date(b.new_at) : undefined,
       reason: b.reason,
+    }),
+  );
+  return json({ id }, 201);
+}, IDEMPOTENT);
+
+/** Thân POST /api/app/trip-requests. */
+export const TripBody = z.object({
+  employee_id: z.uuid(t("err.attendance.khongTimThayNhanVien")).nullish(),
+  kind: z.enum(TRIP_KINDS),
+  start_date: dateField(t("err.shared.ngayKhongHopLe")),
+  end_date: dateField(t("err.shared.ngayKhongHopLe")),
+  responsible_employee_id: z.uuid(t("err.attendance.phuTrachKhongHopLe")),
+  reason: z
+    .string(t("err.attendance.congTacCanLyDo"))
+    .trim()
+    .min(1, t("err.attendance.congTacCanLyDo"))
+    .max(1000, t("err.attendance.lyDoQuaDai", { max: 1000 })),
+});
+
+export const postTrip = withActor(async (ctx) => {
+  const b = TripBody.parse(await readJson(ctx.req));
+  const id = await withTx((tx) =>
+    requestTrip(tx, ctx.actor, {
+      employeeId: b.employee_id ?? undefined,
+      kind: b.kind,
+      startDate: b.start_date,
+      endDate: b.end_date,
+      reason: b.reason,
+      responsibleEmployeeId: b.responsible_employee_id,
     }),
   );
   return json({ id }, 201);

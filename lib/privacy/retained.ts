@@ -34,6 +34,7 @@ const EMPLOYEE_RETAINED: readonly RetainedCategory[] = [
       "leave_ledger",
       "ot_request",
       "attendance_adjustment",
+      "attendance_trip",
       "timesheet_entry",
       "reconciliation_note",
       "period_exception_note",

@@ -16,6 +16,7 @@ const TYPE: Record<string, string> = {
   ot: t("approvals.type.ot"),
   adjustment: t("approvals.type.adjustment"),
   timesheet: t("approvals.type.timesheet"),
+  trip: t("approvals.type.trip"),
 };
 
 const BLOCKED: Record<BlockedReason, (name: string) => string> = {

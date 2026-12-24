@@ -2,6 +2,7 @@
 // Người tạo không duyệt được đơn mình tạo; làm thêm còn chờ chính nhân viên đồng ý ở Đơn của tôi.
 import { ApiForm } from "@/app/components/api-form";
 import { KIND_LABEL } from "@/app/components/labels";
+import { TripFields } from "@/app/components/trip-form";
 import { EmptyState, Field, Pager, type Option } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { listLeaveTypes } from "@/lib/attendance/leave-admin";
@@ -29,12 +30,11 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
     listLeaveTypes(pool, actor.companyId, MAX_PAGE, true),
   ]);
   const choose: Option = { value: "", label: t("onBehalf.choose") };
-  const employees = [
-    choose,
-    ...people.items
-      .filter((e) => e.id !== actor.employeeId)
-      .map((e) => ({ value: e.id, label: t("shifts.employeeOption", { code: e.code, name: e.fullName }) })),
-  ];
+  const everyone = people.items.map((e) => ({
+    value: e.id,
+    label: t("shifts.employeeOption", { code: e.code, name: e.fullName }),
+  }));
+  const employees = [choose, ...everyone.filter((e) => e.value !== actor.employeeId)];
   const who = <Field name="employee_id" label={t("onBehalf.employee")} options={employees} required />;
   const shared = { success: t("onBehalf.sent"), reset: true };
   return (
@@ -117,6 +117,13 @@ export async function OnBehalfForms({ actor, params }: { actor: ActorContext; pa
                 rows={2}
                 maxLength={REASON_MAX}
               />
+            </ApiForm>
+          </details>
+          <details>
+            <summary>{t("onBehalf.trip.title")}</summary>
+            <ApiForm {...shared} action="/api/app/trip-requests" submit={t("onBehalf.trip.submit")}>
+              {who}
+              <TripFields responsibles={everyone} />
             </ApiForm>
           </details>
           <Pager

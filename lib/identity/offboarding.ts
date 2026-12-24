@@ -349,6 +349,7 @@ const HANDOVER_SQL: Record<HandoverKind, string> = {
   requests: `SELECT to_char(day, 'DD/MM/YYYY') AS label, true AS seen FROM (
        SELECT id, (start_at AT TIME ZONE $4)::date AS day FROM leave_request WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, business_date FROM ot_request WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
+       UNION ALL SELECT id, start_date FROM attendance_trip WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, (created_at AT TIME ZONE $4)::date FROM attendance_adjustment WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, business_date FROM timesheet_entry WHERE company_id = $1 AND employee_id = $2 AND status = 'submitted') r
      ORDER BY day, id`,

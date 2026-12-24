@@ -67,6 +67,10 @@ export async function exportEmployeeRecords(
          FROM attendance_adjustment j LEFT JOIN attendance_event e ON e.id = j.target_event_id
         WHERE j.company_id = $1 AND j.employee_id = $2 ORDER BY j.created_at, j.id`,
     ),
+    attendance_trips: await many(
+      `SELECT kind, start_date, end_date, reason, status, decided_at, decision_note, created_at
+         FROM attendance_trip WHERE company_id = $1 AND employee_id = $2 ORDER BY start_date, id`,
+    ),
     timesheet_entries: await many(
       `SELECT p.name AS project, k.title AS task, s.business_date, s.minutes, s.note, s.status, s.decided_at, s.decision_note,
               s.created_at
@@ -137,6 +141,7 @@ export async function eraseEmployeeFreeText(
   for (const sql of [
     "UPDATE ot_request SET reason = $2, exception_basis = NULL, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
     "UPDATE attendance_adjustment SET reason = $2, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    "UPDATE attendance_trip SET reason = $2, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
     "UPDATE reconciliation_note SET note = $2 WHERE employee_id = ANY($1::uuid[])",
     // sql-interp-allow: EXCEPTION_NOTE_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
     `UPDATE period_exception_note n SET note = $2 WHERE ${EXCEPTION_NOTE_OF}`,

@@ -551,6 +551,11 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
            VALUES ($1, $2, 'add_event', 'in', '2026-09-09T01:00Z', $3, $4) RETURNING id`,
           [companyId, emp, `${tag} sửa công`, who.userId],
         );
+        await q(
+          `INSERT INTO attendance_trip (company_id, employee_id, kind, start_date, end_date, reason, responsible_employee_id,
+             created_by_user_id) VALUES ($1, $2, 'remote', '2026-09-14', '2026-09-15', $3, $4, $5)`,
+          [companyId, emp, `${tag} công tác`, (who === me ? other : me).employeeId, who.userId],
+        );
         const [project] = await q(
           "INSERT INTO project (company_id, code, name, manager_employee_id) VALUES ($1, $2, $3, $4) RETURNING id",
           [companyId, `DA-${tag}`, `Dự án ${tag}`, emp],
@@ -632,6 +637,9 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       ]);
       assert.deepEqual(pick("ot_requests", "business_date", "reason"), [["2026-09-08", "MINH làm thêm"]]);
       assert.deepEqual(pick("attendance_adjustments", "action", "reason"), [["add_event", "MINH sửa công"]]);
+      assert.deepEqual(pick("attendance_trips", "kind", "start_date", "reason"), [
+        ["remote", "2026-09-14", "MINH công tác"],
+      ]);
       assert.deepEqual(pick("timesheet_entries", "project", "task", "minutes", "note"), [
         ["Dự án MINH", "Việc MINH", 90, "MINH giờ dự án"],
       ]);
@@ -670,6 +678,7 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         "leave_ledger",
         "ot_requests",
         "attendance_adjustments",
+        "attendance_trips",
         "timesheet_entries",
         "reconciliation_notes",
         "period_exception_notes",
@@ -691,6 +700,7 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         "leave_ledger",
         "ot_request",
         "attendance_adjustment",
+        "attendance_trip",
         "timesheet_entry",
         "reconciliation_note",
         "period_exception_note",

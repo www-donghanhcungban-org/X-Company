@@ -88,6 +88,7 @@ export const AUTHZ_COVERAGE: Readonly<Record<string, AuthzClass>> = {
   "POST /api/app/grants/[id]/revoke": { bola: true, bfla: true },
   "POST /api/app/me/password": { bola: true },
   "POST /api/app/ot-requests": { bola: true },
+  "POST /api/app/trip-requests": { bola: true },
   "POST /api/app/sync": { bola: true },
   "GET /api/app/privacy/requests": { bola: true, bfla: true },
   "POST /api/app/privacy/requests": { bola: true, bfla: true },

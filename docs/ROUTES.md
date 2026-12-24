@@ -78,6 +78,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/attendance/policy` | `app/api/app/attendance/policy/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/ot-policy` | `app/api/app/attendance/ot-policy/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/leave-requests/[id]/cancel` | `app/api/app/leave-requests/[id]/cancel/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/trip-requests` | `app/api/app/trip-requests/route.ts` | động | Gửi đơn công tác, làm từ xa (của mình hoặc tạo hộ trong phạm vi duyệt), `no-store` |
 | `/api/app/ot-requests/[id]/consent` | `app/api/app/ot-requests/[id]/consent/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/shifts` | `app/api/app/attendance/shifts/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/attendance/shifts/remove` | `app/api/app/attendance/shifts/remove/route.ts` | động | API có xác thực, `no-store` |

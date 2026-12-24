@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
 import { KIND_LABEL } from "@/app/components/labels";
+import { TRIP_KIND_LABEL } from "@/app/components/trip-form";
 import { EmptyState, Pager, StatusBadge } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { requireSession } from "@/app/server/session";
@@ -28,6 +29,12 @@ function summary(r: MyRequest): string {
     });
   if (r.type === "ot")
     return t("myRequests.ot", { date: formatDate(r.business_date), minutes: formatNumber(r.minutes) });
+  if (r.type === "trip")
+    return t("myRequests.trip", {
+      kind: r.trip_kind === null ? "" : TRIP_KIND_LABEL[r.trip_kind],
+      from: formatDate(r.business_date),
+      to: formatDate(r.end_date),
+    });
   const event = { kind: KIND_LABEL[r.event_kind ?? ""] ?? "", at: formatDateTime(r.start_at) };
   return r.action === "void_event"
     ? t("myRequests.adjustmentVoid", event)

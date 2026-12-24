@@ -328,7 +328,8 @@
       "leave": "Loại đơn: nghỉ phép.",
       "ot": "Loại đơn: làm thêm giờ.",
       "adjustment": "Loại đơn: đề nghị sửa công.",
-      "timesheet": "Loại đơn trong hộp duyệt: giờ làm theo dự án."
+      "timesheet": "Loại đơn trong hộp duyệt: giờ làm theo dự án.",
+      "trip": "Loại đơn trong hộp Phê duyệt: công tác hoặc làm từ xa."
     },
     "approve": "Nút duyệt đơn.",
     "reject": "Nút từ chối đơn (mở hộp thoại hỏi lý do).",
@@ -679,7 +680,12 @@
       "xacMinhCanLyDo": "Lỗi khi chấp nhận hoặc bác lần chấm mà bỏ trống ô căn cứ.",
       "lanChamDaDuocXuLy": "Lỗi 409 khi lần chấm không còn chờ xác minh (người khác vừa xử lý, hoặc đã bị huỷ).",
       "khongNhanGioTuongLai": "Lỗi 422 khi chấp nhận lần chấm có giờ thiết bị ở tương lai quá dung sai.",
-      "khongDongYThay": "Lỗi 422 khi tạo hộ đơn làm thêm mà đánh dấu đã đồng ý."
+      "khongDongYThay": "Lỗi 422 khi tạo hộ đơn làm thêm mà đánh dấu đã đồng ý.",
+      "donCongTacChongNgay": "Lỗi 409 khi ngày của đơn công tác chồng một đơn khác của cùng nhân viên.",
+      "congTacCanLyDo": "Lỗi khi bỏ trống lý do của đơn công tác, làm từ xa.",
+      "phuTrachLaChinhMinh": "Lỗi khi chọn chính nhân viên của đơn làm người phụ trách.",
+      "phuTrachKhongHopLe": "Lỗi khi người phụ trách của đơn công tác không hợp lệ.",
+      "congTacKyDaKhoa": "Lỗi 422 khi ngày của đơn công tác thuộc kỳ công đã khoá; {code} là mã kỳ."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -991,7 +997,8 @@
       "summaryAdjustmentVoid": "Tóm tắt đề nghị HUỶ hiệu lực một lần chấm; {kind} = loại lần chấm (Vào ca/Ra ca…), {at} = ngày giờ, {reason} = lý do do nhân viên nhập.",
       "summaryTimesheet": "Tóm tắt dòng giờ dự án chờ duyệt: dự án và việc, ngày, số phút.",
       "summaryTimesheetNote": "Tóm tắt dòng giờ dự án chờ duyệt kèm ghi chú của người khai.",
-      "summaryOtException": "Dòng tóm tắt đơn làm thêm có nêu căn cứ vượt hạn mức, kể cả khi đơn không vượt. {text}: tóm tắt đơn; {basis}: căn cứ người gửi nêu."
+      "summaryOtException": "Dòng tóm tắt đơn làm thêm có nêu căn cứ vượt hạn mức, kể cả khi đơn không vượt. {text}: tóm tắt đơn; {basis}: căn cứ người gửi nêu.",
+      "summaryTrip": "Tóm tắt đơn công tác, làm từ xa trong hộp Phê duyệt; {kind} là Công tác hoặc Làm từ xa."
     },
     "cms": {
       "imageMissingAlt": "Cảnh báo khi duyệt nội dung (WCAG 1.1.1): ảnh Markdown không có văn bản thay thế; {src} = địa chỉ ảnh."
@@ -1568,7 +1575,8 @@
     "consented": "Thông báo sau khi nhân viên đồng ý làm thêm.",
     "consentTitle": "Tiêu đề hộp xác nhận đồng ý làm thêm.",
     "consentConsequence": "Hậu quả nêu trong hộp xác nhận đồng ý làm thêm.",
-    "consentCancel": "Nút đóng hộp xác nhận mà chưa đồng ý."
+    "consentCancel": "Nút đóng hộp xác nhận mà chưa đồng ý.",
+    "trip": "Một dòng ở Đơn của tôi cho đơn công tác, làm từ xa; {kind} là Công tác hoặc Làm từ xa."
   },
   "period": {
     "title": "Tiêu đề trang danh sách kỳ công (kỳ chốt bảng chấm công).",
@@ -2456,6 +2464,28 @@
       "basisHint": "Gợi ý dưới ô căn cứ vượt hạn mức.",
       "submit": "Nút gửi đơn làm thêm thay nhân viên.",
       "sent": "Thông báo sau khi tạo hộ đơn làm thêm."
+    },
+    "trip": {
+      "title": "Dòng mở biểu mẫu công tác, làm từ xa thay nhân viên.",
+      "submit": "Nút gửi đơn công tác, làm từ xa thay nhân viên."
     }
+  },
+  "trips": {
+    "title": "Tiêu đề biểu mẫu xin đi công tác hoặc làm từ xa ở trang Chấm công.",
+    "intro": "Câu giới thiệu biểu mẫu công tác, làm từ xa.",
+    "noResponsible": "Hiện thay biểu mẫu khi không có ai để chọn làm người phụ trách.",
+    "kindLabel": "Nhãn ô chọn công tác hay làm từ xa.",
+    "kind": {
+      "business_trip": "Hình thức: đi công tác, làm ở nơi khác theo phân công.",
+      "remote": "Hình thức: làm việc ngoài văn phòng, ví dụ ở nhà."
+    },
+    "from": "Nhãn ô ngày đầu.",
+    "to": "Nhãn ô ngày cuối, tính cả ngày đó.",
+    "toHint": "Gợi ý dưới ô ngày cuối.",
+    "responsible": "Nhãn ô chọn người theo dõi công việc trong chuyến công tác hoặc đợt làm từ xa.",
+    "responsibleHint": "Gợi ý dưới ô người phụ trách.",
+    "reason": "Nhãn ô lý do đi công tác hoặc làm từ xa.",
+    "submit": "Nút gửi đơn công tác hoặc làm từ xa.",
+    "sent": "Thông báo sau khi gửi đơn công tác hoặc làm từ xa."
   }
 }

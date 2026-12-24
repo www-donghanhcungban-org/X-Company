@@ -23,6 +23,7 @@ import {
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { policyAt, type AttendancePolicy } from "./policy.ts";
 import { qrExpired, verifyQrSignature } from "./qr.ts";
+import { onApprovedTrip } from "./trips.ts";
 import { msToSeconds, secondsToMs } from "../nen/units.ts";
 import { t as msg } from "../i18n/index.ts";
 
@@ -354,7 +355,9 @@ export async function recordEvent(
         })))
     )
       reasons.push("LATE_FOR_LOCKED_PERIOD");
-    if (assignment?.worksite_id && worksiteId && assignment.worksite_id !== worksiteId)
+    // Đang công tác hoặc làm từ xa theo đơn đã duyệt: khác địa điểm và thiếu bằng chứng vị trí là bình thường (S-AT-66).
+    const onTrip = await onApprovedTrip(tx, actor.employeeId, businessDate, now);
+    if (!onTrip && assignment?.worksite_id && worksiteId && assignment.worksite_id !== worksiteId)
       reasons.push("WORKSITE_MISMATCH");
 
     if (input.kind === "in") {
@@ -389,7 +392,8 @@ export async function recordEvent(
           })
         : null;
     // Bằng chứng vị trí = mã QR đã kiểm chữ ký, hoặc toạ độ được LƯU (cổng GPS bỏ thì không tính). Nguồn do client tự khai không tính.
-    if (policy.requireLocationProof && qrNonce === null && geoEnc === null) reasons.push("NO_LOCATION_PROOF");
+    if (!onTrip && policy.requireLocationProof && qrNonce === null && geoEnc === null)
+      reasons.push("NO_LOCATION_PROOF");
     const status = reasons.length > 0 ? "needs_review" : "accepted";
     const reviewReason = reasons.length > 0 ? reasons.join(",") : null;
     const { rows } = await tx.query<{ id: string; server_received_at: Date }>(

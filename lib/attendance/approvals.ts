@@ -1,4 +1,4 @@
-// Hộp phê duyệt (§3 Webapp: Phê duyệt): đơn nghỉ, OT, sửa công, giờ dự án đang chờ mà người dùng CÓ QUYỀN duyệt (phạm vi),
+// Hộp phê duyệt (§3 Webapp: Phê duyệt): đơn nghỉ, OT, sửa công, giờ dự án, công tác đang chờ mà người dùng CÓ QUYỀN duyệt (phạm vi),
 // không gồm đơn của chính họ (R5). Quyết định đi qua đúng hàm nghiệp vụ (kiểm quyền + kỳ khoá ở đó).
 import { can, type ActorContext, type Resource } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
@@ -18,13 +18,14 @@ import { decideLeave } from "./leave.ts";
 import { decideOt } from "./ot.ts";
 import { decideAdjustment } from "./period.ts";
 import { employeeResource } from "./scope.ts";
+import { decideTrip } from "./trips.ts";
 import { projectScope } from "../work/project-read.ts";
 import { decideTimesheet } from "../work/timesheet.ts";
 import { t } from "../i18n/index.ts";
 
 export type { BlockedReason } from "./approval-blocks.ts";
 
-export const APPROVAL_TYPES = ["leave", "ot", "adjustment", "timesheet"] as const;
+export const APPROVAL_TYPES = ["leave", "ot", "adjustment", "timesheet", "trip"] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
 export interface PendingItem {
@@ -49,25 +50,30 @@ const BATCH = 500; // khớp `LIMIT 500` trong PENDING_APPROVALS_SQL
  * của người duyệt (quản lý dự án theo quan hệ) — đúng luật `projectAccess().canManage`.
  */
 export const PENDING_APPROVALS_SQL = `SELECT 'leave' AS type, r.id, r.employee_id, e.full_name, t.name AS label, r.minutes AS minutes, false AS awaiting_consent,
-         r.start_at AS at_from, r.end_at AS at_to, NULL::text AS kind, NULL::text AS action, r.created_at, r.created_at::text AS cursor_at, r.created_by_user_id
+         r.start_at AS at_from, r.end_at AS at_to, NULL::text AS kind, NULL::text AS action, r.created_at, r.created_at::text AS cursor_at, r.created_by_user_id, NULL::text AS responsible
        FROM leave_request r JOIN employee e ON e.id = r.employee_id JOIN leave_type t ON t.id = r.leave_type_id
        WHERE r.company_id = $1 AND r.status = 'pending' AND ($2::timestamptz IS NULL OR (r.created_at, r.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
      SELECT 'ot', o.id, o.employee_id, e.full_name, o.business_date::text, o.minutes, o.employee_consent_at IS NULL,
-         NULL::timestamptz, NULL::timestamptz, o.exception_basis, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id
+         NULL::timestamptz, NULL::timestamptz, o.exception_basis, NULL::text, o.created_at, o.created_at::text, o.created_by_user_id, NULL::text
        FROM ot_request o JOIN employee e ON e.id = o.employee_id
        WHERE o.company_id = $1 AND o.status = 'pending' AND ($2::timestamptz IS NULL OR (o.created_at, o.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
      SELECT 'adjustment', a.id, a.employee_id, e.full_name, a.reason, NULL::int, false,
-         COALESCE(a.new_at, v.device_time), NULL::timestamptz, COALESCE(a.new_kind, v.kind), a.action, a.created_at, a.created_at::text, a.created_by_user_id
+         COALESCE(a.new_at, v.device_time), NULL::timestamptz, COALESCE(a.new_kind, v.kind), a.action, a.created_at, a.created_at::text, a.created_by_user_id, NULL::text
        FROM attendance_adjustment a JOIN employee e ON e.id = a.employee_id LEFT JOIN attendance_event v ON v.id = a.target_event_id
        WHERE a.company_id = $1 AND a.status = 'pending' AND ($2::timestamptz IS NULL OR (a.created_at, a.id) > ($2::timestamptz, $3::uuid))
      UNION ALL
      SELECT 'timesheet', s.id, s.employee_id, e.full_name, p.name || ' · ' || k.title, s.minutes, false,
-         s.business_date::timestamptz, NULL::timestamptz, s.note, NULL::text, s.created_at, s.created_at::text, s.created_by_user_id
+         s.business_date::timestamptz, NULL::timestamptz, s.note, NULL::text, s.created_at, s.created_at::text, s.created_by_user_id, NULL::text
        FROM timesheet_entry s JOIN employee e ON e.id = s.employee_id JOIN project p ON p.id = s.project_id JOIN task k ON k.id = s.task_id
        WHERE s.company_id = $1 AND s.status = 'submitted' AND ($4::boolean OR p.id = ANY($5::uuid[]) OR p.manager_employee_id = $6::uuid)
          AND ($2::timestamptz IS NULL OR (s.created_at, s.id) > ($2::timestamptz, $3::uuid))
+     UNION ALL
+     SELECT 'trip', c.id, c.employee_id, e.full_name, c.reason, NULL::int, false,
+         c.start_date::timestamptz, c.end_date::timestamptz, c.kind, NULL::text, c.created_at, c.created_at::text, c.created_by_user_id, m.full_name
+       FROM attendance_trip c JOIN employee e ON e.id = c.employee_id JOIN employee m ON m.id = c.responsible_employee_id
+       WHERE c.company_id = $1 AND c.status = 'pending' AND ($2::timestamptz IS NULL OR (c.created_at, c.id) > ($2::timestamptz, $3::uuid))
      ORDER BY created_at, id LIMIT 500`; // 500 = BATCH (viết thẳng: không nội suy vào SQL)
 
 interface PendingRow {
@@ -80,7 +86,7 @@ interface PendingRow {
   awaiting_consent: boolean;
   at_from: Date | null;
   at_to: Date | null;
-  /** Loại lần chấm (sửa công) · ghi chú (giờ dự án) · căn cứ vượt hạn mức (làm thêm). */
+  /** Loại lần chấm (sửa công) · ghi chú (giờ dự án) · căn cứ vượt hạn mức (làm thêm) · công tác hay từ xa. */
   kind: string | null;
   /** Sửa công: thêm hay huỷ lần chấm. */
   action: "add_event" | "void_event" | null;
@@ -88,6 +94,8 @@ interface PendingRow {
   /** created_at dạng chuỗi đủ độ chính xác micro giây — Date của JS chỉ tới mili giây, làm con trỏ keyset lặp lại dòng cuối lô. */
   cursor_at: string;
   created_by_user_id: string;
+  /** Công tác: họ tên người phụ trách. */
+  responsible: string | null;
 }
 
 /** Tóm tắt hiển thị dựng ở TS (không nhúng chữ vào SQL) từ cột thô: nhãn/ngày/lý do, số phút, cờ chờ đồng ý. */
@@ -105,6 +113,14 @@ function summarize(r: PendingRow): string {
       from: r.at_from ? formatDate(r.at_from) : "",
       to: r.at_to ? formatDate(r.at_to) : "",
       minutes,
+    });
+  if (r.type === "trip")
+    return t("msg.approvals.summaryTrip", {
+      kind: r.kind === "remote" ? t("trips.kind.remote") : t("trips.kind.business_trip"),
+      from: r.at_from ? formatDate(r.at_from) : "",
+      to: r.at_to ? formatDate(r.at_to) : "",
+      responsible: r.responsible ?? "",
+      reason: r.label,
     });
   if (r.type === "ot") {
     const text = r.awaiting_consent
@@ -149,6 +165,7 @@ async function blockedReason(
       hasBasis: !!r.kind?.trim(),
     });
   if (r.type === "leave") return leaveBlocked(closed, r.at_from!);
+  if (r.type === "trip") return null; // không đổi số công nên kỳ đã khoá không chặn
   return adjustmentBlocked(db, closed, r.id);
 }
 
@@ -230,6 +247,7 @@ export async function decide(
     await decideAdjustment(tx, actor, id, decision, note);
     return;
   }
+  if (type === "trip") return decideTrip(tx, actor, id, decision, note);
   if (type === "timesheet") return decideTimesheet(tx, actor, id, decision, note);
   throw new AppError("NOT_FOUND", 404, t("err.attendance.loaiDonKhongHopLe"));
 }

@@ -66,6 +66,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/leave-ledger | `leave.adjust` (hr), lý do bắt buộc, không tự ghi cho mình |
 | POST | /api/app/leave-requests · /ot-requests · /adjustments | `self`; `employee_id` của người khác (tạo hộ) → `attendance.approve` trên người đó, người tạo không duyệt được, làm thêm chờ người đó đồng ý (`consent: true` → 422); đơn làm thêm vượt hạn mức phải kèm `exception_basis`, và chỉ người có `attendance.ot_exception` duyệt được |
 | POST | /api/app/leave-requests/:id/cancel | `attendance.approve` trong phạm vi, ≠ chủ đơn và người tạo; lý do bắt buộc, hoàn phép; kỳ đã khoá → cần `period.manage` |
+| POST | /api/app/trip-requests (`kind`: `business_trip` \| `remote`, `start_date`, `end_date`, `reason`, `responsible_employee_id`, `employee_id?`) | `self`, hoặc `attendance.approve` trên nhân viên khi tạo hộ; chồng ngày → 409 `TRIP_OVERLAP`, ngày thuộc kỳ đã khoá → 422 `PERIOD_LOCKED`; duyệt qua `/approvals/trip/:id/:decision` |
 | POST | /api/app/ot-requests/:id/consent | chính chủ, đơn còn chờ và chưa đồng ý; khác → 404 |
 | GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo; `blockedReason` nói vì sao người gọi chưa duyệt được |
 | GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |

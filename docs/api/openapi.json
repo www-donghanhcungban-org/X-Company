@@ -218,7 +218,7 @@
             "in": "path",
             "required": true,
             "description": "Loại đơn (`timesheet` = giờ dự án, do quản lý dự án duyệt).",
-            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet"] }
+            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet", "trip"] }
           },
           {
             "name": "id",
@@ -1853,7 +1853,7 @@
       "get": {
         "operationId": "listMyRequests",
         "tags": ["Nghỉ phép"],
-        "summary": "Đơn nghỉ, làm thêm, sửa công và số dư phép của tôi",
+        "summary": "Đơn nghỉ, làm thêm, sửa công, công tác và số dư phép của tôi",
         "description": "Quyền: Phiên hợp lệ; chỉ đơn của chính người gọi.",
         "x-permission": "Phiên hợp lệ; chỉ đơn của chính người gọi.",
         "parameters": [
@@ -1886,7 +1886,7 @@
             "in": "path",
             "required": true,
             "description": "Loại đơn.",
-            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment"] }
+            "schema": { "type": "string", "enum": ["leave", "ot", "adjustment", "trip"] }
           },
           {
             "name": "id",
@@ -4011,6 +4011,42 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/trip-requests": {
+      "post": {
+        "operationId": "requestTrip",
+        "tags": ["Chấm công"],
+        "summary": "Gửi đơn công tác hoặc làm từ xa",
+        "description": "Tối đa 31 ngày; người phụ trách khác nhân viên của đơn. Đơn duyệt trước lúc máy chủ nhận lần chấm thì lần chấm trong các ngày đó không bị nghi sai địa điểm hay thiếu bằng chứng vị trí. 409 `TRIP_OVERLAP` (chồng đơn chờ hoặc đã duyệt); 422 `PERIOD_LOCKED`.\n\nQuyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TripRequestInput" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã gửi đơn (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/users": {
       "post": {
         "operationId": "createUser",
@@ -4978,7 +5014,7 @@
       "ApprovalItem": {
         "type": "object",
         "properties": {
-          "type": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet"] },
+          "type": { "type": "string", "enum": ["leave", "ot", "adjustment", "timesheet", "trip"] },
           "id": { "type": "string", "format": "uuid" },
           "employeeId": { "type": "string", "format": "uuid" },
           "employeeName": { "type": "string" },
@@ -5096,7 +5132,7 @@
       "MyRequest": {
         "type": "object",
         "properties": {
-          "type": { "type": "string", "enum": ["leave", "ot", "adjustment"] },
+          "type": { "type": "string", "enum": ["leave", "ot", "adjustment", "trip"] },
           "id": { "type": "string", "format": "uuid" },
           "leave_type": { "type": ["string", "null"], "description": "Tên loại nghỉ (đơn nghỉ)." },
           "start_at": {
@@ -5108,7 +5144,17 @@
           "business_date": {
             "type": ["string", "null"],
             "format": "date",
-            "description": "Ngày của đơn làm thêm."
+            "description": "Ngày của đơn làm thêm; ngày đầu của đơn công tác, làm từ xa."
+          },
+          "end_date": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Ngày cuối (công tác, từ xa)."
+          },
+          "trip_kind": {
+            "type": ["string", "null"],
+            "enum": ["business_trip", "remote", null],
+            "description": "Công tác hay từ xa."
           },
           "event_kind": { "type": ["string", "null"], "description": "Loại sự kiện (sửa công)." },
           "action": {
@@ -5131,6 +5177,8 @@
           "start_at",
           "end_at",
           "business_date",
+          "end_date",
+          "trip_kind",
           "event_kind",
           "action",
           "minutes",
@@ -6055,6 +6103,18 @@
         "properties": { "reason": { "type": "string", "minLength": 1, "maxLength": 500 } },
         "required": ["reason"],
         "additionalProperties": false
+      },
+      "TripRequestInput": {
+        "type": "object",
+        "properties": {
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
+          "kind": { "type": "string", "enum": ["business_trip", "remote"] },
+          "start_date": { "type": "string", "format": "date" },
+          "end_date": { "type": "string", "format": "date" },
+          "responsible_employee_id": { "type": "string", "format": "uuid" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["kind", "start_date", "end_date", "responsible_employee_id", "reason"]
       },
       "EventReviewRequest": {
         "type": "object",

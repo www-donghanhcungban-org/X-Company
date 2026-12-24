@@ -8,6 +8,7 @@ import { EVENT_STATUS, KIND_LABEL } from "@/app/components/labels";
 import { formatDateTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
 import { RequestForms } from "@/app/components/request-forms";
+import { TripForm } from "@/app/components/trip-form";
 
 export const metadata: Metadata = { title: t("attendance.title") };
 
@@ -97,6 +98,7 @@ export default async function AttendancePage() {
         )}
       </section>
       <RequestForms leaveTypes={types} />
+      <TripForm actor={actor} />
     </>
   );
 }

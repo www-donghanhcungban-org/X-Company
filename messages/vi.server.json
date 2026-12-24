@@ -356,7 +356,8 @@
       "leave": "Nghỉ phép",
       "ot": "Làm thêm",
       "adjustment": "Sửa công",
-      "timesheet": "Giờ dự án"
+      "timesheet": "Giờ dự án",
+      "trip": "Công tác, từ xa"
     },
     "approve": "Duyệt",
     "reject": "Từ chối",
@@ -490,7 +491,12 @@
       "xacMinhCanLyDo": "Cần ghi căn cứ khi xác minh lần chấm",
       "lanChamDaDuocXuLy": "Lần chấm đã được xử lý",
       "khongNhanGioTuongLai": "Giờ của lần chấm ở tương lai nên không chấp nhận được; hãy bác và gửi đề nghị sửa công",
-      "khongDongYThay": "Không đồng ý làm thêm thay nhân viên được; nhân viên tự bấm Đồng ý ở Đơn của tôi"
+      "khongDongYThay": "Không đồng ý làm thêm thay nhân viên được; nhân viên tự bấm Đồng ý ở Đơn của tôi",
+      "donCongTacChongNgay": "Đã có đơn công tác hoặc làm từ xa chờ duyệt hay đã duyệt trùng ngày",
+      "congTacCanLyDo": "Cần lý do đi công tác hoặc làm từ xa",
+      "phuTrachLaChinhMinh": "Người phụ trách phải là người khác",
+      "phuTrachKhongHopLe": "Người phụ trách không có trong công ty hoặc đã nghỉ việc",
+      "congTacKyDaKhoa": "Kỳ công {code} đã khoá nên không nhận đơn cho những ngày này"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -802,7 +808,8 @@
       "summaryAdjustmentVoid": "Sửa công: huỷ {kind} lúc {at} · {reason}",
       "summaryTimesheet": "{work} · {date} · {minutes} phút",
       "summaryTimesheetNote": "{work} · {date} · {minutes} phút · {note}",
-      "summaryOtException": "{text} · Có căn cứ vượt hạn mức: {basis}"
+      "summaryOtException": "{text} · Có căn cứ vượt hạn mức: {basis}",
+      "summaryTrip": "{kind} · {from} – {to} · phụ trách: {responsible} · {reason}"
     },
     "cms": {
       "imageMissingAlt": "Ảnh {src} thiếu văn bản thay thế"
@@ -1334,7 +1341,8 @@
     "consented": "Đã ghi nhận đồng ý.",
     "consentTitle": "Đồng ý làm thêm giờ?",
     "consentConsequence": "Hệ thống ghi lại thời điểm bạn đồng ý. Nếu đổi ý trước khi đơn được duyệt, hãy huỷ đơn.",
-    "consentCancel": "Để sau"
+    "consentCancel": "Để sau",
+    "trip": "{kind}: {from} – {to}"
   },
   "notifications": {
     "request": {
@@ -2233,6 +2241,28 @@
       "basisHint": "Chỉ điền khi vượt hạn mức làm thêm.",
       "submit": "Gửi đơn làm thêm hộ",
       "sent": "Đã gửi đơn. Nhân viên cần bấm Đồng ý ở Đơn của tôi thì đơn mới duyệt được."
+    },
+    "trip": {
+      "title": "Đơn công tác, làm từ xa",
+      "submit": "Gửi đơn công tác, từ xa hộ"
     }
+  },
+  "trips": {
+    "title": "Công tác, làm từ xa",
+    "intro": "Khi đơn được duyệt, lần chấm trong các ngày đó không bị nghi sai địa điểm. Bạn vẫn chấm vào, ra như thường.",
+    "noResponsible": "Phòng ban của bạn chưa có ai khác để làm người phụ trách. Hãy nhờ Nhân sự gửi hộ đơn.",
+    "kindLabel": "Hình thức",
+    "kind": {
+      "business_trip": "Công tác",
+      "remote": "Làm từ xa"
+    },
+    "from": "Từ ngày",
+    "to": "Đến hết ngày",
+    "toHint": "Tối đa 31 ngày một đơn.",
+    "responsible": "Người phụ trách",
+    "responsibleHint": "Người theo dõi công việc của bạn trong những ngày này.",
+    "reason": "Lý do",
+    "submit": "Gửi đơn công tác, từ xa",
+    "sent": "Đã gửi đơn, chờ duyệt."
   }
 }

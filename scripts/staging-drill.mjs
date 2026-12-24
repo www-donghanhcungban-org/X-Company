@@ -521,7 +521,8 @@ async function main() {
     // Chạy sau cùng vì phải dừng app.
     const word = "TuKhoaLa7f3c";
     const search = `/app/tim-kiem?q=${word}`;
-    const form = { origin, "content-type": "application/x-www-form-urlencoded" };
+    const cookie = loginRes.setCookie.map((c) => c.split(";")[0]).join("; "); // chưa đăng nhập thì bị chuyển về trang đăng nhập
+    const form = { origin, cookie, "content-type": "application/x-www-form-urlencoded" };
     const sent = await tlsRequest({
       port: httpsPort,
       ca,
@@ -530,12 +531,12 @@ async function main() {
       headers: form,
       body: `q=${word}`,
     });
-    await tlsRequest({ port: httpsPort, ca, path: search });
+    await tlsRequest({ port: httpsPort, ca, path: search, headers: { cookie } });
     await tlsRequest({
       port: httpsPort,
       ca,
       path: `/api/app/search?q=${word}`,
-      headers: { referer: `${origin}${search}` },
+      headers: { cookie, referer: `${origin}${search}` },
     });
     app.stop();
     const down = await waitFor(
@@ -547,7 +548,10 @@ async function main() {
       30_000,
     );
     const logErrs = checkProxyLog(readFileSync(caddyLog, "utf8"), word);
-    if (sent.headers.location !== search) logErrs.push(`form tìm kiếm không chuyển tới ${search}`);
+    if (!String(sent.headers.location).endsWith(search))
+      logErrs.push(
+        `form tìm kiếm không chuyển tới ${search}: HTTP ${sent.status} → ${sent.headers.location}`,
+      );
     step(
       "log",
       "từ khoá tìm kiếm không có trong log truy cập và log lỗi của proxy",

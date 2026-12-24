@@ -1,7 +1,9 @@
 // Worker outbox (ARC-INT-003/005, BE-JOB-001/003/004/007): lấy việc `FOR UPDATE SKIP LOCKED`, xử lý theo topic,
 // thử lại với backoff mũ có jitter, hết lần/sai schema/lỗi vĩnh viễn → DLQ (`status = 'dead'`), khử trùng consumer.
-// Mô hình: (1) giao dịch ngắn "claim" đánh dấu processing + thuê (locked_until) rồi commit; (2) mỗi việc chạy một giao dịch
-// riêng gồm processed_message + tác động + đánh dấu done (nguyên tử). Worker chết → thuê hết hạn → việc được lấy lại.
+// Mô hình: (1) giao dịch ngắn "claim" đánh dấu processing + thuê (locked_until) rồi commit; (2) mỗi việc có một hay nhiều consumer
+// (AUD-ARCH-005), mỗi consumer một giao dịch riêng gồm processed_message + tác động; giao dịch của consumer cuối đánh dấu done khi mọi
+// consumer đã xong. Một consumer lỗi/kênh tắt không lùi và không chặn consumer khác; lượt sau chỉ chạy lại phần chưa xong.
+// Worker chết → thuê hết hạn → việc được lấy lại.
 // Mỗi lượt lấy sinh `lease_id` mới (0037); gia hạn/kết thúc việc phải khớp dấu này → worker quá hạn thuê không ghi đè việc đã sang
 // tay worker khác (giao dịch của nó lùi, kết quả tính là `lost`).
 // Handler có `effect` (gọi mạng, vd xoá blob S3) chạy effect TRƯỚC giao dịch (2), ngoài mọi giao dịch (DB-TX-003); effect lũy đẳng.
@@ -10,7 +12,7 @@ import { getPool, withTx, type Queryable } from "../db/index.ts";
 import { log, redactString } from "../nen/log.ts";
 import { DEFAULT_MAX_ATTEMPTS, nextAttemptDelay } from "./backoff.pure.ts";
 import { ChannelDisabledError, PermanentJobError } from "./channels.ts";
-import { defaultRegistry, type JobEvent, type Registry } from "./handlers.ts";
+import { defaultRegistry, type Handler, type JobEvent, type Registry } from "./handlers.ts";
 import { msToSeconds } from "../nen/units.ts";
 
 export { DEFAULT_MAX_ATTEMPTS, nextAttemptDelay } from "./backoff.pure.ts";
@@ -126,48 +128,76 @@ async function markDead(pool: pg.Pool, ev: Claimed, error: string, now: Date): P
 async function processOne(pool: pg.Pool, ev: Claimed, o: Required<WorkerOptions>): Promise<Outcome> {
   const now = o.now();
   if (!(await renewLease(pool, ev, o.leaseMs, now))) return "lost";
-  const handler = o.registry.find(ev.topic);
-  if (!handler) {
+  const handlers = o.registry.findAll(ev.topic);
+  if (handlers.length === 0) {
     // i18n-ignore: lý do DLQ cho vận hành (cột last_error của hàng outbox), không tới người dùng
     return markDead(pool, ev, `không có handler cho topic ${ev.topic}`, now);
   }
-  const parsed = handler.schema.safeParse(ev.payload);
-  if (!parsed.success) {
-    // Chỉ nêu đường dẫn trường + mã lỗi, không in giá trị payload.
-    const issues = parsed.error.issues
-      // i18n-ignore: lý do DLQ cho vận hành (đường dẫn trường + mã lỗi), không tới người dùng
-      .map((i) => `${i.path.length > 0 ? i.path.join(".") : "(gốc)"}: ${i.code}`)
-      .join("; ");
-    return markDead(pool, ev, `payload sai schema — ${issues}`, now);
+  // Kiểm schema của MỌI consumer trước khi chạy consumer nào: payload sai → DLQ, không tác động dở dang.
+  const jobs: { handler: Handler; payload: unknown }[] = [];
+  for (const handler of handlers) {
+    const parsed = handler.schema.safeParse(ev.payload);
+    if (!parsed.success) {
+      // Chỉ nêu đường dẫn trường + mã lỗi, không in giá trị payload.
+      const issues = parsed.error.issues
+        // i18n-ignore: lý do DLQ cho vận hành (đường dẫn trường + mã lỗi), không tới người dùng
+        .map((i) => `${i.path.length > 0 ? i.path.join(".") : "(gốc)"}: ${i.code}`)
+        .join("; ");
+      return markDead(pool, ev, `payload sai schema — ${issues}`, now);
+    }
+    jobs.push({ handler, payload: parsed.data });
   }
-  if (handler.effect) {
-    // Tác động mạng chạy NGOÀI giao dịch và không giữ kết nối pool (DB-TX-003); lũy đẳng nên lượt sau chạy lại được.
+  let error: unknown;
+  for (const [i, { handler, payload }] of jobs.entries()) {
+    // Consumer trước có thể đã gọi mạng lâu → gia hạn lại; mất quyền thuê thì dừng hẳn.
+    if (i > 0 && !(await renewLease(pool, ev, o.leaseMs, o.now()))) return "lost";
     try {
-      await handler.effect(parsed.data, ev);
+      await runConsumer(pool, ev, handler, payload, o, i === jobs.length - 1 && error === undefined);
     } catch (err) {
-      return failed(pool, ev, err, o);
+      if (err instanceof LeaseLostError) return "lost";
+      // Lỗi thật thắng "kênh tắt": phải tính lần thử và có trần, không hoãn vô hạn.
+      if (error === undefined || error instanceof ChannelDisabledError) error = err;
     }
   }
-  try {
-    await withTx(async (tx) => {
-      // Khử trùng: đã có (consumer, event_id) → không chạy lại tác động, chỉ đóng việc.
-      const mark = await tx.query(
-        "INSERT INTO processed_message (consumer, event_id) VALUES ($1, $2) ON CONFLICT (consumer, event_id) DO NOTHING",
-        [handler.consumer, ev.id],
-      );
-      if ((mark.rowCount ?? 0) > 0) await handler.handle(tx, parsed.data, ev);
-      const closed = await tx.query(
-        `UPDATE outbox_event SET status = 'done', processed_at = $3, locked_until = NULL, last_error = NULL
-          WHERE id = $1 AND lease_id = $2 AND status = 'processing'`,
-        [ev.id, ev.leaseId, now],
-      );
-      if ((closed.rowCount ?? 0) === 0) throw new LeaseLostError();
-    }, pool);
-    return "done";
-  } catch (err) {
-    if (err instanceof LeaseLostError) return "lost";
-    return failed(pool, ev, err, o);
+  return error === undefined ? "done" : failed(pool, ev, error, o);
+}
+
+/** Một consumer: effect (ngoài giao dịch) rồi giao dịch khử trùng + tác động; `close` = consumer cuối, mọi consumer trước đã xong → done. */
+async function runConsumer(
+  pool: pg.Pool,
+  ev: Claimed,
+  handler: Handler,
+  payload: unknown,
+  o: Required<WorkerOptions>,
+  close: boolean,
+): Promise<void> {
+  if (handler.effect) {
+    // Đã xong ở lượt trước (consumer khác lỗi nên việc quay lại) → không gọi mạng lần nữa.
+    const seen = await pool.query("SELECT 1 FROM processed_message WHERE consumer = $1 AND event_id = $2", [
+      handler.consumer,
+      ev.id,
+    ]);
+    // Tác động mạng chạy NGOÀI giao dịch và không giữ kết nối pool (DB-TX-003); lũy đẳng nên lượt sau chạy lại được.
+    if ((seen.rowCount ?? 0) === 0) await handler.effect(payload, ev);
   }
+  await withTx(async (tx) => {
+    // Khử trùng: đã có (consumer, event_id) → không chạy lại tác động, chỉ đóng việc.
+    const mark = await tx.query(
+      "INSERT INTO processed_message (consumer, event_id) VALUES ($1, $2) ON CONFLICT (consumer, event_id) DO NOTHING",
+      [handler.consumer, ev.id],
+    );
+    if ((mark.rowCount ?? 0) > 0) await handler.handle(tx, payload, ev);
+    const owned = close
+      ? ((
+          await tx.query(
+            `UPDATE outbox_event SET status = 'done', processed_at = $3, locked_until = NULL, last_error = NULL
+              WHERE id = $1 AND lease_id = $2 AND status = 'processing'`,
+            [ev.id, ev.leaseId, o.now()],
+          )
+        ).rowCount ?? 0) > 0
+      : await renewLease(tx, ev, o.leaseMs, o.now());
+    if (!owned) throw new LeaseLostError();
+  }, pool);
 }
 
 /**

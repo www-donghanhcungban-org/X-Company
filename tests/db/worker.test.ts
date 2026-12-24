@@ -137,10 +137,7 @@ describe("worker outbox", () => {
     assert.notEqual(r.processed_at, null);
     assert.equal(ch.sent.length, 1);
     const pm = await db.admin.query("SELECT consumer FROM processed_message WHERE event_id = $1", [id]);
-    assert.deepEqual(
-      pm.rows.map((x) => x.consumer),
-      ["notify.inquiry"],
-    );
+    assert.deepEqual(pm.rows.map((x) => x.consumer).sort(), ["channel.fake", "notify.inquiry"]);
   });
 
   test("lỗi tạm → thử lại với backoff, đúng lần tối đa rồi dead (giữ payload + lỗi + số lần)", async () => {
@@ -417,6 +414,67 @@ describe("worker outbox", () => {
     assert.equal(r.status, "done");
     assert.equal(ch.sent.length, 1);
     assert.equal(r.last_error, null);
+  });
+
+  test("nhiều consumer một topic: consumer sau lỗi không lùi consumer trước; thử lại chỉ chạy phần chưa xong, kể cả effect", async () => {
+    await reset();
+    const runs = { a: 0, b: 0, c: 0, effect: 0 };
+    let broken = true;
+    const base = { match: "inquiry.assigned", schema: z.object({ inquiryId: z.uuid() }).loose() };
+    const reg = new Registry()
+      .register({
+        ...base,
+        consumer: "a",
+        effect: () => {
+          runs.effect++;
+          return Promise.resolve();
+        },
+        handle: async (tx) => {
+          runs.a++;
+          await tx.query("INSERT INTO outbox_event (topic, payload) VALUES ('side.effect', '{}')");
+        },
+      })
+      .register({
+        ...base,
+        consumer: "b",
+        handle: () => {
+          runs.b++;
+          return broken ? Promise.reject(new Error("tạm hỏng")) : Promise.resolve();
+        },
+      })
+      .register({
+        ...base,
+        consumer: "c",
+        handle: () => {
+          runs.c++;
+          return Promise.resolve();
+        },
+      });
+    const id = await add();
+    const s1 = await runOnce({ registry: reg, now: () => T0, rand: () => 0, batchSize: 1 });
+    assert.deepEqual([s1.retried, s1.done], [1, 0]);
+    assert.deepEqual(runs, { a: 1, b: 1, c: 1, effect: 1 }, "b lỗi không chặn c");
+    const side = "SELECT count(*)::int AS n FROM outbox_event WHERE topic = 'side.effect'";
+    assert.equal((await db.admin.query(side)).rows[0].n, 1, "tác động của a đã commit");
+    broken = false;
+    await db.admin.query("DELETE FROM outbox_event WHERE topic = 'side.effect'");
+    const s2 = await runOnce({ registry: reg, now: () => new Date(T0.getTime() + 60_000) });
+    assert.equal(s2.done, 1);
+    assert.deepEqual(runs, { a: 1, b: 2, c: 1, effect: 1 });
+    assert.equal((await db.admin.query(side)).rows[0].n, 0);
+    assert.equal((await row(id)).status, "done");
+  });
+
+  test("một consumer lỗi, một kênh tắt → tính là lỗi (có trần), không hoãn vô hạn", async () => {
+    await reset();
+    const base = { match: "inquiry.assigned", schema: z.unknown() };
+    const reg = new Registry()
+      .register({ ...base, consumer: "off", handle: () => Promise.reject(new ChannelDisabledError("x")) })
+      .register({ ...base, consumer: "bad", handle: () => Promise.reject(new Error("hỏng thật")) });
+    const id = await add();
+    const s = await runOnce({ registry: reg, now: () => T0, maxAttempts: 1 });
+    assert.equal(s.dead, 1);
+    assert.match((await row(id)).last_error, /hỏng thật/);
   });
 
   test("redrive: dead → pending, xử lý lại được", async () => {

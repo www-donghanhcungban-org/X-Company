@@ -1,6 +1,7 @@
 // Handler theo topic outbox có trong mã (lib/inquiry, lib/work/tasks) + schema zod cho payload (BE-JOB-007):
-// payload chỉ chứa ID/tham số tối thiểu; sai schema → dead ngay. Handler mặc định: (1) thông báo TRONG ỨNG DỤNG (D-058,
-// luôn bật, ghi trong giao dịch worker — lib/notify) cho người bị ảnh hưởng, (2) kênh phụ `Channel` (mặc định ghi log).
+// payload chỉ chứa ID/tham số tối thiểu; sai schema → dead ngay. Mỗi topic có HAI consumer (AUD-ARCH-005): (1) thông báo TRONG ỨNG DỤNG
+// (D-058, luôn bật, ghi trong giao dịch worker — lib/notify) cho người bị ảnh hưởng, (2) kênh phụ `Channel` (mặc định ghi log); kênh
+// phụ tắt hoặc lỗi không hoãn (1).
 // Ngoài ra `files.blob_delete` (T-125): xoá blob ở kho tệp SAU khi giao dịch xoá dữ liệu chủ thể đã commit (DB-TX-003).
 import { z } from "zod";
 import type { Tx } from "../db/index.ts";
@@ -40,8 +41,11 @@ export class Registry {
     return this;
   }
 
-  find(topic: string): Handler | undefined {
-    return this.handlers.find((h) => (typeof h.match === "string" ? h.match === topic : h.match.test(topic)));
+  /** Mọi consumer của topic, theo thứ tự đăng ký. */
+  findAll(topic: string): Handler[] {
+    return this.handlers.filter((h) =>
+      typeof h.match === "string" ? h.match === topic : h.match.test(topic),
+    );
   }
 }
 
@@ -156,26 +160,27 @@ function inApp(topic: string, payload: unknown): InApp | null {
 }
 
 /**
- * Registry mặc định: mọi topic hiện có ghi thông báo trong ứng dụng (cùng giao dịch worker) rồi giao qua `channel`
- * (kênh phụ, mặc định ghi log). Kênh phụ tắt → cả giao dịch hoãn (giữ pending), thông báo trong ứng dụng ghi khi thử lại.
+ * Registry mặc định: mọi topic hiện có ghi thông báo trong ứng dụng (cùng giao dịch worker), rồi consumer riêng giao qua `channel`
+ * (kênh phụ, mặc định ghi log). Kênh phụ tắt → sự kiện giữ pending CHỈ cho kênh; thông báo trong ứng dụng đã commit và không lặp.
  * `files.blob_delete` xoá blob qua `storage()` (mặc định kho của tiến trình — scripts/worker.ts đăng ký S3 khi FILE_STORAGE=s3).
  */
 export function defaultRegistry(
   channel: Channel = logChannel,
   storage: () => Storage = getStorage,
 ): Registry {
-  const deliverTo = (consumer: string, match: string | RegExp) =>
-    ({
-      consumer,
-      match,
-      handle: async (tx: Tx, payload: unknown, e: JobEvent) => {
-        // Chủ thể đã rút đồng ý / bị hạn chế xử lý → bỏ qua sự kiện (CMP-RIGHTS-004): không gửi, đóng việc.
-        if (await subjectBlocked(tx, payload)) return;
-        if (!channel.enabled()) throw new ChannelDisabledError(channel.name);
-        const n = inApp(e.topic, payload);
-        // Sự kiện không gắn công ty → không xác định được người nhận trong ứng dụng; vẫn giao kênh phụ như trước.
-        if (n && e.companyId) {
-          const users = await n.recipients(tx, e.companyId);
+  const registry = new Registry();
+  const notify = (consumer: string, match: string | RegExp, schema: z.ZodType) =>
+    registry
+      .register({
+        consumer,
+        match,
+        schema,
+        handle: async (tx, payload, e) => {
+          // Chủ thể đã rút đồng ý / bị hạn chế xử lý → bỏ qua sự kiện (CMP-RIGHTS-004): không gửi, đóng việc.
+          if (await subjectBlocked(tx, payload)) return;
+          const n = inApp(e.topic, payload);
+          // Sự kiện không gắn công ty → không xác định được người nhận trong ứng dụng; vẫn giao kênh phụ như trước.
+          if (!n || !e.companyId) return;
           await addNotifications(
             tx,
             {
@@ -186,28 +191,32 @@ export function defaultRegistry(
               code: n.code,
               sourceEventId: e.id,
             },
-            users,
+            await n.recipients(tx, e.companyId),
           );
-        }
-        await channel.deliver({ eventId: e.id, topic: e.topic, companyId: e.companyId, payload });
-      },
-    }) satisfies Omit<Handler, "schema">;
-  return new Registry()
-    .register({ ...deliverTo("notify.inquiry", "inquiry.assigned"), schema: InquiryAssigned })
-    .register({ ...deliverTo("notify.inquiry_received", "inquiry.received"), schema: InquiryReceived })
-    .register({ ...deliverTo("notify.application", "application.received"), schema: ApplicationReceived })
-    .register({
-      ...deliverTo("notify.request", /^request\.(approved|rejected|cancelled)$/),
-      schema: RequestDecided,
-    })
-    .register({ ...deliverTo("notify.task", /^task\.[a-z_]+$/), schema: TaskNotice })
-    .register({
-      consumer: "files.blob_delete",
-      match: BLOB_DELETE_TOPIC,
-      schema: BlobDelete,
-      // Gọi kho NGOÀI giao dịch; `remove` lũy đẳng ở mọi backend (blob đã mất = xong). Lỗi tạm → thử lại có trần → DLQ; hàng
-      // outbox (payload giữ khoá) là dấu vết blob chưa xoá cho vận hành (`outbox_dead_total`).
-      effect: (p) => storage().remove(p.storageKey),
-      handle: () => Promise.resolve(),
-    });
+        },
+      })
+      .register({
+        consumer: `channel.${channel.name}`,
+        match,
+        schema,
+        handle: async (tx, payload, e) => {
+          if (await subjectBlocked(tx, payload)) return;
+          if (!channel.enabled()) throw new ChannelDisabledError(channel.name);
+          await channel.deliver({ eventId: e.id, topic: e.topic, companyId: e.companyId, payload });
+        },
+      });
+  notify("notify.inquiry", "inquiry.assigned", InquiryAssigned);
+  notify("notify.inquiry_received", "inquiry.received", InquiryReceived);
+  notify("notify.application", "application.received", ApplicationReceived);
+  notify("notify.request", /^request\.(approved|rejected|cancelled)$/, RequestDecided);
+  notify("notify.task", /^task\.[a-z_]+$/, TaskNotice);
+  return registry.register({
+    consumer: "files.blob_delete",
+    match: BLOB_DELETE_TOPIC,
+    schema: BlobDelete,
+    // Gọi kho NGOÀI giao dịch; `remove` lũy đẳng ở mọi backend (blob đã mất = xong). Lỗi tạm → thử lại có trần → DLQ; hàng
+    // outbox (payload giữ khoá) là dấu vết blob chưa xoá cho vận hành (`outbox_dead_total`).
+    effect: (p) => storage().remove(p.storageKey),
+    handle: () => Promise.resolve(),
+  });
 }

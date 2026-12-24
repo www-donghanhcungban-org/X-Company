@@ -338,7 +338,7 @@ describe("thông báo trong ứng dụng (worker)", () => {
     assert.equal(ch.sent.length, 1);
   });
 
-  test("kênh phụ tắt → giao dịch hoãn: chưa có thông báo; bật lại → có đúng một", async () => {
+  test("AUD-ARCH-005: kênh phụ tắt → thông báo trong ứng dụng vẫn có ngay; bật lại → kênh giao đúng một lần, không nhân đôi thông báo", async () => {
     const a = await seedUser(companyId, { grants: [{ role: "sales", scopeType: "company" }] });
     const ch = new FakeChannel();
     ch.on = false;
@@ -347,11 +347,15 @@ describe("thông báo trong ứng dụng (worker)", () => {
       assigneeUserId: a.userId,
     });
     assert.equal((await runOnce({ registry: defaultRegistry(ch), now: () => T0 })).deferred, 1);
-    assert.deepEqual(await notes(), []);
-    ch.on = true;
+    assert.equal((await notes()).length, 1, "không chờ kênh phụ");
+    assert.equal(await status(id), "pending", "sự kiện giữ lại chỉ cho kênh");
     await runOnce({ registry: defaultRegistry(ch), now: () => new Date(T0.getTime() + 3_600_000) });
+    assert.equal((await notes()).length, 1);
+    ch.on = true;
+    await runOnce({ registry: defaultRegistry(ch), now: () => new Date(T0.getTime() + 7_200_000) });
     assert.equal(await status(id), "done");
     assert.equal((await notes()).length, 1);
+    assert.equal(ch.sent.length, 1);
   });
 
   test("đánh dấu đã đọc: chỉ của mình; giữ mốc cũ (lũy đẳng); 'all' và danh sách rỗng", async () => {

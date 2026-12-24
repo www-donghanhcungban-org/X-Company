@@ -75,7 +75,7 @@ node --import tsx scripts/import-initial.ts --kind employee --file nhan-vien.csv
 ```
 - Một dòng lỗi thì cả lô không ghi gì (exit 1, nêu số dòng và cột). Sửa tệp rồi chạy lại cùng mã lô.
 - Chạy lại lô đã ghi: không làm gì. Dòng đã có (theo mã nhân viên, mã dự án, tên việc trong dự án…) được bỏ qua, **không** cập nhật.
-- Mỗi lô tối đa 2.000 dòng và giữ khoá ghi nhật ký của công ty tới khi xong: chạy ngoài giờ làm việc.
+- Mỗi lô tối đa 2.000 dòng và giữ khoá ghi nhật ký của công ty tới khi xong, **kể cả chạy thử**: mọi thao tác ghi khác (chấm công, đăng nhập, duyệt đơn…) phải chờ. Chạy cả hai lệnh ngoài giờ làm việc.
 - Lệnh không tạo tài khoản đăng nhập. Tệp CSV có dữ liệu cá nhân: để ở máy chủ trong thư mục chỉ người chạy đọc được, xoá sau khi nhập xong.
 
 ### Rollback (mã) — mục tiêu ≤ 5 phút, **chưa diễn tập**

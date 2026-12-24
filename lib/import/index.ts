@@ -8,6 +8,7 @@ import { LeaveLedgerBody } from "../attendance/leave-routes.ts";
 import { postLedgerBatch } from "../attendance/leave-admin.ts";
 import { requireOn } from "../attendance/scope.ts";
 import { appendAudit } from "../audit/index.ts";
+import { lockSysadminChanges } from "../authz/grants.ts";
 import type { ActorContext } from "../authz/index.ts";
 import { loadActor } from "../authz/load.ts";
 import { withTx, type Queryable } from "../db/index.ts";
@@ -25,7 +26,7 @@ import { parseCsv } from "./csv.pure.ts";
 export const IMPORT_KINDS = ["employee", "assignment", "leave_balance", "project", "task"] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
-/** Cả lô giữ khoá chuỗi audit của công ty tới khi xong: lô lớn làm mọi thao tác ghi khác phải chờ lâu. */
+/** Cả lô (kể cả chạy thử) giữ khoá chuỗi audit của công ty tới khi xong: lô lớn làm mọi thao tác ghi khác phải chờ lâu. */
 export const MAX_ROWS = 2000;
 export const MAX_IMPORT_BYTES = mb(5);
 
@@ -338,12 +339,13 @@ function readRows(kind: ImportKind, data: Buffer): { line: number; cells: Cells 
 }
 
 /**
- * Tra mã → id và giữ các dòng đó tới hết lô, TRƯỚC dòng audit đầu tiên: audit khoá cả công ty tới khi xong, xin khoá nhân viên hay dự án
- * sau đó là khoá chéo với người đang sửa chính họ trên màn hình.
+ * Tra mã → id và giữ MỌI dòng mà các dòng CSV sẽ khoá hoặc trỏ tới, tới hết lô, TRƯỚC dòng audit đầu tiên: audit khoá cả công ty tới khi
+ * xong, xin thêm khoá dòng sau đó là khoá chéo với người đang sửa chính dòng ấy trên màn hình. Thứ tự: khoá sysadmin (như mọi thao tác
+ * khoá nhiều tài khoản) → nhân viên → tài khoản → phòng ban, loại nghỉ, dự án → thành viên dự án.
  */
 async function loadRefs(
   tx: Queryable,
-  companyId: string,
+  { companyId, userId }: ActorContext,
   kind: ImportKind,
   rows: { cells: Cells }[],
 ): Promise<Refs> {
@@ -361,6 +363,7 @@ async function loadRefs(
     new Map(
       (await tx.query<{ code: string; id: string }>(sql, [companyId, list])).rows.map((r) => [r.code, r.id]),
     );
+  await lockSysadminChanges(tx, companyId);
   // Phân công ghi đè dòng nhân viên (cùng khoá với màn hình phân công); loại khác chỉ trỏ tới.
   const employee = await map(
     kind === "assignment"
@@ -368,14 +371,25 @@ async function loadRefs(
       : "SELECT code, id FROM employee WHERE company_id = $1 AND code = ANY($2::text[]) ORDER BY id FOR KEY SHARE",
     people,
   );
-  return {
+  // Người chạy: khoá ngoại "người tạo" của việc, bút toán phép và lô nhập.
+  await tx.query("SELECT 1 FROM app_user WHERE company_id = $1 AND id = $2 FOR KEY SHARE", [
+    companyId,
+    userId,
+  ]);
+  if (kind === "project")
+    // `requireAssignableManager` khoá tài khoản của từng người quản lý.
+    await tx.query(
+      "SELECT 1 FROM app_user WHERE company_id = $1 AND employee_id = ANY($2::uuid[]) ORDER BY id FOR SHARE",
+      [companyId, [...employee.values()]],
+    );
+  const refs: Refs = {
     employee,
     department: await map(
       "SELECT code, id FROM department WHERE company_id = $1 AND code = ANY($2::text[]) ORDER BY id FOR KEY SHARE",
       codes("department_code"),
     ),
     leaveType: await map(
-      "SELECT code, id FROM leave_type WHERE company_id = $1 AND code = ANY($2::text[])",
+      "SELECT code, id FROM leave_type WHERE company_id = $1 AND code = ANY($2::text[]) ORDER BY id FOR KEY SHARE",
       codes("leave_type_code"),
     ),
     project: await map(
@@ -383,6 +397,14 @@ async function loadRefs(
       codes("project_code", ...(kind === "project" ? ["code"] : [])),
     ),
   };
+  if (kind === "task")
+    // `requireMembers` khoá dòng thành viên của người được giao.
+    await tx.query(
+      `SELECT 1 FROM project_member WHERE company_id = $1 AND project_id = ANY($2::uuid[]) AND employee_id = ANY($3::uuid[])
+       ORDER BY project_id, employee_id FOR SHARE`,
+      [companyId, [...refs.project.values()], [...employee.values()]],
+    );
+  return refs;
 }
 
 /** Người chịu trách nhiệm cho lô: tài khoản còn hiệu lực, dùng đúng quyền đang có. */
@@ -417,7 +439,7 @@ export async function importInitial(
           throw new AppError("DUPLICATE", 409, t("err.import.maLoDaDung"));
         return { status: "already_applied", created: 0, skipped: rows.length, errors: [] };
       }
-      const refs = await loadRefs(tx, companyId, kind, rows);
+      const refs = await loadRefs(tx, actor, kind, rows);
       const ctx: Ctx = { tx, actor, refs, batch };
       const errors: LineError[] = [];
       const seen = new Set<string>();

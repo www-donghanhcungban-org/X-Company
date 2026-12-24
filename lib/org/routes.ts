@@ -12,6 +12,7 @@ import { t } from "../i18n/index.ts";
 import { dateField } from "../nen/date-field.ts";
 import { departmentResource, employeeIdByCode, employeeScope } from "./directory.ts";
 import {
+  type Actor,
   assignEmployment,
   createBranch,
   createDepartment,
@@ -19,11 +20,11 @@ import {
   createWorksite,
   lockDepartmentTree,
   moveDepartment,
+  requireActiveDepartment,
   updateBranch,
   updateDepartment,
   updateEmployee,
   updateWorksite,
-  type Actor,
 } from "./index.ts";
 
 const requiredText = (max: number, missing: string) =>
@@ -348,6 +349,8 @@ export const postEmployee = withActor(
           companyId,
           managerEmployeeId,
         ]);
+      // Dòng phòng ban cũng vậy: sửa phòng ban khoá nó trước rồi mới chờ audit.
+      await requireActiveDepartment(tx, companyId, b.department_id);
       const employeeId = await createEmployee(tx, actorOf(ctx), companyId, {
         code: b.code,
         fullName: b.full_name,

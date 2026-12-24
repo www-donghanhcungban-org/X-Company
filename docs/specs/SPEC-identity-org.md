@@ -127,6 +127,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-64: người có quyền nhập CSV nhân viên, phân công, số dư phép, dự án, việc: mặc định chạy thử không ghi gì; thêm cờ ghi thì ghi cả lô kèm audit, không tạo tài khoản.
 - S-ID-65: một dòng sai (mã không có, sai định dạng, trùng, thiếu quyền) → cả lô không ghi gì, báo mọi dòng lỗi theo số dòng và tên cột, không có giá trị trong ô.
 - S-ID-66: chạy lại cùng lô không nhân đôi; lô khác có dòng đã nhập thì bỏ qua dòng đó; cùng mã lô khác tệp bị từ chối; hai lần chạy cùng lúc chỉ ghi một.
+- S-ID-67: nhập lô cùng lúc với thao tác trên màn hình chạm cùng dữ liệu (đặt lại mật khẩu, sửa loại nghỉ, gỡ thành viên) → thao tác đó chờ lô xong rồi chạy tiếp, không bên nào bị huỷ vì khoá chéo.
 - Ca biên: grant hết hạn (`valid_to` quá khứ) = không có; cây phòng ban có chu trình bị chặn bằng ràng buộc khi ghi; email so sánh không phân biệt hoa thường.
 
 ## Tiêu chí chấp nhận
@@ -170,6 +171,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-ID-64 | chuẩn | Given tệp hợp lệ, When chạy thử Then báo số dòng sẽ thêm và không ghi gì; When ghi Then dữ liệu và audit có đủ, không có tài khoản mới | S-ID-64 |
 | AC-ID-65 | lỗi | Given tệp có dòng lỗi, When ghi Then không ghi gì và báo số dòng, tên cột, không lộ dữ liệu cá nhân | S-ID-65 |
 | AC-ID-66 | biên | Given lô đã ghi, When chạy lại Then không thêm gì; mã lô cũ với tệp khác Then từ chối | S-ID-66 |
+| AC-ID-67 | lỗi | Given lô đang chạy, When người khác sửa dữ liệu mà dòng sau của lô cần Then cả hai xong lần lượt | S-ID-67 |
 
 ## Ca biên
 

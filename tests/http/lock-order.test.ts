@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { createLeaveType, postLedgerBatch } from "../../lib/attendance/leave-admin.ts";
+import { createLeaveType, postLedgerBatch, updateLeaveType } from "../../lib/attendance/leave-admin.ts";
 import { SYSTEM_ACTOR, type ActorContext } from "../../lib/authz/index.ts";
 import { loadActor } from "../../lib/authz/load.ts";
 import { withTx, type Queryable } from "../../lib/db/index.ts";
@@ -14,12 +14,19 @@ import { diskStorage, setStorage } from "../../lib/files/storage.ts";
 import { loginHandler } from "../../lib/identity/routes.ts";
 import { postUserReset } from "../../lib/identity/user-routes.ts";
 import { createUser } from "../../lib/identity/users.ts";
+import { COLUMNS, importInitial, type ImportKind } from "../../lib/import/index.ts";
 import { localDate } from "../../lib/nen/time.ts";
-import { assignEmployment, createEmployee } from "../../lib/org/index.ts";
-import { postAssignment, postEmployee, postEmployeeUpdate } from "../../lib/org/routes.ts";
+import { assignEmployment, createDepartment, createEmployee } from "../../lib/org/index.ts";
+import {
+  postAssignment,
+  postDepartmentUpdate,
+  postEmployee,
+  postEmployeeUpdate,
+} from "../../lib/org/routes.ts";
 import { completeRequest, insertRequest } from "../../lib/privacy/index.ts";
 import { postDeleteOwnAccount } from "../../lib/privacy/routes.ts";
 import { SELF_DELETE_CONFIRM } from "../../lib/privacy/self-delete.pure.ts";
+import { removeMember } from "../../lib/work/plan.ts";
 import { postEvidenceFile } from "../../lib/work/routes.ts";
 import { addMember, createProject, createTask, updateTask } from "../../lib/work/tasks.ts";
 import { logTime } from "../../lib/work/timesheet.ts";
@@ -492,5 +499,140 @@ describe("thứ tự khoá: dòng nghiệp vụ trước, audit sau", () => {
       await assignBy(h2, a.id, null),
     );
     assert.deepEqual(rs.map(outcome), [201, 409]);
+  });
+
+  test("tạo nhân viên vào một phòng ban × sửa chính phòng ban đó: cả hai xong", async () => {
+    const [h1, h2] = [await user("hr"), await user("hr")];
+    const departmentId = await withTx((tx) =>
+      createDepartment(tx, SYSTEM_ACTOR, org.companyId, {
+        code: randomUUID().slice(0, 8),
+        name: "Phòng thử",
+        branchId: org.branchId,
+        parentId: null,
+      }),
+    );
+    const [s1, s2] = [await session(h1.email), await session(h2.email)];
+    const rs = await queuedOnAudit(
+      db,
+      org.companyId,
+      () =>
+        postEmployee(
+          req("POST", "/api/app/org/employees", {
+            ...s1,
+            body: {
+              code: `N-${randomUUID().slice(0, 8)}`,
+              full_name: "Người mới",
+              work_email: null,
+              phone: null,
+              hired_on: "2026-01-01",
+              department_id: departmentId,
+              title: null,
+              manager_code: null,
+            },
+          }),
+        ).then((r) => r.status),
+      () =>
+        postDepartmentUpdate(
+          req("POST", `/api/app/org/departments/${departmentId}/update`, {
+            ...s2,
+            body: { version: 1, name: "Tên mới", active: true },
+          }),
+        ).then((r) => r.status),
+    );
+    assert.deepEqual(rs.map(outcome), [201, 200]);
+  });
+
+  // Lô nhập giữ khoá audit từ dòng đầu tới hết lô: mọi dòng nghiệp vụ mà các dòng CSV sau cần đều phải khoá trước đó.
+  const importing = (a: ActorContext, kind: ImportKind, rows: string[][]) => () =>
+    importInitial(a, {
+      kind,
+      batch: randomUUID(),
+      data: Buffer.from([COLUMNS[kind], ...rows].map((r) => r.join(",")).join("\n")),
+      apply: true,
+    }).then((r) => r.status);
+  const codeOf = async (table: "employee" | "department", id: string) =>
+    (await db.admin.query<{ code: string }>(`SELECT code FROM ${table} WHERE id = $1`, [id])).rows[0]!.code;
+
+  test("S-ID-67 nhập dự án × đặt lại mật khẩu của quản lý ở dòng sau: cả hai xong", async () => {
+    const [exec, admin, manager] = [await user("executive"), await user("sysadmin"), await user("employee")];
+    const first = await newPerson();
+    const key = randomUUID().slice(0, 8);
+    const rs = await queuedOnAudit(
+      db,
+      org.companyId,
+      importing(await actorOf(exec.userId), "project", [
+        [`A-${key}`, "Một", first.code, "", ""],
+        [`B-${key}`, "Hai", await codeOf("employee", manager.employeeId!), "", ""],
+      ]),
+      await resetBy(admin, manager.userId),
+    );
+    assert.deepEqual([outcome(rs[0]), outcome(rs[1])], ["applied", 200]);
+  });
+
+  test("S-ID-67 nhập nhân viên × đặt lại mật khẩu của chính người chạy: cả hai xong", async () => {
+    const [hr, admin] = [await user("hr"), await user("sysadmin")];
+    const department = await codeOf("department", org.deptId);
+    const rs = await queuedOnAudit(
+      db,
+      org.companyId,
+      importing(await actorOf(hr.userId), "employee", [
+        [`N-${randomUUID().slice(0, 8)}`, "Người mới", "", "", "2026-01-01", department, "", ""],
+      ]),
+      await resetBy(admin, hr.userId),
+    );
+    assert.deepEqual([outcome(rs[0]), outcome(rs[1])], ["applied", 200]);
+  });
+
+  test("S-ID-67 nhập số dư phép × sửa loại nghỉ ở dòng sau: cả hai xong", async () => {
+    const h = await actorOf((await user("hr")).userId);
+    const who = await newPerson();
+    await reassign(who.id);
+    const types: { id: string; code: string }[] = [];
+    for (let i = 0; i < 2; i++) {
+      const code = randomUUID().slice(0, 8);
+      const id = await withTx((tx) =>
+        createLeaveType(tx, h, { code, name: "Phép", paid: true, requiresBalance: true }),
+      );
+      types.push({ id, code });
+    }
+    const rs = await queuedOnAudit(
+      db,
+      org.companyId,
+      importing(
+        h,
+        "leave_balance",
+        types.map((x) => [who.code, x.code, "60"]),
+      ),
+      () =>
+        withTx((tx) =>
+          updateLeaveType(tx, h, types[1]!.id, 1, {
+            name: "Tên mới",
+            paid: true,
+            requiresBalance: true,
+            active: true,
+          }),
+        ).then(() => "ok"),
+    );
+    assert.deepEqual(rs.map(outcome), ["applied", "ok"]);
+  });
+
+  test("S-ID-67 nhập việc × gỡ thành viên ở dòng sau: lô xong, gỡ bị từ chối vì người đó vừa có việc", async () => {
+    const exec = await user("executive");
+    const boss = await actorOf(exec.userId);
+    const [a, b] = [await newPerson(), await newPerson()];
+    const code = randomUUID().slice(0, 8);
+    const projectId = await withTx(async (tx) => {
+      const id = await createProject(tx, boss, { code, name: "Khoá", managerEmployeeId: exec.employeeId! });
+      for (const p of [a, b]) await addMember(tx, boss, id, p.id);
+      return id;
+    });
+    const task = (title: string, who: string) => [code, title, "", who, "", "", "", "", "false", "", ""];
+    const rs = await queuedOnAudit(
+      db,
+      org.companyId,
+      importing(boss, "task", [task("Một", a.code), task("Hai", b.code)]),
+      () => withTx((tx) => removeMember(tx, boss, projectId, b.id)).then(() => "ok"),
+    );
+    assert.deepEqual(rs.map(outcome), ["applied", "MEMBER_HAS_OPEN_TASKS"]);
   });
 });

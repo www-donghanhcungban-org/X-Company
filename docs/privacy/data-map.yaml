@@ -587,7 +587,7 @@ linked_tables:
   - table: ot_request
     note: "đề nghị làm thêm giờ theo nhân viên; lý do, căn cứ vượt hạn mức, ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên"
   - table: attendance_trip
-    note: "đơn công tác, làm từ xa theo nhân viên, có người phụ trách; lý do và ghi chú duyệt là văn bản tự do, có trong bản xuất, xoá cùng lúc ẩn danh họ tên; không chép vào audit"
+    note: "đơn công tác, làm từ xa theo nhân viên, có người phụ trách; lý do và ghi chú duyệt là văn bản tự do, có trong bản xuất, xoá cùng lúc ẩn danh họ tên; lý do không chép vào audit; bản sao ghi chú duyệt ở audit_event.reason không xoá được (sổ chỉ thêm)"
   - table: period_line
     note: "dòng bảng công theo nhân viên"
   - table: period_receipt

@@ -98,9 +98,10 @@ export default async function AttendancePage() {
           </ul>
         )}
       </section>
+      {/* Đơn công tác không giữ nháp nên đứng trước câu nói về nháp. */}
+      <TripForm actor={actor} />
       {!shared && <p className="muted">{t("attendance.draftNotice")}</p>}
       <RequestForms leaveTypes={types} text={requestText()} />
-      <TripForm actor={actor} />
     </>
   );
 }

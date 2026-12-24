@@ -51,9 +51,11 @@ export async function exportEmployeeRecords(
          FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id LEFT JOIN worksite w ON w.id = a.worksite_id
         WHERE a.company_id = $1 AND a.employee_id = $2 ORDER BY a.business_date, s.start_time`,
     ),
-    // Bảng công đã chốt: chỉ phiên bản hiện hành của mỗi kỳ (bản cũ đã bị điều chỉnh thay thế).
+    // Bảng công đã chốt: chỉ phiên bản hiện hành của mỗi kỳ (bản cũ đã bị điều chỉnh thay thế). `day_type` = "holiday" là ngày lễ:
+    // thiếu nó thì ca rơi vào ngày lễ đọc thành vắng mặt.
     period_lines: await many(
-      `SELECT p.code AS period, l.business_date, l.status, l.present_minutes, l.ot_approved_minutes, l.leave_minutes, l.note
+      `SELECT p.code AS period, l.business_date, l.status, l.present_minutes, l.ot_approved_minutes, l.leave_minutes, l.day_type,
+              l.note
          FROM period_line l JOIN attendance_period p ON p.id = l.period_id AND p.current_version = l.version
         WHERE p.company_id = $1 AND l.employee_id = $2 ORDER BY l.business_date, l.id`,
     ),

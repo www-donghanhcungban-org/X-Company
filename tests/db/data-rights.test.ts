@@ -635,6 +635,12 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
              VALUES ($1, $2, $3, '2026-09-01', 'ok', $4)`,
             [period.id, version, emp, minutes],
           );
+        // Ca rơi vào ngày lễ, không chấm: status vẫn là "absent", chỉ day_type cho biết đó là ngày lễ.
+        await q(
+          `INSERT INTO period_line (period_id, version, employee_id, business_date, status, present_minutes, day_type)
+           VALUES ($1, 2, $2, '2026-09-02', 'absent', 0, 'holiday')`,
+          [period.id, emp],
+        );
         await q("UPDATE app_user SET display_name = $2 WHERE id = $1", [who.userId, `${tag} hiển thị`]);
       };
       await q("UPDATE attendance_period SET current_version = 2 WHERE id = $1", [period.id]);
@@ -674,9 +680,13 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       const [login] = await q("SELECT email FROM app_user WHERE id = $1", [me.userId]);
       assert.deepEqual(pick("accounts", "email", "display_name"), [[login.email, "MINH hiển thị"]]);
       assert.deepEqual(pick("shift_assignments", "business_date", "shift"), [["2026-09-01", "Ca MINH"]]);
-      assert.deepEqual(pick("period_lines", "period", "business_date", "status", "present_minutes"), [
-        ["XUAT", "2026-09-01", "ok", 480],
-      ]);
+      assert.deepEqual(
+        pick("period_lines", "period", "business_date", "status", "present_minutes", "day_type"),
+        [
+          ["XUAT", "2026-09-01", "ok", 480, null],
+          ["XUAT", "2026-09-02", "absent", 0, "holiday"],
+        ],
+      );
       assert.deepEqual(pick("period_confirmations", "period", "stage", "decision", "note"), [
         ["XUAT", "employee", "disputed", "MINH báo sai"],
         ["XUAT", "manager", "confirmed", "MINH trả lời"],

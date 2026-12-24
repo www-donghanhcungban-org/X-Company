@@ -120,6 +120,15 @@ export async function logout(page: Page) {
   }).toPass({ timeout: 15_000 });
 }
 
+/** Quét lại một lần khi lần đầu báo thiếu tiêu đề; các vi phạm KHÁC của lần đầu vẫn được giữ. */
+export async function violationsOf<V extends { id: string }>(scan: () => Promise<V[]>): Promise<V[]> {
+  const first = await scan();
+  if (!first.some((v) => v.id === "document-title")) return first;
+  const again = await scan();
+  const seen = new Set(again.map((v) => v.id));
+  return [...first.filter((v) => v.id !== "document-title" && !seen.has(v.id)), ...again];
+}
+
 /** WCAG 2.2 AA (axe, UX-A11Y-001/STD-A11Y-002): KHÔNG có vi phạm nào, ở mọi mức độ. */
 export async function expectAccessible(page: Page) {
   const scan = async () => {
@@ -129,10 +138,9 @@ export async function expectAccessible(page: Page) {
       .analyze();
     return r.violations;
   };
-  let violations = await scan();
   // Đo được: sau `router.refresh()`, Next có lúc gỡ <title> khoảng 300 ms rồi gắn lại, axe có thể quét trúng khoảng đó. Chỉ khi bị báo
   // thiếu tiêu đề mới chờ tiêu đề có lại rồi quét lại MỌI luật; trang thật sự thiếu tiêu đề vẫn đỏ ở toHaveTitle.
-  if (violations.some((v) => v.id === "document-title")) violations = await scan();
+  const violations = await violationsOf(scan);
   expect(
     violations.map((v) => `${v.impact ?? "?"} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
   ).toEqual([]);

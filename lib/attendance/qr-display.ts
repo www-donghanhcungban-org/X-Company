@@ -67,8 +67,8 @@ export async function issueWorksiteQr(
   worksiteId: string,
   now: Date = new Date(),
 ): Promise<WorksiteQr> {
-  const { rows } = await db.query<{ branch_id: string | null; name: string }>(
-    "SELECT branch_id, name FROM worksite WHERE company_id = $1 AND id = $2 AND active",
+  const { rows } = await db.query<{ id: string; branch_id: string | null; name: string }>(
+    "SELECT id, branch_id, name FROM worksite WHERE company_id = $1 AND id = $2 AND active",
     [actor.companyId, worksiteId],
   );
   const w = rows[0];
@@ -78,12 +78,13 @@ export async function issueWorksiteQr(
     actor,
     "attendance.qr_display",
     { companyId: actor.companyId, branchId: w.branch_id },
-    { type: "worksite", id: worksiteId },
+    { type: "worksite", id: w.id },
   );
   const { qrTtlSec } = await policyAt(db, actor.companyId, now);
   return {
     worksite: w.name,
-    token: issueQr(actor.companyId, worksiteId, qrTtlSec, now),
+    // Id theo DB (chữ thường): lúc chấm công, mã so chuỗi với id địa điểm của ca.
+    token: issueQr(actor.companyId, w.id, qrTtlSec, now),
     ttlSec: qrTtlSec,
     issuedAt: now,
     expiresAt: new Date(now.getTime() + secondsToMs(qrTtlSec)),

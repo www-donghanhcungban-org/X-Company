@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { localDate } from "../lib/nen/time.ts";
 import {
   expectAccessible,
@@ -32,6 +32,16 @@ test("nhân viên gửi đơn công tác → trưởng nhóm duyệt; hai bên b
   await login(page, "nv3");
   await openPage(page, "/app/attendance");
   const trip = page.getByRole("form", { name: "Công tác, làm từ xa" });
+  // Câu "được giữ làm nháp" chỉ đúng với các đơn đứng sau nó; đơn công tác không giữ nháp.
+  const about = page.getByText("được giữ làm nháp trên máy này");
+  await expect(about).toBeVisible();
+  const notice = await about.elementHandle();
+  const afterNotice = (form: Locator) =>
+    form.evaluate(
+      (f, n) => Boolean(n!.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING),
+      notice,
+    );
+  expect(await afterNotice(trip), "đơn công tác đứng trước câu nói về nháp").toBe(false);
   await trip.getByLabel("Hình thức").selectOption({ label: "Công tác" });
   await trip.getByLabel("Từ ngày").fill(from);
   await trip.getByLabel("Đến hết ngày").fill(to);
@@ -43,6 +53,7 @@ test("nhân viên gửi đơn công tác → trưởng nhóm duyệt; hai bên b
   await trip.getByRole("button", { name: "Gửi đơn công tác, từ xa" }).click();
   await expect(trip.getByRole("status")).toContainText("Đã gửi đơn");
   const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
+  expect(await afterNotice(leave), "đơn nghỉ đứng sau câu nói về nháp").toBe(true);
   await leave.getByLabel("Loại nghỉ").selectOption({ label: "Nghỉ không lương" });
   await leave.getByLabel("Ngày (bắt buộc)").fill(leaveDate);
   await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();

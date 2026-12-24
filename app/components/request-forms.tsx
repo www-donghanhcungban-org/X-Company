@@ -1,6 +1,14 @@
 "use client";
 
-import { useId, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { t } from "@/lib/i18n/client-app";
 import type * as RequestSchemas from "@/lib/attendance/request-schema.pure";
 import { api } from "./api";
@@ -15,6 +23,7 @@ import {
   type FieldMap,
 } from "./form-parts";
 import { KIND_LABEL } from "./labels";
+import { readDrafts, saveDraft } from "./offline/idb-store";
 import { useSession } from "./session-context";
 
 const vnIso = (d: string, t: string) => `${d}T${t}:00+07:00`;
@@ -52,6 +61,19 @@ export function adjMap(f: FormData): FieldMap {
   };
 }
 
+/** Ô được lưu nháp — danh sách cho phép: ô thêm sau này không tự rơi xuống đĩa. */
+const DRAFT_FIELDS = ["type", "date", "until", "from", "to", "minutes", "kind", "time"];
+
+/** Giá trị cần lưu của một đơn. Lý do nghỉ là dữ liệu nhạy cảm (máy chủ lưu mã hoá) nên không nằm trên máy. */
+export function draftValues(form: string, data: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of form === "leave" ? DRAFT_FIELDS : [...DRAFT_FIELDS, "reason"]) {
+    const v = data.get(name);
+    if (typeof v === "string") out[name] = v;
+  }
+  return out;
+}
+
 /** Một ô nhập kèm nhãn và chỗ báo lỗi; ô bắt buộc tự thêm "(bắt buộc)" vào nhãn. */
 type Field = (
   label: string,
@@ -62,6 +84,7 @@ type Field = (
 
 /** Một đơn: trạng thái gửi và vùng thông báo riêng (AUD-A11Y-004) — gửi đơn này không khoá đơn kia, thông báo nằm cạnh form. */
 function RequestForm({
+  id,
   path,
   schema,
   build,
@@ -70,6 +93,8 @@ function RequestForm({
   submit,
   fields,
 }: {
+  /** Tên nháp của đơn trên thiết bị. */
+  id: "leave" | "ot" | "adj";
   path: string;
   schema: SchemaName;
   build: (f: FormData) => unknown;
@@ -78,13 +103,23 @@ function RequestForm({
   submit: string;
   fields: (field: Field) => ReactNode;
 }) {
-  const { csrf } = useSession();
+  const { csrf, userId, shared } = useSession();
   const base = useId();
   const focusFirstInvalid = useFocusFirstInvalid();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false); // chặn bấm đúp trước khi React kịp vô hiệu nút (UX-STATE-006)
   const [msg, setMsg] = useState<{ text: string; cls: string } | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
+
+  const formRef = useRef<HTMLFormElement>(null);
+  // Điền lại nháp sau khi gắn (máy chủ không biết nháp). Ô người dùng đã kịp sửa lúc trang chưa tải xong mã thì giữ nguyên.
+  useEffect(() => {
+    if (shared) return; // nháp của lần đăng nhập thường trước: startDevice sắp xoá
+    for (const [name, v] of Object.entries(readDrafts(userId)[id]?.v ?? {})) {
+      const el = formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
+      if (el && el.value === (el.defaultValue ?? el.value)) el.value = v;
+    }
+  }, [id, shared, userId]);
 
   /** Kiểm bằng cùng schema với server → gửi → lỗi server (`fields`) map về đúng ô. */
   async function send(e: FormEvent<HTMLFormElement>) {
@@ -123,7 +158,9 @@ function RequestForm({
         ? { text: t("requests.sent"), cls: "ok" }
         : { text: r.error ?? t("common.sendFailed"), cls: "err" },
     );
-    if (r.ok) form.reset();
+    if (!r.ok) return;
+    saveDraft(userId, id);
+    form.reset();
   }
 
   const field: Field = (label, name, props, tag) => {
@@ -148,7 +185,15 @@ function RequestForm({
   };
 
   return (
-    <form method="post" className="card" noValidate aria-labelledby={`${base}-h`} onSubmit={send}>
+    <form
+      method="post"
+      className="card"
+      noValidate
+      aria-labelledby={`${base}-h`}
+      onSubmit={send}
+      ref={formRef}
+      onChange={(e) => saveDraft(userId, id, draftValues(id, new FormData(e.currentTarget)))}
+    >
       <h2 id={`${base}-h`}>{heading}</h2>
       {fields(field)}
       <p>
@@ -172,6 +217,7 @@ export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: s
   return (
     <>
       <RequestForm
+        id="leave"
         path="/api/app/leave-requests"
         schema="LeaveFormInput"
         build={(f) => ({
@@ -218,6 +264,7 @@ export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: s
         )}
       />
       <RequestForm
+        id="ot"
         path="/api/app/ot-requests"
         schema="OtFormInput"
         build={(f) => ({
@@ -245,6 +292,7 @@ export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: s
         )}
       />
       <RequestForm
+        id="adj"
         path="/api/app/adjustments"
         schema="AdjustmentInput"
         build={(f) => ({

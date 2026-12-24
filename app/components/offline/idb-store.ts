@@ -8,8 +8,11 @@ import {
   markDevice,
   migrateItem,
   noteQueue,
+  parseMarker,
+  putDraft,
   SCHEMA_VERSION,
   type DeviceInfo,
+  type Drafts,
 } from "@/lib/offline/device";
 import { memoryStore, type QueueItem, type QueueStore } from "@/lib/offline/queue";
 import { reportClientError } from "../client-log";
@@ -130,6 +133,28 @@ export function noteDevice(userId: string, items: QueueItem[], seen = false): nu
     return m.lost;
   } catch {
     return 0; // trình duyệt chặn localStorage: startDevice đã báo
+  }
+}
+
+/**
+ * Nháp biểu mẫu đơn nằm TRONG dấu đăng nhập nên mọi đường gỡ dấu (đăng xuất, xoá tài khoản, người khác đăng nhập, thiết bị
+ * dùng chung) đều xoá nháp, và không có dấu của đúng người thì không ghi được (tab còn mở sau khi đăng xuất).
+ */
+export function readDrafts(userId: string): Drafts {
+  try {
+    return parseMarker(localStorage.getItem(DEVICE_KEY), userId)?.drafts ?? {};
+  } catch {
+    return {}; // trình duyệt chặn localStorage: startDevice đã báo
+  }
+}
+
+/** Ghi nháp của một đơn; bỏ trống `values` = xoá (đã gửi xong). */
+export function saveDraft(userId: string, form: string, values?: Record<string, string>): void {
+  try {
+    const m = putDraft(localStorage.getItem(DEVICE_KEY), userId, form, values);
+    if (m) localStorage.setItem(DEVICE_KEY, JSON.stringify(m));
+  } catch {
+    // Bộ nhớ đầy hoặc bị chặn: mất tiện ích lưu nháp, biểu mẫu vẫn gửi được.
   }
 }
 

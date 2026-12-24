@@ -9,7 +9,7 @@ import { useConfirm } from "./confirm-dialog";
 import { reportClientError } from "./client-log";
 import { useRestoreFocus } from "./focus";
 import { syncErrorMessage } from "./messages";
-import { leaveDevice, openQueue } from "./offline/idb-store";
+import { leaveDevice, openQueue, readDrafts } from "./offline/idb-store";
 import { syncQueue } from "./offline/sync-client";
 import { useSession } from "./session-context";
 
@@ -24,6 +24,7 @@ export function LogoutButton() {
 
   /** Thứ sẽ mất nếu đăng xuất ngay (để nêu trong hộp thoại xoá); null = không còn gì chưa gửi. */
   async function unsent(): Promise<string | null> {
+    const lost = Object.keys(readDrafts(userId)).length > 0 ? [t("logout.draftObject")] : [];
     try {
       const store = await openQueue(userId);
       let plan = logoutPlan(summarize(await store.all()));
@@ -40,12 +41,13 @@ export function LogoutButton() {
           plan = logoutPlan(summarize(await store.all()));
         }
       }
-      return plan.needsConfirmation ? t("logout.pendingObject", { count: plan.pending }) : null;
+      if (plan.needsConfirmation) lost.push(t("logout.pendingObject", { count: plan.pending }));
     } catch (e) {
       // Không đọc được hàng chờ: không biết còn gì → nêu lỗi và để người dùng quyết, không khoá đường đăng xuất.
       reportClientError("đọc/đồng bộ hàng chờ trước khi đăng xuất thất bại", e);
-      return syncErrorMessage(e);
+      lost.push(syncErrorMessage(e));
     }
+    return lost.length > 0 ? lost.join(" · ") : null;
   }
 
   async function logout() {

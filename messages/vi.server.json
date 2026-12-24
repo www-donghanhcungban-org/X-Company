@@ -132,10 +132,24 @@
       "empty": "Nội dung đang được cập nhật."
     }
   },
+  "accountDelete": {
+    "heading": "Xoá tài khoản",
+    "intro": "Tài khoản đăng nhập, thông tin liên hệ, thông báo và vị trí chấm công của bạn sẽ bị xoá ngay; bạn bị đăng xuất và không đăng nhập lại được. Hồ sơ lao động và bảng công được giữ theo luật, kèm căn cứ.",
+    "password": "Mật khẩu hiện tại (bắt buộc)",
+    "totp": "Mã xác thực 6 số (nếu đã bật xác thực hai bước)",
+    "confirmLabel": "Gõ {phrase} để xác nhận (bắt buộc)",
+    "submit": "Xoá tài khoản của tôi",
+    "dialogTitle": "Xoá vĩnh viễn tài khoản?",
+    "dialogObject": "Tài khoản của bạn",
+    "dialogConsequence": "Không thể hoàn tác. Bạn sẽ bị đăng xuất và không đăng nhập lại được.",
+    "dialogConfirm": "Xoá tài khoản",
+    "dialogCancel": "Giữ tài khoản"
+  },
   "attendance": {
     "title": "Chấm công",
     "historyHeading": "14 ngày gần đây",
     "historyEmpty": "Chưa có lần chấm nào.",
+    "draftNotice": "Nội dung bạn nhập vào các đơn dưới đây được giữ làm nháp trên máy này tối đa 72 giờ, trừ lý do nghỉ và ô đồng ý làm thêm. Nháp không tự gửi; gửi xong hoặc đăng xuất là xoá.",
     "voidEvent": "Huỷ hiệu lực",
     "voidTitle": "Đề nghị huỷ hiệu lực lần chấm?",
     "voidObject": "{kind} · {time}",
@@ -1115,7 +1129,7 @@
     "logout": "Đăng xuất",
     "loggedOut": "Đã đăng xuất.",
     "logoutTitle": "Đăng xuất khi chưa đổi mật khẩu?",
-    "logoutConsequence": "Lượt chấm công chưa gửi trên thiết bị này (nếu có) sẽ bị xoá, không thể khôi phục. Muốn gửi chúng, hãy đổi mật khẩu trước.",
+    "logoutConsequence": "Lượt chấm công và nháp đơn chưa gửi trên thiết bị này (nếu có) sẽ bị xoá, không thể khôi phục. Muốn gửi chúng, hãy đổi mật khẩu trước.",
     "logoutConfirm": "Xoá và đăng xuất",
     "logoutCancel": "Ở lại",
     "mustChangeTitle": "Đổi mật khẩu tạm",

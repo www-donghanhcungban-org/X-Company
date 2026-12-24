@@ -12,7 +12,7 @@ import { RequestForms } from "@/app/components/request-forms";
 export const metadata: Metadata = { title: t("attendance.title") };
 
 export default async function AttendancePage() {
-  const { actor } = await requireSession();
+  const { actor, shared } = await requireSession();
   const pool = getPool();
   const events = actor.employeeId
     ? (
@@ -96,6 +96,7 @@ export default async function AttendancePage() {
           </ul>
         )}
       </section>
+      {!shared && <p className="muted">{t("attendance.draftNotice")}</p>}
       <RequestForms leaveTypes={types} />
     </>
   );

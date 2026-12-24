@@ -76,7 +76,9 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   expect(await mine.evaluate(queueSize, true)).toBe(1);
   await mine.getByRole("button", { name: "Đăng xuất" }).click();
   const discard = mine.getByRole("dialog", { name: "Đăng xuất khi chưa đổi mật khẩu?" });
-  await expect(discard).toContainText("Lượt chấm công chưa gửi trên thiết bị này (nếu có) sẽ bị xoá");
+  await expect(discard).toContainText(
+    "Lượt chấm công và nháp đơn chưa gửi trên thiết bị này (nếu có) sẽ bị xoá",
+  );
   await expectAccessible(mine);
   await discard.getByRole("button", { name: "Ở lại" }).click();
   await expect(discard).toBeHidden();

@@ -39,20 +39,50 @@ export interface DeviceMarker extends DeviceInfo {
   pending: number;
   /** Số bản chờ đã mất vì trình duyệt thu hồi IndexedDB, chưa được người dùng xác nhận đã đọc. */
   lost: number;
+  /** Nháp biểu mẫu đơn: sống và mất cùng dấu này (vắng ở dấu do bản cũ ghi). */
+  drafts?: Drafts;
 }
 
-function parseMarker(raw: string | null, userId: string): DeviceMarker | null {
+/** Nháp theo tên đơn: `at` = lần sửa cuối (ms), `v` = giá trị theo tên ô. */
+export type Drafts = Record<string, { at: number; v: Record<string, string> }>;
+export const DRAFT_TTL_MS = 72 * 3_600_000;
+
+/** Dấu của đúng người này, đã bỏ nháp quá hạn. Lệch hai chiều đều tính là hết hạn: vặn lùi đồng hồ không giữ nháp mãi. */
+export function parseMarker(raw: string | null, userId: string, now = Date.now()): DeviceMarker | null {
   try {
     const m = JSON.parse(raw ?? "null") as DeviceMarker | null;
-    return m?.userId === userId ? m : null;
+    if (m?.userId !== userId) return null;
+    for (const k in m.drafts) if (!(Math.abs(now - m.drafts[k]!.at) < DRAFT_TTL_MS)) delete m.drafts[k];
+    return m;
   } catch {
     return null; // dấu hỏng: coi như chưa có, lần mở trang kế ghi lại
   }
 }
 
-/** Dấu mới khi mở trang nội bộ; cùng người thì giữ số đếm cũ để còn so với hàng chờ. */
-export function markDevice(raw: string | null, userId: string, info: DeviceInfo): DeviceMarker {
-  return { pending: 0, lost: 0, ...parseMarker(raw, userId), ...info, userId, v: SCHEMA_VERSION };
+/** Dấu với nháp của `form` thay bằng `v` (undefined = xoá). Không có dấu của người này → null, không tạo lại. */
+export function putDraft(
+  raw: string | null,
+  userId: string,
+  form: string,
+  v?: Record<string, string>,
+  now = Date.now(),
+): DeviceMarker | null {
+  const m = parseMarker(raw, userId, now);
+  if (!m) return null;
+  const drafts = { ...m.drafts };
+  if (v) drafts[form] = { at: now, v };
+  else delete drafts[form];
+  return { ...m, drafts };
+}
+
+/** Dấu mới khi mở trang nội bộ; cùng người thì giữ số đếm cũ (để còn so với hàng chờ) và nháp còn hạn. */
+export function markDevice(
+  raw: string | null,
+  userId: string,
+  info: DeviceInfo,
+  now = Date.now(),
+): DeviceMarker {
+  return { pending: 0, lost: 0, ...parseMarker(raw, userId, now), ...info, userId, v: SCHEMA_VERSION };
 }
 
 /**

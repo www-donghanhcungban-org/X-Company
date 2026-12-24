@@ -23,6 +23,11 @@ Trạng thái: Approved for implementation (D-006)
 - Trang ngoại tuyến `/offline.html` + `/offline.js` (tĩnh, precache, ngoài bundle React, CSP `script-src 'self'`) tự chấm công được, không chứa HTML riêng tư nào — xem mục dưới. Đổi một trong các tệp này phải tăng `VERSION` ở `sw.js`.
 - Nâng cấp SW không xoá hàng chờ: lược đồ IndexedDB có `schema_version`, nâng cấp chuyển đổi bản ghi chờ, không drop store.
 
+## Thông báo đẩy và email (D-005)
+- Kênh tắt khi máy chủ chưa có khoá (`VAPID_*`, `SMTP_*`); thông báo trong ứng dụng luôn đủ. Nội dung đẩy và email chung chung ("Bạn có thông báo mới"), bấm vào mở `/app/thong-bao`.
+- Bật ở `/app/cai-dat`, chỉ xin quyền sau khi bấm; không có trên máy dùng chung. Đăng ký gắn với phiên: đăng xuất, đổi mật khẩu hay vô hiệu tài khoản là thôi gửi; đổi mật khẩu xong phải bật lại. Người khác đăng nhập trên trình duyệt đó → đăng ký của người trước bị gỡ, không tự bật cho người mới.
+- Giờ yên lặng 21:00–07:00 giờ Việt Nam: hoãn, sáng ra gộp một bản. Email cho một người cách nhau ít nhất 60 phút. Đã đọc hết trong ứng dụng thì không gửi.
+
 ## Chấm công từ trang ngoại tuyến
 - **Dấu đăng nhập** ở `localStorage` (`xc-device`): `userId`, tên gọi (một từ), hạn tuyệt đối của phiên, phiên bản lược đồ, số bản chờ lần cuối biết, số bản đã mất. Chỉ trang nội bộ vừa được máy chủ dựng cho đúng phiên mới tạo dấu. Đăng xuất, xoá tài khoản, người khác đăng nhập, hoặc đăng nhập kiểu thiết bị dùng chung đều gỡ dấu.
 - Không có dấu hoặc quá hạn phiên → không hiện nút, không nhận chấm công; dấu đọc lại ở từng lần bấm. Phiên hết hạn trượt (12 giờ) mà chưa quá hạn tuyệt đối (7 ngày) vẫn nhận: bản ghi chỉ gửi được sau khi **chính người đó** đăng nhập lại.
@@ -53,6 +58,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-PWA-06: báo tiến độ việc khi mất mạng → "đã lưu trên thiết bị", có mạng → tự gửi đúng một lần; việc đã bị đổi trong lúc đó → "Bị từ chối" kèm lý do, trạng thái mới giữ nguyên.
 - S-PWA-07: đăng nhập với "thiết bị dùng chung" (tích cả khi trang chưa tải xong mã) → mất mạng bấm Vào ca: không có gì trên đĩa, giao diện nói chưa gửi; có mạng thì gửi; phiên hết hạn sau 30 phút không dùng, tối đa 8 giờ.
 - S-PWA-08: IndexedDB bị trình duyệt thu hồi khi còn bản chờ → cảnh báo mất dữ liệu cục bộ chưa gửi (số bản lần cuối biết), tắt khi bấm Đã hiểu.
+- S-PWA-09: bật thông báo đẩy ở trang cài đặt → chỉ xin quyền sau khi bấm; tải lại vẫn bật; tắt thì máy chủ xoá đăng ký; người dùng chặn quyền → nêu cách mở lại.
 - Ca biên: quota đầy → lỗi rõ ràng, không im lặng.
 
 ## Tiêu chí chấp nhận
@@ -69,6 +75,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-PWA-06 | lỗi | Given thao tác việc đang chờ gửi, When người khác đổi việc trước, Then bản chờ `rejected` kèm lý do, không ghi đè; không ai đổi Then chuyển đúng một lần | S-PWA-06 |
 | AC-PWA-07 | chuẩn | Given đăng nhập chọn thiết bị dùng chung, Then không ghi hàng chờ xuống đĩa, phiên trượt 30 phút, tuyệt đối 8 giờ | S-PWA-07 |
 | AC-PWA-08 | biên | Given còn bản chờ, When trình duyệt thu hồi IndexedDB, Then cảnh báo số bản đã mất tới khi người dùng xác nhận đã đọc | S-PWA-08 |
+| AC-PWA-09 | chuẩn | Given máy chủ có khoá VAPID và không phải máy dùng chung, When bấm bật, Then trình duyệt đăng ký được lưu theo phiên; đăng xuất Then đăng ký mất | S-PWA-09 |
 
 ## Ca biên
 

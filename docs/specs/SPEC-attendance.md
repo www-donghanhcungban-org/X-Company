@@ -67,6 +67,7 @@ Trạng thái: Approved for implementation (D-006)
 - Ghi sổ (`leave.adjust`): lý do bắt buộc, một lần tối đa 200 nhân viên, không tự ghi cho mình (409 `SELF_APPROVAL`), điều chỉnh không được làm số dư âm (422 `INSUFFICIENT_BALANCE`).
 - Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt trong phạm vi huỷ ở `/app/quan-ly/don-nghi`: lý do bắt buộc, hoàn phép bằng bút toán `reversal`, không huỷ đơn của mình hoặc do mình tạo, kỳ đã khoá thì chỉ `period.manage` và phát hành lại bảng công. Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
 - Duyệt/từ chối đơn nghỉ, OT, sửa công, giờ dự án → sự kiện outbox `request.approved|request.rejected` (huỷ đơn nghỉ đã duyệt: `request.cancelled`) cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
+- Đơn mới (nghỉ, OT, sửa công) → trong khoảng một phút, mọi người **đang** duyệt được đơn đó nhận một thông báo dẫn tới hộp duyệt, trừ người tạo và chủ đơn; đơn đã xử lý xong trước đó thì không báo. OT tạo hộ còn thiếu đồng ý → báo người lao động trước, có đồng ý mới báo người duyệt.
 
 ## OT
 - Đơn OT: `minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.

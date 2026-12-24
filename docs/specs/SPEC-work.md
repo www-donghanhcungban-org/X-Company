@@ -61,6 +61,8 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 ## Giờ dự án (F-009)
 - `timesheet_entry(employee, task, business_date, minutes, note)`; duyệt bởi PM/trưởng nhóm. Đối chiếu với `present_minutes` cùng ngày: chênh lệch > ngưỡng⚙(60') cần lý do; **không ép** hai tổng bằng nhau (§6). Không cộng trùng thời gian giữa hai dự án: tổng giờ dự án một ngày > present → cảnh báo `PROJECT_GT_PRESENT`.
 - Duyệt/từ chối giờ → người khai nhận một thông báo trong ứng dụng (cùng cơ chế với đơn từ, S-AT-36), dẫn tới `/app/gio-du-an` nơi hiện lý do.
+- Dòng giờ mới khai → quản lý dự án (người quản lý và grant `project.manage`) nhận một thông báo. Baseline mới đề xuất → người có `project.approve_baseline` nhận một thông báo dẫn tới trang kế hoạch dự án; người đề xuất không nhận.
+- Nhắc hạn: việc chưa xong có hạn hôm nay hoặc ngày mai → người chịu trách nhiệm được nhắc "sắp đến hạn"; quá hạn (trong 7 ngày) → "quá hạn". Mỗi hạn, mỗi trạng thái, mỗi người một lần; dời hạn hoặc giao người khác thì nhắc lại. Dự án tạm dừng/đã đóng không nhắc.
 
 ## Tệp & bình luận (F-010)
 - `file_object` private (lưu qua adapter, khoá ngẫu nhiên, sha256, mime đã dò từ nội dung, kích thước ≤ giới hạn⚙ 20 MB); `document` + `document_version`.

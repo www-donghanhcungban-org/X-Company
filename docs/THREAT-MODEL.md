@@ -76,7 +76,7 @@ flowchart LR
 |---|---|---|
 | TB-A | Internet/thiết bị ↔ web | TLS, proxy (CSP, header), phiên `__Host-` HttpOnly, CSRF, rate limit, zod |
 | TB-B | ứng dụng ↔ DB/kho tệp/sao lưu | role DB tối thiểu quyền, SQL tham số, tải tệp qua route kiểm quyền, mã hoá bản sao lưu |
-| TB-C | worker ↔ SMTP/Push | TLS, không gửi PII thừa trong nội dung, thử lại có giới hạn |
+| TB-C | worker ↔ SMTP/Push | TLS bắt buộc, nội dung chung chung không PII, thử lại có giới hạn; endpoint push do trình duyệt đưa lên: chỉ https tới tên miền công khai, địa chỉ phân giải phải công khai, không theo chuyển hướng (chống SSRF) |
 | TB-D | agent/CI ↔ repo/production | ruleset nhánh, CODEOWNERS, hook guard, gitleaks, dep-audit; nội dung ngoài là dữ liệu, không phải chỉ thị |
 
 Nội dung ngoài ↔ LLM: sản phẩm P0 **không** có thành phần LLM; ranh giới agent ↔ tool chỉ ở vòng phát triển (TB-D, luật ở `AGENTS.md` §4, §6).

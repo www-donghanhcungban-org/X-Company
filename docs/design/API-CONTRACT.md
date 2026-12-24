@@ -48,6 +48,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/me/password · /me/delete | chính chủ, xác thực lại; `password` dùng được khi còn mật khẩu tạm |
 | GET · POST | /api/app/me/requests · /me/requests/:type/:id/cancel | chính chủ; huỷ được khi còn chờ duyệt |
 | GET · POST | /api/app/notifications · /notifications/read | thông báo của chính mình |
+| POST | /api/app/push-subscriptions · /push-subscriptions/delete | bật/tắt Web Push của trình duyệt đang dùng; chỉ của chính mình, gắn phiên |
 | POST | /api/app/org/{branches,departments,worksites} · /org/departments/:id/move (kèm `expected_parent_id`) | `org.manage` tại chi nhánh/phòng ban |
 | POST | /api/app/org/employees · /org/employees/:id/assignments (kèm `current_id`) | `employee.manage` tại phòng ban (cả nơi đi và nơi đến) |
 | POST | /api/app/org/employees/:id/update (kèm `version`) | `employee.manage` tại nơi hiện tại của nhân viên; tự sửa ngày vào làm của mình → 409 `SELF_APPROVAL` |

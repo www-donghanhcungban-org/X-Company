@@ -106,7 +106,7 @@ lên lại bản mới.
    `select id, email from app_user where must_change_password and disabled_at is null`: chờ từng người đổi mật khẩu, hoặc vô hiệu tài khoản ở
    trang Quản lý → Tài khoản. **Chạy lại câu này sau khi web đã lùi** (tài khoản có thể vừa được tạo); còn hàng thì chép danh sách id vào biên bản rồi khoá:
    `with u as (update app_user set disabled_at = now(), auth_version = auth_version + 1 where must_change_password and disabled_at is null returning id) delete from session where user_id in (select id from u)`.
-4. Outbox: bản cũ không biết `request.approved`, `request.rejected`, `request.cancelled`, `inquiry.received`, `files.blob_delete`. Lùi worker khi còn những việc này
+4. Outbox: bản cũ không biết `request.approved`, `request.rejected`, `request.cancelled`, `inquiry.received`, `files.blob_delete`, `approval.*`, `task.due_soon`, `task.overdue`, `notify.digest_*`. Lùi worker khi còn những việc này
    thì người lao động mất thông báo duyệt đơn, liên hệ chưa có người phụ trách không được báo, và **tệp của người đã yêu cầu xoá còn nằm trong kho**.
    Làm đúng thứ tự ở khối lệnh Rollback: web, chờ hết việc, rồi worker.
 5. Nghỉ việc (0049): bản cũ không chặn đăng nhập theo ngày nghỉ việc và worker cũ không đóng tài khoản khi tới ngày. **Sau khi web và worker đã lùi**, khoá
@@ -148,6 +148,18 @@ psql "$DATABASE_URL" -c "select id, topic, attempts, dead_at, left(last_error, 1
 psql "$DATABASE_URL" -c "update outbox_event set status='pending', attempts=0, dead_at=NULL, next_attempt_at=now() where status='dead' and id in (<id>,<id>)"
 ```
 Dead lâu hơn `RETENTION_OUTBOX_DONE_DAYS` vẫn **không** bị retention xoá (chỉ `done` bị xoá) — dọn tay sau khi điều tra: `delete from outbox_event where status='dead' and id = <id>`.
+
+### Email và Web Push (D-005) — tắt cho tới khi đặt khoá
+Chỉ worker gửi; web cần `VAPID_PUBLIC_KEY` và `VAPID_PRIVATE_KEY` để hiện nút bật ở `/app/cai-dat`. Đặt cùng giá trị cho cả hai rồi `pm2 reload`; log khởi động của worker
+có dòng `kênh gửi ra ngoài` nêu kênh nào đang bật. Đặt một nửa cặp thì tiến trình không khởi động và nêu tên biến thiếu.
+- `SMTP_URL`: `smtp://người-dùng:mật-khẩu@máy-chủ:587` (bắt buộc có STARTTLS) hoặc `smtps://…:465`; ký tự đặc biệt trong mật khẩu viết dạng `%40`. `SMTP_FROM`: chỉ địa chỉ.
+- Sinh cặp VAPID một lần, cất vào kho bí mật (in ra dòng công khai rồi dòng riêng):
+```bash
+node -e 'const k=require("node:crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"});const b=s=>Buffer.from(s,"base64url");console.log(Buffer.concat([Buffer.from([4]),b(k.x),b(k.y)]).toString("base64url")+"\n"+k.d)'
+```
+- Đổi khoá VAPID: đăng ký cũ hết dùng được. Xoá chúng (`delete from push_subscription`) và báo nhân viên bật lại.
+- Lần đầu bật kênh: mỗi người nhận một bản cho phần chưa đọc trong 3 ngày gần nhất. Việc gửi hỏng nằm ở DLQ với topic `notify.digest_mail`/`notify.digest_push`; `last_error` chỉ có mã trả lời.
+- Worker phải ra được Internet cổng 443 (Web Push) và cổng SMTP. Endpoint phân giải ra địa chỉ nội bộ bị từ chối.
 
 ### Lưu giữ dữ liệu
 Thời hạn là cấu hình (`.env`; mặc định thận trọng theo D-016 — số chính thức do HR/pháp chế chốt ở F02): `RETENTION_INQUIRY_DAYS` 730 · `RETENTION_APPLICATION_DAYS` 365 · `RETENTION_SESSION_DAYS` 30 (tính từ hết hạn tuyệt đối) · `RETENTION_LOGIN_ATTEMPT_DAYS` 90 · `RETENTION_OUTBOX_DONE_DAYS` 30 · `RETENTION_IDEMPOTENCY_HOURS` 24 · `RETENTION_GEO_DAYS` 90 (toạ độ GPS chấm công, xoá qua hàm `attendance_event_erase_geo` — migration 0029, D-056; audit `retention.geo_erase`) · `RETENTION_RUM_DAYS` 30 (mẫu `rum_sample`; job cũng xoá `public_rate_event` và `api_rate_window` quá 1 ngày — bảng đếm tần suất biểu mẫu/RUM và API theo người dùng, không còn tăng mãi) · `RETENTION_ERROR_DAYS` 30 (nhóm lỗi `error_group` không gặp lại, tính từ `last_seen_at`; T-122).

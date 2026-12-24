@@ -41,6 +41,7 @@ Hai dòng cuối (DB-PERF-008, T-098) chạy lại ngày 2026-10-24 (UTC) cùng 
 | XCAvailabilityFastBurn | page | `promtool test rules`: 9% 5xx (đồng hồ giả 70 phút); còn pending ở phút 2 (`for: 2m`) | có | lưu lượng sạch; 1% 5xx | ĐẠT |
 | XCAvailabilitySlowBurn | ticket | `promtool test rules`: 1% 5xx trong 7 giờ | có | lưu lượng sạch | ĐẠT |
 | XCAttendanceLatencyFastBurn | ticket | `promtool test rules`: 50% yêu cầu ghi chấm công > 1 s | có | 99% ≤ 1 s; route khác chậm | ĐẠT |
+| XCWebDown (thêm 2026-12-24) | page | `promtool test rules`: `up` về 0 trong 5 phút rồi về 1; một trong hai tiến trình chết; mất hẳn đích scrape | sau 2 phút | web khoẻ; phút 7 (chưa đủ 2 phút); khởi động lại 1 phút; đã hồi phục | ĐẠT |
 | XCOutboxDeadLetter | ticket | `promtool test rules`: gauge 2 trong 20 phút rồi về 0 | phút 21 | phút 10 (chưa đủ 15 phút); phút 30 (đã hết) | ĐẠT |
 | XCRumLcpSlow | ticket | `promtool test rules`: p75 LCP 3,1 s trong 60 phút (đồng hồ giả); còn pending ở phút 20 (`for: 30m`) | phút 40 | p75 2,4 s; phút 20 (chưa đủ 30 phút) | ĐẠT |
 | XCRumInpSlow | ticket | `promtool test rules`: p75 INP 0,35 s trong 60 phút | phút 40 | p75 0,19 s; phút 20 | ĐẠT |
@@ -50,7 +51,7 @@ Hai dòng cuối (DB-PERF-008, T-098) chạy lại ngày 2026-10-24 (UTC) cùng 
 End-to-end cũng kiểm: 7 rule thật nạp vào Prometheus với health=ok và không bắn khi lưu lượng sạch; Prometheus scrape `/api/metrics` bằng bearer (thiếu bearer → 401); truy vấn SLI trong [SLO.md](SLO.md) chạy được.
 
 ## Chưa thử / giới hạn
-- 7 rule Prometheus được thử bằng `promtool test rules` (đồng hồ giả) và đường ống thật bằng rule diễn tập; chưa có lần bắn rule SLO thật trên lưu lượng thật theo thời gian thật (cửa sổ 1–6 giờ), chưa có Prometheus/Alertmanager production.
+- 8 rule Prometheus được thử bằng `promtool test rules` (đồng hồ giả) và đường ống thật bằng rule diễn tập; chưa có lần bắn rule SLO thật trên lưu lượng thật theo thời gian thật (cửa sổ 1–6 giờ), chưa có Prometheus/Alertmanager production.
 - Kênh trực có người (trang/SMS/chat) chưa có: kênh đã thử là tệp, log và webhook tới máy chủ giả cục bộ. Webhook thật (Slack/Teams/PagerDuty…) chưa thử.
 - `XCLocalXidWraparound`: tín hiệu (tuổi XID thật, tăng thật khi tiêu thụ XID) và đường gửi được thử, nhưng ngưỡng 1,5 tỷ thì không — bài thử hạ ngưỡng tạm vì không thể tiêu thụ 1,5 tỷ XID; "hết" là khôi phục ngưỡng, không phải VACUUM FREEZE thật.
 - Trạng thái luật nằm trong bộ nhớ worker: khởi động lại worker thì một cảnh báo đang bắn được gửi lại một lần.

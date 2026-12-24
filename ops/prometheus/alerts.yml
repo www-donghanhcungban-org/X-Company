@@ -4,6 +4,21 @@
 # Metric nguồn: lib/http/metrics.ts (`/api/metrics`). SLO ở docs/ops/SLO.md. Mọi rule có severity, owner, runbook_url.
 # Cấu hình triển khai mẫu: ops/prometheus/prometheus.yml, ops/alertmanager/alertmanager.yml.
 groups:
+  - name: x-company-up
+    rules:
+      # Web sập: rule tỷ lệ 5xx im lặng khi tiến trình chết (không còn mẫu nào). `up == 0` = scrape hỏng (web chết, treo, sai
+      # METRICS_TOKEN); `absent` = không còn đích nào mang job này. 2 phút: dài hơn một lần khởi động lại khi deploy.
+      - alert: XCWebDown
+        expr: |
+          up{job="x-company"} == 0
+          or absent(up{job="x-company"})
+        for: 2m
+        labels:
+          severity: page
+          owner: www-donghanhcungban-org
+        annotations:
+          summary: "Web sập hoặc Prometheus không đọc được /api/metrics quá 2 phút"
+          runbook_url: "https://github.com/www-donghanhcungban-org/X-Company/blob/main/docs/ops/RUNBOOK.md#web-sập-hoặc-mất-metric"
   - name: x-company-slo-burn
     rules:
       # SLI-1 khả dụng, SLO 99,9% → ngân sách lỗi 0,001. Burn rate đa cửa sổ (Google SRE Workbook): cả cửa sổ dài và ngắn.

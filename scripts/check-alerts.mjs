@@ -1,6 +1,6 @@
 // check:alerts — kiểm CẤU TRÚC ops/prometheus/alerts.yml (không có Prometheus thật; không thay promtool).
 // Mỗi rule: alert, expr, for, labels.severity ∈ {page,ticket}, labels.owner, annotations.runbook_url (https) + summary;
-// expr chỉ dùng metric/nhãn mà lib/http/metrics.ts xuất; có ≥ 1 rule burn-rate đa cửa sổ (≥ 2 cửa sổ trong một expr) và 1 rule DLQ.
+// expr chỉ dùng metric/nhãn mà lib/http/metrics.ts xuất; có ≥ 1 rule burn-rate đa cửa sổ (≥ 2 cửa sổ trong một expr), 1 rule DLQ và 1 rule web sập.
 // Thêm (T-046): kiểm luật CỤC BỘ docs/ops/alerts.json (OPS-SLO-005/006) — mỗi luật có mức page|ticket, owner, tín hiệu hợp lệ,
 // ngưỡng, runbook là `tệp.md#neo` trỏ tới MỤC CÓ THẬT, và có dòng trong docs/ops/alert-drills.md (đã thử kích hoạt).
 import { existsSync, readFileSync } from "node:fs";
@@ -11,6 +11,7 @@ const METRICS = new Set([
   "http_server_request_duration_seconds_sum",
   "outbox_dead_total",
   "rum_web_vitals_p75",
+  "up", // Prometheus tự sinh cho mỗi đích scrape
 ]);
 const PROMQL_WORDS = new Set([
   "sum",
@@ -23,8 +24,16 @@ const PROMQL_WORDS = new Set([
   "without",
   "on",
   "ignoring",
+  "absent",
 ]);
-const LABELS = new Set(["http_request_method", "http_route", "http_response_status_code", "le", "metric"]);
+const LABELS = new Set([
+  "http_request_method",
+  "http_route",
+  "http_response_status_code",
+  "le",
+  "metric",
+  "job",
+]);
 
 /** Parser tối giản cho đúng dạng tệp này (alert → labels/annotations, giá trị một dòng hoặc khối `|`). */
 export function parseRules(text) {
@@ -105,7 +114,18 @@ export function check(text) {
   if (!rules.some((r) => r.alert.includes("Burn") && windows(r.expr ?? "").size >= 2))
     errs.push("thiếu rule burn-rate đa cửa sổ (≥ 2 cửa sổ trong một expr)");
   if (!rules.some((r) => /outbox_dead_total\s*>\s*0/.test(r.expr ?? ""))) errs.push("thiếu rule DLQ > 0");
+  if (!rules.some((r) => /\bup\{[^}]*\}\s*==\s*0/.test(r.expr ?? "") && /\babsent\(up\{/.test(r.expr ?? "")))
+    errs.push("thiếu rule web sập (up == 0 or absent(up))");
   return errs;
+}
+
+/** Mọi `job="…"` trong rule phải là job_name của prometheus.yml: lệch tên thì `absent(up{job})` bắn mãi, `up == 0` không bao giờ bắn. */
+export function checkScrapeJob(rulesText, configText) {
+  const jobs = new Set([...configText.matchAll(/^\s*- job_name:\s*"?([^"\s#]+)/gm)].map((m) => m[1]));
+  const used = new Set(
+    parseRules(rulesText).flatMap((r) => [...(r.expr ?? "").matchAll(/\bjob="([^"]+)"/g)].map((m) => m[1])),
+  );
+  return [...used].filter((j) => !jobs.has(j)).map((j) => `job "${j}" không có trong prometheus.yml`);
 }
 
 const LOCAL_SIGNALS = new Set([
@@ -187,6 +207,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   }
   const errs = check(readFileSync(f, "utf8"));
+  errs.push(
+    ...checkScrapeJob(readFileSync(f, "utf8"), readFileSync("ops/prometheus/prometheus.yml", "utf8")),
+  );
   const local = "docs/ops/alerts.json";
   if (!existsSync(local)) errs.push(`thiếu ${local}`);
   else

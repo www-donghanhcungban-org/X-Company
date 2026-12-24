@@ -15,7 +15,7 @@ Metric nguồn (xuất ở `GET /api/metrics`, bearer `METRICS_TOKEN`; không đ
 - `http_server_series_dropped_total` (counter): quan sát bị bỏ vì vượt trần số chuỗi nhãn (1 000) — phải luôn 0.
 - Bộ đếm nằm trong bộ nhớ tiến trình: khởi động lại thì về 0 (Prometheus `rate()` tự xử lý reset); mỗi instance một bộ.
 
-**Giới hạn đã biết:** chưa có Prometheus thật nên PromQL ở đây và `ops/prometheus/alerts.yml` **chưa được chạy thử**; chỉ kiểm cấu trúc bằng `npm run -s check:alerts` (rồi `promtool check rules` khi có hạ tầng) và `npm run -s check:docs` (có định nghĩa tốt/tổng, có query, có mục tiêu). Chưa kiểm cú pháp bằng sloth/OpenSLO.
+**Giới hạn đã biết:** chưa có Prometheus production; PromQL ở đây và `ops/prometheus/alerts.yml` mới chạy trên Prometheus cục bộ (`npm run -s ops:stack:drill`), cấu trúc kiểm bằng `npm run -s check:alerts` và `npm run -s check:docs` (có định nghĩa tốt/tổng, có query, có mục tiêu). Chưa kiểm cú pháp bằng sloth/OpenSLO.
 
 | SLI | Loại | Tốt | Tổng | SLO | Cửa sổ | Nguồn |
 |---|---|---|---|---|---|---|
@@ -55,6 +55,7 @@ Burn rate đa cửa sổ (Google SRE Workbook): cảnh báo chỉ bắn khi cả
 
 | Rule | Điều kiện | Mức | Owner |
 |---|---|---|---|
+| `XCWebDown` | `up == 0` hoặc mất hẳn đích scrape, giữ 2m | page | www-donghanhcungban-org |
 | `XCAvailabilityFastBurn` | lỗi 5xx > 14,4 × 0,001 trong 1h **và** 5m, giữ 2m | page | www-donghanhcungban-org |
 | `XCAvailabilitySlowBurn` | lỗi 5xx > 6 × 0,001 trong 6h **và** 30m, giữ 15m | ticket | www-donghanhcungban-org |
 | `XCAttendanceLatencyFastBurn` | tỷ lệ chậm > 6 × 0,05 trong 1h **và** 5m, giữ 5m | ticket | www-donghanhcungban-org |
@@ -78,4 +79,4 @@ Vì chưa có Prometheus/Alertmanager, `lib/ops/alerts.ts` đánh giá các lu�
 | `XCLocalXidWraparound` / `XCLocalDeadTuplesHigh` | sức khoẻ DB (DB-PERF-008: tuổi XID > 1,5 tỷ; hàng chết > 20% trong 1 giờ) | page / ticket | có (XID: ngưỡng hạ tạm, XID thật; hàng chết: DELETE thật rồi VACUUM) |
 
 Kết quả từng luật và cách thử: [alert-drills.md](alert-drills.md) (`npm run -s alerts:drill`).
-**Chưa chạy thử:** PromQL ở các mục SLI và 4 rule trong `ops/prometheus/alerts.yml` (không có Prometheus/Alertmanager thật; chỉ `npm run -s check:alerts` kiểm cấu trúc), kênh trực có người, webhook thật. SLI-3 SQL vẫn chưa có kiểm tự động riêng (luật `XCLocalOutboxStale` kiểm hàng quá hạn nhưng không tính tỷ lệ 99%).
+**Chưa chạy thử:** Prometheus/Alertmanager production, kênh trực có người, webhook thật. SLI-3 SQL vẫn chưa có kiểm tự động riêng (luật `XCLocalOutboxStale` kiểm hàng quá hạn nhưng không tính tỷ lệ 99%).

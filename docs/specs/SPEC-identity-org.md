@@ -124,6 +124,9 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-61: ngừng dùng phòng ban còn người hoặc còn phòng ban con, chi nhánh còn phòng ban/địa điểm, địa điểm còn ca từ hôm nay → 409; người đã nghỉ việc không tính.
 - S-ID-62: đơn vị ngừng dùng ẩn khỏi mọi ô chọn, không nhận phân công, phòng ban con, ca hay địa điểm mới, giữ trong lịch sử; dùng lại được khi đơn vị cấp trên còn dùng; địa điểm ngừng dùng không phát QR.
 - S-ID-63: hai người cùng sửa một đơn vị → người sau 409; ngừng dùng cùng lúc với phân công/giao ca → đúng một bên thành công, không có người hay ca nằm ở đơn vị đã ngừng.
+- S-ID-64: người có quyền nhập CSV nhân viên, phân công, số dư phép, dự án, việc: mặc định chạy thử không ghi gì; thêm cờ ghi thì ghi cả lô kèm audit, không tạo tài khoản.
+- S-ID-65: một dòng sai (mã không có, sai định dạng, trùng, thiếu quyền) → cả lô không ghi gì, báo mọi dòng lỗi theo số dòng và tên cột, không có giá trị trong ô.
+- S-ID-66: chạy lại cùng lô không nhân đôi; lô khác có dòng đã nhập thì bỏ qua dòng đó; cùng mã lô khác tệp bị từ chối; hai lần chạy cùng lúc chỉ ghi một.
 - Ca biên: grant hết hạn (`valid_to` quá khứ) = không có; cây phòng ban có chu trình bị chặn bằng ràng buộc khi ghi; email so sánh không phân biệt hoa thường.
 
 ## Tiêu chí chấp nhận
@@ -164,6 +167,9 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-ID-61 | lỗi | Given đơn vị còn được dùng, When ngừng dùng Then 409 `IN_USE` và không đổi gì; hết người dùng Then ngừng được | S-ID-61 |
 | AC-ID-62 | biên | Given đơn vị đã ngừng dùng, When gắn thêm vào nó Then 422; mở lịch sử Then vẫn thấy tên; phát QR Then 404 | S-ID-62 |
 | AC-ID-63 | lỗi | Given bản đang xem đã cũ, When lưu Then 409 `VERSION_CONFLICT`; ngừng dùng đua với phân công hoặc giao ca Then chỉ một bên thành công | S-ID-63 |
+| AC-ID-64 | chuẩn | Given tệp hợp lệ, When chạy thử Then báo số dòng sẽ thêm và không ghi gì; When ghi Then dữ liệu và audit có đủ, không có tài khoản mới | S-ID-64 |
+| AC-ID-65 | lỗi | Given tệp có dòng lỗi, When ghi Then không ghi gì và báo số dòng, tên cột, không lộ dữ liệu cá nhân | S-ID-65 |
+| AC-ID-66 | biên | Given lô đã ghi, When chạy lại Then không thêm gì; mã lô cũ với tệp khác Then từ chối | S-ID-66 |
 
 ## Ca biên
 

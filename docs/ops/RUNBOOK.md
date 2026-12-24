@@ -67,6 +67,17 @@ ADMIN_EMAIL="<email>" ADMIN_NAME="<họ tên>" COMPANY_NAME="<tên công ty>" np
 - Lệnh tạo công ty nếu CSDL chưa có, cấp vai trò `sysadmin` phạm vi công ty và ghi audit `admin.bootstrap`. Exit 1 và không ghi gì khi đã có `sysadmin` còn hiệu lực (`ADMIN_EXISTS`), mật khẩu yếu, hoặc có nhiều công ty mà thiếu `COMPANY_ID`; exit 2 khi thiếu `ADMIN_EMAIL`/`ADMIN_NAME`.
 - Quản trị viên mất thiết bị xác thực hai bước: `npm run mfa:reset` (cách dùng ở đầu `scripts/mfa-reset.ts`).
 
+### Nhập dữ liệu ban đầu từ CSV
+Sau khi có chi nhánh, phòng ban và tài khoản HR. Nhập theo thứ tự `employee`, `assignment`, `leave_balance` (người chạy là HR), `project`, `task` (người chạy là quản lý dự án). Cột và quy ước ở đầu `scripts/import-initial.ts`; cần cùng biến môi trường với web.
+```bash
+node --import tsx scripts/import-initial.ts --kind employee --file nhan-vien.csv --batch nv-2026-01 --actor "<email HR>"           # chạy thử, không ghi
+node --import tsx scripts/import-initial.ts --kind employee --file nhan-vien.csv --batch nv-2026-01 --actor "<email HR>" --apply   # ghi thật
+```
+- Một dòng lỗi thì cả lô không ghi gì (exit 1, nêu số dòng và cột). Sửa tệp rồi chạy lại cùng mã lô.
+- Chạy lại lô đã ghi: không làm gì. Dòng đã có (theo mã nhân viên, mã dự án, tên việc trong dự án…) được bỏ qua, **không** cập nhật.
+- Mỗi lô tối đa 2.000 dòng và giữ khoá ghi nhật ký của công ty tới khi xong: chạy ngoài giờ làm việc.
+- Lệnh không tạo tài khoản đăng nhập. Tệp CSV có dữ liệu cá nhân: để ở máy chủ trong thư mục chỉ người chạy đọc được, xoá sau khi nhập xong.
+
 ### Rollback (mã) — mục tiêu ≤ 5 phút, **chưa diễn tập**
 ```bash
 # Đọc "Lùi về bản trước migration …" bên dưới TRƯỚC: có việc phải làm khi bản mới còn chạy.

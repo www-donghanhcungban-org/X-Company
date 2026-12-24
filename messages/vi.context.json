@@ -996,6 +996,22 @@
     },
     "search": {
       "tuKhoa": "Lỗi ô từ khoá tìm kiếm quá ngắn, quá dài hoặc có ký tự không hợp lệ."
+    },
+    "import": {
+      "khongCoMa": "Lỗi một dòng nhập CSV: mã tra cứu không tồn tại; {column} = tên cột, không nêu giá trị.",
+      "thieuCot": "Lỗi một dòng nhập CSV: ô bắt buộc bị trống; {column} = tên cột.",
+      "soDuAm": "Lỗi một dòng nhập số dư phép.",
+      "trungDong": "Lỗi khi tệp CSV có hai dòng cùng khoá tự nhiên.",
+      "tepQuaLon": "Lỗi khi tệp nhập quá lớn.",
+      "khongPhaiUtf8": "Lỗi khi tệp nhập sai bảng mã.",
+      "csvHong": "Lỗi khi tệp CSV sai cú pháp.",
+      "saiTieuDe": "Lỗi khi dòng tiêu đề CSV thiếu hoặc thừa cột; {columns} = danh sách tên cột.",
+      "khongCoDong": "Lỗi khi tệp CSV chỉ có tiêu đề.",
+      "quaNhieuDong": "Lỗi khi tệp CSV có quá nhiều dòng.",
+      "saiSoO": "Lỗi khi một dòng CSV thiếu hoặc thừa ô; {line} = số dòng.",
+      "maLo": "Lỗi khi mã lô nhập sai dạng.",
+      "maLoDaDung": "Lỗi khi dùng lại mã lô với nội dung khác.",
+      "khongCoNguoiChay": "Lỗi khi email người chạy nhập dữ liệu không hợp lệ."
     }
   },
   "msg": {
@@ -1079,6 +1095,9 @@
       },
       "stopObjectRequest": "Lý do mặc định của lệnh hạn chế xử lý khi chủ thể phản đối xử lý mà yêu cầu không có ghi chú.",
       "rectified": "Dòng lịch sử của yêu cầu liên hệ sau khi sửa dữ liệu theo yêu cầu chỉnh sửa; không nêu giá trị."
+    },
+    "import": {
+      "leaveReason": "Lý do bút toán sổ phép do nhập dữ liệu ban đầu tạo; {batch} = mã lô."
     }
   },
   "notFound": {

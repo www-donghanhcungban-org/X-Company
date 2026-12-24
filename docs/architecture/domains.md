@@ -28,6 +28,7 @@ Cột "Công khai" liệt kê tệp (tương đối `lib/<miền>/`) mà miền 
 | `worker` | `index.ts`, `retention.ts` | relay outbox (SKIP LOCKED, retry, DLQ), retention; `backoff.pure.ts` là lõi thuần; handler có `effect` gọi mạng NGOÀI giao dịch (DB-TX-003) |
 | `dashboard`  | `index.ts`            | tổng hợp cho trang điều hành                                     |
 | `search` | `index.ts`, `routes.ts` | tìm việc, dự án, tiêu đề tài liệu; quyền lọc trong truy vấn; từ khoá không ghi log |
+| `import` | `index.ts` | nhập dữ liệu ban đầu từ CSV qua hàm nghiệp vụ của từng miền; `csv.pure.ts` là lõi thuần; chạy bằng `scripts/import-initial.ts` |
 | `today`      | `index.ts`            | màn hình "hôm nay" của nhân viên                                 |
 | `site` | `index.ts`, `routes.ts` | cấu hình/ngữ cảnh website công khai                              |
 

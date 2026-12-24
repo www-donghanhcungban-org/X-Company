@@ -67,24 +67,26 @@ Nền (F-000):
 - Next.js 16 + TypeScript strict, ESLint, Prettier, `node:test`, CI (quality, protection-guard, gitleaks, dep-audit).
 - Test trên PostgreSQL thật (`scripts/with-test-db.sh`), migration append-only có checksum, role ứng dụng không superuser/BYPASSRLS.
 
-Tính năng P0 (trạng thái trên `main` lúc 2026-12-23, đối chiếu mã; phạm vi ở [PROJECT.md](PROJECT.md) mục 3). "Chỉ ở `lib/`" = nghiệp vụ
-và test đã có, nhưng chưa có API hay màn hình gọi tới:
+Tính năng P0 (trạng thái mã lúc 2026-12-23, đối chiếu route và màn hình; phạm vi và phần còn thiếu ở [PROJECT.md](PROJECT.md) mục 3).
+"Chỉ ở `lib/`" = nghiệp vụ đã có nhưng chưa có API hay màn hình gọi tới:
 
-- F-001 Danh tính, tổ chức, phân quyền — đăng nhập, phiên, xác thực hai bước (TOTP), `can()` theo vai trò và phạm vi, `npm run admin:create`:
-  đã có. Quản lý công ty/phòng ban/nhân viên và cấp, thu hồi vai trò: chỉ ở `lib/`.
-- F-002 Nhật ký kiểm toán chỉ thêm, chuỗi băm, `npm run audit:verify` — đã có.
-- F-003 Website công khai, biểu mẫu liên hệ và ứng tuyển, API đọc hộp tiếp nhận — đã có. Soạn/duyệt/xuất bản CMS và xử lý hồ sơ tiếp nhận:
-  chỉ ở `lib/`; chưa có màn hình hộp tiếp nhận.
-- F-004 Chấm công: sự kiện chống trùng, tổng hợp ca qua đêm — đã có. QR động: mới có API phát mã, chưa có màn hình hiện hoặc quét.
-  Khai báo ca và phân ca: mới có bảng CSDL, chưa có hàm ở `lib/`.
-- F-005 Nghỉ phép, OT, sửa công: gửi đơn và duyệt — đã có.
-- F-006 Kỳ công: tạo kỳ, đối chiếu, khoá, xuất có phiên bản — chỉ ở `lib/`.
-- F-007 Công việc: danh sách việc của tôi và chuyển trạng thái — đã có. Tạo dự án, hạng mục, việc, phụ thuộc: chỉ ở `lib/`. Kế hoạch tuần: chưa.
-- F-008 Nghiệm thu/trả lại việc — đã có. 3 con số tiến độ tính ở `lib/`, mới dùng cho cảnh báo mốc trên dashboard; lập và duyệt baseline: chỉ ở `lib/`.
-- F-009 Giờ dự án và đối chiếu với công — chỉ ở `lib/`.
-- F-010 Thông báo trong ứng dụng — đã có. Tệp private có phiên bản và bình luận: mới có API, chưa có màn hình. Email và Web Push: chưa.
-- F-011 PWA: cài đặt, Hôm nay, hàng chờ ngoại tuyến — đã có.
-- F-012 Dashboard ngoại lệ — đã có.
+- F-001 Danh tính, tổ chức, phân quyền — đăng nhập, TOTP, `npm run admin:create`, màn chi nhánh, phòng ban, địa điểm, nhân viên (tạo, phân
+  công), tài khoản và vai trò. Sửa hồ sơ nhân viên, cho nghỉ việc: chưa.
+- F-002 Nhật ký kiểm toán chỉ thêm, chuỗi băm, `npm run audit:verify`.
+- F-003 Website công khai, liên hệ, ứng tuyển, soạn/duyệt/xuất bản CMS, hộp liên hệ và ứng viên. Sửa dữ liệu khách/ứng viên: chưa.
+- F-004 Chấm công, mẫu ca, giao/bỏ ca, ca của tôi, màn QR và trang quét. Màn chính sách chấm công: chưa (trừ yêu cầu bằng chứng vị trí). Cấp
+  đồng ý `geo_attendance`: chưa. Cảnh báo nghỉ giữa ca, giữa hai ca, nghỉ tuần: mới có hàm, chưa nơi nào gọi.
+- F-005 Gửi và duyệt đơn nghỉ, OT, sửa công, đơn của tôi, loại nghỉ, sổ phép. Huỷ đơn nghỉ đã duyệt và đồng ý OT sau khi tạo: chỉ ở
+  `lib/`; chính sách OT và ngoại lệ vượt hạn mức: chưa có API hay màn hình.
+- F-006 Kỳ công: tạo, đối chiếu, giải trình, khoá, tải bản xuất.
+- F-007 Dự án, thành viên, hạng mục, mốc, việc, phụ thuộc, danh sách và chi tiết việc. Kế hoạch tuần: chưa. Kanban, lịch, checklist: chưa, đề xuất
+  hoãn ([SCOPE.md](SCOPE.md) SC-002).
+- F-008 Bằng chứng, nghiệm thu/trả lại, baseline trọng số, 3 con số tiến độ.
+- F-009 Giờ dự án và đối chiếu với công.
+- F-010 Thông báo trong ứng dụng; tệp bằng chứng và bình luận trên trang việc; API tải tệp chung có phiên bản chưa có màn hình. Email và Web
+  Push: chưa.
+- F-011 PWA: cài đặt, Hôm nay, hàng chờ ngoại tuyến.
+- F-012 Dashboard ngoại lệ.
 
 Tài liệu dự án: README, LICENSE (MIT), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, `security.txt`, mẫu issue,
 CODEOWNERS, threat model, sổ rủi ro, runbook, kiểm kê dữ liệu cá nhân, các script `check:repo-docs` và `check:docs`.

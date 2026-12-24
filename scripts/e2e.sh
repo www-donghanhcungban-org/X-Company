@@ -20,7 +20,7 @@ SITE_COMPANY_ID="$(node -e "process.stdout.write(require('./e2e/.seed.json').com
 export APP_ORIGIN="http://localhost:3100"
 export SESSION_SECRET="${SESSION_SECRET:-e2e-session-secret-0123456789abcdef-xyz}"
 export QR_SIGNING_KEYS="${QR_SIGNING_KEYS:-k1:e2e-qr-key-0123456789abcdef0123456789abcdef}"
-export TRUST_PROXY="${TRUST_PROXY:-0}" # production bắt buộc khai tường minh; harness không có proxy
+export TRUST_PROXY="${TRUST_PROXY:-1}" # production bắt buộc khai tường minh; ca test tự khai IP khách (ownClientIp), không khai thì IP là "direct"
 FILE_STORAGE_DIR="$(mktemp -d)" # gán riêng rồi export: lỗi mktemp không bị export che (SC2155)
 export FILE_STORAGE_DIR
 if [ "${E2E_SKIP_BUILD:-0}" != "1" ]; then npm run -s build >/dev/null; fi

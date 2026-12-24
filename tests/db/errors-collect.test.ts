@@ -7,6 +7,7 @@ import {
   ERROR_DAILY_NEW_GROUP_CAP,
   ERROR_RATE_LIMIT,
   flushServerErrors,
+  getErrorGroup,
   prepareError,
   recordError,
   recordServerError,
@@ -211,6 +212,24 @@ describe("kho lỗi (DB thật)", () => {
     assert.equal(g[0]!.occurrence_count, 10);
     assert.equal(g[0]!.first_seen_at.getTime() <= g[0]!.last_seen_at.getTime(), true);
     assert.equal(g[0]!.last_seen_at.getTime(), t0.getTime() + 9, "last_seen_at = lần gặp mới nhất");
+  });
+
+  test("getErrorGroup: đúng nhóm theo id; id lạ, sai dạng, quá lớn → null, không ném", async () => {
+    await recordError(db.app, {
+      source: "server",
+      release: "v10",
+      type: "E10",
+      message: "m",
+      stack: CHROME_STACK,
+    });
+    const { rows: r } = await db.admin.query<{ id: string }>(
+      "SELECT id::text AS id FROM error_group WHERE release = 'v10'",
+    );
+    const g = await getErrorGroup(db.app, r[0]!.id);
+    assert.deepEqual([g?.error_type, g?.source, g?.occurrence_count], ["E10", "server", 1]);
+    assert.match(g!.stack!, /render/);
+    for (const id of ["0", "-1", "abc", "1; DROP", "", "999999999999999999", "9".repeat(40)])
+      assert.equal(await getErrorGroup(db.app, id), null, id);
   });
 
   test("đếm kẹp ở trần int4 (không tràn)", async () => {

@@ -1,0 +1,218 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ApiForm } from "@/app/components/api-form";
+import { KIND_LABEL } from "@/app/components/labels";
+import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
+import { offsetOf, type SearchParams } from "@/app/server/page-params";
+import { EXCEPTION_KIND, PERIOD_STATUS } from "@/app/server/period-labels";
+import { RestWarningList } from "@/app/server/rest-warning-list";
+import { reviewReasonText } from "@/lib/attendance/labels";
+import { orNotFound, requirePageAccess } from "@/app/server/session";
+import { PERIOD_FLOW } from "@/lib/attendance/period";
+import {
+  canExportPeriods,
+  canManagePeriods,
+  canReadPeriods,
+  getPeriod,
+  listExceptions,
+  listExports,
+  type ExceptionPage,
+  type PeriodRow,
+} from "@/lib/attendance/period-view";
+import type { ActorContext } from "@/lib/authz";
+import { getPool } from "@/lib/db";
+import { t } from "@/lib/i18n";
+import { EMPTY, formatDate, formatDateTime, formatNumber } from "@/lib/i18n/format";
+
+export const metadata: Metadata = { title: t("period.title") };
+const BASE = "/app/quan-ly/ky-cong";
+const api = (id: string, action: string) => ["/api/app/periods", id, action].join("/");
+
+/** Nút sang bước kế tiếp; ở bước HR đã chốt là nút khoá (chỉ hiện khi mọi ngoại lệ đã có giải trình). */
+function Step({ p, open }: { p: PeriodRow; open: number }) {
+  if (p.status === "hr_closed" && open > 0)
+    return <p className="warn">{t("period.lockBlocked", { count: formatNumber(open) })}</p>;
+  const object = t("period.detailTitle", { code: p.code });
+  if (p.status === "hr_closed")
+    return (
+      <ApiForm
+        action={api(p.id, "lock")}
+        submit={t("period.lock")}
+        success={t("period.locked")}
+        confirm={{
+          title: t("period.lockTitle"),
+          object,
+          consequence: t("period.lockConsequence"),
+          confirmLabel: t("period.lock"),
+          cancelLabel: t("period.cancel"),
+        }}
+      />
+    );
+  const next = PERIOD_FLOW[PERIOD_FLOW.indexOf(p.status) + 1]!;
+  const step = PERIOD_STATUS[next];
+  return (
+    <ApiForm
+      action={api(p.id, "advance")}
+      submit={t("period.advance", { step })}
+      success={t("period.advanced")}
+      values={{ to: next }}
+      confirm={{
+        title: t("period.advanceTitle"),
+        object,
+        consequence: t("period.advanceConsequence", { step }),
+        confirmLabel: t("period.advanceConfirm"),
+        cancelLabel: t("period.cancel"),
+      }}
+    />
+  );
+}
+
+function Exceptions({ p, page, params }: { p: PeriodRow; page: ExceptionPage; params: SearchParams }) {
+  return (
+    <section aria-labelledby="ngoai-le">
+      <h2 id="ngoai-le">{t("period.exceptionsHeading")}</h2>
+      {page.total > 0 && (
+        <p>
+          {t("period.exceptionsSummary", { total: formatNumber(page.total), open: formatNumber(page.open) })}
+        </p>
+      )}
+      <DataTable
+        caption={t("period.exceptionsHeading")}
+        head={[t("period.employee"), t("period.date"), t("period.problem"), t("period.note")]}
+        empty={t("period.exceptionsEmpty")}
+      >
+        {page.items.map((e) => (
+          <tr key={e.ref}>
+            <td>
+              {e.employee_name}
+              <br />
+              <span className="muted">{e.employee_code}</span>
+            </td>
+            <td>{formatDate(e.date)}</td>
+            <td>
+              {EXCEPTION_KIND[e.kind]}
+              {e.event && (
+                <span className="muted">
+                  <br />
+                  {KIND_LABEL[e.event.kind] ?? e.event.kind} · {formatDateTime(e.event.at)}
+                  {e.event.reason && ` (${reviewReasonText(e.event.reason)})`}
+                </span>
+              )}
+            </td>
+            <td>
+              <ApiForm
+                action={api(p.id, "explain")}
+                submit={t("period.explain")}
+                success={t("period.explained")}
+                values={{ ref: e.ref, previous_note: e.note }}
+                plain
+              >
+                <Field
+                  name="note"
+                  label={t("period.note")}
+                  rows={2}
+                  required
+                  maxLength={1000}
+                  defaultValue={e.note ?? undefined}
+                />
+              </ApiForm>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+      <Pager base={`${BASE}/${p.id}`} params={params} page={page} />
+    </section>
+  );
+}
+
+async function Exports({ actor, p, params }: { actor: ActorContext; p: PeriodRow; params: SearchParams }) {
+  const page = await listExports(getPool(), actor, p.id, { limit: 20, offset: offsetOf(params.offset) });
+  const manage = canManagePeriods(actor);
+  const download = canExportPeriods(actor);
+  return (
+    <section aria-labelledby="ban-xuat">
+      <h2 id="ban-xuat">{t("period.exportsHeading")}</h2>
+      {p.locked_at && <p>{t("period.lockedAt", { time: formatDateTime(p.locked_at) })}</p>}
+      {!download && <p className="warn">{t("period.needExport")}</p>}
+      <DataTable
+        caption={t("period.exportsHeading")}
+        head={[
+          t("period.version"),
+          t("period.generatedAt"),
+          t("period.rows"),
+          t("period.checksum"),
+          ...(manage ? [t("period.reason")] : []),
+          ...(download ? [t("period.file")] : []),
+        ]}
+        empty={t("period.exportsEmpty")}
+      >
+        {page.items.map((x) => (
+          <tr key={x.version}>
+            <td>{x.version}</td>
+            <td>{formatDateTime(x.generated_at)}</td>
+            <td>{formatNumber(x.row_count)}</td>
+            <td>
+              <code>{x.checksum}</code>
+            </td>
+            {manage && <td>{x.reason ?? EMPTY}</td>}
+            {download && (
+              <td>
+                {/* <a> thường: tải tệp, không điều hướng trong ứng dụng (mỗi lần tải ghi audit nên không prefetch). */}
+                <a className="module-link" href={`${api(p.id, "export")}?version=${x.version}`} download>
+                  {t("period.download", { version: x.version })}
+                </a>
+              </td>
+            )}
+          </tr>
+        ))}
+      </DataTable>
+      <Pager base={`${BASE}/${p.id}`} params={params} page={page} />
+    </section>
+  );
+}
+
+export default async function PeriodPage(props: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
+  const { actor } = await requirePageAccess(canReadPeriods);
+  const { id } = await props.params;
+  const params = await props.searchParams;
+  const db = getPool();
+  const p = await orNotFound(id, () => getPeriod(db, actor, id));
+  const exceptions =
+    p.status === "locked"
+      ? null
+      : await listExceptions(db, actor, id, { limit: 20, offset: offsetOf(params.offset) });
+  return (
+    <>
+      <h1>{t("period.detailTitle", { code: p.code })}</h1>
+      <p>
+        {t("period.rangeValue", { start: formatDate(p.start_date), end: formatDate(p.end_date) })} ·{" "}
+        <StatusBadge tone={p.status === "locked" ? "ok" : "warn"}>{PERIOD_STATUS[p.status]}</StatusBadge>
+      </p>
+      {exceptions ? (
+        <>
+          <section className="card" aria-labelledby="buoc">
+            <h2 id="buoc">{t("period.stepHeading")}</h2>
+            <Step p={p} open={exceptions.open} />
+          </section>
+          <Exceptions p={p} page={exceptions} params={params} />
+          <RestWarningList
+            actor={actor}
+            from={p.start_date}
+            to={p.end_date}
+            action="period.manage"
+            base={`${BASE}/${p.id}`}
+            params={params}
+          />
+        </>
+      ) : (
+        <Exports actor={actor} p={p} params={params} />
+      )}
+      <p>
+        <Link href={BASE}>{t("period.back")}</Link>
+      </p>
+    </>
+  );
+}

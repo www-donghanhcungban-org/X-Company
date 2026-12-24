@@ -25,8 +25,25 @@ const EMPLOYEE_RETAINED: readonly RetainedCategory[] = [
   },
   {
     category: t("msg.privacy.retained.timesheet.category"),
-    tables: ["attendance_event", "period_line", "period_export", "leave_request", "leave_ledger"],
+    tables: [
+      "attendance_event",
+      "shift_assignment",
+      "period_line",
+      "period_export",
+      "leave_request",
+      "leave_ledger",
+      "ot_request",
+      "attendance_adjustment",
+      "timesheet_entry",
+      "reconciliation_note",
+      "period_exception_note",
+    ],
     reason: t("msg.privacy.retained.timesheet.reason"),
+  },
+  {
+    category: t("msg.privacy.retained.projectWork.category"),
+    tables: ["comment", "task_evidence", "task_checklist_item", "task_history", "file_object", "document"],
+    reason: t("msg.privacy.retained.projectWork.reason"),
   },
 ];
 

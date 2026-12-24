@@ -33,6 +33,15 @@ describe("canonicalJson / maskSensitive (thuần)", () => {
     });
     assert.equal(maskSensitive("plain"), "plain");
   });
+  test("ngày giờ giữ giá trị ISO (không thành {}); ngày hỏng → null; khoá nhạy cảm vẫn che", () => {
+    const at = new Date("2026-10-18T10:00:00.000Z");
+    assert.deepEqual(maskSensitive({ due_at: at, list: [at], bad: new Date(NaN), token_at: at }), {
+      due_at: "2026-10-18T10:00:00.000Z",
+      list: ["2026-10-18T10:00:00.000Z"],
+      bad: null,
+      token_at: MASK,
+    });
+  });
   test("băm bản ghi cũ không đổi: vector cố định (tiếng Việt, emoji, khoá lồng)", () => {
     // Đổi giá trị này = mọi chuỗi audit đã ghi thành "bị sửa". Không cập nhật vector để test xanh.
     assert.equal(
@@ -116,6 +125,23 @@ describe("audit_event (S-ID-08)", () => {
     const v = await verifyAuditChain(db.app);
     assert.deepEqual(v, { ok: true, checked: 4, firstBadId: null, problem: null });
     assert.equal((await verifyAuditChain(db.app, C2)).checked, 1);
+  });
+
+  test("ngày giờ trong before/after đọc lại đúng và chuỗi vẫn xác minh được", async () => {
+    const at = new Date("2026-10-18T10:00:00.000Z");
+    const id = await withTx((tx) =>
+      appendAudit(tx, {
+        actorUserId: U1,
+        companyId: C1,
+        action: "date.test",
+        objectType: "x",
+        before: { due_at: at },
+        after: { due_at: null },
+      }),
+    );
+    const { rows } = await db.admin.query("SELECT before, after FROM audit_event WHERE id = $1", [id]);
+    assert.deepEqual(rows[0], { before: { due_at: at.toISOString() }, after: { due_at: null } });
+    assert.equal((await verifyAuditChain(db.admin, C1)).ok, true);
   });
 
   test("20 giao dịch đồng thời cùng chuỗi vẫn tuyến tính (khoá advisory)", async () => {

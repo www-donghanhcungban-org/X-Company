@@ -1,3 +1,4 @@
-import { getTasks } from "@/lib/work/routes";
+import { getTasks, postTask } from "@/lib/work/routes";
 
 export const GET = getTasks;
+export const POST = postTask;

@@ -15,10 +15,11 @@ export interface NotificationRow {
 }
 
 // Trang thông báo là server component: chuỗi của đơn từ lấy ở vi.server.json để không vào JS trình duyệt.
-const REQUEST_TEXT: Record<string, { approved: string; rejected: string }> = {
+const REQUEST_TEXT: Record<string, { approved: string; rejected: string; cancelled?: string }> = {
   leave_request: {
     approved: t("notifications.request.leaveApproved"),
     rejected: t("notifications.request.leaveRejected"),
+    cancelled: t("notifications.request.leaveCancelled"),
   },
   ot_request: {
     approved: t("notifications.request.otApproved"),
@@ -28,6 +29,10 @@ const REQUEST_TEXT: Record<string, { approved: string; rejected: string }> = {
     approved: t("notifications.request.adjustmentApproved"),
     rejected: t("notifications.request.adjustmentRejected"),
   },
+  timesheet_entry: {
+    approved: t("notifications.request.timesheetApproved"),
+    rejected: t("notifications.request.timesheetRejected"),
+  },
 };
 
 /** Câu mô tả theo chủ đề (không PII: chỉ mã tra cứu). */
@@ -35,21 +40,31 @@ export function notificationText(topic: string, code: string | null, refType = "
   const request = REQUEST_TEXT[refType];
   if (request && topic === "request.approved") return request.approved;
   if (request && topic === "request.rejected") return request.rejected;
+  if (request?.cancelled && topic === "request.cancelled") return request.cancelled;
   if (topic === "inquiry.assigned")
     return code
       ? t("notifications.text.inquiryAssigned", { code })
       : t("notifications.text.inquiryAssignedNoCode");
+  if (topic === "inquiry.received" && code) return t("notifications.text.inquiryReceived", { code });
   if (topic === "application.received")
     return code ? t("notifications.text.applicationReceived", { code }) : t("notifications.text.other");
   if (topic === "task.assigned") return t("notifications.text.taskAssigned");
+  if (topic === "task.feedback") return t("notifications.text.taskFeedback");
   if (topic.startsWith("task.")) return t("notifications.text.taskUpdated");
   return t("notifications.text.other");
 }
 
-/** Trang đích của đối tượng; chỉ việc có trang tương ứng (liên hệ/hồ sơ ứng viên chưa có màn hình nội bộ → không liên kết). */
-export function notificationHref(refType: string): string | null {
-  if (refType in REQUEST_TEXT) return "/app/don-cua-toi";
-  return refType === "task" ? "/app/tasks" : null;
+/** Trang đích của đối tượng và chữ trên nút; loại lạ → không liên kết. Trang đích tự kiểm quyền. */
+export function notificationTarget(refType: string, refId: string): { href: string; label: string } | null {
+  if (refType === "timesheet_entry")
+    return { href: "/app/gio-du-an", label: t("notifications.request.openTimesheets") };
+  if (refType in REQUEST_TEXT) return { href: "/app/don-cua-toi", label: t("notifications.request.open") };
+  if (refType === "task") return { href: `/app/tasks/${refId}`, label: t("notifications.openTask") };
+  if (refType === "inquiry")
+    return { href: `/app/quan-ly/lien-he/${refId}`, label: t("notifications.openInquiry") };
+  if (refType === "job_application")
+    return { href: `/app/quan-ly/ung-vien/${refId}`, label: t("notifications.openApplication") };
+  return null;
 }
 
 export interface NotificationsViewProps {
@@ -84,7 +99,7 @@ export function NotificationsView({
         <ul className="list" aria-label={t("notifications.listLabel")}>
           {items.map((n) => {
             const text = notificationText(n.topic, n.code, n.ref_type);
-            const href = notificationHref(n.ref_type);
+            const target = notificationTarget(n.ref_type, n.ref_id);
             const isUnread = n.read_at === null;
             return (
               <li key={n.id} className={isUnread ? "notif notif-unread" : "notif"}>
@@ -96,13 +111,11 @@ export function NotificationsView({
                 <strong>{text}</strong>
                 <br />
                 <span className="muted">{formatDateTime(n.created_at)}</span>
-                {(href !== null || (isUnread && markOne !== undefined)) && (
+                {(target !== null || (isUnread && markOne !== undefined)) && (
                   <div className="row row-actions">
-                    {href !== null && (
-                      <Link className="btn" href={href}>
-                        {n.ref_type === "task"
-                          ? t("notifications.openTask")
-                          : t("notifications.request.open")}
+                    {target !== null && (
+                      <Link className="btn" href={target.href}>
+                        {target.label}
                       </Link>
                     )}
                     {isUnread ? markOne?.(n, text) : null}

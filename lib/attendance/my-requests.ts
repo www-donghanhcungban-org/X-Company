@@ -8,12 +8,14 @@ import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/paginati
 import type { ApprovalType } from "./approvals.ts";
 import { auditDecision } from "./scope.ts";
 
+/** Loại đơn ở màn hình "Đơn của tôi"; giờ dự án có màn hình riêng (/app/gio-du-an). */
 export const REQUEST_TYPES = ["leave", "ot", "adjustment"] as const satisfies readonly ApprovalType[];
+export type MyRequestType = (typeof REQUEST_TYPES)[number];
 export const REQUEST_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 export interface MyRequest {
-  type: ApprovalType;
+  type: MyRequestType;
   id: string;
   /** Tên loại nghỉ; null với OT/sửa công. */
   leave_type: string | null;
@@ -25,7 +27,11 @@ export interface MyRequest {
   business_date: string | null;
   /** Loại sự kiện (sửa công). */
   event_kind: string | null;
+  /** Sửa công: thêm hay huỷ lần chấm; null với nghỉ/OT. */
+  action: "add_event" | "void_event" | null;
   minutes: number | null;
+  /** Đơn làm thêm còn chờ duyệt mà nhân viên chưa đồng ý: chưa duyệt được. */
+  awaiting_consent: boolean;
   status: RequestStatus;
   /** Ghi chú của người duyệt (bắt buộc khi từ chối). */
   decision_note: string | null;
@@ -41,13 +47,14 @@ export async function listMyRequests(
   if (!actor.employeeId) return toPage([], page);
   const { rows } = await db.query<MyRequest>(
     `SELECT 'leave' AS type, r.id, lt.name AS leave_type, r.start_at, r.end_at, NULL::date AS business_date, NULL::text AS event_kind,
-            r.minutes, r.status, r.decision_note, r.created_at
+            NULL::text AS action, r.minutes, false AS awaiting_consent, r.status, r.decision_note, r.created_at
        FROM leave_request r JOIN leave_type lt ON lt.id = r.leave_type_id WHERE r.employee_id = $1 AND r.company_id = $2
      UNION ALL
-     SELECT 'ot', o.id, NULL, NULL, NULL, o.business_date, NULL, o.minutes, o.status, o.decision_note, o.created_at
+     SELECT 'ot', o.id, NULL, NULL, NULL, o.business_date, NULL, NULL, o.minutes,
+            o.employee_consent_at IS NULL AND o.status = 'pending', o.status, o.decision_note, o.created_at
        FROM ot_request o WHERE o.employee_id = $1 AND o.company_id = $2
      UNION ALL
-     SELECT 'adjustment', a.id, NULL, COALESCE(a.new_at, v.device_time), NULL, NULL, COALESCE(a.new_kind, v.kind), NULL, a.status,
+     SELECT 'adjustment', a.id, NULL, COALESCE(a.new_at, v.device_time), NULL, NULL, COALESCE(a.new_kind, v.kind), a.action, NULL, false, a.status,
             a.decision_note, a.created_at
        FROM attendance_adjustment a LEFT JOIN attendance_event v ON v.id = a.target_event_id
       WHERE a.employee_id = $1 AND a.company_id = $2
@@ -88,7 +95,7 @@ export async function myBalances(db: Queryable, actor: ActorContext): Promise<My
 }
 
 const OWN: Record<
-  ApprovalType,
+  MyRequestType,
   { action: Action; objectType: string; select: string; cancel: string; audit: string }
 > = {
   leave: {
@@ -123,7 +130,7 @@ const OWN: Record<
 export async function cancelMyRequest(
   tx: Queryable,
   actor: ActorContext,
-  type: ApprovalType,
+  type: MyRequestType,
   id: string,
 ): Promise<void> {
   const own = OWN[type];

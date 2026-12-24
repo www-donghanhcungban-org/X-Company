@@ -222,6 +222,29 @@ fieldset.field {
   text-align: left;
   vertical-align: top;
 }
+/* Cặp nhãn–giá trị ở trang chi tiết. */
+.facts {
+  margin: 0 0 1rem;
+}
+.facts dt {
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+/* Chữ do người ngoài gửi: giữ xuống dòng, từ dài không làm trang cuộn ngang. */
+.prewrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.preview {
+  overflow-wrap: anywhere;
+}
+.preview img {
+  max-width: 100%;
+  height: auto;
+}
 .confirm-dialog {
   max-width: min(32rem, calc(100vw - 2rem));
   border: 1px solid var(--muted);
@@ -253,8 +276,90 @@ fieldset.field {
   letter-spacing: 0.05em;
   overflow-wrap: anywhere;
 }
+/* Mã QR luôn đen trên trắng (kể cả giao diện tối) và to hết cỡ màn hình đặt tại địa điểm. */
+.qr-code {
+  display: block;
+  background: white;
+  fill: black;
+  shape-rendering: crispedges;
+  forced-color-adjust: none; /* chế độ tương phản cao không được đổi màu nền: mã sẽ không quét được */
+  width: min(100%, 75vh);
+  height: auto;
+  margin: 0 auto 1rem;
+}
+.qr-actions .btn {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+.data-table code {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 22.5rem) {
   .app-nav a {
     font-size: 0.75rem;
+  }
+}
+/* Bản ghi dạng "nhãn: giá trị" (dự án, công việc). */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Văn bản người dùng nhập: giữ xuống dòng, chuỗi dài không làm trang cuộn ngang. */
+.pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Trang con đang mở của một dự án. */
+.btn[aria-current="page"] {
+  background: var(--brand);
+  color: var(--brand-fg);
+}
+/* Tên người dùng đặt có thể dài và không có dấu cách; bảng thì cuộn trong khung riêng nên giữ nguyên từ. */
+.app-main {
+  overflow-wrap: anywhere;
+}
+.app-main table {
+  overflow-wrap: normal;
+}
+/* Bảng công việc theo trạng thái: xếp dọc trên điện thoại, nhiều cột khi đủ rộng. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0 1rem;
+  align-items: start;
+}
+/* Lịch: danh sách ngày có việc trên điện thoại, lưới bảy cột khi đủ rộng. */
+.calendar {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+}
+.calendar > li {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.calendar > .calendar-empty {
+  display: none;
+}
+@media (min-width: 48rem) {
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .calendar > .calendar-empty {
+    display: block;
   }
 }

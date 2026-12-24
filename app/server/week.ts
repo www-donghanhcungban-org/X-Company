@@ -44,6 +44,51 @@ export function weekOf(raw: string | string[] | undefined, now: Date = new Date(
   return { from, to: addDays(from, 6), prev: addDays(from, -7), next: addDays(from, 7) };
 }
 
+export interface CalendarSpan {
+  kind: "tuan" | "thang";
+  /** Đủ các tuần Thứ Hai → Chủ nhật; lịch tháng gồm cả vài ngày của tháng liền kề. */
+  from: string;
+  to: string;
+  prev: string;
+  next: string;
+  /** Tháng đang xem (YYYY-MM); null khi xem theo tuần. */
+  month: string | null;
+  /** Ngày dùng khi đổi kiểu tuần ↔ tháng: hôm nay nếu nằm trong khoảng đang xem, không thì ngày đầu khoảng. */
+  at: string;
+}
+
+/** Khoảng của lịch công việc: `?kieu=tuan|thang&ngay=YYYY-MM-DD`; tham số hỏng → tháng này. */
+export function calendarOf(
+  kind: string | string[] | undefined,
+  day: string | string[] | undefined,
+  now: Date = new Date(),
+): CalendarSpan {
+  const today = localDate(now);
+  if (kind === "tuan") {
+    const week = weekOf(day, now);
+    return { kind, ...week, month: null, at: week.from <= today && today <= week.to ? today : week.from };
+  }
+  const month = (dateParam(day) ?? today).slice(0, 7);
+  const first = `${month}-01`;
+  const next = `${addDays(first, 31).slice(0, 7)}-01`;
+  return {
+    kind: "thang",
+    from: weekOf(first).from,
+    to: weekOf(addDays(next, -1)).to,
+    prev: `${addDays(first, -1).slice(0, 7)}-01`,
+    next,
+    month,
+    at: today.startsWith(month) ? today : first,
+  };
+}
+
+/** Mọi ngày trong [from, to]. */
+export function daysOf(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
 export const dayLabel = (date: string): string =>
   t("shifts.dayLabel", { weekday: WEEKDAY[dayOf(date)]!, date: formatDate(date) });
 

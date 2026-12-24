@@ -7,7 +7,7 @@ import { requirePageAccess } from "@/app/server/session";
 import { listBalances, listLeaveTypes } from "@/lib/attendance/leave-admin";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
-import { formatNumber } from "@/lib/i18n/format";
+import { formatDate, formatNumber } from "@/lib/i18n/format";
 import { MAX_PAGE } from "@/lib/nen/pagination";
 import { localDate } from "@/lib/nen/time";
 
@@ -62,7 +62,12 @@ export default async function LeaveLedgerPage({ searchParams }: { searchParams: 
       >
         {page.items.map((e) => (
           <tr key={e.employeeId}>
-            <td>{t("shifts.employeeOption", { code: e.code, name: e.fullName })}</td>
+            <td>
+              {t("shifts.employeeOption", { code: e.code, name: e.fullName })}
+              {e.terminatedOn !== null && (
+                <p className="muted">{t("employee.terminatedLine", { date: formatDate(e.terminatedOn) })}</p>
+              )}
+            </td>
             <td>{hours(e.balance)}</td>
             <td>{hours(e.pending)}</td>
             <td>
@@ -119,7 +124,11 @@ export default async function LeaveLedgerPage({ searchParams }: { searchParams: 
               type="checkbox"
               options={page.items.map((e) => ({
                 value: e.employeeId,
-                label: t("shifts.employeeOption", { code: e.code, name: e.fullName }),
+                label:
+                  t("shifts.employeeOption", { code: e.code, name: e.fullName }) +
+                  (e.terminatedOn === null
+                    ? ""
+                    : ` — ${t("employee.terminatedLine", { date: formatDate(e.terminatedOn) })}`),
               }))}
               required
             />

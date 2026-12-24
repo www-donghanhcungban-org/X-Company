@@ -73,6 +73,8 @@ async function canonicalIp(tx: Queryable, ip: string | null | undefined): Promis
  */
 export function maskSensitive(value: unknown): unknown {
   if (typeof value === "string") return value.toWellFormed();
+  // Như JSON: Date không có thuộc tính liệt kê được, đệ quy sẽ ra `{}` và nhật ký mất mốc thời gian.
+  if (value instanceof Date) return value.toJSON();
   if (Array.isArray(value)) return value.map(maskSensitive);
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {};
@@ -82,6 +84,20 @@ export function maskSensitive(value: unknown): unknown {
     return out;
   }
   return value;
+}
+
+/**
+ * Trước/sau của trường cá nhân: nhật ký chỉ thêm, không xoá theo yêu cầu được, nên không chép giá trị — chỉ nêu trường nào đổi và
+ * trước/sau trống (null) hay có giá trị (đã che). Trường không đổi không xuất hiện.
+ */
+export function maskedDiff(before: Record<string, string | null>, after: Record<string, string | null>) {
+  const changed = Object.keys(after).filter((k) => (before[k] ?? null) !== after[k]);
+  const seen = (v: string | null | undefined) => (v === null || v === undefined ? null : MASK);
+  return {
+    changed,
+    before: Object.fromEntries(changed.map((k) => [k, seen(before[k])])),
+    after: Object.fromEntries(changed.map((k) => [k, seen(after[k])])),
+  };
 }
 
 /** JSON chuẩn hoá: khoá sắp xếp, không khoảng trắng — để băm ổn định. */

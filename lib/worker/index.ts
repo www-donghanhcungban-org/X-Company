@@ -250,6 +250,23 @@ export async function runLoop(
   }
 }
 
+/** Việc định kỳ chạy cùng tiến trình worker (vd đóng tài khoản nghỉ việc): lượt lỗi ghi log rồi chờ lượt sau; `signal` huỷ thì xong lượt rồi dừng. */
+export async function runEvery(
+  signal: AbortSignal,
+  intervalMs: number,
+  name: string,
+  run: () => Promise<unknown>,
+): Promise<void> {
+  while (!signal.aborted) {
+    try {
+      await run();
+    } catch (err) {
+      log.error("việc định kỳ của worker lỗi", { job: name, err });
+    }
+    if (!signal.aborted) await sleep(intervalMs, signal);
+  }
+}
+
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const t = setTimeout(done, ms);

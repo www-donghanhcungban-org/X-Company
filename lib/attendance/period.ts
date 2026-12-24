@@ -57,7 +57,8 @@ function requireHr(actor: ActorContext, id: string): void {
  * Sự kiện cần xác minh trong kỳ, xét theo NGÀY NGHIỆP VỤ của ca (ca qua đêm thuộc ngày bắt đầu); chưa gán ca → ngày lịch.
  * Xuất ra để test EXPLAIN (DB-PERF-001).
  */
-export const NEEDS_REVIEW_SQL = `SELECT e.id, e.employee_id FROM attendance_event e
+export const NEEDS_REVIEW_SQL = `SELECT e.id, e.employee_id,
+       COALESCE(a.business_date, (e.device_time AT TIME ZONE $4)::date)::text AS d FROM attendance_event e
      LEFT JOIN shift_assignment a ON a.id = e.shift_assignment_id AND a.company_id = e.company_id
      WHERE e.company_id = $1 AND e.status = 'needs_review' AND e.voided_by_adjustment_id IS NULL
      AND COALESCE(a.business_date, (e.device_time AT TIME ZONE $4)::date) BETWEEN $2::date AND $3::date`;
@@ -167,10 +168,12 @@ export async function computeLines(
       device: e.device,
     });
   }
+  // OT và phép đã duyệt từ ngày nghỉ việc (`terminated_on` = ngày đầu tiên không còn làm) không phải công: người đó không còn làm (S-ID-39).
   const ot = await db.query<{ employee_id: string; business_date: string; m: string }>(
     // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = ANY($4::uuid[])" hoặc rỗng); giá trị đi qua tham số $4.
-    `SELECT employee_id, business_date, sum(minutes) AS m FROM ot_request
+    `SELECT employee_id, business_date, sum(minutes) AS m FROM ot_request r
      WHERE company_id = $1 AND status = 'approved' AND business_date BETWEEN $2::date AND $3::date
+       AND NOT EXISTS (SELECT 1 FROM employee x WHERE x.id = r.employee_id AND x.terminated_on <= r.business_date)
      ${employeeIds ? "AND employee_id = ANY($4::uuid[])" : ""} GROUP BY 1, 2`,
     params,
   );
@@ -179,9 +182,10 @@ export async function computeLines(
   if (employeeIds) lvParams.push(employeeIds);
   const lv = await db.query<{ employee_id: string; d: string; m: string }>(
     // sql-interp-allow: mảnh lọc là hằng nội bộ ("AND employee_id = ANY($5::uuid[])" hoặc rỗng); giá trị đi qua tham số $5.
-    `SELECT employee_id, (start_at AT TIME ZONE $4)::date::text AS d, sum(minutes) AS m FROM leave_request
+    `SELECT employee_id, (start_at AT TIME ZONE $4)::date::text AS d, sum(minutes) AS m FROM leave_request r
      WHERE company_id = $1 AND status = 'approved'
        AND (start_at AT TIME ZONE $4)::date BETWEEN $2::date AND $3::date
+       AND NOT EXISTS (SELECT 1 FROM employee x WHERE x.id = r.employee_id AND x.terminated_on <= (r.start_at AT TIME ZONE $4)::date)
      ${employeeIds ? "AND employee_id = ANY($5::uuid[])" : ""} GROUP BY 1, 2`,
     lvParams,
   );
@@ -278,6 +282,8 @@ export interface PeriodException {
   ref: string;
   kind: "MISSING_CHECKOUT" | "MISSING_CHECKIN" | "NEEDS_REVIEW" | "PENDING_REQUEST";
   employeeId: string;
+  /** Ngày nghiệp vụ (YYYY-MM-DD). */
+  date: string;
   note: string | null;
 }
 
@@ -296,27 +302,34 @@ export async function periodExceptions(
         ref: l.missing === "checkin" ? `${ref}:in` : ref,
         kind: l.missing === "checkin" ? "MISSING_CHECKIN" : "MISSING_CHECKOUT",
         employeeId: l.employeeId,
+        date: l.businessDate,
         note: null,
       });
     }
-  const review = await db.query<{ id: string; employee_id: string }>(NEEDS_REVIEW_SQL, [
+  const review = await db.query<{ id: string; employee_id: string; d: string }>(NEEDS_REVIEW_SQL, [
     companyId,
     p.startDate,
     p.endDate,
     BUSINESS_TZ,
   ]);
   for (const r of review.rows)
-    out.push({ ref: `event:${r.id}`, kind: "NEEDS_REVIEW", employeeId: r.employee_id, note: null });
-  const pending = await db.query<{ ref: string; employee_id: string }>(
-    `SELECT 'leave:' || id AS ref, employee_id FROM leave_request WHERE company_id = $1 AND status = 'pending'
+    out.push({
+      ref: `event:${r.id}`,
+      kind: "NEEDS_REVIEW",
+      employeeId: r.employee_id,
+      date: r.d,
+      note: null,
+    });
+  const pending = await db.query<{ ref: string; employee_id: string; d: string }>(
+    `SELECT 'leave:' || id AS ref, employee_id, (start_at AT TIME ZONE $4)::date::text AS d FROM leave_request WHERE company_id = $1 AND status = 'pending'
        AND (start_at AT TIME ZONE $4)::date BETWEEN $2::date AND $3::date
      UNION ALL
-     SELECT 'ot:' || id, employee_id FROM ot_request WHERE company_id = $1 AND status = 'pending'
+     SELECT 'ot:' || id, employee_id, business_date::text FROM ot_request WHERE company_id = $1 AND status = 'pending'
        AND business_date BETWEEN $2::date AND $3::date`,
     [companyId, p.startDate, p.endDate, BUSINESS_TZ],
   );
   for (const r of pending.rows)
-    out.push({ ref: r.ref, kind: "PENDING_REQUEST", employeeId: r.employee_id, note: null });
+    out.push({ ref: r.ref, kind: "PENDING_REQUEST", employeeId: r.employee_id, date: r.d, note: null });
   // Đơn sửa công chờ: xác định kỳ NGAY LÚC KIỂM theo ngày nghiệp vụ, không dùng `period_id` lưu lúc đề nghị (đơn gửi trước khi
   // HR tạo kỳ có period_id NULL và sẽ lọt). Lọc thô nới một ngày mỗi bên cho ca qua đêm, rồi tính ngày nghiệp vụ từng đơn.
   const adjustments = await db.query<{
@@ -345,7 +358,13 @@ export async function periodExceptions(
       j.target_event_id ? { eventId: j.target_event_id, device: j.device } : {},
     );
     if (d >= p.startDate && d <= p.endDate)
-      out.push({ ref: `adjustment:${j.id}`, kind: "PENDING_REQUEST", employeeId: j.employee_id, note: null });
+      out.push({
+        ref: `adjustment:${j.id}`,
+        kind: "PENDING_REQUEST",
+        employeeId: j.employee_id,
+        date: d,
+        note: null,
+      });
   }
   const notes = await db.query<{ ref: string; note: string }>(
     "SELECT ref, note FROM period_exception_note WHERE period_id = $1",
@@ -355,16 +374,27 @@ export async function periodExceptions(
   return out.map((e) => ({ ...e, note: noteMap.get(e.ref) ?? null }));
 }
 
+/**
+ * Ghi/đổi giải trình cho một ngoại lệ ĐANG CÓ của kỳ chưa khoá (khoá hàng kỳ: không chen với `lockPeriod`).
+ * `previous` = giải trình người dùng đang nhìn thấy (null = chưa có); khác bản hiện tại → 409, không ghi đè bản của người khác.
+ */
 export async function explainException(
   tx: Queryable,
   actor: ActorContext,
   periodId: string,
   ref: string,
   note: string,
+  previous?: string | null,
 ) {
   requireHr(actor, periodId);
-  await loadPeriod(tx, actor.companyId, periodId);
+  const p = await loadPeriod(tx, actor.companyId, periodId, true);
   if (note.trim() === "") throw new AppError("VALIDATION", 422, tr("err.shared.canNoiDungGiaiTrinh"));
+  if (p.status === "locked")
+    throw new AppError("INVALID_STATE", 409, tr("err.attendance.kyDaKhoaKhongGiaiTrinh"));
+  const hit = (await periodExceptions(tx, actor.companyId, p)).find((e) => e.ref === ref);
+  if (!hit) throw new AppError("NOT_FOUND", 404, tr("err.attendance.ngoaiLeKhongCon"));
+  if (previous !== undefined && previous !== hit.note)
+    throw new AppError("VERSION_CONFLICT", 409, tr("err.attendance.giaiTrinhDaDoi"));
   await tx.query(
     `INSERT INTO period_exception_note (period_id, ref, note, created_by_user_id) VALUES ($1, $2, $3, $4)
      ON CONFLICT (period_id, ref) DO UPDATE SET note = EXCLUDED.note, created_by_user_id = EXCLUDED.created_by_user_id`,
@@ -481,7 +511,7 @@ const CSV_HEADER = [
 function csvCell(v: unknown): string {
   const s = v === null || v === undefined ? "" : String(v);
   // Chống CSV injection khi mở bằng Excel: ô bắt đầu bằng = + - @ được thêm nháy đơn.
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  const safe = /^[=+\-@\t\r\n]/.test(s) ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
@@ -679,13 +709,20 @@ export async function requestAdjustment(
       status: string;
       voided_by_adjustment_id: string | null;
     }>(
-      "SELECT kind, device_time, device, status, voided_by_adjustment_id FROM attendance_event WHERE company_id = $1 AND id = $2 AND employee_id = $3",
+      "SELECT kind, device_time, device, status, voided_by_adjustment_id FROM attendance_event WHERE company_id = $1 AND id = $2 AND employee_id = $3 FOR UPDATE",
       [actor.companyId, a.targetEventId, a.employeeId],
     );
     const t = rows[0];
     if (!t) throw new AppError("NOT_FOUND", 404, tr("err.attendance.khongTimThaySuKienCua"));
     if (t.voided_by_adjustment_id)
       throw new AppError("INVALID_STATE", 409, tr("err.attendance.suKienDaBiHuy"));
+    // Khoá hàng sự kiện ở trên: hai lần gửi cùng lúc cũng chỉ có một đề nghị huỷ đang chờ.
+    const waiting = await tx.query(
+      "SELECT 1 FROM attendance_adjustment WHERE company_id = $1 AND target_event_id = $2 AND status = 'pending'",
+      [actor.companyId, a.targetEventId],
+    );
+    if (waiting.rows.length > 0)
+      throw new AppError("INVALID_STATE", 409, tr("err.attendance.dangChoHuySuKien"));
     before = { kind: t.kind, at: t.device_time.toISOString(), status: t.status };
     after = { voided: true };
     at = t.device_time;
@@ -786,7 +823,8 @@ export async function decideAdjustment(
       actor,
       adj.employee_id,
       asg?.business_date ?? localDate(at!),
-      tr("msg.attendance.adjustmentPeriodRef", { id, reason: adj.reason }),
+      // Chỉ mã đề nghị: period_export không sửa được nên không chép lý do (văn bản tự do của nhân viên) vào đó.
+      tr("msg.attendance.adjustmentPeriodRef", { id }),
       asg?.groupDates,
     );
     if (adj.action === "add_event") {

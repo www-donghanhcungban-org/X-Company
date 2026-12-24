@@ -13,12 +13,26 @@ import {
   type MfaText,
 } from "./mfa-step";
 
-/** Vào app bằng điều hướng CỨNG: bỏ Router Cache trong bộ nhớ của phiên trước trên cùng tab (giao-dien-1). */
-const enterApp = () => window.location.replace("/app/today");
+/**
+ * Vào app bằng điều hướng CỨNG: bỏ Router Cache trong bộ nhớ của phiên trước trên cùng tab (giao-dien-1). Quét QR khi chưa đăng
+ * nhập: trình duyệt giữ fragment `#qr=…` qua chuyển hướng tới đây → trả về trang xác nhận chấm công.
+ */
+const enterApp = () => {
+  const { hash } = window.location;
+  window.location.replace(hash.startsWith("#qr=") ? `/app/cham-qr${hash}` : "/app/today");
+};
 
 /** Đăng nhập hai bước (AUD-SEC-002): mật khẩu → (nếu vai trò cần) mã TOTP / đăng ký lần đầu → /app/today. */
-export function LoginForm({ mfaText }: { mfaText: MfaText }) {
-  const ids = { email: useId(), pw: useId(), mfa: useId() };
+export function LoginForm({
+  mfaText,
+  sharedText,
+}: {
+  mfaText: MfaText;
+  sharedText: { label: string; hint: string };
+}) {
+  const ids = { email: useId(), pw: useId(), mfa: useId(), hint: useId() };
+  // Đọc từ form lúc gửi như email/mật khẩu (ô không điều khiển): tích trước khi trang hydrate xong vẫn được tính.
+  const [shared, setShared] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
@@ -50,11 +64,13 @@ export function LoginForm({ mfaText }: { mfaText: MfaText }) {
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const sharedNow = f.has("shared");
     setEmail(String(f.get("email") ?? ""));
+    setShared(sharedNow); // dùng lại ở bước mã và khi quay lại
     setBusy(true);
     setError(null);
     const r = await api("POST", "/api/app/auth/login", {
-      body: { email: f.get("email"), password: f.get("password") },
+      body: { email: f.get("email"), password: f.get("password"), shared: sharedNow },
     });
     if (r.ok && !isMfaChallenge(r.data)) return enterApp(); // nút vẫn khoá tới khi trang mới mở
     setBusy(false);
@@ -72,7 +88,9 @@ export function LoginForm({ mfaText }: { mfaText: MfaText }) {
     }
     setBusy(true);
     setCodeError(null);
-    const r = await api("POST", "/api/app/auth/mfa", { body: { challenge: step.challenge, code } });
+    const r = await api("POST", "/api/app/auth/mfa", {
+      body: { challenge: step.challenge, code, shared },
+    });
     if (r.ok) return enterApp();
     setBusy(false);
     const fail = mfaFailure(r, t("login.failed"), mfaText.wait);
@@ -135,6 +153,15 @@ export function LoginForm({ mfaText }: { mfaText: MfaText }) {
         {t("login.password")}
         <input id={ids.pw} name="password" type="password" autoComplete="current-password" required />
       </label>
+      <div className="field check">
+        <label>
+          <input type="checkbox" name="shared" defaultChecked={shared} aria-describedby={ids.hint} />
+          {sharedText.label}
+        </label>
+        <p id={ids.hint} className="muted">
+          {sharedText.hint}
+        </p>
+      </div>
       <button className="btn btn-primary btn-big" type="submit" disabled={busy}>
         {busy ? t("login.submitting") : t("login.submit")}
       </button>

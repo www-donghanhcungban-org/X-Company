@@ -22,6 +22,7 @@ import {
   postDepartment,
   postDepartmentMove,
   postEmployee,
+  postEmployeeUpdate,
   postWorksite,
 } from "../../lib/org/routes.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
@@ -267,6 +268,131 @@ describe("quản lý tổ chức", () => {
     assert.deepEqual(rs.map((r) => r.status).sort(), [201, 409]);
     const h = await db.admin.query("SELECT 1 FROM employment_history WHERE employee_id = $1", [id]);
     assert.equal(h.rowCount, 2);
+  });
+
+  const edit = async (s: S, id: string, body: object = {}) => {
+    const e = await getEmployee(db.app, await actor(hr), id);
+    return post(postEmployeeUpdate, s, `/api/app/org/employees/${id}/update`, {
+      full_name: e?.fullName ?? "Người khác",
+      work_email: e?.workEmail ?? null,
+      phone: e?.phone ?? null,
+      hired_on: e?.hiredOn ?? null,
+      version: e?.version ?? 1,
+      ...body,
+    });
+  };
+  const auditOf = async (id: string) =>
+    (
+      await db.admin.query<{ before: object; after: object; j: string }>(
+        "SELECT before, after, row_to_json(a)::text AS j FROM audit_event a WHERE object_id = $1 AND action = 'employee.update' ORDER BY seq",
+        [id],
+      )
+    ).rows;
+
+  test("S-ID-30: sửa hồ sơ — tên hiển thị theo họ tên, email đăng nhập và phiên giữ nguyên, audit không có giá trị", async () => {
+    const u = await seedUser(org.companyId, { grants: [{ role: "employee", scopeType: "self" }] });
+    const login = await loginThrough(u.email);
+    assert.equal(login.status, 200);
+    const r = await edit(hr, u.employeeId!, {
+      full_name: "  Trần Thị Đổi ",
+      work_email: "doi@x.test",
+      phone: "0900000000",
+      hired_on: "2026-01-05",
+    });
+    assert.equal(r.status, 200, await r.clone().text());
+    const e = (await getEmployee(db.app, await actor(hr), u.employeeId!))!;
+    assert.deepEqual(
+      [e.fullName, e.workEmail, e.phone, e.hiredOn, e.version],
+      ["Trần Thị Đổi", "doi@x.test", "0900000000", "2026-01-05", 2],
+    );
+    const { rows } = await db.admin.query(
+      `SELECT u.email, u.display_name, (SELECT count(*)::int FROM session s WHERE s.user_id = u.id) AS sessions,
+              e.phone, e.phone_enc IS NOT NULL AS sealed FROM app_user u JOIN employee e ON e.id = u.employee_id WHERE u.id = $1`,
+      [u.userId],
+    );
+    assert.deepEqual(rows[0], {
+      email: u.email,
+      display_name: "Trần Thị Đổi",
+      sessions: 1,
+      phone: null,
+      sealed: true,
+    });
+    // Bỏ trống liên hệ là xoá; lưu lại y nguyên thì không ghi gì thêm.
+    assert.equal((await edit(hr, u.employeeId!, { phone: "" })).status, 200);
+    assert.equal((await edit(hr, u.employeeId!)).status, 200);
+    const log = await auditOf(u.employeeId!);
+    assert.equal(log.length, 2);
+    assert.deepEqual(log[0]!.before, {
+      full_name: "[đã che]",
+      work_email: null,
+      phone: null,
+      hired_on: null,
+    });
+    assert.deepEqual(log[0]!.after, {
+      full_name: "[đã che]",
+      work_email: "[đã che]",
+      phone: "[đã che]",
+      hired_on: "2026-01-05",
+    });
+    assert.deepEqual([log[1]!.before, log[1]!.after], [{ phone: "[đã che]" }, { phone: null }]);
+    for (const l of log) assert.doesNotMatch(l.j, /0900000000|doi@x\.test|Thị Đổi/);
+  });
+
+  test("api5-bfla api1-bola POST /api/app/org/employees/[id]/update: S-ID-31 ngoài phạm vi 403, công ty khác 404, bản cũ 409", async () => {
+    const theirs = await withTx((tx) =>
+      createEmployee(tx, SYSTEM_ACTOR, foreign.companyId, { code: uniq(), fullName: "Người khác" }),
+    );
+    assert.equal((await edit(hr, theirs)).status, 404);
+    const bad = await post(postEmployeeUpdate, hr, "/api/app/org/employees/khong-phai-uuid/update", {});
+    assert.equal(bad.status, 404);
+    const id = await idOf(await newEmployee(hr, { department_id: sgDept, phone: "0900000000" }));
+    for (const s of [emp, hrBranch, hrDept])
+      assert.equal((await edit(s, id, { full_name: "Lén" })).status, 403);
+    assert.equal((await edit(hr, id, { full_name: "  " })).status, 400);
+    assert.equal((await edit(hr, id, { email: "dang-nhap@x.test" })).status, 400, "khoá lạ bị từ chối");
+    // Hai người cùng lưu từ một phiên bản: đúng một lần thành công.
+    const seen = (await getEmployee(db.app, await actor(hr), id))!.version;
+    const rs = await Promise.all(
+      ["Bản A", "Bản B"].map((full_name) => edit(hr, id, { full_name, version: seen })),
+    );
+    assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
+    // Lưu giữ/xoá theo yêu cầu xoá liên hệ sau khi biểu mẫu mở: biểu mẫu cũ không ghi lại được.
+    const stale = (await getEmployee(db.app, await actor(hr), id))!;
+    await db.admin.query("UPDATE employee SET phone_enc = NULL, phone_bidx = NULL WHERE id = $1", [id]);
+    const r = await edit(hr, id, { phone: stale.phone, version: stale.version });
+    assert.equal(r.status, 409);
+    assert.equal(await codeOf(r), "VERSION_CONFLICT");
+    await db.admin.query(
+      `INSERT INTO processing_restriction (company_id, subject_type, subject_id, kind, reason)
+       VALUES ($1, 'employee', $2, 'retained_by_law', 'đã xoá')`,
+      [org.companyId, id],
+    );
+    assert.equal(await codeOf(await edit(hr, id, { phone: "0900000000" })), "PROCESSING_RESTRICTED");
+    assert.equal(
+      (await edit(hr, id, { full_name: "Tên đúng" })).status,
+      200,
+      "họ tên phải giữ nên vẫn sửa được",
+    );
+    await db.admin.query("UPDATE employee SET anonymized_at = now() WHERE id = $1", [id]);
+    assert.equal(await codeOf(await edit(hr, id, { full_name: "Lại" })), "INVALID_STATE");
+  });
+
+  test("S-ID-32: ngày vào làm — không tự sửa của mình, không trống, không sau ngày nghỉ hay ca đã có", async () => {
+    const own = (await actor(hr)).employeeId!;
+    assert.equal((await edit(hr, own, { phone: "0900000000" })).status, 200);
+    assert.equal(await codeOf(await edit(hr, own, { hired_on: "2020-01-01" })), "SELF_APPROVAL");
+    const id = await idOf(await newEmployee(hr)); // vào làm 2026-03-01
+    assert.equal((await edit(hr, id, { hired_on: null })).status, 422);
+    await db.admin.query("UPDATE employee SET terminated_on = '2026-09-01' WHERE id = $1", [id]);
+    assert.equal((await edit(hr, id, { hired_on: "2026-09-02" })).status, 422);
+    // 23:30 UTC ngày 09/3 đã là ngày 10/3 ở Việt Nam: vào làm 10/3 được, 11/3 thì không.
+    await db.admin.query(
+      `INSERT INTO attendance_event (company_id, employee_id, kind, source, device_time, status, idempotency_key, request_hash)
+       VALUES ($1, $2, 'in', 'manual_request', '2026-03-09T23:30:00Z', 'accepted', $3, 'x')`,
+      [org.companyId, id, uniq()],
+    );
+    assert.equal((await edit(hr, id, { hired_on: "2026-03-11" })).status, 422);
+    assert.equal((await edit(hr, id, { hired_on: "2026-03-10" })).status, 200);
   });
 
   test("danh sách chỉ trả dòng trong phạm vi, phân trang không trùng/không sót", async () => {

@@ -50,6 +50,8 @@ export const InquiryAssigned = z.object({
   code: z.string().min(1).max(64).optional(),
   assigneeUserId: z.uuid(),
 });
+/** Yêu cầu liên hệ chưa có người phụ trách (không khớp quy tắc phân công). */
+export const InquiryReceived = z.object({ inquiryId: z.uuid(), code: z.string().min(1).max(64) });
 export const ApplicationReceived = z.object({ applicationId: z.uuid(), code: z.string().min(1).max(64) });
 /**
  * Xoá blob của kho tệp sau commit (T-125). Payload CHỈ có khoá lưu trữ (`xx/<40 hex>` ngẫu nhiên lúc ghi — không tên tệp, không id
@@ -64,9 +66,9 @@ export const TaskNotice = z.object({
   byUserId: z.uuid(),
 });
 
-/** Đơn nghỉ/OT/sửa công đã được quyết định → báo người lao động (lib/attendance/scope.ts notifyDecision). */
+/** Đơn nghỉ/OT/sửa công/giờ dự án đã được quyết định, hoặc đơn đã duyệt bị huỷ → báo người lao động (lib/attendance/scope.ts notifyDecision). */
 export const RequestDecided = z.object({
-  requestType: z.enum(["leave", "ot", "adjustment"]),
+  requestType: z.enum(["leave", "ot", "adjustment", "timesheet"]),
   requestId: z.uuid(),
   employeeId: z.uuid(),
   byUserId: z.uuid(),
@@ -75,6 +77,7 @@ const REQUEST_REF: Record<z.output<typeof RequestDecided>["requestType"], RefTyp
   leave: "leave_request",
   ot: "ot_request",
   adjustment: "attendance_adjustment",
+  timesheet: "timesheet_entry",
 };
 
 /** Chủ thể của payload (liên hệ/ứng viên) đã rút đồng ý hoặc bị hạn chế xử lý? Payload khác → không chặn. */
@@ -107,6 +110,15 @@ function inApp(topic: string, payload: unknown): InApp | null {
       // sau khi phân công) — cùng quyết định với usersWhoCan, rồi lọc theo người được phân công (vô hiệu/khác công ty cũng rơi ở đây).
       recipients: async (tx, companyId) =>
         usersWhoCan(tx, "inquiry.manage", { companyId }, new Date(), [p.assigneeUserId]),
+    };
+  }
+  if (topic === "inquiry.received") {
+    const p = payload as z.output<typeof InquiryReceived>;
+    return {
+      refType: "inquiry",
+      refId: p.inquiryId,
+      code: p.code,
+      recipients: (tx, companyId) => usersWhoCan(tx, "inquiry.manage", { companyId }),
     };
   }
   if (topic === "application.received") {
@@ -182,9 +194,10 @@ export function defaultRegistry(
     }) satisfies Omit<Handler, "schema">;
   return new Registry()
     .register({ ...deliverTo("notify.inquiry", "inquiry.assigned"), schema: InquiryAssigned })
+    .register({ ...deliverTo("notify.inquiry_received", "inquiry.received"), schema: InquiryReceived })
     .register({ ...deliverTo("notify.application", "application.received"), schema: ApplicationReceived })
     .register({
-      ...deliverTo("notify.request", /^request\.(approved|rejected)$/),
+      ...deliverTo("notify.request", /^request\.(approved|rejected|cancelled)$/),
       schema: RequestDecided,
     })
     .register({ ...deliverTo("notify.task", /^task\.[a-z_]+$/), schema: TaskNotice })

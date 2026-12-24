@@ -171,21 +171,26 @@ export function Pager({
   base,
   params = {},
   page,
+  name = "offset",
+  label = t("manage.pager.label"),
 }: {
   base: string;
   params?: SearchParams;
+  /** Tham số trên URL và tên vùng phân trang, khi một trang có nhiều danh sách. */
+  name?: string;
+  label?: string;
   page: { limit: number; offset: number; next_offset: number | null };
 }) {
   if (page.offset <= 0 && page.next_offset === null) return null;
   return (
-    <nav aria-label={t("manage.pager.label")} className="row row-actions">
+    <nav aria-label={label} className="row row-actions">
       {page.offset > 0 && (
-        <Link className="btn" href={pageHref(base, params, page.offset - page.limit)}>
+        <Link className="btn" href={pageHref(base, params, page.offset - page.limit, name)}>
           {t("manage.pager.prev")}
         </Link>
       )}
       {page.next_offset !== null && (
-        <Link className="btn" href={pageHref(base, params, page.next_offset)}>
+        <Link className="btn" href={pageHref(base, params, page.next_offset, name)}>
           {t("manage.pager.next")}
         </Link>
       )}

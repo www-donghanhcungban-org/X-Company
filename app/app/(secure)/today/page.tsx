@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { reviewReasonText } from "@/lib/attendance/labels";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { todayView } from "@/lib/today";
@@ -43,7 +44,7 @@ export default async function TodayPage() {
                 <span className={`badge ${EVENT_STATUS[e.status]?.cls ?? ""}`}>
                   {EVENT_STATUS[e.status]?.label ?? e.status}
                 </span>
-                {e.reviewReason && <span className="muted"> ({e.reviewReason})</span>}
+                {e.reviewReason && <span className="muted"> ({reviewReasonText(e.reviewReason)})</span>}
               </li>
             ))}
           </ul>

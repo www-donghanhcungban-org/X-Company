@@ -14,7 +14,7 @@ export const GUARDED: Record<string, { file: string; read: readonly string[] }> 
   org: { file: "index", read: ["mapPgError", "departmentSubtree", "employmentAt"] },
   cms: {
     file: "index",
-    read: ["PAGE_TYPES", "pathFor", "getPublished", "listPublished", "findRedirect"],
+    read: ["PAGE_TYPES", "SINGLETON_TYPES", "pathFor", "getPublished", "listPublished", "findRedirect"],
   },
   // setPassword/disableUser (bao-mat-2). `login`/`recordAttempt` chạy khi chưa có actor: tự kiểm mật khẩu + giới hạn lần sai.
   identity: {

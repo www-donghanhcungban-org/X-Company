@@ -5,11 +5,14 @@ import { env } from "./lib/nen/env.ts";
 
 export function securityHeaders(
   nonce: string,
-  opts: { dev: boolean; https: boolean },
+  opts: { dev: boolean; https: boolean; staticPage?: boolean },
 ): Record<string, string> {
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ""}`,
+    // Trang tĩnh do service worker trả lại không mang nonce được: chỉ tệp script cùng nguồn, vẫn không inline.
+    opts.staticPage
+      ? "script-src 'self'"
+      : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ""}`,
     // Không 'unsafe-inline' (ZAP 10055): <style> của Next mang nonce; thuộc tính style={…} không dùng — đổi sang class.
     `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' data: blob:",
@@ -60,6 +63,7 @@ export function proxy(request: NextRequest) {
   const headers = securityHeaders(nonce, {
     dev: env("NODE_ENV") === "development",
     https: env("APP_ORIGIN").startsWith("https://"),
+    staticPage: pathname === "/offline.html",
   });
   // Next đọc CSP ở request header để gắn nonce cho script của nó.
   const reqHeaders = new Headers(request.headers);

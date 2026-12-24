@@ -14,16 +14,17 @@ Trạng thái: Approved for implementation (D-006)
 > Nguồn: kế hoạch §6, §10. Nghiệm thu: AT03, AT04, AT05, AT06, AT07, AT08. Cập nhật 2026-12-23.
 > Quyết định làm rõ (tự duyệt, ghi ở đây và `docs/autopilot/DECISIONS.md`): các giá trị mặc định đánh dấu ⚙ là **cấu
 > hình có ngày hiệu lực** — HR chốt ở F02 trước pilot; mã không hard-code chúng.
+> **Chưa có đường cấp qua ứng dụng:** đồng ý `geo_attendance` (chờ DPIA và pháp chế).
 
 ## Ba lớp dữ liệu (§6)
-1. **Sự kiện gốc** `attendance_event` (chỉ thêm): `id`, `idempotency_key` (duy nhất theo `employee_id`), `employee_id`, `company_id`, `kind` (`in|out|break_start|break_end`), `device_time`, `server_received_at`, `source` (`qr|gps|kiosk|manual_request`), `queued` (gửi từ hàng chờ ngoại tuyến), `worksite_id`, `shift_assignment_id` (null = chưa gán), `policy_version_id`, `geo_enc` (bản mã của lat, lng, accuracy_m, captured_at — chỉ lưu khi cờ GPS bật + có đồng ý riêng, xem S-AT-14..17; cột `geo_*` bản rõ chỉ còn dữ liệu cũ), `qr_token_id`, `status` (`accepted|needs_review|rejected`), `review_reason`.
-2. **Tổng hợp** `attendance_summary` theo (nhân viên, ca nghiệp vụ): tính lại được, không sửa tay.
+1. **Sự kiện gốc** `attendance_event` (chỉ thêm): `id`, `idempotency_key` (duy nhất theo `employee_id`), `employee_id`, `company_id`, `kind` (`in|out|break_start|break_end`), `device_time`, `server_received_at`, `source` (`qr|gps|kiosk|manual_request`), `queued` (gửi từ hàng chờ ngoại tuyến), `worksite_id`, `shift_assignment_id` (null = chưa gán), `policy_id`, `geo_enc` (bản mã của lat, lng, accuracy_m, captured_at — chỉ lưu khi cờ GPS bật + có đồng ý riêng, xem S-AT-14..17; cột `geo_*` bản rõ chỉ còn dữ liệu cũ), `qr_nonce`, `status` (`accepted|needs_review|rejected`), `review_reason`.
+2. **Tổng hợp** theo (nhân viên, ca nghiệp vụ): tính lúc đọc từ sự kiện, không lưu bảng riêng; số chốt của kỳ lưu ở `period_line`.
 3. **Bảng công kỳ** `attendance_period` + `period_export` (khoá, có phiên bản).
 
 ## Ca
-- `shift_template`: giờ bắt đầu/kết thúc theo giờ địa phương, `break_minutes`, `business_tz` (mặc định `Asia/Ho_Chi_Minh`). End ≤ start = **ca qua ngày** (§6, Frappe HR).
+- `shift_template`: giờ bắt đầu/kết thúc theo giờ địa phương, `break_minutes`, `tz` (mặc định `Asia/Ho_Chi_Minh`). End ≤ start = **ca qua ngày** (§6, Frappe HR).
 - `shift_assignment(employee, business_date, template, worksite)` — `business_date` là ngày bắt đầu ca. Ca 22:00–06:00 ngày 2026-10-18 là một ca nghiệp vụ `business_date=2026-10-18`.
-- Lưu instant UTC (`timestamptz`); hiển thị/ngày nghiệp vụ theo `business_tz` của ca.
+- Lưu instant UTC (`timestamptz`); hiển thị/ngày nghiệp vụ theo `tz` của mẫu ca.
 - Mẫu ca là danh mục của công ty (`shift.manage` cấp công ty), không xoá, chỉ ngừng dùng. Mẫu đã giao thì chỉ đổi tên và trạng thái: giờ ca tham gia tính công của ngày đã qua nên cần giờ khác phải tạo mẫu mới.
 - Giao/bỏ ca (`shift.manage`: HR, trưởng nhóm) xét phạm vi theo phòng ban của nhân viên **ở từng ngày** của ca. Một lần giao tối đa 200 nhân viên × 62 ngày, tất cả hoặc không gì: ca y hệt đã có thì bỏ qua; chồng giờ với ca khác → 409 `SHIFT_OVERLAP`; ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày ngoài thời gian làm việc của nhân viên → 422.
 - Bỏ ca bị chặn (409 `SHIFT_HAS_EVENTS`) khi có sự kiện công gắn với ca, sự kiện chưa gắn ca nào nằm trong cửa sổ của ca, hoặc bảng công đang tính ca đó khác vắng (cặp vào–ra vắt qua nhiều ca liền kề, C3c).
@@ -32,16 +33,18 @@ Trạng thái: Approved for implementation (D-006)
 ## Quy tắc tính (hàm thuần `computeShift`)
 - C1. Ghép cặp vào/ra theo thứ tự `device_time` sau khi sắp xếp (sự kiện đến sai thứ tự vẫn đúng). Nhiều cặp vào/ra trong một ca → cộng các khoảng **không chồng lấn**; khoảng chồng giữa hai thiết bị chỉ tính một lần.
 - C2. `present_minutes` = tổng khoảng có mặt (hợp các khoảng vào→ra) cắt vào cửa sổ `[start − early_grace⚙(60'), end + late_grace⚙(240')]`, trừ nghỉ: có sự kiện nghỉ (`break_start→break_end`) thì trừ đúng các khoảng nghỉ đã ghi (phần nằm trong khoảng có mặt); không có thì trừ `break_minutes` của mẫu ca khi có mặt > `break_minutes`. Thời điểm sự kiện cắt về phút nguyên (bỏ giây) trước khi tính, nên tổng và các đoạn theo ngày luôn khớp; không làm tròn khác ⚙. Nghỉ cố định tính vào ngày lịch chứa điểm giữa ca (ngày đó không đủ phút → ngày có nhiều phút nhất). Ghép cặp vào/ra theo từng thiết bị rồi hợp khoảng.
-- C3. Thiếu `out` cuối → ngoại lệ `MISSING_CHECKOUT`; **không tự điền giờ ra**. Nếu cấu hình cho ước tính, giá trị mang nhãn `estimated=true` và không vào tổng chính thức tới khi được duyệt (§6).
+- C3. Thiếu `out` cuối → ngoại lệ `MISSING_CHECKOUT`; **không tự điền giờ ra**. Chưa có ước tính giờ ra.
 - C3b. Ca chỉ có `out`, không có khoảng có mặt hợp lệ nào → `incomplete` với ngoại lệ `MISSING_CHECKIN` (không phải "đủ 0 phút"). `out` lạc bên cạnh một cặp hợp lệ thì ca vẫn `ok`.
 - C3c. Ca liền kề của cùng nhân viên (cửa sổ C2 chạm/chồng nhau, cách nhau < 12 giờ): ghép cặp vào/ra trên sự kiện của **cả nhóm ca** trước, rồi mới chia khoảng có mặt. Lần vào thuộc ca có giờ bắt đầu gần nhất. Lần ra thuộc ca của lần vào còn mở mà nó khép (cùng thiết bị; không có → ca đầu có cửa sổ chứa nó), và chỉ sang ca kế khi muộn hơn giờ bắt đầu ca kế quá 30 phút (hoặc nửa ca kế nếu ca ngắn hơn 60 phút) — trong khoảng đó là ra muộn của ca trước; hai ca chồng giờ nhau thì theo giờ kết thúc gần nhất. Khoảng vắt nhiều ca cắt tại điểm giữa [giờ hết ca trước, giờ bắt đầu ca sau]. Một phút không bao giờ tính cho hai ca. Vào ca sau khi ca trước chưa ra → ca trước `MISSING_CHECKOUT`. Gán ca lúc ghi sự kiện dùng cùng luật.
 - C4. Phân đoạn theo ngày lịch (cho báo cáo) giữ liên kết với cùng ca: trả `segments[{calendar_date, minutes}]`.
-- C5. Đi sớm/về muộn **không tạo OT**; OT chỉ từ đơn OT được duyệt (§6). Kết quả có 4 số tách: `present_minutes`, `ot_requested_minutes`, `ot_approved_minutes`, `project_minutes` (từ T05).
-- C6. Lệch giờ thiết bị: `|device_time − server_received_at| > clock_skew_max⚙(5')` với nguồn trực tuyến → `needs_review` (`CLOCK_SKEW`). Nguồn `offline_sync` cho phép lệch tới thời điểm tạo trong hàng chờ nhưng không quá `offline_max_age⚙(72h)`.
+- C5. Đi sớm/về muộn **không tạo OT**; OT chỉ từ đơn OT được duyệt (§6). Đối chiếu ngày (F-009) tách `presentMinutes`, `otApprovedMinutes`, `projectApprovedMinutes`, `projectPendingMinutes`.
+- C6. Lệch giờ thiết bị: `|device_time − server_received_at| > clock_skew_max⚙(5')` với nguồn trực tuyến → `needs_review` (`CLOCK_SKEW`). Sự kiện từ hàng chờ (`queued`) cho phép lệch tới thời điểm tạo trong hàng chờ nhưng không quá `offline_max_age⚙(72h)`.
 
 ## QR động (§6)
 - Máy chủ phát token `qr = base64url(payload).sig`, payload `{worksite_id, issued_at, ttl⚙=60s, nonce}`, chữ ký HMAC-SHA256 khoá riêng QR (xoay vòng có `kid`).
 - Quét: kiểm chữ ký, hạn (cho phép lệch 10 s), worksite có trong ca được giao. QR dùng chung: **không** vô hiệu sau lần quét đầu; chống lặp gắn (nhân viên, hành động, idempotency_key).
+- Màn hình QR ở địa điểm (`/app/quan-ly/diem-qr/:worksiteId`, quyền `attendance.qr_display` phạm vi công ty/chi nhánh): hình SVG dựng ở server, tự đổi mã ở nửa thời hạn. Mất mạng/máy chủ lỗi: trang giữ nguyên, ẩn mã đã hết hạn, báo lỗi và thử lại 5 giây một lần tới khi có mã mới. Nội dung mã là URL mở thẳng ứng dụng, token ở **fragment** (`/app/cham-qr#qr=…`) nên không vào log máy chủ/proxy. Nhân viên quét bằng camera điện thoại → trang xác nhận Vào ca/Ra ca gửi `source=qr`, giờ chấm là giờ máy chủ; gửi thẳng, không qua hàng chờ (mã hết hạn → báo quét lại). Chưa đăng nhập thì đăng nhập xong quay lại trang xác nhận với cùng mã.
+- Cờ chính sách `require_location_proof` (có ngày hiệu lực, **mặc định tắt**): khi bật, sự kiện không có mã QR hợp lệ và không có toạ độ được lưu → `needs_review` (`NO_LOCATION_PROOF`). `source` do client tự khai không phải bằng chứng; toạ độ bị cổng GPS bỏ (D-032) cũng không. Xét theo chính sách lúc máy chủ nhận.
 - Không khẳng định chống chấm hộ tuyệt đối (W3C Geolocation không bảo đảm vị trí thật) — tín hiệu QR/vị trí/ca chỉ hỗ trợ đối soát.
 
 ## Chống trùng (AT04)
@@ -50,28 +53,38 @@ Trạng thái: Approved for implementation (D-006)
 - I3. Lần `in` từ **thiết bị khác** trong cửa sổ trùng ⚙(2 phút) sau một `in` đã nhận còn mở → `needs_review` (`DUPLICATE_OPEN`), vẫn lưu để điều tra. Ngoài cửa sổ (đổi địa điểm, kiosk) → `accepted`; hợp khoảng (C1) bảo đảm không cộng trùng thời gian (D-011).
 - I4. Ràng buộc DB: `UNIQUE(employee_id, idempotency_key)`.
 
+## Chính sách có ngày hiệu lực
+- Ngưỡng chấm công (`attendance_policy`) và hạn mức làm thêm (`ot_policy`) đặt bằng `period.manage` cấp công ty, ở `/app/quan-ly/chinh-sach-cong` và `/app/quan-ly/han-muc-lam-them`. Chỉ thêm phiên bản: bản đã có hiệu lực không sửa, không xoá được (trigger ở cơ sở dữ liệu); bản hẹn cho tương lai được thay bằng cách đặt lại đúng ngày đó.
+- Ngưỡng chấm công có hiệu lực sớm nhất từ lúc lưu; hạn mức làm thêm xét theo ngày nghiệp vụ nên sớm nhất từ ngày mai. Ngày hiệu lực chạm kỳ đã khoá → 409 `PERIOD_LOCKED`. Biểu mẫu gửi lại dấu (`tag`) của lịch đã thấy; lịch đã đổi → 409 `VERSION_CONFLICT`.
+- Mỗi phiên bản chính sách chấm công mang đủ bộ: các ngưỡng và cờ bằng chứng vị trí. Đổi một mức từ ngày D thì các bản hẹn sau D cũng nhận mức mới, dừng ở bản đầu tiên đã tự đổi mức đó; nếu không, bản hẹn sẽ âm thầm trả mức về như cũ. Áp dụng cho cả ngưỡng lẫn cờ, cả bật và tắt. Lưu xong màn hình nêu các ngày bị đổi theo, audit ghi `carriedTo`. Hạn mức làm thêm không lan: mỗi bản hẹn là một bộ do HR nhập kèm nguồn.
+- Lần chấm xét theo chính sách lúc **máy chủ nhận**, không theo giờ thiết bị: lần chấm ngoại tuyến từ trước ngày hiệu lực mà gửi sau đó thì xét theo mức mới. Màn hình đặt ngưỡng nói rõ điều này.
+- Hạn mức làm thêm không được cao hơn trần luật ở ngày hiệu lực (`rulesAt`; năm 300 giờ chỉ khi cờ ngành bật), tổng ngày không dưới một ngày làm bình thường, nguồn căn cứ bắt buộc.
+
 ## Nghỉ phép (F-005)
 - `leave_ledger` sổ biến động: `+accrual`, `−taken`, `±adjustment` (lý do bắt buộc); số dư = tổng; **không có cột số dư sửa tay**.
 - Đơn nghỉ trùng ca đã có đơn nghỉ được duyệt → 409 `LEAVE_OVERLAP` trước khi duyệt. Duyệt → ghi `−taken` trong cùng giao dịch.
 - Loại nghỉ (`leave.type_manage`): không xoá, chỉ ngừng dùng; loại ngừng dùng không xin mới được, đơn đang chờ và sổ cũ giữ nguyên.
 - Ghi sổ (`leave.adjust`): lý do bắt buộc, một lần tối đa 200 nhân viên, không tự ghi cho mình (409 `SELF_APPROVAL`), điều chỉnh không được làm số dư âm (422 `INSUFFICIENT_BALANCE`).
-- Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt huỷ (hoàn phép). Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
-- Duyệt/từ chối đơn nghỉ, OT, sửa công → sự kiện outbox `request.approved|request.rejected` cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi).
+- Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt trong phạm vi huỷ ở `/app/quan-ly/don-nghi`: lý do bắt buộc, hoàn phép bằng bút toán `reversal`, không huỷ đơn của mình hoặc do mình tạo, kỳ đã khoá thì chỉ `period.manage` và phát hành lại bảng công. Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
+- Duyệt/từ chối đơn nghỉ, OT, sửa công, giờ dự án → sự kiện outbox `request.approved|request.rejected` (huỷ đơn nghỉ đã duyệt: `request.cancelled`) cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
 
 ## OT
-- Đơn OT: `requested_minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.
-- Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception`.
+- Đơn OT: `minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.
+- Đơn đã tạo mà chưa có đồng ý thì không duyệt được. Biểu mẫu web bắt buộc tích đồng ý khi gửi; đơn gửi qua API chưa có đồng ý thì chính chủ đồng ý sau ở Đơn của tôi, người khác không đồng ý thay được.
+- Kiểm hạn mức **đồng thời** ngày/tháng/năm từ `ot_policy` có ngày hiệu lực và nguồn: mặc định⚙ ngày ≤ 4 giờ OT và tổng ngày ≤ 12 giờ, tháng ≤ 40 giờ, năm ≤ 200 giờ (HR/pháp chế xác nhận F02). Vượt → 422 `OT_LIMIT_<DAY|MONTH|YEAR>`; ngoại lệ cần cờ `exception_basis` ghi căn cứ và quyền `ot_exception` lúc duyệt. Nhân viên nêu căn cứ ở `/app/don-cua-toi/vuot-han-muc`; người duyệt thấy căn cứ ở hộp Phê duyệt; audit chỉ ghi có căn cứ hay không.
 
 ## Sửa công (AT06)
-- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1).
+- `attendance_adjustment`: đề xuất thêm/huỷ hiệu lực sự kiện, `before`/`after`, `reason` bắt buộc, người đề nghị ≠ người duyệt (R5). Sự kiện gốc **không bị sửa/xoá**; adjustment tạo sự kiện mới `source=manual_request` hoặc đánh dấu `voided_by_adjustment_id`. Sự kiện thêm tay mang mã thiết bị của lần vào/ra còn hở mà nó khép lại (để ghép cặp theo C1). Mỗi sự kiện chỉ có một đề nghị huỷ đang chờ. Hộp Phê duyệt và Đơn của tôi nói rõ đề nghị là thêm hay huỷ, loại và giờ của lần chấm.
 
 ## Kỳ công (F-006)
-- Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới**.
+- Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới** (`reason` chỉ ghi mã đề nghị, không chép lý do của nhân viên).
 - Khoá chỉ khi không còn ngoại lệ trọng yếu (`MISSING_CHECKOUT`, `MISSING_CHECKIN`, `needs_review`, đơn chờ) hoặc từng ngoại lệ có giải trình. Sự kiện cần xác minh và đơn sửa công chờ thuộc kỳ theo **ngày nghiệp vụ**, tính lúc kiểm (không theo kỳ lưu lúc gửi).
+- Giải trình chỉ ghi được cho ngoại lệ đang có của kỳ chưa khoá, kèm nội dung đang thấy để không ghi đè bản của người khác (409 `VERSION_CONFLICT`). Kỳ dài tối đa 62 ngày.
 - Sự kiện đến muộn thuộc kỳ đã khoá → lưu `needs_review` (`LATE_FOR_LOCKED_PERIOD`), **không** đổi tổng chính thức (AT06).
-- Dòng bảng công: mỗi ca được giao một dòng; ngày có phép mà không ca → `leave_only`; ngày có OT đã duyệt mà không ca, không phép → `ot_only` (không mất OT ngày nghỉ). Phút phép của một đơn tính vào ngày (giờ VN) bắt đầu đơn và kỳ chứa ngày đó (D-012).
+- Dòng bảng công: mỗi ca được giao một dòng; ngày có phép mà không ca → `leave_only`; ngày có OT đã duyệt mà không ca, không phép → `ot_only` (không mất OT ngày nghỉ). OT và phép đã duyệt từ ngày nghỉ việc trở đi không tính (SPEC-identity-org, Nghỉ việc). Phút phép của một đơn tính vào ngày (giờ VN) bắt đầu đơn và kỳ chứa ngày đó (D-012).
 - Mọi thao tác duyệt làm đổi số liệu (điều chỉnh, OT, nghỉ, huỷ nghỉ) xác định kỳ **lúc duyệt** theo ngày nghiệp vụ của ca (ca qua đêm thuộc ngày bắt đầu), dưới khoá kỳ; kỳ đã khoá → chỉ `period.manage` và phát hành phiên bản số liệu + xuất mới; phiên bản mới chỉ thay dòng ở ngày của chính thay đổi (luôn thay, kể cả khi số tính trước và sau giống nhau) và ngày mà thay đổi đó làm đổi kết quả của nhân viên đó, ngày khác giữ nguyên số đã chốt. Điều chỉnh làm đổi số của kỳ bên cạnh đã khoá (cặp vào–ra vắt hai ca qua ranh kỳ) → cũng cần `period.manage` và phát hành lại kỳ đó. Log đến muộn cũng xét kỳ theo ngày nghiệp vụ.
-- Xuất: CSV UTF-8 có BOM, cột cố định; tệp kèm `period_code`, `version`, `generated_at`, `generated_by`, `row_count`, `checksum` (SHA-256 nội dung). Cấu hình mới không tính lại kỳ đã khoá (tổng lưu theo `policy_version_id` đã dùng).
+- Tải bản xuất cần đọc được kỳ (`period.manage` hoặc `period.read_locked`) **và** `export.sensitive` (R6), mỗi lần tải ghi audit. Kế toán chỉ thấy kỳ đã khoá.
+- Xuất: CSV UTF-8 có BOM, cột cố định; tệp kèm `period_code`, `version`, `generated_at`, `generated_by`, `row_count`, `checksum` (SHA-256 nội dung). Cấu hình mới không tính lại kỳ đã khoá (số đã chốt lưu ở `period_line` theo phiên bản).
 
 ## Kịch bản
 - S-AT-01 (AT03): ca 22:00–06:00 `business_date`=D, vào 21:55, nghỉ ghi 02:00–02:30 (D+1), ra 06:05 → có mặt 490' − nghỉ 30' = `present=460'`; `segments` = D: 125' (21:55–24:00), D+1: 335' (00:00–06:05 trừ 30' nghỉ); một ca nghiệp vụ.
@@ -79,12 +92,12 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-03 (AT04): gửi `in` 3 lần cùng khoá → 1 bản ghi, 3 phản hồi cùng `event_id`.
 - S-AT-04 (AT04): cùng khoá khác `kind` → 409.
 - S-AT-05 (AT05): sự kiện offline `device_time` 70 giờ trước → nhận `accepted`; 80 giờ → `needs_review` (`OFFLINE_TOO_OLD`).
-- S-AT-06 (AT05): nhân viên đã bị thu hồi quyền đồng bộ hàng chờ → 403, sự kiện không áp dụng.
+- S-AT-06 (AT05): nhân viên đã bị thu hồi quyền đồng bộ hàng chờ → 401 (tài khoản vô hiệu hoặc đã tới ngày nghỉ việc) hoặc 403 (không gắn hồ sơ), sự kiện không áp dụng.
 - S-AT-07 (AT06): kỳ đã khoá, sự kiện muộn → `needs_review`, xuất phiên bản 1 không đổi checksum.
 - S-AT-08 (AT07): đơn OT 5 giờ ngày thường → 422 `OT_LIMIT_DAY`; người tạo tự duyệt → 409 `SELF_APPROVAL`.
 - S-AT-10 (RK-001, D-031): trần OT theo luật — OT ≤ 50% giờ bình thường/ngày (4 giờ), tổng ≤ 12 giờ/ngày, ≤ 40 giờ/tháng, ≤ 200 giờ/năm (300 giờ chỉ khi cờ ngành); đúng trần ok, vượt 1 phút → vi phạm kèm mã; kiểm đồng thời, đã duyệt + đề nghị cộng dồn (`tests/unit/labor-rules.test.ts`).
 - S-AT-11 (D-031): hệ số trả lương số nguyên %: thường 100, đêm 130, OT 150/200/300, OT đêm = OT + 30 + 20.
-- S-AT-12 (D-031): cảnh báo (không chặn) nghỉ giữa ca 30' (ca đêm 45', chỉ ca ≥ 6 giờ), nghỉ ≥ 12 giờ giữa hai ca, nghỉ tuần ≥ 24 giờ liên tục.
+- S-AT-12 (D-031): cảnh báo (không chặn) nghỉ giữa ca 30' (ca đêm 45', chỉ ca ≥ 6 giờ), nghỉ ≥ 12 giờ giữa hai ca, nghỉ tuần ≥ 24 giờ liên tục. Hiện khi giao ca, ở màn Ca làm việc và chi tiết kỳ công (S-AT-58); tính lúc đọc, không lưu.
 - S-AT-13 (D-007, D-031): quy tắc có ngày hiệu lực, tra theo ngày nghiệp vụ; kỳ cũ giữ bản cũ.
 - S-AT-14 (T-051, D-032): cờ `GEO_CAPTURE_ENABLED` tắt (mặc định) → toạ độ gửi lên bị bỏ (không lưu, không lỗi), phản hồi `geo_stored: false`, audit `geoDropped=flag_off` không có toạ độ.
 - S-AT-15 (T-051): cờ bật nhưng nhân viên không có đồng ý riêng `geo_attendance` còn hiệu lực → bỏ toạ độ, audit `geoDropped=no_consent`.
@@ -108,7 +121,22 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-33: bỏ ca đã có sự kiện công (gắn ca, chấm trước khi giao ca, hoặc ca giữa của một cặp vào–ra vắt ba ca) → 409 `SHIFT_HAS_EVENTS`, không ca nào bị bỏ. Trưởng nhóm tự bỏ ca đã qua hoặc hôm nay của mình → 409 `SELF_APPROVAL`, dòng vắng còn nguyên; bỏ ca ngày mai của mình thì được.
 - S-AT-34: HR cộng 960', trừ 1.000' → 422; loại nghỉ có quản số dư sau khi cộng thì duyệt được; HR tự cộng cho mình → 409.
 - S-AT-35: nhân viên huỷ đơn chờ → `cancelled`, không còn trong hộp duyệt; đơn của người khác → 404; đơn đã duyệt → 409.
-- S-AT-36: duyệt/từ chối đơn → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.
+- S-AT-36: duyệt/từ chối đơn hoặc giờ dự án → đúng nhân viên đó có một thông báo, trang Đơn của tôi hiện lý do từ chối.
+- S-AT-40: HR mở kỳ → ngoại lệ phân trang → khoá bị chặn → giải trình → khoá → kế toán có `export.sensitive` tải CSV đúng checksum, ô bắt đầu bằng `=` bị vô hiệu công thức.
+- S-AT-41: hai đề nghị huỷ cùng một sự kiện gửi đồng thời → một đơn chờ, đơn kia 409; sự kiện của người khác → 404.
+- S-AT-42: mã QR sinh ở server khớp véc-tơ ISO/IEC 18004 và bộ sinh độc lập.
+- S-AT-43: chấm từ trang quét QR không gửi giờ → giờ máy chủ; gửi lại cùng khoá → cùng sự kiện; bản ghi hàng chờ thiếu giờ → 400.
+- S-AT-44: cờ bằng chứng vị trí tắt → `accepted`; bật từ ngày hiệu lực → chỉ QR hợp lệ được nhận ngay, nguồn khác `needs_review` (`NO_LOCATION_PROOF`).
+- S-AT-50: HR đặt hạn mã QR 45 giây từ hôm nay, rồi hẹn ngày mai 90 giây → thêm phiên bản, bản cũ giữ nguyên, sự kiện đã chấm vẫn trỏ bản cũ; đặt lại đúng ngày đã hẹn thì thay bản hẹn; bản hẹn muộn hơn chưa tự đổi ngưỡng nào thì nhận giá trị mới của ngưỡng đó.
+- S-AT-51: ngày hiệu lực đã qua, hoặc ngưỡng ngoài khoảng → 422/400; ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`; dấu lịch cũ hoặc hai HR lưu cùng lúc → một bên 409 `VERSION_CONFLICT`; sửa, xoá tay phiên bản đã có hiệu lực → cơ sở dữ liệu từ chối.
+- S-AT-52: HR đặt hạn mức làm thêm 120 phút/ngày từ ngày mai, có nguồn căn cứ → đơn 150 phút ngày mai bị từ chối, đơn hôm nay vẫn theo mức cũ.
+- S-AT-53: hạn mức cao hơn trần luật 1 phút (ngày, tổng ngày, tháng hoặc năm) → 422 `OT_POLICY_OVER_LAW`; tổng ngày dưới 480 phút, hiệu lực hôm nay → 422; thiếu nguồn → 400; đúng trần thì được.
+- S-AT-54: trưởng nhóm huỷ đơn nghỉ đã duyệt của nhân viên phòng mình, có lý do → `cancelled`, phép hoàn đủ một lần, nhân viên có thông báo và thấy lý do.
+- S-AT-55: huỷ đơn đã duyệt: thiếu lý do → 400; đơn của mình → 409 `SELF_APPROVAL`; phòng khác → 403, công ty khác → 404; huỷ hai lần cùng lúc → một bên 409; kỳ đã khoá → trưởng nhóm 403, HR huỷ được và phát hành phiên bản mới.
+- S-AT-56: đơn làm thêm gửi chưa có đồng ý → chưa duyệt được; chính chủ bấm đồng ý ở Đơn của tôi → duyệt được; người khác, bấm lần hai hoặc đơn đã xử lý → 404.
+- S-AT-57: đơn 300 phút: thiếu căn cứ → 422 `OT_LIMIT_DAY`; có căn cứ → nhận đơn, căn cứ hiện ở hộp Phê duyệt và không vào audit; trưởng nhóm duyệt → 403, HR (`attendance.ot_exception`) duyệt được.
+- S-AT-58: giao ca 22:00–06:00 rồi ca 08:00 cùng ngày kết thúc → vẫn giao, phản hồi nêu cảnh báo nghỉ giữa hai ca; màn Ca làm việc và kỳ công liệt kê cùng cảnh báo, chỉ với nhân viên trong phạm vi, kể cả khi ca kia nằm ngoài tuần đang xem; đúng bảy ngày liền đều có ca, hoặc giao từng tuần nối nhau → cảnh báo nghỉ tuần.
+- S-AT-59: đã hẹn ngưỡng từ ngày +5, bật (hoặc tắt) cờ bằng chứng vị trí từ hôm nay → ngày +5 vẫn bật (tắt), ngưỡng đã hẹn giữ nguyên; bản hẹn đã tự đổi cờ thì không bị đè; ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -154,6 +182,21 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-34 | chuẩn | Given loại nghỉ có quản số dư, When HR cộng phép, Then đơn nghỉ duyệt được; trừ quá số dư Then 422; tự ghi cho mình Then 409 | S-AT-34 |
 | AC-AT-35 | chuẩn | Given đơn còn chờ của mình, When huỷ, Then `cancelled`; đơn người khác Then 404; đơn đã xử lý Then 409 | S-AT-35 |
 | AC-AT-36 | chuẩn | Given đơn được duyệt hoặc từ chối, Then nhân viên nhận một thông báo và xem được ghi chú của người duyệt | S-AT-36 |
+| AC-AT-40 | chuẩn | Given kỳ có ngoại lệ, When HR giải trình đủ rồi khoá và kế toán tải bản xuất, Then CSV đúng checksum, có audit; sửa giải trình từ trang cũ Then 409 | S-AT-40 |
+| AC-AT-41 | biên | Given một lần chấm, When gửi hai đề nghị huỷ cùng lúc, Then chỉ một đơn chờ | S-AT-41 |
+| AC-AT-42 | chuẩn | Given URL chứa token, When dựng mã QR, Then ma trận khớp chuẩn ISO/IEC 18004 | S-AT-42 |
+| AC-AT-43 | biên | Given trang quét QR, When chấm, Then giờ chấm là giờ máy chủ và gửi lại không tạo thêm sự kiện | S-AT-43 |
+| AC-AT-44 | lỗi | Given cờ bằng chứng vị trí đã hiệu lực, When chấm không QR và không toạ độ được lưu, Then `needs_review` (`NO_LOCATION_PROOF`) | S-AT-44 |
+| AC-AT-50 | chuẩn | Given lịch ngưỡng chấm công, When HR đặt mức mới từ hôm nay hoặc ngày sau, Then thêm phiên bản, bản đã có hiệu lực không đổi, cờ bằng chứng vị trí giữ nguyên | S-AT-50 |
+| AC-AT-51 | lỗi | Given ngày đã qua, kỳ đã khoá, dấu lịch cũ hoặc bản đã có hiệu lực, When đặt hoặc sửa chính sách, Then bị từ chối và không đổi gì | S-AT-51 |
+| AC-AT-52 | chuẩn | Given hạn mức mới có ngày hiệu lực và nguồn, When gửi đơn làm thêm, Then xét theo hạn mức của ngày làm thêm | S-AT-52 |
+| AC-AT-53 | lỗi | Given hạn mức vượt trần luật, hiệu lực hôm nay hoặc thiếu nguồn, When lưu, Then bị từ chối; đúng trần Then được nhận | S-AT-53 |
+| AC-AT-54 | chuẩn | Given đơn nghỉ đã duyệt, When người duyệt trong phạm vi huỷ có lý do, Then hoàn phép đúng một lần và báo nhân viên | S-AT-54 |
+| AC-AT-55 | lỗi | Given thiếu lý do, ngoài phạm vi, đơn của mình, đơn đã huỷ hoặc kỳ đã khoá, When huỷ đơn đã duyệt, Then bị từ chối và sổ phép không đổi | S-AT-55 |
+| AC-AT-56 | chuẩn | Given đơn làm thêm chờ đồng ý, When chính chủ đồng ý, Then ghi thời điểm và đơn duyệt được; người khác Then 404 | S-AT-56 |
+| AC-AT-57 | chuẩn | Given đơn vượt hạn mức có căn cứ, When duyệt, Then chỉ người có quyền ngoại lệ duyệt được; thiếu căn cứ Then không nhận đơn | S-AT-57 |
+| AC-AT-58 | biên | Given ca giao không đủ thời gian nghỉ theo luật, When giao ca hoặc xem màn ca, kỳ công, Then có cảnh báo trong phạm vi quản lý và ca vẫn được giao | S-AT-58 |
+| AC-AT-59 | biên | Given đã có bản hẹn muộn hơn, When bật hoặc tắt cờ bằng chứng vị trí, Then bản hẹn chưa tự đổi cờ nhận cờ mới và giữ ngưỡng của nó | S-AT-59 |
 
 ## Ca biên
 
@@ -162,6 +205,7 @@ Nhóm theo PM-SPEC-003 (8 nhóm). "Phủ bởi" nêu test đã có; "chưa có t
 | Nhóm | Ca biên | Hành vi mong đợi | Phủ bởi |
 |---|---|---|---|
 | Rỗng/null | ca không có sự kiện; thiếu `out` cuối | `ABSENT` với `present_minutes` null (không phải 0); `MISSING_CHECKOUT`, không tự điền giờ ra | `tests/unit/compute-shift.test.ts` |
+| Cực đại | ngày/giờ trong đơn từ, ca, kỳ công, `device_time` ngoài năm 1900–2100 (kể cả năm 0000) | 400 lỗi nhập, không 500; đồng bộ trả `VALIDATION`, không thử lại | `tests/http/date-range.test.ts` |
 | Cực đại | hàng chờ quá 72 giờ; OT vượt hạn ngày/tháng/năm | `OFFLINE_TOO_OLD`; `OT_LIMIT_<DAY|MONTH|YEAR>`, trả mọi hạn mức vượt | `tests/http/attendance-events.test.ts`, `tests/db/leave-ot.test.ts` |
 | Trùng lặp/idempotency | cùng khoá 3 lần; cùng khoá khác nội dung; `in` từ hai thiết bị trong 2 phút | một bản ghi; 409; `DUPLICATE_OPEN` (D-011) | `tests/http/attendance-events.test.ts` |
 | Song song | gửi đồng thời cùng khoá; đơn nghỉ trùng đồng thời | vẫn một bản ghi; DB chặn `LEAVE_OVERLAP` | `tests/http/attendance-events.test.ts`, `tests/db/leave-ot.test.ts` |
@@ -175,3 +219,4 @@ Nhóm theo PM-SPEC-003 (8 nhóm). "Phủ bởi" nêu test đã có; "chưa có t
 - Giá trị quy tắc ca/OT/nghỉ chưa được HR chốt (F02) — Đã quyết: D-007 (cấu hình có ngày hiệu lực, mặc định ⚙; HR chốt trước pilot).
 - I3 (vào lần 2 khi có ca mở) mâu thuẫn S-AT-02 — Đã quyết: D-011 (chỉ cửa sổ trùng ⚙2 phút từ thiết bị khác).
 - Phút nghỉ phép của đơn nhiều ngày / qua hai kỳ — Đã quyết: D-012 (tính vào ngày bắt đầu đơn và kỳ chứa ngày đó).
+- Ca gãy (hai ca trong cùng một ngày, ví dụ 08:00–12:00 và 13:00–17:00) hiện bị cảnh báo nghỉ dưới 12 giờ giữa hai ca như hai ca khác ngày — Chờ HR xác nhận có miễn cảnh báo này không; trước đó giữ cách hiểu chặt, chỉ cảnh báo.

@@ -1,12 +1,14 @@
 // npm run worker — relay outbox: lấy việc, giao qua kênh, thử lại có backoff, DLQ. Tắt êm khi nhận SIGTERM/SIGINT:
 // xong lượt đang chạy rồi đóng pool, thoát 0 (lib/nen/shutdown dành cho http.Server nên không dùng ở đây).
 import { registerStorage } from "../adapters/register-storage.ts";
-import { closePool } from "../lib/db/index.ts";
+import { closePool, getPool } from "../lib/db/index.ts";
+import { closeDueOffboardings } from "../lib/identity/offboarding.ts";
 import { env } from "../lib/nen/env.ts";
 import { log } from "../lib/nen/log.ts";
 import { alertConfig, runAlertLoop } from "../lib/ops/index.ts";
 import { engineFromConfig } from "./alert-channels.ts";
-import { runLoop } from "../lib/worker/index.ts";
+import { MS_PER_MINUTE } from "../lib/nen/units.ts";
+import { runEvery, runLoop } from "../lib/worker/index.ts";
 
 const ctl = new AbortController();
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
@@ -33,6 +35,8 @@ try {
       batchSize: env("WORKER_BATCH_SIZE"),
       pollMs: env("WORKER_POLL_MS"),
     }),
+    // Người tới ngày nghỉ việc: vô hiệu tài khoản, thu hồi vai trò, bỏ ca (S-ID-36). Truy cập đã bị chặn từ 0 giờ dù vòng này trễ.
+    runEvery(ctl.signal, MS_PER_MINUTE, "offboarding", () => closeDueOffboardings(getPool())),
     alertLoop,
   ]);
   log.info("[worker] đã dừng");

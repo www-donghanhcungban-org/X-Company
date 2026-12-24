@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReauthFields } from "@/app/components/account-forms";
-import { ApiForm } from "@/app/components/api-form";
+import { ApiForm, KeepRevealed } from "@/app/components/api-form";
 import { DataTable, Field, StatusBadge } from "@/app/components/ui";
 import { ROLE_LABEL, SCOPE_LABEL, scopeText } from "@/app/server/admin-labels";
 import { isUuid } from "@/app/server/page-params";
@@ -125,22 +125,24 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         </section>
       )}
 
-      {u.canReset && (
-        <section className="card">
-          <h2 id="dat-lai">{t("account.resetPassword")}</h2>
-          <p className="muted">{t("account.resetIntro")}</p>
-          <ApiForm
-            action={`/api/app/users/${u.id}/reset-password`}
-            submit={t("account.resetPassword")}
-            success={t("account.resetDone")}
-            reveal="temporary_password"
-            labelledBy="dat-lai"
-            reset
-          >
-            <ReauthFields />
-          </ApiForm>
-        </section>
-      )}
+      <KeepRevealed key={u.id}>
+        {u.canReset && (
+          <section className="card">
+            <h2 id="dat-lai">{t("account.resetPassword")}</h2>
+            <p className="muted">{t("account.resetIntro")}</p>
+            <ApiForm
+              action={`/api/app/users/${u.id}/reset-password`}
+              submit={t("account.resetPassword")}
+              success={t("account.resetDone")}
+              reveal="temporary_password"
+              labelledBy="dat-lai"
+              reset
+            >
+              <ReauthFields />
+            </ApiForm>
+          </section>
+        )}
+      </KeepRevealed>
 
       {u.canDisable && (
         <section className="card">

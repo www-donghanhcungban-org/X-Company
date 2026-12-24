@@ -1,6 +1,6 @@
 ---
 title: Allowlist nội suy trong chuỗi SQL
-updated: 2026-10-18
+updated: 2026-12-24
 status: hiệu lực
 ---
 
@@ -18,10 +18,16 @@ thiếu comment hoặc tệp chưa có trong bảng. Thêm chỗ mới = thêm d
 | `lib/authz/grants.ts` | `table` | lấy từ `SCOPE_TABLE` (`branch`/`department`) |
 | `lib/org/directory.ts` | `PLACEMENT` | hằng module (JOIN phân công đang hiệu lực); mọi giá trị qua `$n` |
 | `lib/identity/users.ts` | `PLACEMENT` | hằng của `lib/org/directory.ts` |
+| `lib/privacy/rectify.ts` | `table`, `text`, `lock` | hằng `PUBLIC_SUBJECT` theo loại chủ thể (đọc từ cột có CHECK); `lock` chọn "FOR UPDATE" hoặc rỗng |
+| `lib/identity/offboarding.ts` | `HANDOVER_SQL[kind]`, `PROJECT_SEEN`, `DEPARTMENT_SEEN` | bảng hằng câu SELECT theo loại bàn giao trong tệp; `kind` chạy trên hằng `HANDOVER_KINDS`; hai điều kiện phạm vi là hằng SQL, giá trị qua `$n` |
 | `lib/cms/index.ts` | `VISIBLE_SQL`, `where` (` AND p.type = $${n}`) | hằng module; chỉ chèn số thứ tự tham số |
+| `lib/cms/admin.ts` | `PAGES_SQL`, `PAGE_COLS`, `REVISION_SQL` | hằng module; bộ lọc, id và phân trang qua `$n` |
+| `lib/errors/index.ts` | `GROUP_COLS` | hằng danh sách cột của `error_group`; bộ lọc và id qua `$n` |
 | `lib/inquiry/index.ts` | `table` | kiểu hợp nhất `"inquiry" \| "job_application"` |
 | `lib/worker/retention.ts` | `table`, `sets`, `where`, `old` | hằng của các lời gọi nội bộ; `before`/giá trị qua `$n` |
 | `lib/privacy/index.ts` | `COLS`, `TABLE_OF[type]` | hằng danh sách cột của `data_subject_request`; bảng chủ thể theo enum SubjectType; mọi giá trị qua `$n` |
+| `lib/privacy/employee-records.ts` | `EXCEPTION_NOTE_OF` | hằng module (điều kiện chọn giải trình kỳ công theo nhân viên); mọi giá trị qua `$n` |
 | `lib/crypto/rotate.ts` | `table`, `column`, `enc`, `bidx` | tên bảng/cột lấy từ sổ `ENCRYPTED_COLUMNS` (hằng trong mã, tập đóng); id dòng, số lô và bản mã luôn qua `$n` |
+| `lib/work/task-views.ts` | `COLUMNS`, `FROM` | hằng module (danh sách cột và điều kiện chung của bảng/lịch công việc, để hai kiểu xem không lệch tập việc); mọi giá trị qua `$n` |
 
 Kiểm: `npm run -s check:sql-interpolation`. CodeQL (`js/sql-injection`, suite `security-extended`) chạy ở `.github/workflows/codeql.yml`.

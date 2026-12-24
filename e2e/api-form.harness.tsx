@@ -2,7 +2,7 @@
 // giữ đúng hai tính chất ApiForm dựa vào: chạy trong transition và treo tới khi có dữ liệu mới (test quyết lúc nào).
 import { startTransition, Suspense, use, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ApiForm } from "../app/components/api-form";
+import { ApiForm, KeepRevealed } from "../app/components/api-form";
 import { SessionProvider } from "../app/components/session-context";
 import { Field } from "../app/components/ui";
 
@@ -63,6 +63,25 @@ function Page() {
         <Field name="name" label="Tên" required defaultValue={row.name} />
         <Field name="status" label="Trạng thái" options={options} defaultValue={row.status} />
       </ApiForm>
+      {/* Hai form cùng sửa một bản ghi: form này nhận phiên bản mới khi form kia (hoặc nơi khác) lưu. */}
+      <ApiForm
+        action={`/api/app/pct/${row.id}`}
+        submit="Báo"
+        success="Đã báo."
+        values={{ version: row.version }}
+        version={row.version}
+      >
+        <Field name="pct" label="Phần trăm" defaultValue={row.name} />
+      </ApiForm>
+      {/* Như trang nhân viên: dữ liệu mới nói đã có tài khoản thì form tạo tài khoản không còn trong trang. */}
+      <KeepRevealed>
+        {row.status !== "b" && (
+          <ApiForm action="/api/app/secret" submit="Tạo" success="Mật khẩu tạm:" reveal="secret">
+            <Field name="email" label="Email" />
+          </ApiForm>
+        )}
+      </KeepRevealed>
+      <ApiForm action="/api/app/giao" submit="Giao" success="Đã giao." note="note" />
       <ApiForm action="/api/app/group" submit="Gán" success="Đã gán.">
         <Field name="roles" label="Vai trò" type="checkbox" options={options} required />
       </ApiForm>

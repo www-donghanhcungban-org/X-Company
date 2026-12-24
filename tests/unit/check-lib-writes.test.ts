@@ -25,6 +25,7 @@ const ORG = [
 ].join("\n");
 const CMS = [
   "export const PAGE_TYPES = [] as const;",
+  "export const SINGLETON_TYPES = new Set();",
   "export function pathFor() {}",
   "export async function getPublished() {}",
   "export async function listPublished() {}",

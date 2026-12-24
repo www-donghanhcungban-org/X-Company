@@ -15,7 +15,7 @@ import {
 import { ApplicationFormView, applicationResult } from "../../app/components/application-form.tsx";
 import { ContactFormView, contactResult, inquirySource } from "../../app/components/contact-form.tsx";
 import {
-  notificationHref,
+  notificationTarget,
   notificationText,
   NotificationsView,
   type NotificationRow,
@@ -628,8 +628,10 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.equal(notificationText("inquiry.assigned", "LH-1"), "Bạn được giao liên hệ LH-1");
     assert.equal(notificationText("inquiry.assigned", null), "Bạn được giao một liên hệ mới");
     assert.equal(notificationText("application.received", "UV-9"), "Hồ sơ ứng tuyển mới UV-9");
+    assert.equal(notificationText("inquiry.received", "YC-2"), "Liên hệ mới YC-2 chưa có người phụ trách");
     assert.equal(notificationText("task.assigned", null), "Bạn được giao một việc mới");
     assert.equal(notificationText("task.submit", null), "Việc của bạn có cập nhật");
+    assert.equal(notificationText("task.feedback", null), "Người làm phản hồi về kế hoạch của một việc");
     assert.equal(notificationText("khac.la", null), "Có thông báo mới");
     assert.equal(
       notificationText("request.approved", null, "leave_request"),
@@ -640,14 +642,34 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
       "Đề nghị sửa công của bạn bị từ chối",
     );
     assert.equal(notificationText("request.khac", null, "ot_request"), "Có thông báo mới");
+    assert.equal(
+      notificationText("request.approved", null, "timesheet_entry"),
+      "Giờ dự án của bạn đã được duyệt",
+    );
+    assert.equal(
+      notificationText("request.rejected", null, "timesheet_entry"),
+      "Giờ dự án của bạn bị từ chối",
+    );
   });
 
-  test("chỉ việc có trang đích; liên hệ/hồ sơ không có liên kết", () => {
-    assert.equal(notificationHref("task"), "/app/tasks");
-    assert.equal(notificationHref("inquiry"), null);
-    assert.equal(notificationHref("job_application"), null);
+  test("trang đích theo loại đối tượng; loại lạ không có liên kết", () => {
+    // Trang chi tiết: việc đã đóng hoặc mình chỉ phối hợp không có trong danh sách /app/tasks.
+    assert.equal(notificationTarget("task", "t1")?.href, "/app/tasks/t1");
+    assert.deepEqual(notificationTarget("timesheet_entry", "g1"), {
+      href: "/app/gio-du-an",
+      label: "Xem giờ dự án",
+    });
+    assert.deepEqual(notificationTarget("inquiry", "i1"), {
+      href: "/app/quan-ly/lien-he/i1",
+      label: "Xem yêu cầu",
+    });
+    assert.deepEqual(notificationTarget("job_application", "a1"), {
+      href: "/app/quan-ly/ung-vien/a1",
+      label: "Xem hồ sơ",
+    });
     for (const ref of ["leave_request", "ot_request", "attendance_adjustment"])
-      assert.equal(notificationHref(ref), "/app/don-cua-toi");
+      assert.equal(notificationTarget(ref, "r1")?.href, "/app/don-cua-toi");
+    assert.equal(notificationTarget("khac", "x"), null);
   });
 
   test("rỗng: thông điệp rỗng, không nút 'tất cả'", () => {
@@ -676,8 +698,7 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.match(m, /ĐỌC-a/);
     assert.doesNotMatch(m, /ĐỌC-b/);
     assert.match(m, /TẤT CẢ/);
-    assert.match(m, /href="\/app\/tasks"/);
-    assert.equal(m.match(/href="\/app\/tasks"/g)?.length, 1);
+    assert.equal(m.match(/href="\/app\/tasks\/t1"/g)?.length, 1);
     assert.match(m, /1 thông báo chưa đọc/);
     assert.match(m, /href="\/app\/thong-bao\?offset=40"/);
     assert.match(m, /Trang trước/);
@@ -825,12 +846,15 @@ describe("giao-dien-8 (AC-PWA-03): trạng thái đồng bộ nêu lý do từng
     const m = view([
       { ...mk("a", "in"), state: "rejected", lastError: "Hồ sơ nhân viên không còn hiệu lực" },
       { ...mk("b", "out"), state: "needs_review", reviewReason: "CLOCK_SKEW" },
+      { ...mk("d", "in"), state: "needs_review", reviewReason: "FUTURE_TIME", reviewText: "giờ ở tương lai" },
       mk("c", "in"),
     ]);
-    assert.equal(m.match(/<li/g)?.length, 2, "bản đang chờ gửi không nằm trong danh sách cần xử lý");
+    assert.equal(m.match(/<li/g)?.length, 3, "bản đang chờ gửi không nằm trong danh sách cần xử lý");
     assert.match(m, /Vào ca[^]*08:05[^]*Bị từ chối[^]*Hồ sơ nhân viên không còn hiệu lực/);
-    assert.match(m, /Ra ca[^]*Chờ xác minh[^]*CLOCK_SKEW/);
-    assert.equal(m.match(/>Đã hiểu</g)?.length, 2);
+    assert.match(m, /Ra ca[^]*Chờ xác minh[^]*CLOCK_SKEW/); // bản lưu trước khi có câu: còn mã, không mất lý do
+    assert.match(m, /giờ ở tương lai/);
+    assert.doesNotMatch(m, /FUTURE_TIME/);
+    assert.equal(m.match(/>Đã hiểu</g)?.length, 3);
     assert.match(m, /href="\/app\/attendance"/);
   });
 
@@ -842,6 +866,32 @@ describe("giao-dien-8 (AC-PWA-03): trạng thái đồng bộ nêu lý do từng
     const failed = view(null, "Bộ nhớ đầy");
     assert.match(failed, /role="alert"[^>]*>Bộ nhớ đầy/);
     assert.ok(!/Đang kiểm tra/.test(failed));
+  });
+
+  test("S-PWA-06: thao tác việc bị từ chối → tên việc và lý do, không mời gửi đề nghị sửa công", () => {
+    const m = view([
+      {
+        ...newItem(
+          U,
+          "task",
+          { task_id: U, action: "start", label: "Bắt đầu · Kéo cáp" },
+          "t",
+          Date.parse(at),
+        ),
+        state: "rejected",
+        lastError: "Công việc đã được người khác cập nhật",
+      },
+    ]);
+    assert.match(m, /Bắt đầu · Kéo cáp[^]*Bị từ chối[^]*đã được người khác cập nhật/);
+    assert.ok(!m.includes('href="/app/attendance"'));
+  });
+
+  test("S-PWA-08: trình duyệt thu hồi dữ liệu → cảnh báo role=alert nêu số bản, có nút Đã hiểu", () => {
+    const m = html(
+      <SyncStatusView items={[]} err={null} lost={2} onSync={() => undefined} onDismiss={() => undefined} />,
+    );
+    assert.match(m, /role="alert"[^>]*>[^<]*còn 2 thao tác chưa gửi[^]*Đã hiểu/);
+    assert.ok(!view([]).includes('role="alert"'));
   });
 
   test("có lần gửi → hiện thời điểm gửi gần nhất", () => {

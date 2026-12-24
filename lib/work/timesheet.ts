@@ -1,11 +1,13 @@
 // Giờ dự án (F-009, AT08): khai theo việc mình tham gia, quản lý dự án duyệt (≠ người khai); đối chiếu với công:
 // TÁCH giờ có mặt, OT đã duyệt và giờ dự án — không ép các tổng bằng nhau (§6), chênh lệch trọng yếu cần giải trình.
 import { appendAudit } from "../audit/index.ts";
-import type { ActorContext } from "../authz/index.ts";
+import { can, type ActorContext, type Grant } from "../authz/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
+import { localDate } from "../nen/time.ts";
+import { fetchLimit, MAX_PAGE, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import { computeLines } from "../attendance/period.ts";
-import { employeeResource, requireOn } from "../attendance/scope.ts";
+import { employeeResource, notifyDecision, requireOn } from "../attendance/scope.ts";
 import { projectAccess } from "./tasks.ts";
 import { t as tr } from "../i18n/index.ts";
 
@@ -66,9 +68,89 @@ export async function logTime(
     action: "timesheet.log",
     objectType: "timesheet_entry",
     objectId: ins.rows[0]!.id,
-    after: e,
+    after: { taskId: e.taskId, businessDate: e.businessDate, minutes: e.minutes }, // không chép ghi chú tự do vào nhật ký
   });
   return ins.rows[0]!.id;
+}
+
+export interface TimesheetRow {
+  id: string;
+  task_id: string;
+  task_title: string;
+  project_name: string;
+  business_date: string;
+  minutes: number;
+  note: string | null;
+  status: "submitted" | "approved" | "rejected";
+  decision_note: string | null;
+}
+
+/** Giờ dự án của chính mình, ngày mới nhất trước. */
+export async function listMyTimesheets(
+  db: Queryable,
+  actor: ActorContext,
+  page: PageRequest = MAX_PAGE,
+): Promise<Page<TimesheetRow>> {
+  if (!actor.employeeId) return toPage([], page);
+  const { rows } = await db.query<TimesheetRow>(
+    `SELECT s.id, s.task_id, t.title AS task_title, p.name AS project_name, s.business_date, s.minutes, s.note, s.status, s.decision_note
+     FROM timesheet_entry s JOIN task t ON t.id = s.task_id JOIN project p ON p.id = s.project_id
+     WHERE s.company_id = $1 AND s.employee_id = $2
+     ORDER BY s.business_date DESC, s.created_at DESC, s.id LIMIT $3 OFFSET $4`,
+    [actor.companyId, actor.employeeId, fetchLimit(page), page.offset],
+  );
+  return toPage(rows, page);
+}
+
+/** Việc khai giờ được: mình thực hiện hoặc phối hợp, chưa huỷ (cùng luật với `logTime`). Việc đang mở trước. */
+export async function loggableTasks(
+  db: Queryable,
+  actor: ActorContext,
+): Promise<{ id: string; title: string; project_name: string }[]> {
+  if (!actor.employeeId) return [];
+  const { rows } = await db.query<{ id: string; title: string; project_name: string }>(
+    `SELECT t.id, t.title, p.name AS project_name FROM task t JOIN project p ON p.id = t.project_id
+     WHERE t.company_id = $1 AND t.status <> 'cancelled'
+       AND (t.responsible_employee_id = $2
+            OR EXISTS (SELECT 1 FROM task_collaborator c WHERE c.task_id = t.id AND c.employee_id = $2))
+     ORDER BY t.status = 'done', t.updated_at DESC, t.id LIMIT $3`,
+    [actor.companyId, actor.employeeId, MAX_PAGE.limit],
+  );
+  return rows;
+}
+
+const scopeIds = (actor: ActorContext, type: Grant["scopeType"], read: (id: string) => boolean): string[] =>
+  actor.grants
+    .filter((g) => g.scopeType === type)
+    .flatMap((g) => (type === "department" ? [...(g.departmentIds ?? [])] : g.scopeId ? [g.scopeId] : []))
+    .filter(read);
+
+/** Nhân viên mà actor xem được công (`attendance.read`), theo tên — để chọn người đối chiếu; `reconcile` kiểm quyền lại. */
+export async function listReconcilable(
+  db: Queryable,
+  actor: ActorContext,
+  page: PageRequest = MAX_PAGE,
+): Promise<Page<{ id: string; code: string; name: string }>> {
+  const base = { companyId: actor.companyId };
+  const { rows } = await db.query<{ id: string; code: string; name: string }>(
+    `SELECT e.id, e.code, e.full_name AS name FROM employee e
+     LEFT JOIN employment_history h ON h.employee_id = e.id AND h.valid_from <= $2::date AND (h.valid_to IS NULL OR h.valid_to > $2::date)
+     LEFT JOIN department d ON d.id = h.department_id
+     WHERE e.company_id = $1
+       AND ($3 OR h.department_id = ANY($4::uuid[]) OR d.branch_id = ANY($5::uuid[]) OR e.id = $6)
+     ORDER BY e.full_name, e.id LIMIT $7 OFFSET $8`,
+    [
+      actor.companyId,
+      localDate(new Date()),
+      can(actor, "attendance.read", base),
+      scopeIds(actor, "department", (id) => can(actor, "attendance.read", { ...base, departmentId: id })),
+      scopeIds(actor, "branch", (id) => can(actor, "attendance.read", { ...base, branchId: id })),
+      actor.employeeId,
+      fetchLimit(page),
+      page.offset,
+    ],
+  );
+  return toPage(rows, page);
 }
 
 export async function decideTimesheet(
@@ -90,6 +172,9 @@ export async function decideTimesheet(
   const e = rows[0];
   if (!e) throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayDongGio"));
   const a = await projectAccess(tx, actor, e.project_id);
+  // Chủ dòng giờ thấy dòng của mình nên nhận 403; người ngoài dự án thì không lộ dòng giờ tồn tại.
+  if (!a.canRead && e.employee_id !== actor.employeeId)
+    throw new AppError("NOT_FOUND", 404, tr("err.work.khongTimThayDongGio"));
   if (!a.canManage)
     throw new AppError("FORBIDDEN", 403, tr("err.work.chiQuanLyDuAnDuyet"), {
       action: "timesheet.approve",
@@ -112,6 +197,7 @@ export async function decideTimesheet(
     objectId: id,
     reason: note ?? null,
   });
+  await notifyDecision(tx, actor, "timesheet", id, e.employee_id, decision);
 }
 
 export type ReconWarning = "PROJECT_GT_PRESENT" | "DIFF_NEEDS_REASON";

@@ -2,11 +2,14 @@
 // tiếp). Quyền kiểm ở đây bằng authorize()/requireOn() với chi nhánh/phòng ban cụ thể — `./index.ts` không tự kiểm (`check:lib-writes`).
 import { z } from "zod";
 import { requireOn } from "../attendance/scope.ts";
+import { lockEmployees } from "../attendance/shifts.ts";
+import { lockSysadminChanges } from "../authz/grants.ts";
 import { withTx, type Queryable } from "../db/index.ts";
 import { authorize, json, readJson, withActor, type ActorRequestContext } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
+import { dateField } from "../nen/date-field.ts";
 import { departmentResource, employeeIdByCode, employeeScope } from "./directory.ts";
 import {
   assignEmployment,
@@ -16,6 +19,7 @@ import {
   createWorksite,
   lockDepartmentTree,
   moveDepartment,
+  updateEmployee,
   type Actor,
 } from "./index.ts";
 
@@ -30,10 +34,7 @@ const optionalText = (max: number) =>
     .transform((v) => (v === undefined || v === "" ? null : v));
 const code = requiredText(50, t("validation.admin.code"));
 const name = requiredText(200, t("validation.admin.name"));
-/** Ngày trong khoảng hợp lý: z.iso.date nhận năm 0000 mà PostgreSQL thì không (500). Chuỗi ISO so được theo thứ tự chữ. */
-const date = z.iso
-  .date({ error: t("validation.admin.date") })
-  .refine((v) => v >= "1900-01-01" && v <= "2100-12-31", t("validation.admin.dateRange"));
+const date = dateField(t("validation.admin.date"));
 const id = (error: string) => z.uuid({ error });
 
 /** Độ thập phân: biểu mẫu gửi chuỗi ("21.0285" hoặc "21,0285"), client khác gửi số. Bỏ trống = không có toạ độ (không phải 0). */
@@ -95,17 +96,26 @@ const placement = {
   title: optionalText(200),
   manager_code: optionalText(50),
 };
-export const EmployeeBody = z.object({
-  code,
+const contact = {
   full_name: requiredText(200, t("validation.admin.fullName")),
   work_email: z
     .email({ error: t("validation.admin.email") })
     .max(254, t("validation.admin.tooLong", { max: 254 }))
     .nullish(),
   phone: optionalText(30),
+};
+export const EmployeeBody = z.object({
+  code,
+  ...contact,
   /** Ngày vào làm, cũng là ngày hiệu lực của phân công đầu tiên. */
   hired_on: date,
   ...placement,
+});
+export const EmployeeUpdateBody = z.strictObject({
+  ...contact,
+  hired_on: date.nullable(),
+  /** Phiên bản hồ sơ màn hình đang thấy; đã đổi → 409. */
+  version: z.int({ error: t("validation.admin.version") }).positive(t("validation.admin.version")),
 });
 export const AssignmentBody = z.object({
   ...placement,
@@ -230,6 +240,13 @@ export const postEmployee = withActor(
       const to = await departmentResource(tx, companyId, b.department_id);
       await requireOn(tx, ctx.actor, "employee.manage", to, { type: "department", id: b.department_id });
       const managerEmployeeId = await managerOf(tx, companyId, b.manager_code);
+      // Khoá người quản lý trước audit của createEmployee: khoá ngoại của phân công sau đó mới xin dòng này là khoá chéo với đổi
+      // phân công/tạo tài khoản của chính người quản lý.
+      if (managerEmployeeId !== null)
+        await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR KEY SHARE", [
+          companyId,
+          managerEmployeeId,
+        ]);
       const employeeId = await createEmployee(tx, actorOf(ctx), companyId, {
         code: b.code,
         fullName: b.full_name,
@@ -303,6 +320,39 @@ export const postAssignment = withActor(
       });
     });
     return json({ id: newId }, 201);
+  },
+  { idempotent: true },
+);
+
+/** Sửa hồ sơ: quyền trên nhân viên (nơi hiện tại). Không tự sửa ngày vào làm của mình (tính phép, thâm niên). */
+export const postEmployeeUpdate = withActor(
+  async (ctx) => {
+    const { companyId } = ctx.actor;
+    const employeeId = idFromPath(ctx.req);
+    const b = EmployeeUpdateBody.parse(await readJson(ctx.req, kb(8)));
+    await withTx(async (tx) => {
+      // Đổi họ tên ghi cả app_user, đổi ngày vào làm đọc ca: lấy khoá sysadmin rồi khoá chấm công TRƯỚC dòng nhân viên, đúng thứ tự
+      // của tự xoá tài khoản và cho nghỉ việc (không khoá chéo) và của giao ca (ca đang ghi dở không lọt qua lần kiểm). Lấy vô điều
+      // kiện: biết trường nào đổi thì phải đọc, mà đọc trước khi khoá là số liệu cũ.
+      await lockSysadminChanges(tx, companyId);
+      await lockEmployees(tx, [employeeId]);
+      // Khoá trước khi xét phạm vi: phân công khoá cùng dòng nên phạm vi không đổi giữa lúc kiểm và lúc ghi.
+      const { rows } = await tx.query<{ hired_on: string | null }>(
+        "SELECT hired_on FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE",
+        [companyId, employeeId],
+      );
+      const scope = await employeeScope(tx, companyId, employeeId);
+      await requireOn(tx, ctx.actor, "employee.manage", scope, { type: "employee", id: employeeId });
+      if (employeeId === ctx.actor.employeeId && rows[0]!.hired_on !== b.hired_on)
+        throw new AppError("SELF_APPROVAL", 409, t("err.org.khongTuSuaNgayVaoLam"));
+      await updateEmployee(tx, actorOf(ctx), companyId, employeeId, b.version, {
+        fullName: b.full_name,
+        workEmail: b.work_email ?? null,
+        phone: b.phone,
+        hiredOn: b.hired_on,
+      });
+    });
+    return json({ ok: true });
   },
   { idempotent: true },
 );

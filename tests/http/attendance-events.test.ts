@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { getQr, postEvent } from "../../lib/attendance/routes.ts";
 import { issueQr, verifyQrSignature } from "../../lib/attendance/qr.ts";
+import { qrScanSvg } from "../../lib/attendance/qr-display.ts";
 import { recordEvent } from "../../lib/attendance/events.ts";
 import { disableUser } from "../../lib/identity/auth.ts";
 import { withTx } from "../../lib/db/index.ts";
@@ -140,6 +141,7 @@ describe("sự kiện chấm công (T-012)", () => {
     const skew = await (await send(s, { kind: "out", device_time: iso(-10 * 60_000), source: "gps" })).json();
     assert.equal(skew.status, "needs_review");
     assert.equal(skew.review_reason, "CLOCK_SKEW");
+    assert.equal(skew.review_text, "giờ thiết bị lệch giờ máy chủ");
     const future = await (
       await send(s, { kind: "out", device_time: iso(10 * 60_000), source: "gps" })
     ).json();
@@ -311,16 +313,16 @@ describe("sự kiện chấm công (T-012)", () => {
     assert.equal(r3.shiftAssignmentId, null);
   });
 
-  test("S-AT-06 (AT05): tài khoản bị vô hiệu → 401; nghỉ việc → 403; không gắn nhân viên → 403", async () => {
+  test("S-AT-06 (AT05): tài khoản bị vô hiệu hoặc đã nghỉ việc → 401; không gắn nhân viên → 403", async () => {
     const u = await seedUser(companyId);
     const su = await login(u.email);
     await db.admin.query("UPDATE employee SET terminated_on = current_date - 1 WHERE id = $1", [
       u.employeeId,
     ]);
     const ended = await send(su, { kind: "out", device_time: iso(-3600_000), source: "gps", queued: true });
-    assert.equal(ended.status, 403);
-    assert.equal((await ended.json()).error.code, "EMPLOYMENT_ENDED");
-    await withTx((tx) => disableUser(tx, null, u.userId, "nghỉ việc"));
+    assert.equal(ended.status, 401);
+    await db.admin.query("UPDATE employee SET terminated_on = NULL WHERE id = $1", [u.employeeId]);
+    await withTx((tx) => disableUser(tx, null, u.userId, "tạm khoá"));
     assert.equal((await send(su, { kind: "out", device_time: iso(), source: "gps" })).status, 401);
     const noEmp = await seedUser(companyId, { withEmployee: false });
     const sn = await login(noEmp.email);
@@ -379,6 +381,7 @@ describe("sự kiện chấm công (T-012)", () => {
     const body = await ok.json();
     assert.equal(verifyQrSignature(body.token).ws, worksiteId);
     assert.equal(body.ttl_sec, 60);
+    assert.deepEqual(body.svg, qrScanSvg(body.token), "hình đi cùng đúng token");
     assert.equal(
       (await getQr(req("GET", `/api/app/attendance/qr/${worksiteId}`, { cookie: s.cookie }))).status,
       403,

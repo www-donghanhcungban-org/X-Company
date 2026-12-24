@@ -4,14 +4,14 @@ features: [F-003]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-23
 ---
 
 # SPEC — Website công ty, CMS, liên hệ & tuyển dụng (F-003)
 
 Trạng thái: Approved for implementation (D-006)
 
-> Nguồn: kế hoạch §3 (Website), §8. Nghiệm thu: AT01. Cập nhật 2026-10-18.
+> Nguồn: kế hoạch §3 (Website), §8. Nghiệm thu: AT01. Cập nhật 2026-12-23.
 
 ## Trang công khai
 Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án tiêu biểu, Năng lực & chứng nhận, Tin tức, Tuyển dụng
@@ -19,18 +19,27 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 `published` và `publish_at ≤ now` được render. Tiếng Việt (`lang="vi"`); cấu trúc sẵn `locale` cho P1 tiếng Anh.
 
 ## CMS
-- `cms_page(id, company_id, type, slug, locale)` + `cms_revision(page_id, version, title, summary, body_markdown, seo_title, seo_description, og_image_file_id, canonical_url, status, author, reviewer, publish_at, created_at)`.
+- `cms_page(id, company_id, type, slug, locale)` + `cms_revision(page_id, version, title, summary, body_markdown, seo_title, seo_description, canonical_url, status, author, reviewer, publish_at, created_at)`.
 - Luồng: `draft → in_review → approved → published`; `archived`. Người duyệt ≠ tác giả (R5). Hoàn tác = xuất bản lại phiên bản cũ thành phiên bản mới (không sửa lịch sử).
+- Màn hình quản trị ở `/app/quan-ly/noi-dung`. Chỉ tác giả sửa và gửi duyệt bản nháp của mình; mọi thao tác gửi `tag` của bản đang xem, bản đã đổi → 409 `VERSION_CONFLICT` (người duyệt chỉ duyệt đúng nội dung đã đọc).
+- `archived_at` là **mốc gỡ**, không phải cờ đang ẩn: trang `live` khi có bản `published` với `publish_at ≤ now` và sau mốc gỡ; `scheduled` khi chỉ có bản hẹn giờ; `archived` khi đã gỡ và không còn bản nào hiện. Giờ hẹn phải ở tương lai; huỷ được lịch của bản chưa tới giờ.
+- Chưa có (hoặc đã gỡ) trang `chinh-sach-du-lieu`: website hiện bản mặc định mô tả đúng cách phần mềm xử lý dữ liệu và nói rõ chưa nêu pháp nhân.
 - Xem trước bản nháp chỉ qua route nội bộ có xác thực; bản chưa duyệt **không** xuất hiện ở route công khai, sitemap, tìm kiếm (AT01).
 - Markdown render an toàn: không cho HTML thô (escape), liên kết `javascript:` bị loại; ảnh phải có `alt` (cảnh báo khi duyệt nếu thiếu).
-- SEO: `<title>`, mô tả, canonical, Open Graph, `sitemap.xml` (chỉ trang published), `robots.txt` (chặn `/app`, `/api`), redirect 301 khi đổi slug (`cms_redirect`).
+- SEO: `<title>`, mô tả, canonical, Open Graph, `sitemap.xml` (chỉ trang published), `robots.txt` (chặn `/app`, `/api`), redirect khi đổi slug (`cms_redirect`), chỉ khi trang đích đang công khai.
 
 ## Liên hệ & tuyển dụng
 - Form liên hệ: họ tên (bắt buộc, ≤ 120), phương thức liên hệ (email hoặc điện thoại hợp lệ — ít nhất một), nhu cầu (≤ 4.000), dịch vụ quan tâm (tuỳ chọn), đồng ý xử lý dữ liệu (bắt buộc, lưu phiên bản thông báo quyền riêng tư đã hiển thị), tệp tuỳ chọn (≤ 10 MB⚙, pdf/png/jpg/docx dò theo nội dung) — hoãn sang P1 cùng hàng cách ly + quét tệp (D-013); P0 chỉ nhận tệp từ người dùng nội bộ.
 - Gửi thành công → **đúng một** `inquiry` có mã `YC-YYYYMMDD-NNNN`, `source` (trang/UTM), `assignee` theo quy tắc định tuyến (dịch vụ → người phụ trách; mặc định hàng chung kinh doanh), `due_at` = +1 ngày làm việc⚙, lịch sử trạng thái `new → assigned → in_progress → qualified|closed`.
 - Chống gửi trùng: client gửi `submission_id` (UUID sinh khi mở form); cùng id → trả cùng mã hồ sơ (không tạo thêm).
-- Chống spam nhiều lớp: trường bẫy ẩn (honeypot) có giá trị → trả 200 giả nhưng không lưu; thời gian điền < 3 s → đánh dấu `suspected_spam`; giới hạn 5 lần/10 phút/IP → 429. Thử thách bổ sung (captcha) chỉ khi bật cấu hình.
+- Chống spam nhiều lớp: trường bẫy ẩn (honeypot) có giá trị → trả 200 giả nhưng không lưu; thời gian điền < 3 s → đánh dấu `suspected_spam`; giới hạn 5 lần/10 phút/IP → 429. Chưa có thử thách bổ sung (captcha).
 - Hồ sơ ứng viên (`job_application`) tách quyền: chỉ vai trò `hr` (và grant tuyển dụng) đọc; `sales`/`editor` không thấy.
+- Hộp tiếp nhận: `/app/quan-ly/lien-he` (`sales`: trạng thái, người phụ trách, ghi chú, quy tắc phân công) và `/app/quan-ly/ung-vien` (`hr`: thư, tệp, trạng thái `new → screening → interview → offer → hired`, hoặc `rejected`/`withdrawn`; kết quả cuối không mở lại). Không khớp quy tắc phân công, hoặc người nhận đã mất quyền → yêu cầu ở `new` và mọi người có `inquiry.manage` được báo.
+- **Sửa dữ liệu theo yêu cầu của chủ thể** (quyền chỉnh sửa): chỉ qua một yêu cầu `rectify` đang mở ở `/app/quan-ly/quyen-du-lieu`, người có `privacy.manage` (HR) mở "Sửa dữ liệu" (`/app/quan-ly/quyen-du-lieu/:id`, `POST /api/app/privacy/requests/:id/rectify`). Sửa được họ tên, email, điện thoại, nhu cầu hoặc thư ứng tuyển, cùng luật với biểu mẫu công khai (liên hệ cần email hoặc điện thoại; ứng viên bắt buộc email). `sales` không sửa được nội dung khách viết.
+  - Chống ghi đè bằng `version` (trigger tăng ở mọi đường đổi cột cá nhân, gồm ẩn danh); hồ sơ đã ẩn danh không sửa được; hồ sơ đang bị hạn chế hoặc đã rút đồng ý vẫn sửa được vì sửa cho đúng là quyền của chủ thể, không phải xử lý tiếp.
+  - Dấu vết: audit `privacy.rectify` trên hồ sơ nêu trường nào đổi và mã yêu cầu, **không có giá trị cũ hay mới**; kết quả yêu cầu chỉ có tên trường (`corrected_fields`). Liên hệ có thêm một dòng lịch sử để người đang xử lý biết thông tin vừa đổi.
+  - Lưu xong yêu cầu ở "Đang xử lý"; người xử lý xem lại rồi mới hoàn tất. Hoàn tất mà không có trường nào được ghi nhận thì kết quả là `handled_by: manual` (vd gửi lại tệp CV) và thẻ yêu cầu nói rõ điều đó. Yêu cầu của nhân viên: liên kết tới hồ sơ nhân viên, lúc hoàn tất ghép tên các trường đã sửa ở đó kể từ khi nhận yêu cầu.
+  - **Chưa có:** thay tệp CV của ứng viên; sửa ngoài yêu cầu của chủ thể.
 - Phản hồi cho khách không lộ thông tin nội bộ (chỉ mã hồ sơ + thông điệp).
 
 ## Kịch bản
@@ -40,7 +49,11 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - S-WEB-04: honeypot có giá trị → 200, không có bản ghi.
 - S-WEB-05: `sales` mở hồ sơ ứng viên → 403.
 - S-WEB-06: body markdown chứa `<script>` → hiển thị dạng chữ, không thực thi.
-- Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới; thiếu cả email lẫn điện thoại → 422.
+- S-WEB-30: yêu cầu chỉnh sửa của khách liên hệ/ứng viên → HR sửa trường sai → dữ liệu mới hiện ở hộp tiếp nhận và bản xuất; audit và kết quả yêu cầu chỉ có tên trường, không có giá trị cũ hay mới.
+- S-WEB-31: không phải HR, HR công ty khác, yêu cầu loại khác, yêu cầu đã đóng, hồ sơ đã ẩn danh hoặc bản cũ → 403/404/409, dữ liệu giữ nguyên.
+- S-WEB-32: liên hệ thiếu cả email lẫn điện thoại, ứng viên thiếu email, nội dung quá dài → 400/422; hồ sơ đang bị hạn chế xử lý vẫn sửa được.
+- S-WEB-33: yêu cầu chỉnh sửa của nhân viên → sửa ở hồ sơ nhân viên → hoàn tất ghi đúng tên trường đã sửa kể từ khi nhận yêu cầu.
+- Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới, trừ khi trang đích còn nháp, hẹn giờ hoặc đã gỡ (404; riêng `/chinh-sach-du-lieu` hiện bản mặc định); thiếu cả email lẫn điện thoại → 422.
 
 ## Tiêu chí chấp nhận
 
@@ -54,6 +67,10 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WEB-04 | lỗi | Given honeypot có giá trị, Then phản hồi thành công giả (hiện thực trả 201; spec gốc ghi 200), không có bản ghi | S-WEB-04 |
 | AC-WEB-05 | lỗi | Given `sales` mở hồ sơ ứng viên, Then 403 | S-WEB-05 |
 | AC-WEB-06 | lỗi | Given body markdown chứa `<script>`, Then hiển thị dạng chữ, không thực thi | S-WEB-06 |
+| AC-WEB-30 | chuẩn | Given yêu cầu chỉnh sửa đang mở, When HR sửa Then dữ liệu đổi, audit và kết quả chỉ có tên trường | S-WEB-30 |
+| AC-WEB-31 | lỗi | Given sai quyền, sai công ty, sai loại, đã đóng, đã ẩn danh hoặc bản cũ, When sửa Then 403/404/409 và dữ liệu giữ nguyên | S-WEB-31 |
+| AC-WEB-32 | biên | Given thiếu liên hệ hoặc quá dài, When sửa Then 400/422; đang hạn chế xử lý Then vẫn sửa được | S-WEB-32 |
+| AC-WEB-33 | chuẩn | Given yêu cầu chỉnh sửa của nhân viên, When sửa hồ sơ rồi hoàn tất Then kết quả nêu đúng trường đã sửa | S-WEB-33 |
 
 ## Ca biên
 

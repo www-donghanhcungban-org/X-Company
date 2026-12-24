@@ -1,6 +1,6 @@
 // Gọi API nội bộ từ client: gắn CSRF, Idempotency-Key khi cần; lỗi trả thông điệp tiếng Việt từ server.
 import { t } from "@/lib/i18n/client";
-import { API_FETCH_TIMEOUT_MS, isTimeoutError } from "@/lib/nen/timeouts";
+import { API_FETCH_TIMEOUT_MS, isTimeoutError, UPLOAD_FETCH_TIMEOUT_MS } from "@/lib/nen/timeouts";
 import { minutesToMs } from "@/lib/nen/units";
 
 export interface ApiResult<T> {
@@ -14,6 +14,8 @@ export interface ApiResult<T> {
   code?: string;
   /** Giây phải chờ (header Retry-After của 429). */
   retryAfter?: number;
+  /** Khoá đã gửi khi không rõ máy chủ đã nhận chưa (mất mạng, quá giờ): xếp hàng gửi lại phải dùng đúng khoá này. */
+  key?: string;
 }
 
 /** Khoá đang dùng cho một thao tác chưa có kết quả chắc chắn: gửi lại cùng route + cùng nội dung → cùng khoá. */
@@ -37,9 +39,13 @@ export async function api<T = unknown>(
   opts: { csrf?: string; body?: unknown; idempotencyKey?: string } = {},
 ): Promise<ApiResult<T>> {
   const headers: Record<string, string> = {};
-  const bodyText = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+  const { body } = opts;
+  const form = body instanceof FormData ? body : null; // có tệp: trình duyệt tự đặt content-type kèm boundary
+  const bodyText = body === undefined || form ? undefined : JSON.stringify(body);
   const auto = method === "POST" && !opts.idempotencyKey && !path.startsWith("/api/app/auth/");
-  const sig = `${path}\n${bodyText ?? ""}`;
+  const parts =
+    form && [...form].map(([k, v]) => (typeof v === "string" ? [k, v] : [k, v.name, v.size, v.lastModified]));
+  const sig = `${path}\n${bodyText ?? JSON.stringify(parts)}`;
   let key = opts.idempotencyKey;
   if (auto) {
     const now = Date.now();
@@ -47,16 +53,16 @@ export async function api<T = unknown>(
     key = pendingKeys.get(sig)?.key ?? newIdempotencyKey();
     pendingKeys.set(sig, { key, at: now });
   }
-  if (opts.body !== undefined) headers["content-type"] = "application/json";
+  if (bodyText !== undefined) headers["content-type"] = "application/json";
   if (opts.csrf) headers["x-csrf-token"] = opts.csrf;
   if (key) headers["idempotency-key"] = key;
   try {
     const res = await fetch(path, {
       method,
       headers,
-      body: bodyText,
+      body: form ?? bodyText,
       credentials: "same-origin",
-      signal: AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(form ? UPLOAD_FETCH_TIMEOUT_MS : API_FETCH_TIMEOUT_MS),
     });
     const json = (await res.json().catch(() => ({}))) as {
       code?: string;
@@ -80,6 +86,6 @@ export async function api<T = unknown>(
     return { ok: true, status: res.status, data: json };
   } catch (err) {
     const error = isTimeoutError(err) ? t("api.timeout") : t("api.offline");
-    return { ok: false, status: 0, error };
+    return { ok: false, status: 0, error, key };
   }
 }

@@ -39,3 +39,9 @@ export function comparisonKey(s: string): string {
 export function searchKey(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").trim();
 }
+
+/**
+ * Độ dài tối đa của đường dẫn (slug) trang CMS — MỘT nguồn cho màn hình soạn, API CMS và biểu mẫu công khai gửi slug kèm theo
+ * (tin tuyển dụng, dịch vụ): slug CMS nhận được thì biểu mẫu của trang đó phải gửi được.
+ */
+export const SLUG_MAX = 120;

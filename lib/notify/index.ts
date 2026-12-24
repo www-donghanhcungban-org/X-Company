@@ -17,6 +17,7 @@ export const REF_TYPES = [
   "leave_request",
   "ot_request",
   "attendance_adjustment",
+  "timesheet_entry",
 ] as const;
 export type RefType = (typeof REF_TYPES)[number];
 
@@ -60,7 +61,7 @@ export async function activeUsers(
 ): Promise<string[]> {
   if (userIds.length === 0) return [];
   const r = await db.query<{ id: string }>(
-    "SELECT id FROM app_user WHERE company_id = $1 AND id = ANY($2::uuid[]) AND disabled_at IS NULL ORDER BY id",
+    "SELECT id FROM app_user WHERE company_id = $1 AND id = ANY($2::uuid[]) AND disabled_at IS NULL AND NOT employment_ended(employee_id, now()) ORDER BY id",
     [companyId, [...new Set(userIds)]],
   );
   return r.rows.map((x) => x.id);
@@ -75,7 +76,8 @@ export async function usersOfEmployees(
   if (employeeIds.length === 0) return [];
   const r = await db.query<{ id: string }>(
     `SELECT id FROM app_user
-      WHERE company_id = $1 AND employee_id = ANY($2::uuid[]) AND disabled_at IS NULL ORDER BY id`,
+      WHERE company_id = $1 AND employee_id = ANY($2::uuid[]) AND disabled_at IS NULL
+        AND NOT employment_ended(employee_id, now()) ORDER BY id`,
     [companyId, [...new Set(employeeIds)]],
   );
   return r.rows.map((x) => x.id);

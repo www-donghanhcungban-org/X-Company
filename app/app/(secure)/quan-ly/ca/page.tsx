@@ -5,6 +5,7 @@ import { DataTable, Pager } from "@/app/components/ui";
 import { WeekNav } from "@/app/components/week-nav";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
 import { requirePageAccess } from "@/app/server/session";
+import { RestWarningList } from "@/app/server/rest-warning-list";
 import { dayLabel, shiftHours, weekOf } from "@/app/server/week";
 import { listShifts } from "@/lib/attendance/shifts";
 import { getPool } from "@/lib/db";
@@ -80,6 +81,14 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
         ))}
       </DataTable>
       <Pager base="/app/quan-ly/ca" params={params} page={page} />
+      <RestWarningList
+        actor={actor}
+        from={week.from}
+        to={week.to}
+        action="shift.manage"
+        base="/app/quan-ly/ca"
+        params={params}
+      />
     </>
   );
 }

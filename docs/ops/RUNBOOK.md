@@ -46,9 +46,11 @@ npm ci --include=dev                   # build, migrate và worker cần gói de
 npm run build
 MIGRATE_DATABASE_URL="<lấy từ kho bí mật>" npm run db:migrate   # migration append-only; xem mục Rollback về dữ liệu
 # LẦN ĐẦU: làm mục "Lần cài đầu tiên" bên dưới trước khi khởi động tiến trình.
-pm2 reload x-company || pm2 start npm --name x-company -- run start                  # web
+# Worker TRƯỚC, web SAU: worker mới xử lý được mọi loại việc cũ, còn worker cũ đẩy thẳng vào `dead` loại việc nó chưa biết.
 pm2 reload x-company-worker || pm2 start npm --name x-company-worker -- run worker   # worker: outbox, thông báo trong ứng dụng, xoá blob
+pm2 reload x-company || pm2 start npm --name x-company -- run start                  # web
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
+psql "$DATABASE_URL" -c "select topic, count(*) from outbox_event where status = 'dead' and last_error like 'không có handler%' group by 1"   # phải rỗng; có hàng → redrive theo mục DLQ
 ```
 Web và worker chạy cùng một bản mã, cùng biến môi trường (`DATABASE_URL`, `FILE_STORAGE`/`S3_*`, khoá mã hoá). Thiếu worker thì web vẫn chạy nhưng `outbox_event` tồn ở `pending`: không có thông báo trong ứng dụng, blob đã yêu cầu xoá không bị xoá.
 
@@ -67,12 +69,23 @@ ADMIN_EMAIL="<email>" ADMIN_NAME="<họ tên>" COMPANY_NAME="<tên công ty>" np
 
 ### Rollback (mã) — mục tiêu ≤ 5 phút, **chưa diễn tập**
 ```bash
+# Đọc "Lùi về bản trước migration …" bên dưới TRƯỚC: có việc phải làm khi bản mới còn chạy.
 git checkout <SHA-bản-trước>
 npm ci --include=dev && npm run build
-pm2 reload x-company
-pm2 reload x-company-worker            # worker phải lùi cùng web, nếu không mã mới tiếp tục xử lý outbox
+pm2 reload x-company                   # web lùi TRƯỚC (ngược với Deploy): từ đây không sinh thêm loại việc mới
 curl -fsS --retry 10 --retry-delay 2 --retry-all-errors "$APP_ORIGIN/api/readyz"   # chờ web khởi động xong
+# Chờ worker MỚI (tiến trình đang chạy còn mã mới) xử lý hết việc, tối đa 5 phút. Đừng khởi động lại worker trong lúc chờ.
+for i in $(seq 60); do
+  n="$(psql "$DATABASE_URL" -Atc "select count(*) from outbox_event where status in ('pending','processing')")"
+  [ "$n" = 0 ] && break
+  sleep 5
+done
+psql "$DATABASE_URL" -c "select topic, status, count(*), max(attempts), min(next_attempt_at) from outbox_event where status in ('pending','processing') group by 1, 2"
+if [ "$n" = 0 ]; then pm2 reload x-company-worker; else echo "CÒN VIỆC trong outbox: chưa lùi worker, đọc đoạn dưới"; fi
 ```
+Bảng còn hàng của loại việc bản cũ không biết thì sửa nguyên nhân (kho tệp, kênh gửi) hoặc chờ thêm; lùi worker lúc đó là đẩy chúng vào `dead`.
+Chỉ còn loại việc bản cũ đã biết thì chạy tay `pm2 reload x-company-worker`, worker cũ xử lý tiếp.
+
 Rollback **mã** không lùi **dữ liệu**: migration đã áp là append-only (runner so checksum, không sửa tệp đã áp). Vì vậy migration viết theo kiểu mở rộng
 trước/thu hẹp sau (thêm cột nullable, chưa xoá cột cũ) để bản mã cũ vẫn chạy được; muốn lùi dữ liệu thật sự thì viết migration mới hoặc khôi phục từ sao lưu
 ([restore-db.md](runbooks/restore-db.md)) — thao tác này theo mục "Trước khi chạy lệnh lên dữ liệu" của [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md).
@@ -83,16 +96,35 @@ nhầm bản mới nhất. Kiểm trước khi lùi: `date --version | head -1` 
 hiện hành (chỉ là script vận hành, không phụ thuộc schema; có `EPOCHREALTIME`) cho cron sao lưu, hoặc đặt `BACKUP_KEEP` đủ lớn tới khi
 lên lại bản mới.
 
-**Lùi về bản trước migration 0036–0039 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
+**Lùi về bản trước migration 0036–0051 (≤ v0.3.0):** schema tương thích nhưng bản cũ hiểu dữ liệu khác. Trước khi lùi:
 1. Yêu cầu rút đồng ý theo mục đích: bản cũ bỏ qua `purposes` và sẽ rút MỌI đồng ý, dừng cả hồ sơ. HR hoàn tất hoặc từ chối hết các yêu cầu
    này trước: `select id from data_subject_request where purposes is not null and closed_at is null`.
 2. Trang website xuất bản lại sau khi gỡ: bản cũ coi `archived_at` là cờ ẩn nên trang đang hiện thành 404. Bỏ mốc gỡ của các trang đó:
    `update cms_page p set archived_at = null where archived_at is not null and exists (select 1 from cms_revision r where r.page_id = p.id and r.status = 'published' and r.publish_at > p.archived_at and r.publish_at <= now())`.
    Trang chỉ có bản hẹn giờ ở tương lai thì giữ nguyên mốc (bỏ mốc sẽ làm nội dung đã gỡ hiện lại); bản hẹn đó không tự lên khi đang chạy bản cũ.
-3. Chấm công: thiết bị gửi lại một lần chấm mà bản mới đã ghi sẽ nhận 409 và hiện "Bị từ chối"; sự kiện gốc vẫn còn trên máy chủ, không cần nhập lại.
+3. Mật khẩu tạm (0040): bản cũ không đọc `must_change_password` và không có trang đổi mật khẩu, nên mật khẩu tạm mà HR còn biết sẽ mở được mọi trang.
+   `select id, email from app_user where must_change_password and disabled_at is null`: chờ từng người đổi mật khẩu, hoặc vô hiệu tài khoản ở
+   trang Quản lý → Tài khoản. **Chạy lại câu này sau khi web đã lùi** (tài khoản có thể vừa được tạo); còn hàng thì chép danh sách id vào biên bản rồi khoá:
+   `with u as (update app_user set disabled_at = now(), auth_version = auth_version + 1 where must_change_password and disabled_at is null returning id) delete from session where user_id in (select id from u)`.
+4. Outbox: bản cũ không biết `request.approved`, `request.rejected`, `request.cancelled`, `inquiry.received`, `files.blob_delete`. Lùi worker khi còn những việc này
+   thì người lao động mất thông báo duyệt đơn, liên hệ chưa có người phụ trách không được báo, và **tệp của người đã yêu cầu xoá còn nằm trong kho**.
+   Làm đúng thứ tự ở khối lệnh Rollback: web, chờ hết việc, rồi worker.
+5. Nghỉ việc (0049): bản cũ không chặn đăng nhập theo ngày nghỉ việc và worker cũ không đóng tài khoản khi tới ngày. **Sau khi web và worker đã lùi**, khoá
+   mọi người đã tới ngày: `with u as (update app_user a set disabled_at = now(), auth_version = auth_version + 1 from employee e where e.id = a.employee_id and e.terminated_on <= (now() at time zone 'Asia/Ho_Chi_Minh')::date and a.disabled_at is null returning a.id) delete from session where user_id in (select id from u)`.
+   Còn người có `terminated_on` ở tương lai thì chạy lại câu này mỗi ngày tới khi lên lại bản mới.
 
-Khi **lên lại** bản mới, chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
-trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
+Hệ quả khi đang chạy bản cũ (không phải làm gì, cần báo người dùng):
+- Chấm công: thiết bị gửi lại một lần chấm mà bản mới đã ghi sẽ nhận 409 và hiện "Bị từ chối"; sự kiện gốc vẫn còn trên máy chủ, không cần nhập lại.
+- Loại nghỉ đã ngừng dùng (0041) hiện lại trong danh sách chọn khi gửi đơn.
+- Chính sách "cần bằng chứng vị trí" (0043) coi như tắt: lần chấm không có mã QR và toạ độ được nhận thẳng, không vào diện cần xác minh.
+- Thông báo kết quả duyệt đơn và giờ dự án (0042, 0046) hiện câu chung, không có liên kết.
+- 0044, 0045 và 0047 không cần xử lý: bản cũ không đọc cột phiên bản của dự án, mốc; hai tệp sau chỉ đổi chú thích cột.
+
+Khi **lên lại** bản mới:
+- Mở lại các tài khoản đã khoá ở bước 3 (`update app_user set disabled_at = null where id in (…)`); cờ còn nguyên nên họ vẫn bị buộc đổi mật khẩu.
+- Redrive hàng `dead` của bốn loại việc ở bước 4: `select id, topic from outbox_event where status = 'dead' and last_error like 'không có handler%'` rồi làm theo mục DLQ.
+- Chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
+  trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
 
 ### Chẩn đoán
 ```bash
@@ -191,10 +223,11 @@ Xem [runbooks/restore-db.md](runbooks/restore-db.md) và [runbooks/restore-files
 
 ### Tài khoản: tạo, vô hiệu, đặt lại mật khẩu, thu hồi quyền (hiệu lực ngay ở request kế tiếp, R8)
 Làm trong ứng dụng, không dùng SQL tay: mọi thao tác đi qua kiểm quyền, chốt "quản trị hệ thống cuối cùng" (`LAST_SYSADMIN`) và nhật ký kiểm toán.
-- **Vô hiệu tài khoản** (nghỉ việc, nghi bị chiếm): Quản lý → Tài khoản → chọn người → *Vô hiệu tài khoản*, nhập lý do. Phiên và thử thách TOTP đang chờ bị xoá trong cùng giao dịch. HR làm được trong phạm vi của mình, trừ tài khoản có vai trò quản trị hệ thống. Màn hình chưa có chức năng mở lại.
+- **Nghỉ việc**: Quản lý → Nhân viên → chọn người → *Cho nghỉ việc*. Ô ngày là ngày đầu tiên không còn làm việc, không sớm hơn 90 ngày trước hôm nay. Từ 0 giờ ngày đó (giờ Việt Nam) người này không vào được nữa kể cả khi worker đang dừng; worker vô hiệu tài khoản, thu hồi vai trò và bỏ ca trong vòng một phút. Kiểm người tới ngày mà chưa đóng (worker dừng hoặc lỗi): `select id, terminated_on from employee where offboarded_at is null and terminated_on <= (now() at time zone 'Asia/Ho_Chi_Minh')::date`; còn hàng thì xem log worker rồi khởi động lại worker. Huỷ được trước ngày đó; sau ngày đó chưa có chức năng mở lại.
+- **Vô hiệu tài khoản** (nghi bị chiếm, tạm khoá): Quản lý → Tài khoản → chọn người → *Vô hiệu tài khoản*, nhập lý do. Phiên và thử thách TOTP đang chờ bị xoá trong cùng giao dịch. HR làm được trong phạm vi của mình, trừ tài khoản có vai trò quản trị hệ thống. Màn hình chưa có chức năng mở lại.
 - **Thu hồi vai trò**: cùng trang, *Thu hồi* trên dòng vai trò (chỉ quản trị hệ thống).
-- **Quên hoặc lộ mật khẩu**: cùng trang, *Đặt lại mật khẩu*. Người thao tác nhập mật khẩu của chính mình (và mã TOTP khi đã bật); mật khẩu tạm chỉ hiện một lần, đưa trực tiếp cho đúng người; họ phải đổi ở lần đăng nhập kế. HR chỉ đặt lại được cho tài khoản mang vai trò Nhân viên/Trưởng nhóm trong phạm vi HR quản lý; trưởng nhóm của chi nhánh khác thì quản trị hệ thống làm. Người dùng tự đổi ở trang Cá nhân.
-- **Tài khoản mới**: Quản lý → Nhân viên → chọn hồ sơ → *Tạo tài khoản* (HR), hoặc Quản lý → Tài khoản (người không có hồ sơ nhân viên). Sau `admin:create`, quản trị hệ thống tạo chi nhánh, phòng ban, rồi tài khoản HR đầu tiên; HR đăng nhập và đổi mật khẩu tạm xong mới nhận được vai trò Nhân sự (`PASSWORD_CHANGE_PENDING`).
+- **Quên hoặc lộ mật khẩu**: cùng trang, *Đặt lại mật khẩu*. Người thao tác nhập mật khẩu của chính mình (và mã TOTP khi đã bật); mật khẩu tạm chỉ hiện một lần, đưa trực tiếp cho đúng người; họ phải đổi ở lần đăng nhập kế. HR chỉ đặt lại được cho tài khoản mang vai trò Nhân viên/Trưởng nhóm trong phạm vi HR quản lý; trưởng nhóm của chi nhánh khác thì quản trị hệ thống làm. Người đang là quản lý của bất kỳ dự án nào, kể cả dự án đã đóng, HR cũng không đặt lại được (biểu mẫu không hiện): quản trị hệ thống làm, hoặc chuyển mọi dự án đó cho người khác trước. Người dùng tự đổi ở trang Cá nhân.
+- **Tài khoản mới**: Quản lý → Nhân viên → chọn hồ sơ → *Tạo tài khoản* (HR), hoặc Quản lý → Tài khoản (người không có hồ sơ nhân viên). Nhân viên đang quản lý dự án (kể cả đã đóng) thì quản trị hệ thống tạo. Người còn mật khẩu tạm chưa nhận được vai trò quản lý dự án (`PASSWORD_CHANGE_PENDING`): đăng nhập và đổi mật khẩu trước. Sau `admin:create`, quản trị hệ thống tạo chi nhánh, phòng ban, rồi tài khoản HR đầu tiên; HR đăng nhập và đổi mật khẩu tạm xong mới nhận được vai trò Nhân sự (`PASSWORD_CHANGE_PENDING`).
 - **Kiểm sau khi làm**: `select action, actor_user_id, object_id, occurred_at from audit_event where action in ('user.create', 'user.disable', 'auth.set_password', 'grant.create', 'grant.revoke') order by seq desc limit 20;`
 - **Không còn quản trị hệ thống nào đăng nhập được**: mất thiết bị TOTP → `npm run -s mfa:reset -- <email>`; quên mật khẩu của người quản trị duy nhất thì chưa có lệnh vận hành — giữ ít nhất hai quản trị hệ thống.
 
@@ -276,7 +309,7 @@ Tắt khẩn cấp (đường lùi D-042): `RUM_ENABLED=false` rồi khởi đ�
 Kho lỗi (T-122, PRF-WEB-008), không bên thứ ba: trình duyệt gửi lỗi (`reportClientError`, `window.onerror`, `unhandledrejection`; tối đa 10 lỗi khác nhau mỗi lần tải trang) về `POST /api/public/errors` (cùng nguồn, ≤ 16 KiB, 30 lần/10 phút/IP băm); lỗi 500 chưa bắt của server (`publicRoute`/`withActor`, `onRequestError` của Next) ghi nền vào cùng bảng `error_group`. Mỗi dòng = một nhóm (fingerprint = loại lỗi + khung stack đầu đã chuẩn hoá, theo **release**): lặp lại chỉ tăng `occurrence_count`/`last_seen_at`. Thông điệp/stack được che (token, JWT, khoá, email, URL có mật khẩu, dãy ≥ 7 chữ số); trang là nhãn chuẩn hoá như RUM; không IP/UA/mã người dùng. Trần 1.000 nhóm **mới**/ngày UTC **cho mỗi nguồn** (client, server — beacon không lấp được trần của lỗi server; quá trần bỏ nhóm mới, nhóm cũ vẫn đếm).
 - **Release:** đặt `APP_VERSION` (vd SHA commit hoặc tag) **giống nhau lúc build và lúc chạy**; không đặt → `dev`. Trang gửi release của bản build đã render nó, server gắn `APP_VERSION` của tiến trình.
 - **Source map:** `npm run -s build` = `next build` + `node scripts/sourcemaps-stash.mjs` — chuyển mọi `*.map` khỏi `.next/static` sang `.data/sourcemaps/<release>/static/`, sao map server sang `…/server/`, bỏ chú thích `sourceMappingURL`, quyền 0700/0600; còn sót map công khai → build exit 1. Lớp hai: `next.config.ts` rewrite `*.map` dưới `/_next/static` về trang không tồn tại. DAST (`npm run -s dast:probes`) kiểm 404 + không tham chiếu. `.data/` đã gitignore — **sao lưu thư mục này cùng bản phát hành** (mất map = không giải được stack của release đó; không ảnh hưởng chạy).
-- **Xem lỗi:** `GET /api/app/errors?source=client|server&release=<mã>&limit=&offset=` (quyền `errors.read` = sysadmin; người khác 403 + audit denied), hoặc `psql "$DATABASE_URL" -c "select id, source, release, error_type, occurrence_count, last_seen_at, message from error_group order by last_seen_at desc limit 20"`.
+- **Xem lỗi:** màn hình Quản lý → Kho lỗi (`/app/quan-ly/loi`, mở từng nhóm để xem dấu vết gọi hàm); hoặc `GET /api/app/errors?source=client|server&release=<mã>&limit=&offset=` (quyền `errors.read` = sysadmin; người khác 403 + audit denied), hoặc `psql "$DATABASE_URL" -c "select id, source, release, error_type, occurrence_count, last_seen_at, message from error_group order by last_seen_at desc limit 20"`.
 - **Giải stack:** `psql "$DATABASE_URL" -Atc "select stack from error_group where id = <id>" | node scripts/sourcemap-resolve.mjs --release <release>` (hoặc `--stack "…"`) — chạy trên máy giữ `.data/sourcemaps`; in `hàm (đường/dẫn/nguồn.ts:dòng:cột)` từng khung.
 - **Thời hạn:** `RETENTION_ERROR_DAYS` (mặc định 30, trần 180) tính từ `last_seen_at`; job retention xoá theo lô, audit chỉ đếm.
 - **Giới hạn:** `assertSameOrigin` không cản curl — kẻ xấu bơm được lỗi giả (bị chặn bởi tần suất + trần nhóm mới/ngày); endpoint luôn bật (không cờ) — muốn ngừng nhận khẩn cấp: chặn `POST /api/public/errors` ở reverse proxy. Bão lỗi 500 (vd DB chết): tối đa 16 lần ghi nền cùng lúc, quá thì bỏ + log `kho lỗi: bỏ ghi lỗi server`.

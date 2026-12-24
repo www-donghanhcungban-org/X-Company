@@ -178,6 +178,33 @@ describe("S-AT-12 cảnh báo nghỉ (không chặn)", () => {
     );
     assert.deepEqual(restViolations(R, days(3)), [], "chưa đủ dữ liệu 7 ngày: không kết luận");
     assert.deepEqual(restViolations(R, []), []);
+    // Biết chắc dữ liệu đủ tới một mốc thì khoảng trống sau ca cuối là nghỉ thật: kết luận được cho đúng bảy ngày.
+    const until = (d: string) => vn(d, "00:00");
+    const weekly = (n: number, end: string) =>
+      restViolations(R, days(n), undefined, until(end)).filter((x) => x.code === "WEEKLY_REST");
+    assert.deepEqual(
+      weekly(7, "2026-10-09").map((x) => [x.index, x.actual]),
+      [[0, 20 * H]],
+    );
+    assert.deepEqual(weekly(7, "2026-10-08"), [], "mốc cuối chưa phủ hết bảy ngày");
+    assert.deepEqual(weekly(6, "2026-10-09"), [], "sáu ngày rồi nghỉ");
+  });
+  test("tính nhiều ca chỉ dựng bộ định dạng ngày một lần cho mỗi múi giờ", (t) => {
+    const days = Array.from(
+      { length: 60 },
+      (_, i) => new Date(vn("2026-10-01", "08:00").getTime() + i * 86_400_000),
+    );
+    const spans = days.map((start) => ({
+      start,
+      end: new Date(start.getTime() + 9 * 3_600_000),
+      breakMinutes: 30,
+    }));
+    const Real = Intl.DateTimeFormat;
+    const made = t.mock.method(Intl, "DateTimeFormat", function (...a: ConstructorParameters<typeof Real>) {
+      return new Real(...a);
+    });
+    restViolations(R, spans);
+    assert.ok(made.mock.callCount() <= 2, `đã dựng ${made.mock.callCount()} lần`);
   });
 });
 

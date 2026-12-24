@@ -20,6 +20,10 @@ export function siteCompanyId(): string {
   return id;
 }
 
+/** Trang chính sách dữ liệu mà biểu mẫu công khai và chân trang dẫn tới (CMS: loại `page`, slug cùng tên). */
+export const PRIVACY_SLUG = "chinh-sach-du-lieu";
+export const PRIVACY_PATH = `/${PRIVACY_SLUG}`;
+
 // Map, không phải object literal: "/constructor", "/toString"… không được khớp thuộc tính của Object.prototype.
 const SECTION_BY_PREFIX: ReadonlyMap<string, PageType> = new Map([
   ["dich-vu", "service"],
@@ -37,15 +41,13 @@ export type Resolved =
   | { kind: "redirect"; to: string }
   | { kind: "not_found" };
 
-/** `segments`: đường dẫn sau tên miền, vd ["dich-vu", "tu-van"]. */
-export async function resolvePublicPath(
+/** Trang CMS đang công khai ở đường dẫn này; không có → null. */
+async function publicPageAt(
   db: Queryable,
+  companyId: string,
   segments: string[],
-  now: Date = new Date(),
-): Promise<Resolved> {
-  const companyId = siteCompanyId();
-  const path = "/" + segments.join("/");
-  if (containsNul(path)) return { kind: "not_found" }; // PostgreSQL từ chối U+0000 trong tham số text → 500
+  now: Date,
+): Promise<PublishedPage | null> {
   const section = segments.length === 2 ? sectionTypeOf(segments[0]!) : undefined;
   let type: PageType | null = null;
   let slug = "";
@@ -59,12 +61,25 @@ export async function resolvePublicPath(
     type = "page";
     slug = segments[0]!;
   }
-  if (type !== null) {
-    const page = await getPublished(db, companyId, type, slug, { now });
-    if (page) return { kind: "page", page, html: renderMarkdown(page.bodyMarkdown) };
-  }
+  return type === null ? null : getPublished(db, companyId, type, slug, { now });
+}
+
+/** `segments`: đường dẫn sau tên miền, vd ["dich-vu", "tu-van"]. */
+export async function resolvePublicPath(
+  db: Queryable,
+  segments: string[],
+  now: Date = new Date(),
+): Promise<Resolved> {
+  const companyId = siteCompanyId();
+  const path = "/" + segments.join("/");
+  if (containsNul(path)) return { kind: "not_found" }; // PostgreSQL từ chối U+0000 trong tham số text → 500
+  const page = await publicPageAt(db, companyId, segments, now);
+  if (page) return { kind: "page", page, html: renderMarkdown(page.bodyMarkdown) };
   const to = await findRedirect(db, companyId, path);
-  return to ? { kind: "redirect", to } : { kind: "not_found" };
+  // Đích chưa đăng, đang hẹn giờ hoặc đã gỡ: không chuyển hướng — khách không tới 404 và không thấy đường dẫn chưa công bố.
+  if (to === null || !(await publicPageAt(db, companyId, to.split("/").filter(Boolean), now)))
+    return { kind: "not_found" };
+  return { kind: "redirect", to };
 }
 
 export async function listSection(
@@ -92,7 +107,15 @@ export async function sitemapEntries(db: Queryable, now: Date = new Date()): Pro
     seen.add(url);
     out.push({ url, lastModified: p.publishAt ?? now });
   }
-  for (const section of ["/dich-vu", "/du-an", "/nang-luc", "/tin-tuc", "/tuyen-dung", "/lien-he"]) {
+  for (const section of [
+    "/dich-vu",
+    "/du-an",
+    "/nang-luc",
+    "/tin-tuc",
+    "/tuyen-dung",
+    "/lien-he",
+    PRIVACY_PATH,
+  ]) {
     const url = origin + section;
     if (!seen.has(url)) out.push({ url, lastModified: now });
   }

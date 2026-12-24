@@ -107,6 +107,7 @@ export async function verifyMfa(
   input: {
     challenge: string;
     code: string;
+    shared?: boolean;
     ip: string;
     userAgent?: string | null;
     requestId?: string | null;
@@ -169,6 +170,7 @@ async function evaluate(
   input: {
     challenge: string;
     code: string;
+    shared?: boolean;
     ip: string;
     userAgent?: string | null;
     requestId?: string | null;
@@ -187,8 +189,8 @@ async function evaluate(
   }>(
     `SELECT c.id, c.user_id, c.purpose, c.secret_enc, u.totp_secret_enc
        FROM mfa_challenge c JOIN app_user u ON u.id = c.user_id
-      WHERE c.token_hash = $1 AND u.disabled_at IS NULL`,
-    [hash],
+      WHERE c.token_hash = $1 AND u.disabled_at IS NULL AND NOT employment_ended(u.employee_id, $2)`,
+    [hash, now],
   );
   const row = pre.rows[0];
   if (!row) return { kind: "invalid", userId: null };
@@ -211,9 +213,9 @@ async function evaluate(
       totp_enabled_at: Date | null;
       totp_last_step_seq: string | null;
     }>(
-      `SELECT company_id, totp_secret_enc, totp_enabled_at, totp_last_step_seq FROM app_user
-        WHERE id = $1 AND disabled_at IS NULL FOR UPDATE`,
-      [row.user_id],
+      `SELECT company_id, totp_secret_enc, totp_enabled_at, totp_last_step_seq FROM app_user u
+        WHERE id = $1 AND disabled_at IS NULL AND NOT employment_ended(u.employee_id, $2) FOR UPDATE OF u`,
+      [row.user_id, now],
     );
     const user = u.rows[0];
     const c = await tx.query<{ attempts: number; expires_at: Date }>(
@@ -278,7 +280,7 @@ async function evaluate(
     const s = await createSession(
       tx,
       row.user_id,
-      { userAgent: input.userAgent, ip: input.ip, mfaAt: now },
+      { userAgent: input.userAgent, ip: input.ip, mfaAt: now, shared: input.shared },
       now,
     );
     await appendAudit(tx, { ...audit, action: "auth.login", objectType: "session", objectId: s.id });

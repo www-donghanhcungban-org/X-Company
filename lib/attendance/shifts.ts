@@ -96,7 +96,7 @@ export async function listShiftTemplates(
 const minutesOf = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** Thời lượng ca theo phút; kết thúc ≤ bắt đầu = ca qua ngày. */
-function shiftMinutes(start: string, end: string): number {
+export function shiftMinutes(start: string, end: string): number {
   const d = minutesOf(end) - minutesOf(start);
   return d > 0 ? d : d + 24 * 60;
 }
@@ -230,7 +230,7 @@ export async function shiftEmployees(
     `SELECT e.id, e.code, e.full_name, d.name AS department FROM employee e
      LEFT JOIN employment_history h ON h.employee_id = e.id AND h.valid_from <= $2::date AND (h.valid_to IS NULL OR h.valid_to > $2::date)
      LEFT JOIN department d ON d.id = h.department_id
-     WHERE e.company_id = $1 AND (e.terminated_on IS NULL OR e.terminated_on >= $2::date)
+     WHERE e.company_id = $1 AND (e.terminated_on IS NULL OR e.terminated_on > $2::date)
        AND ($3 OR d.id = ANY($4::uuid[]) OR d.branch_id = ANY($5::uuid[]))
      ORDER BY e.code, e.id LIMIT $6 OFFSET $7`,
     [actor.companyId, date, s.company, s.departmentIds, s.branchIds, fetchLimit(page), page.offset],
@@ -301,7 +301,7 @@ async function requireEmployeesOn(
       if (!can(actor, "shift.manage", res)) throw forbidden("employee", e.id);
       if (
         opts.employed &&
-        ((e.hired_on !== null && d < e.hired_on) || (e.terminated_on !== null && d > e.terminated_on))
+        ((e.hired_on !== null && d < e.hired_on) || (e.terminated_on !== null && d >= e.terminated_on))
       )
         throw invalid(t("err.attendance.giaoCaNgoaiThoiGianLam", { code: e.code, date: d }));
     }
@@ -337,7 +337,7 @@ function requireNotOwnPast(
 }
 
 /** Tuần tự hoá với chấm công (`att:` ở recordEvent), theo thứ tự id để hai lần giao cùng lúc không khoá chéo. */
-async function lockEmployees(tx: Queryable, ids: readonly string[]): Promise<void> {
+export async function lockEmployees(tx: Queryable, ids: readonly string[]): Promise<void> {
   for (const id of [...new Set(ids)].sort())
     await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('att:' || $1, 0))", [id]);
 }
@@ -388,9 +388,10 @@ export async function assignShifts(
     ]);
     if (w.rows.length === 0) throw invalid(t("err.attendance.diaDiemKhongDungDuoc"));
   }
+  // Khoá TRƯỚC khi đọc ngày nghỉ việc: cho nghỉ việc giữ cùng khoá lúc bỏ ca, nên không ca nào lọt lại sau ngày nghỉ.
+  await lockEmployees(tx, employeeIds);
   await requireEmployeesOn(tx, actor, employeeIds, dates, { employed: true });
   requireNotOwnPast(actor, employeeIds, dates);
-  await lockEmployees(tx, employeeIds);
   await requireOpenPeriods(tx, actor.companyId, dates);
   const clash = await tx.query<{ code: string; business_date: string; name: string }>(
     `WITH n AS (

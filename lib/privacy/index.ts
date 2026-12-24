@@ -4,6 +4,7 @@
 // chỉ mã nghiệp vụ/đếm/danh mục). Quyền `privacy.manage` kiểm ở route (lib/privacy/routes.ts); hàm ở đây tin người gọi.
 import { z } from "zod";
 import { appendAudit } from "../audit/index.ts";
+import { lockSysadminChanges } from "../authz/grants.ts";
 import { revealTextAsync } from "../crypto/columns.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -21,6 +22,7 @@ import {
   type ConsentPurpose,
   type SubjectType,
 } from "./consent.ts";
+import { correctedFields } from "./rectify.ts";
 import { RETAINED_BY_SUBJECT } from "./retained.ts";
 import {
   computeDeadlines,
@@ -35,7 +37,8 @@ import {
   type RequestKind,
 } from "./deadlines.ts";
 import { t } from "../i18n/index.ts";
-import { eraseEmployee } from "./erase-employee.ts";
+import { exportEmployeeRecords } from "./employee-records.ts";
+import { eraseEmployee, lockErasedEmployee } from "./erase-employee.ts";
 
 export { type SubjectType } from "./consent.ts";
 export { KINDS, type RequestKind } from "./deadlines.ts";
@@ -258,6 +261,20 @@ export async function listRequests(
 export const listOverdue = (db: Queryable, companyId: string, now: Date = new Date()) =>
   listRequests(db, companyId, { overdueOnly: true, now });
 
+/** Số yêu cầu đang quá hạn (thực hiện hoặc phản hồi). */
+export async function countOverdue(
+  db: Queryable,
+  companyId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  // sql-interp-allow: điều kiện quá hạn (deadlines.ts) là hằng nội bộ; mọi giá trị qua $n.
+  const { rows } = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM data_subject_request WHERE company_id = $1 AND ${dsarAnyOverdueSql("$2")}`,
+    [companyId, now],
+  );
+  return rows[0]?.n ?? 0;
+}
+
 export async function startRequest(tx: Queryable, actor: PrivacyActor, id: string): Promise<RequestRow> {
   const cur = await lockRequest(tx, actor.companyId, id);
   if (cur.status !== "received")
@@ -357,6 +374,22 @@ export async function rejectRequest(
   return rows[0]!;
 }
 
+/**
+ * Yêu cầu xoá ghi audit giữa chừng rồi mới ghi `handler`, nên khoá mọi dòng cần tới trước đó: khoá ngoại của `handler` xin KEY SHARE
+ * trên tài khoản người xử lý, trong khi đặt lại mật khẩu khoá chính dòng ấy rồi mới xin khoá audit. Xoá nhân viên còn cần khoá
+ * sysadmin của công ty, và khoá đó phải đứng TRƯỚC mọi dòng app_user (`lockSysadminChanges`).
+ */
+async function lockForDelete(tx: Queryable, actor: PrivacyActor, r: RequestRow): Promise<void> {
+  if (r.subject_type === "employee") {
+    await lockSysadminChanges(tx, actor.companyId);
+    await lockErasedEmployee(tx, actor.companyId, r.subject_id);
+  }
+  await tx.query("SELECT 1 FROM app_user WHERE company_id = $1 AND id = $2 FOR KEY SHARE", [
+    actor.companyId,
+    actor.userId,
+  ]);
+}
+
 /** Thực hiện yêu cầu theo `kind` rồi đóng `done` (cùng giao dịch). */
 export async function completeRequest(
   tx: Queryable,
@@ -376,8 +409,9 @@ export async function completeRequest(
       result = { delivered_via: "export" };
       break;
     case "rectify":
-      // Chỉnh sửa dữ liệu do người phụ trách thực hiện bằng màn hình nghiệp vụ tương ứng (có audit riêng); ở đây đóng yêu cầu.
-      result = { handled_by: "manual" };
+      // Đã sửa trước đó bằng `rectifySubject` hoặc hồ sơ nhân viên (audit riêng); ở đây đóng yêu cầu kèm tên trường đã sửa. Không có
+      // trường nào = xử lý ngoài hệ thống (vd tệp CV gửi lại).
+      result = await rectifyResult(tx, actor.companyId, cur);
       break;
     case "withdraw_consent":
       result = await executeWithdraw(tx, actor, cur, now);
@@ -387,6 +421,7 @@ export async function completeRequest(
       result = await executeRestrict(tx, actor, cur);
       break;
     case "delete":
+      await lockForDelete(tx, actor, cur);
       result = await executeDelete(tx, actor, cur, now, opts);
       break;
   }
@@ -399,6 +434,11 @@ export async function completeRequest(
   );
   await audit(tx, actor, "privacy.request.complete", cur, { status: cur.status }, { status: "done", result });
   return rows[0]!;
+}
+
+async function rectifyResult(tx: Queryable, companyId: string, r: RequestRow) {
+  const fields = await correctedFields(tx, companyId, r);
+  return fields.length > 0 ? { corrected_fields: fields } : { handled_by: "manual" };
 }
 
 /** Dừng xử lý: trạng thái nghiệp vụ của chủ thể (inquiry → processing_stopped, ứng viên → withdrawn). */
@@ -651,6 +691,7 @@ export async function exportSubject(
            FROM attendance_event WHERE company_id = $1 AND employee_id = $2 GROUP BY 1 ORDER BY 1`,
         [c, sid, BUSINESS_TZ],
       ),
+      ...(await exportEmployeeRecords(tx, c, sid)),
       // Thông báo trong ứng dụng của tài khoản gắn nhân viên (AUD-DATA-007): chỉ chủ đề/loại/id đối tượng/mã tra cứu.
       notifications: await many(
         `SELECT n.topic, n.ref_type, n.ref_id, n.code, n.created_at, n.read_at

@@ -1,31 +1,32 @@
 -- attendance-needs-review: lib/attendance/period.ts NEEDS_REVIEW_SQL — sự kiện cần xác minh trong kỳ
 -- Dữ liệu seed: 1.000 nhân viên · 30.000 task · 60.000 sự kiện công · 20.000 đơn nghỉ · 20.000 đơn OT · 5.000 điều chỉnh công · 40.000 bút toán phép (sau ANALYZE)
 -- Truy vấn:
---   SELECT e.id, e.employee_id FROM attendance_event e
+--   SELECT e.id, e.employee_id,
+--          COALESCE(a.business_date, (e.device_time AT TIME ZONE $4)::date)::text AS d FROM attendance_event e
 --        LEFT JOIN shift_assignment a ON a.id = e.shift_assignment_id AND a.company_id = e.company_id
 --        WHERE e.company_id = $1 AND e.status = 'needs_review' AND e.voided_by_adjustment_id IS NULL
 --        AND COALESCE(a.business_date, (e.device_time AT TIME ZONE $4)::date) BETWEEN $2::date AND $3::date
--- Tham số: ["d190e80c-1d42-49c3-a0c5-31a8215e1d23","2026-01-01","2027-12-31","Asia/Ho_Chi_Minh"]
+-- Tham số: ["119f70c7-ef17-48fc-8a68-f91857477ce2","2026-01-01","2027-12-31","Asia/Ho_Chi_Minh"]
 -- Lệnh: EXPLAIN (ANALYZE, BUFFERS) <truy vấn> — sinh lại bằng XT_WRITE_EXPLAIN=1 npm run test:file -- tests/db/reliability.test.ts
 
-Hash Left Join  (cost=11.47..863.83 rows=68 width=32) (actual time=0.038..0.849 rows=600 loops=1)
+Hash Left Join  (cost=11.47..878.80 rows=69 width=64) (actual time=0.021..0.610 rows=600 loops=1)
   Hash Cond: (e.shift_assignment_id = a.id)
   Filter: ((COALESCE(a.business_date, ((e.device_time AT TIME ZONE 'Asia/Ho_Chi_Minh'::text))::date) >= '2026-01-01'::date) AND (COALESCE(a.business_date, ((e.device_time AT TIME ZONE 'Asia/Ho_Chi_Minh'::text))::date) <= '2027-12-31'::date))
   Buffers: shared hit=23
-  ->  Index Scan using attendance_event_review_idx on attendance_event e  (cost=0.15..850.91 rows=608 width=72) (actual time=0.021..0.286 rows=600 loops=1)
-        Index Cond: (company_id = 'd190e80c-1d42-49c3-a0c5-31a8215e1d23'::uuid)
+  ->  Index Scan using attendance_event_review_idx on attendance_event e  (cost=0.15..865.16 rows=622 width=72) (actual time=0.011..0.135 rows=600 loops=1)
+        Index Cond: (company_id = '119f70c7-ef17-48fc-8a68-f91857477ce2'::uuid)
         Filter: (voided_by_adjustment_id IS NULL)
         Buffers: shared hit=21
-  ->  Hash  (cost=11.28..11.28 rows=3 width=36) (actual time=0.003..0.004 rows=0 loops=1)
+  ->  Hash  (cost=11.28..11.28 rows=3 width=36) (actual time=0.002..0.003 rows=0 loops=1)
         Buckets: 1024  Batches: 1  Memory Usage: 8kB
         Buffers: shared hit=2
-        ->  Bitmap Heap Scan on shift_assignment a  (cost=4.17..11.28 rows=3 width=36) (actual time=0.003..0.003 rows=0 loops=1)
-              Recheck Cond: (company_id = 'd190e80c-1d42-49c3-a0c5-31a8215e1d23'::uuid)
+        ->  Bitmap Heap Scan on shift_assignment a  (cost=4.17..11.28 rows=3 width=36) (actual time=0.002..0.002 rows=0 loops=1)
+              Recheck Cond: (company_id = '119f70c7-ef17-48fc-8a68-f91857477ce2'::uuid)
               Buffers: shared hit=2
-              ->  Bitmap Index Scan on shift_assignment_company_id_id_key  (cost=0.00..4.17 rows=3 width=0) (actual time=0.002..0.002 rows=0 loops=1)
-                    Index Cond: (company_id = 'd190e80c-1d42-49c3-a0c5-31a8215e1d23'::uuid)
+              ->  Bitmap Index Scan on shift_assignment_company_date_idx  (cost=0.00..4.17 rows=3 width=0) (actual time=0.001..0.001 rows=0 loops=1)
+                    Index Cond: (company_id = '119f70c7-ef17-48fc-8a68-f91857477ce2'::uuid)
                     Buffers: shared hit=2
 Planning:
-  Buffers: shared hit=8
-Planning Time: 0.246 ms
-Execution Time: 0.921 ms
+  Buffers: shared hit=9
+Planning Time: 0.163 ms
+Execution Time: 0.653 ms

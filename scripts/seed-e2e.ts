@@ -12,11 +12,13 @@ import {
   createCompany,
   createDepartment,
   createEmployee,
+  createWorksite,
 } from "../lib/org/index.ts";
 import { grantRole } from "../lib/authz/grants.ts";
 import { hashPassword } from "../lib/identity/password.ts";
 import { MFA_REQUIRED_ROLES } from "../lib/identity/mfa.ts";
 import { sealTextAsync, textColumn } from "../lib/crypto/columns.ts";
+import { recordError } from "../lib/errors/index.ts";
 import { approve, createPage, publish, submitForReview } from "../lib/cms/index.ts";
 import { loadActor } from "../lib/authz/load.ts";
 import { addMember, createProject, createTask } from "../lib/work/tasks.ts";
@@ -78,10 +80,22 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   await mk("nv4", "Bùi Thị Tư", [{ role: "employee", scopeType: "self" }]);
   // Riêng cho e2e thông báo (AUD-DOC-002): nhận hai việc được giao → worker thật ghi hai thông báo chưa đọc; không ai khác đăng nhập.
   await mk("nv5", "Mai Thị Năm", [{ role: "employee", scopeType: "self" }]);
+  // Riêng cho e2e quét QR và huỷ lần chấm (e2e/ky-cong.spec.ts): không ai khác chấm công bằng tài khoản này.
+  await mk("nv6", "Cao Văn Sáu", [{ role: "employee", scopeType: "self" }]);
+  await mk("kt", "Tạ Kế Toán", [
+    { role: "accountant", scopeType: "company" },
+    { role: "sensitive_exporter", scopeType: "company" },
+  ]);
+  await createWorksite(tx, sys, companyId, { code: "CT-E2E", name: "Công trường E2E", branchId });
+  // Riêng cho e2e/offline.spec.ts: chấm công từ trang ngoại tuyến (nv7), báo tiến độ việc khi mất mạng (nv8).
+  await mk("nv7", "Phan Văn Sáu", [{ role: "employee", scopeType: "self" }]);
+  await mk("nv8", "Hồ Thị Bảy", [{ role: "employee", scopeType: "self" }]);
   await mk("tl", "Trần Trưởng Nhóm", [{ role: "team_lead", scopeType: "department", scopeId: deptId }]);
   await mk("ed", "Phạm Biên Tập", [{ role: "editor", scopeType: "company" }]);
   await mk("ed2", "Hoàng Duyệt Bài", [{ role: "editor", scopeType: "company" }]);
   await mk("sales", "Đỗ Kinh Doanh", [{ role: "sales", scopeType: "company" }]);
+  // Người nhận thứ hai để đổi quy tắc phân công (e2e/noi-dung.spec.ts); không ai đăng nhập.
+  await mk("sales2", "Tô Bán Hàng", [{ role: "sales", scopeType: "company" }]);
   await mk("hr", "Ngô Nhân Sự", [{ role: "hr", scopeType: "company" }]);
   await mk("exec", "Vũ Giám Đốc", [{ role: "executive", scopeType: "company" }]);
   // Quản trị viên CHƯA đăng ký TOTP: e2e luồng đăng ký lần đầu (T-087) — mỗi project một người, chỉ đăng nhập một lần.
@@ -90,7 +104,18 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
   // hai tệp chạy song song không giành bước mã TOTP của nhau.
   await mk("admin", "Hồ Quản Trị", [{ role: "sysadmin", scopeType: "company" }]);
   await mk("qt", "Tạ Quản Trị", [{ role: "sysadmin", scopeType: "company" }]);
+  // Quản trị viên đã có TOTP: màn hình kho lỗi (e2e/noi-dung.spec.ts, pages.spec.ts).
+  await mk("sys2", "Tạ Vận Hành", [{ role: "sysadmin", scopeType: "company" }]);
   if (withSite) {
+    await recordError(tx, {
+      source: "client",
+      release: "e2e",
+      type: "TypeError",
+      message: "Không đọc được thuộc tính của undefined",
+      stack: "TypeError: x\n    at render (http://localhost:3100/_next/static/chunks/app.js:1:2345)",
+      page: "/app/today",
+      context: "e2e",
+    });
     const ed = { userId: users.ed!.userId, companyId };
     const ed2 = { userId: users.ed2!.userId, companyId };
     const pub = async (
@@ -179,6 +204,15 @@ async function seedCompany(tx: pg.PoolClient, companyName: string, emailSuffix: 
       responsibleEmployeeId: users.nv5!.employeeId,
       reviewerEmployeeId: users.tl!.employeeId,
       acceptanceCriteria: "Biên bản đo",
+    });
+  await addMember(tx, execAsPm, projectId, users.nv8!.employeeId);
+  for (const title of ["Kéo cáp trục đứng", "Đấu nối tủ phân phối"])
+    await createTask(tx, execAsPm, {
+      projectId,
+      title,
+      responsibleEmployeeId: users.nv8!.employeeId,
+      reviewerEmployeeId: users.tl!.employeeId,
+      acceptanceCriteria: "Biên bản kiểm tra",
     });
   return { companyId, users };
 }

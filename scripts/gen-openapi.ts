@@ -18,6 +18,8 @@ import {
   PeriodAdvanceBody,
   PeriodCreateBody,
   PeriodExplainBody,
+  HolidayBody,
+  HolidayRemoveBody,
 } from "../lib/attendance/period-routes.ts";
 import { AdjustmentInput, LeaveInput } from "../lib/attendance/request-schema.pure.ts";
 import {
@@ -794,6 +796,8 @@ function requestSchemas(): Record<string, Json> {
     PeriodCreateRequest: fromZod(PeriodCreateBody),
     PeriodAdvanceRequest: fromZod(PeriodAdvanceBody),
     PeriodExplainRequest: fromZod(PeriodExplainBody),
+    HolidayRequest: fromZod(HolidayBody),
+    HolidayRemoveRequest: fromZod(HolidayRemoveBody),
     TaskActionRequest: fromZod(TaskActionBody),
     ProjectCreateRequest: fromZod(work.ProjectCreateBody),
     ProjectUpdateRequest: fromZod(work.ProjectUpdateBody),
@@ -1988,6 +1992,35 @@ export const REGISTRY: Registry = {
       params: [idParam("Id đơn làm thêm.")],
       ok: idemOk(200, "OkResult", "Đã ghi nhận đồng ý"),
       errors: [403, 404],
+    },
+  },
+  "/api/app/holidays": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postHoliday",
+      operationId: "addHoliday",
+      tag: "Kỳ công",
+      summary: "Thêm một ngày vào lịch nghỉ lễ",
+      description:
+        "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày đã có → 409 `DUPLICATE`. Không đổi số phút công và hệ số trả lương.",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "HolidayRequest" },
+      ok: created("OkResult", "Đã thêm ngày lễ"),
+      errors: [403, 409],
+    },
+  },
+  "/api/app/holidays/remove": {
+    POST: {
+      source: "lib/attendance/period-routes.ts#postHolidayRemove",
+      operationId: "removeHoliday",
+      tag: "Kỳ công",
+      summary: "Bỏ một ngày khỏi lịch nghỉ lễ",
+      description: "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`.",
+      permission: "`period.manage` (HR) ở phạm vi công ty.",
+      idempotency: "guard",
+      body: { kind: "json", schema: "HolidayRemoveRequest" },
+      ok: idemOk(200, "OkResult", "Đã bỏ ngày lễ"),
+      errors: [403, 404, 409],
     },
   },
   "/api/app/periods": {

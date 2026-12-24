@@ -44,6 +44,8 @@ export interface Line {
   missing: "checkin" | "checkout" | null;
   /** Hết cửa sổ nhận sự kiện của ca (end + late_grace); null khi dòng không gắn ca. Trước mốc này `incomplete` có thể chỉ là đang làm. */
   windowEnd: Date | null;
+  /** Ngày trong lịch nghỉ lễ của công ty; null = ngày thường. Ca không chấm công ở ngày lễ VẪN có status "absent". */
+  dayType: "holiday" | null;
 }
 
 /** Đồng bộ (không async): gọi không cần await nên không thể vô tình bỏ qua kiểm quyền. */
@@ -215,6 +217,13 @@ export async function computeLines(
   for (const [emp, s] of shiftsOf)
     computeShifts(s.defs, byEmp.get(emp) ?? []).forEach((r, i) => results.set(s.ids[i]!, r));
 
+  const hol = await db.query<{ d: string }>(
+    "SELECT holiday_date AS d FROM holiday WHERE company_id = $1 AND holiday_date BETWEEN $2::date AND $3::date",
+    [companyId, start, end],
+  );
+  const holidays = new Set(hol.rows.map((r) => r.d));
+  const dayType = (d: string) => (holidays.has(d) ? ("holiday" as const) : null);
+
   const lines: Line[] = [];
   const seen = new Set<string>();
   for (const a of asg.rows) {
@@ -235,6 +244,7 @@ export async function computeLines(
       leaveMinutes: first ? (lvMap.get(k) ?? 0) : 0,
       missing: r.status === "incomplete" ? missing : null,
       windowEnd: new Date(r.shiftEnd.getTime() + minutesToMs(a.late_grace_minutes)),
+      dayType: dayType(a.business_date),
     });
   }
   for (const [k, m] of lvMap) {
@@ -251,6 +261,7 @@ export async function computeLines(
       leaveMinutes: m,
       missing: null,
       windowEnd: null,
+      dayType: dayType(d),
     });
   }
   // OT đã duyệt vào ngày không có ca, không có phép (vd trực CN) — không được mất khỏi bảng công (review PR #8 #1).
@@ -267,6 +278,7 @@ export async function computeLines(
       leaveMinutes: 0,
       missing: null,
       windowEnd: null,
+      dayType: dayType(d),
     });
   }
   return lines.sort((a, b) =>
@@ -501,12 +513,12 @@ async function insertLines(tx: Queryable, periodId: string, version: number, lin
     const batch = lines.slice(i, i + LINE_BATCH);
     await tx.query(
       `INSERT INTO period_line (period_id, version, employee_id, business_date, shift_assignment_id, status, present_minutes,
-         ot_approved_minutes, leave_minutes)
+         ot_approved_minutes, leave_minutes, day_type)
        SELECT $1, $2, u.employee_id, u.business_date, u.shift_assignment_id, u.status, u.present_minutes,
-         u.ot_approved_minutes, u.leave_minutes
-       FROM unnest($3::uuid[], $4::date[], $5::uuid[], $6::text[], $7::int[], $8::int[], $9::int[])
+         u.ot_approved_minutes, u.leave_minutes, u.day_type
+       FROM unnest($3::uuid[], $4::date[], $5::uuid[], $6::text[], $7::int[], $8::int[], $9::int[], $10::text[])
          WITH ORDINALITY AS u(employee_id, business_date, shift_assignment_id, status, present_minutes,
-           ot_approved_minutes, leave_minutes, ord)
+           ot_approved_minutes, leave_minutes, day_type, ord)
        ORDER BY u.ord`,
       [
         periodId,
@@ -518,6 +530,7 @@ async function insertLines(tx: Queryable, periodId: string, version: number, lin
         batch.map((l) => l.presentMinutes),
         batch.map((l) => l.otApprovedMinutes),
         batch.map((l) => l.leaveMinutes),
+        batch.map((l) => l.dayType),
       ],
     );
   }
@@ -531,6 +544,7 @@ const CSV_HEADER = [
   "co_mat_phut",
   "ot_duyet_phut",
   "nghi_phep_phut",
+  "loai_ngay",
 ];
 
 function csvCell(v: unknown): string {
@@ -555,9 +569,10 @@ async function writeExport(
     present_minutes: number | null;
     ot: string;
     lv: string;
+    day_type: string | null;
   }>(
     `SELECT e.code, e.full_name, l.business_date, l.status, l.present_minutes,
-            l.ot_approved_minutes AS ot, l.leave_minutes AS lv
+            l.ot_approved_minutes AS ot, l.leave_minutes AS lv, l.day_type
      FROM period_line l JOIN employee e ON e.id = l.employee_id
      WHERE l.period_id = $1 AND l.version = $2 ORDER BY e.code, l.business_date, l.shift_assignment_id NULLS LAST`,
     [p.id, version],
@@ -565,7 +580,7 @@ async function writeExport(
   const body = [CSV_HEADER.join(",")]
     .concat(
       rows.map((r) =>
-        [r.code, r.full_name, r.business_date, r.status, r.present_minutes, r.ot, r.lv]
+        [r.code, r.full_name, r.business_date, r.status, r.present_minutes, r.ot, r.lv, r.day_type]
           .map(csvCell)
           .join(","),
       ),
@@ -910,9 +925,9 @@ async function reissueAfterAdjustment(
   requireHr(actor, p.id);
   await tx.query(
     `INSERT INTO period_line (period_id, version, employee_id, business_date, shift_assignment_id, status, present_minutes,
-       ot_approved_minutes, leave_minutes, note)
+       ot_approved_minutes, leave_minutes, note, day_type)
      SELECT period_id, $2, employee_id, business_date, shift_assignment_id, status, present_minutes, ot_approved_minutes,
-       leave_minutes, note FROM period_line WHERE period_id = $1 AND version = $3
+       leave_minutes, note, day_type FROM period_line WHERE period_id = $1 AND version = $3
        AND NOT (employee_id = $4 AND business_date = ANY($5::date[]))`,
     [p.id, next, p.currentVersion, employeeId, changed],
   );

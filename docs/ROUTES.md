@@ -47,6 +47,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/quan-ly/chinh-sach-cong` | `app/app/(secure)/quan-ly/chinh-sach-cong/page.tsx` | động | Ngưỡng chấm công theo ngày hiệu lực (`period.manage`) |
 | `/app/quan-ly/han-muc-lam-them` | `app/app/(secure)/quan-ly/han-muc-lam-them/page.tsx` | động | Hạn mức làm thêm theo ngày hiệu lực (`period.manage`) |
 | `/app/don-cua-toi/vuot-han-muc` | `app/app/(secure)/don-cua-toi/vuot-han-muc/page.tsx` | động | Gửi đơn làm thêm vượt hạn mức kèm căn cứ |
+| `/app/quan-ly/ngay-le` | `app/app/(secure)/quan-ly/ngay-le/page.tsx` | động | Lịch nghỉ lễ của công ty (`period.manage`) |
 | `/app/quan-ly/ky-cong/[id]` | `app/app/(secure)/quan-ly/ky-cong/[id]/page.tsx` | động | Chi tiết kỳ: chuyển bước, ngoại lệ, khoá, phiên bản xuất |
 | `/app/quan-ly/ky-cong` | `app/app/(secure)/quan-ly/ky-cong/page.tsx` | động | Danh sách kỳ công (HR; kế toán chỉ thấy kỳ đã khoá) |
 | `/app/quan-ly/lien-he/phan-cong` | `app/app/(secure)/quan-ly/lien-he/phan-cong/page.tsx` | động | Quy tắc phân công liên hệ, quyền `inquiry.manage` |
@@ -118,6 +119,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/notifications/read` | `app/api/app/notifications/read/route.ts` | động | Đánh dấu đã đọc thông báo của chính mình, `no-store` |
 | `/api/app/notifications` | `app/api/app/notifications/route.ts` | động | Thông báo trong ứng dụng của chính mình, `no-store` |
 | `/api/app/ot-requests`                 | `app/api/app/ot-requests/route.ts`                   | động   | API có xác thực, `no-store`                                |
+| `/api/app/holidays` | `app/api/app/holidays/route.ts` | động | Thêm ngày nghỉ lễ (quyền `period.manage`), `no-store` |
+| `/api/app/holidays/remove` | `app/api/app/holidays/remove/route.ts` | động | Bỏ ngày nghỉ lễ (quyền `period.manage`), `no-store` |
 | `/api/app/periods/[id]/advance` | `app/api/app/periods/[id]/advance/route.ts` | động | Chuyển kỳ sang bước kế tiếp (quyền `period.manage`), `no-store` |
 | `/api/app/periods/[id]/exceptions` | `app/api/app/periods/[id]/exceptions/route.ts` | động | Ngoại lệ của kỳ (quyền `period.manage`), `no-store` |
 | `/api/app/periods/[id]/explain` | `app/api/app/periods/[id]/explain/route.ts` | động | Giải trình ngoại lệ (quyền `period.manage`), `no-store` |

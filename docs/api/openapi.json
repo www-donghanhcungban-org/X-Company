@@ -1343,6 +1343,79 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/holidays": {
+      "post": {
+        "operationId": "addHoliday",
+        "tags": ["Kỳ công"],
+        "summary": "Thêm một ngày vào lịch nghỉ lễ",
+        "description": "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`; ngày đã có → 409 `DUPLICATE`. Không đổi số phút công và hệ số trả lương.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HolidayRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã thêm ngày lễ (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/holidays/remove": {
+      "post": {
+        "operationId": "removeHoliday",
+        "tags": ["Kỳ công"],
+        "summary": "Bỏ một ngày khỏi lịch nghỉ lễ",
+        "description": "Ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED`.\n\nQuyền: `period.manage` (HR) ở phạm vi công ty.",
+        "x-permission": "`period.manage` (HR) ở phạm vi công ty.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/HolidayRemoveRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã bỏ ngày lễ (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/inquiries": {
       "get": {
         "operationId": "listInquiries",
@@ -6099,6 +6172,19 @@
           "previous_note": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
         },
         "required": ["ref", "note", "previous_note"]
+      },
+      "HolidayRequest": {
+        "type": "object",
+        "properties": {
+          "holiday_date": { "type": "string", "format": "date" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "required": ["holiday_date", "name"]
+      },
+      "HolidayRemoveRequest": {
+        "type": "object",
+        "properties": { "holiday_date": { "type": "string", "format": "date" } },
+        "required": ["holiday_date"]
       },
       "TaskActionRequest": {
         "type": "object",

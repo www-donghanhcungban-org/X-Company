@@ -61,6 +61,7 @@ const BY_ROLE: [string, string[]][] = [
       "/app/quan-ly/loai-nghi",
       "/app/quan-ly/so-phep",
       "/app/quan-ly/ky-cong",
+      "/app/quan-ly/ngay-le",
       "/app/quan-ly/chinh-sach-cong",
       "/app/quan-ly/han-muc-lam-them",
       "/app/quan-ly/diem-qr",

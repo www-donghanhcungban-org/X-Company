@@ -140,6 +140,10 @@
       "max_js_gzip_kb": 200,
       "max_requests": 15
     },
+    "/app/quan-ly/ngay-le": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
     "/app/quan-ly/ky-cong/[id]": {
       "max_js_gzip_kb": 200,
       "max_requests": 15

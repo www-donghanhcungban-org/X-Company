@@ -324,8 +324,8 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     const x = await getExport(db.app, hr, p);
     assert.equal(x.version, 2);
     assert.equal(x.rowCount, 2);
-    assert.match(x.content, /,2025-03-03,ok,540,0,0\r\n/);
-    assert.match(x.content, /,2025-03-04,ok,480,0,0\r\n/);
+    assert.match(x.content, /,2025-03-03,ok,540,0,0,\r\n/);
+    assert.match(x.content, /,2025-03-04,ok,480,0,0,\r\n/);
   });
 
   test("S-AT-27: về sớm ở ca hai khác địa điểm — giờ ra gán theo ca của lần vào còn mở, đúng thiết bị", async () => {
@@ -400,7 +400,7 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     const id = await ask(a, { action: "add_event", newKind: "out", newAt: vn(d, "17:00") });
     const r = await withTx((tx) => decideAdjustment(tx, hr, id, "approve"));
     assert.equal(r.newExportVersion, 2);
-    assert.match((await getExport(db.app, hr, p)).content, /,2024-03-04,ok,540,0,0\r\n/);
+    assert.match((await getExport(db.app, hr, p)).content, /,2024-03-04,ok,540,0,0,\r\n/);
   });
 
   test("S-AT-30: giờ ra vắt hai ca qua ranh kỳ → phát hành lại cả hai kỳ đã khoá; cần HR", async () => {
@@ -426,8 +426,8 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     const s = await getExport(db.app, hr, sep);
     const o = await getExport(db.app, hr, oct);
     assert.deepEqual([s.version, o.version], [2, 2]);
-    assert.match(s.content, /,2024-09-30,ok,480,0,0\r\n/);
-    assert.match(o.content, /,2024-10-01,ok,480,0,0\r\n/);
+    assert.match(s.content, /,2024-09-30,ok,480,0,0,\r\n/);
+    assert.match(o.content, /,2024-10-01,ok,480,0,0,\r\n/);
   });
 
   test("AUD-SEC-016: vân tay lưu DB không phải SHA-256 trần của toạ độ; dòng cũ vẫn nhận ra bản gửi lại", async () => {

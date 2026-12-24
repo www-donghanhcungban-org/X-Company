@@ -1,10 +1,16 @@
 // Đối chiếu kỳ công qua HTTP (F-006, S-AT-60…S-AT-66): hạn do HR công bố, nhân viên và quản lý xác nhận, cổng chuyển bước và khoá,
 // kế toán nhận bản xuất, lịch nghỉ lễ.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
+import { POST as postShiftRemove } from "../../app/api/app/attendance/shifts/[id]/remove/route.ts";
+import { POST as postHolidayRemove } from "../../app/api/app/holidays/remove/route.ts";
+import { POST as postHoliday } from "../../app/api/app/holidays/route.ts";
 import { POST as postAdvance } from "../../app/api/app/periods/[id]/advance/route.ts";
+import { POST as postLock } from "../../app/api/app/periods/[id]/lock/route.ts";
 import { POST as postPeriod } from "../../app/api/app/periods/route.ts";
 import { addDays } from "../../lib/attendance/compute.ts";
+import { computeLines } from "../../lib/attendance/period.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
 import { setTestEnv } from "../helpers/fixtures.ts";
@@ -13,6 +19,7 @@ setTestEnv();
 
 describe("đối chiếu kỳ công (F-006)", () => {
   let w: World;
+  let hc: string; // mẫu ca 08:00–17:00, nghỉ 60 phút
   const today = localDate(new Date());
   const advance = (id: string, to: string, extra: object = {}, by: Session = w.hr) =>
     w.post(postAdvance, `/periods/${id}/advance`, by, { to, ...extra });
@@ -25,8 +32,49 @@ describe("đối chiếu kỳ công (F-006)", () => {
     (await w.db.admin.query("SELECT status, review_deadline FROM attendance_period WHERE id = $1", [id]))
       .rows[0];
 
+  const assign = async (s: Session, date: string, template = hc): Promise<string> =>
+    (
+      await w.db.admin.query(
+        `INSERT INTO shift_assignment (company_id, employee_id, business_date, shift_template_id)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [w.org.companyId, s.employeeId, date, template],
+      )
+    ).rows[0].id;
+  /** Lần chấm đã nhận, giờ Việt Nam; `kinds` theo thứ tự các giờ. */
+  const punch = async (s: Session, date: string, marks: [kind: string, time: string][]) => {
+    for (const [kind, time] of marks)
+      await w.db.admin.query(
+        `INSERT INTO attendance_event (company_id, employee_id, idempotency_key, request_hash, kind, device_time, source, status)
+         VALUES ($1, $2, $3, 'x', $4, $5, 'gps', 'accepted')`,
+        [w.org.companyId, s.employeeId, randomUUID(), kind, `${date}T${time}:00+07:00`],
+      );
+  };
+  const clock = (s: Session, date: string, from: string, to: string) =>
+    punch(s, date, [
+      ["in", from],
+      ["out", to],
+    ]);
+  const lock = (id: string) => w.post(postLock, `/periods/${id}/lock`, w.hr);
+  /** Đưa kỳ không có ngoại lệ tới khoá. */
+  const lockAll = async (id: string) => {
+    for (const to of ["employee_review", "manager_confirmed", "hr_closed"]) {
+      const r = await advance(id, to, to === "employee_review" ? { review_deadline: today } : {});
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+    }
+    const r = await lock(id);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body as { version: number; checksum: string };
+  };
+
   before(async () => {
     w = await attendanceWorld();
+    hc = (
+      await w.db.admin.query(
+        `INSERT INTO shift_template (company_id, code, name, start_time, end_time, break_minutes)
+         VALUES ($1, 'HC', 'Hành chính', '08:00', '17:00', 60) RETURNING id`,
+        [w.org.companyId],
+      )
+    ).rows[0].id;
   });
   after(async () => {
     await w.db.close();
@@ -60,6 +108,82 @@ describe("đối chiếu kỳ công (F-006)", () => {
       await w.db.admin.query("UPDATE attendance_period SET review_deadline = NULL WHERE id = $1", [id]);
       assert.equal((await advance(id, "manager_confirmed")).status, 200);
       assert.deepEqual(await row(id), { status: "manager_confirmed", review_deadline: today });
+    });
+  });
+
+  describe("S-AT-64: lịch nghỉ lễ", () => {
+    const add = (holiday_date: string, name: string, by: Session = w.hr) =>
+      w.post(postHoliday, "/holidays", by, { holiday_date, name });
+    const remove = (holiday_date: string, by: Session = w.hr) =>
+      w.post(postHolidayRemove, "/holidays/remove", by, { holiday_date });
+    const lineOf = async (s: Session, date: string) =>
+      (await computeLines(w.db.app, w.org.companyId, date, date, s.employeeId))[0]!;
+
+    test("ca trùng ngày lễ không chấm công: vẫn absent (bỏ ca được), thêm loại ngày; có chấm công thì tính như thường", async () => {
+      const id = await openPeriod("2025-04-01", "2025-04-30");
+      await assign(w.emp, "2025-04-07");
+      await assign(w.colleague, "2025-04-07");
+      await clock(w.colleague, "2025-04-07", "08:00", "17:00");
+      assert.equal((await lineOf(w.emp, "2025-04-07")).dayType, null, "mặc định không có ngày lễ nào");
+      assert.equal((await add("2025-04-07", "Giỗ Tổ Hùng Vương")).status, 201);
+      const off = await lineOf(w.emp, "2025-04-07");
+      assert.deepEqual([off.status, off.dayType, off.presentMinutes], ["absent", "holiday", null]);
+      const worked = await lineOf(w.colleague, "2025-04-07");
+      assert.deepEqual([worked.status, worked.dayType, worked.presentMinutes], ["ok", "holiday", 480]);
+      assert.equal((await add("2025-04-07", "Lần hai")).status, 409);
+
+      await lockAll(id);
+      const { rows } = await w.db.admin.query(
+        "SELECT status, day_type FROM period_line WHERE period_id = $1 ORDER BY status",
+        [id],
+      );
+      assert.deepEqual(rows, [
+        { status: "absent", day_type: "holiday" },
+        { status: "ok", day_type: "holiday" },
+      ]);
+      const csv = (await w.db.admin.query("SELECT content FROM period_export WHERE period_id = $1", [id]))
+        .rows[0].content as string;
+      assert.match(csv, /^\ufeffma_nv,.*,nghi_phep_phut,loai_ngay\r\n/, "cột mới ở cuối");
+      assert.match(csv, /,2025-04-07,absent,,0,0,holiday\r\n/);
+      expectError(await remove("2025-04-07"), 409, "PERIOD_LOCKED");
+      expectError(await add("2025-04-30", "Trong kỳ khoá"), 409, "PERIOD_LOCKED");
+    });
+
+    test("bỏ ca ở ngày lễ chưa chấm công vẫn được; bỏ ngày lễ thì dòng công về như cũ", async () => {
+      const shift = await assign(w.emp, "2025-05-01");
+      assert.equal((await add("2025-05-01", "Quốc tế Lao động")).status, 201);
+      assert.equal((await w.post(postShiftRemove, `/attendance/shifts/${shift}/remove`, w.hr)).status, 200);
+      await assign(w.emp, "2025-05-01");
+      assert.equal((await remove("2025-05-01")).status, 200);
+      assert.equal((await lineOf(w.emp, "2025-05-01")).dayType, null);
+      expectError(await remove("2025-05-01"), 404, "NOT_FOUND");
+      const { rows } = await w.db.admin.query(
+        "SELECT action FROM audit_event WHERE object_type = 'holiday' AND object_id = '2025-05-01' ORDER BY id",
+      );
+      assert.deepEqual(
+        rows.map((r) => r.action),
+        ["holiday.add", "holiday.remove"],
+      );
+    });
+
+    test("hai HR cùng thêm một ngày → một bên 409; tên trống, ngày sai → 400", async () => {
+      const both = await Promise.all([add("2025-06-02", "A"), add("2025-06-02", "B")]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
+      expectError(await add("2025-06-31", "Ngày không có"), 400, "VALIDATION");
+      expectError(await add("2025-06-03", "  "), 400, "VALIDATION");
+    });
+
+    test("api5-bfla POST /api/app/holidays, POST /api/app/holidays/remove — nhân viên, trưởng nhóm 403; api1-bola POST /api/app/holidays/remove — ngày lễ của công ty khác → 404", async () => {
+      for (const s of [w.emp, w.lead]) {
+        expectError(await add("2025-06-10", "X", s), 403, "FORBIDDEN");
+        expectError(await remove("2025-06-02", s), 403, "FORBIDDEN");
+      }
+      expectError(await remove("2025-06-02", w.hrOther), 404, "NOT_FOUND");
+      const n = await w.db.admin.query(
+        "SELECT count(*)::int AS n FROM holiday WHERE holiday_date = '2025-06-02'",
+      );
+      assert.equal(n.rows[0].n, 1);
+      await assert.rejects(w.db.app.query("UPDATE holiday SET name = 'x'"), /permission denied/);
     });
   });
 });

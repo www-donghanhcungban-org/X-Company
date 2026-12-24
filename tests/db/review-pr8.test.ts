@@ -153,7 +153,7 @@ describe("hồi quy review PR #8", () => {
     await withTx((tx) => cancelApprovedLeave(tx, hr, lv, "huỷ"));
     const v5 = await getExport(db.app, hr, aug);
     assert.equal(v5.version, 5);
-    assert.match(v5.content, /,2026-08-04,ot_only,,60,0\r\n/);
+    assert.match(v5.content, /,2026-08-04,ot_only,,60,0,\r\n/);
   });
 
   async function unpaidType(): Promise<string> {

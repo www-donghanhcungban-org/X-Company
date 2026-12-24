@@ -80,12 +80,13 @@ Trạng thái: Approved for implementation (D-006)
 - Trạng thái: `open → employee_review → manager_confirmed → hr_closed → locked`. Chỉ đi tới; mở lại kỳ khoá không có — thay đổi sau khoá đi qua adjustment `post_lock=true` cần HR duyệt và tạo **phiên bản xuất mới** (`reason` chỉ ghi mã đề nghị, không chép lý do của nhân viên).
 - Khoá chỉ khi không còn ngoại lệ trọng yếu (`MISSING_CHECKOUT`, `MISSING_CHECKIN`, `needs_review`, đơn chờ) hoặc từng ngoại lệ có giải trình. Sự kiện cần xác minh và đơn sửa công chờ thuộc kỳ theo **ngày nghiệp vụ**, tính lúc kiểm (không theo kỳ lưu lúc gửi).
 - Mở bước nhân viên rà soát phải kèm **hạn đối chiếu** (`review_deadline`, từ hôm nay). Hạn chỉ để thông báo và đánh dấu quá hạn, không chặn ai và không tự chuyển bước. Kỳ đã mở đối chiếu trước khi có hạn thì lấy ngày chuyển sang bước quản lý làm hạn.
+- **Lịch nghỉ lễ** do HR nhập (`/app/quan-ly/ngay-le`), mặc định rỗng, ứng dụng không cài sẵn ngày nào. Ca trùng ngày lễ mà không chấm công vẫn có trạng thái `absent` và thêm loại ngày `holiday`: giao diện ghi Nghỉ lễ, không phải ngoại lệ, ca vẫn bỏ được. Có chấm công thì tính như ngày thường. Loại ngày chốt vào `period_line` lúc khoá; ngày thuộc kỳ đã khoá thì không thêm, không bỏ được. Lịch này không đổi hệ số trả lương.
 - Giải trình chỉ ghi được cho ngoại lệ đang có của kỳ chưa khoá, kèm nội dung đang thấy để không ghi đè bản của người khác (409 `VERSION_CONFLICT`). Kỳ dài tối đa 62 ngày.
 - Sự kiện đến muộn thuộc kỳ đã khoá → lưu `needs_review` (`LATE_FOR_LOCKED_PERIOD`), **không** đổi tổng chính thức (AT06).
 - Dòng bảng công: mỗi ca được giao một dòng; ngày có phép mà không ca → `leave_only`; ngày có OT đã duyệt mà không ca, không phép → `ot_only` (không mất OT ngày nghỉ). OT và phép đã duyệt từ ngày nghỉ việc trở đi không tính (SPEC-identity-org, Nghỉ việc). Phút phép của một đơn tính vào ngày (giờ VN) bắt đầu đơn và kỳ chứa ngày đó (D-012).
 - Mọi thao tác duyệt làm đổi số liệu (điều chỉnh, OT, nghỉ, huỷ nghỉ) xác định kỳ **lúc duyệt** theo ngày nghiệp vụ của ca (ca qua đêm thuộc ngày bắt đầu), dưới khoá kỳ; kỳ đã khoá → chỉ `period.manage` và phát hành phiên bản số liệu + xuất mới; phiên bản mới chỉ thay dòng ở ngày của chính thay đổi (luôn thay, kể cả khi số tính trước và sau giống nhau) và ngày mà thay đổi đó làm đổi kết quả của nhân viên đó, ngày khác giữ nguyên số đã chốt. Điều chỉnh làm đổi số của kỳ bên cạnh đã khoá (cặp vào–ra vắt hai ca qua ranh kỳ) → cũng cần `period.manage` và phát hành lại kỳ đó. Log đến muộn cũng xét kỳ theo ngày nghiệp vụ.
 - Tải bản xuất cần đọc được kỳ (`period.manage` hoặc `period.read_locked`) **và** `export.sensitive` (R6), mỗi lần tải ghi audit. Kế toán chỉ thấy kỳ đã khoá.
-- Xuất: CSV UTF-8 có BOM, cột cố định; tệp kèm `period_code`, `version`, `generated_at`, `generated_by`, `row_count`, `checksum` (SHA-256 nội dung). Cấu hình mới không tính lại kỳ đã khoá (số đã chốt lưu ở `period_line` theo phiên bản).
+- Xuất: CSV UTF-8 có BOM, cột cố định (từ 2026-12-24 thêm `loai_ngay` ở cuối, `holiday` hoặc trống; bản phát hành trước giữ nguyên); tệp kèm `period_code`, `version`, `generated_at`, `generated_by`, `row_count`, `checksum` (SHA-256 nội dung). Cấu hình mới không tính lại kỳ đã khoá (số đã chốt lưu ở `period_line` theo phiên bản).
 
 ## Kịch bản
 - S-AT-01 (AT03): ca 22:00–06:00 `business_date`=D, vào 21:55, nghỉ ghi 02:00–02:30 (D+1), ra 06:05 → có mặt 490' − nghỉ 30' = `present=460'`; `segments` = D: 125' (21:55–24:00), D+1: 335' (00:00–06:05 trừ 30' nghỉ); một ca nghiệp vụ.
@@ -139,6 +140,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-58: giao ca 22:00–06:00 rồi ca 08:00 cùng ngày kết thúc → vẫn giao, phản hồi nêu cảnh báo nghỉ giữa hai ca; màn Ca làm việc và kỳ công liệt kê cùng cảnh báo, chỉ với nhân viên trong phạm vi, kể cả khi ca kia nằm ngoài tuần đang xem; đúng bảy ngày liền đều có ca, hoặc giao từng tuần nối nhau → cảnh báo nghỉ tuần.
 - S-AT-59: đã hẹn ngưỡng từ ngày +5, bật (hoặc tắt) cờ bằng chứng vị trí từ hôm nay → ngày +5 vẫn bật (tắt), ngưỡng đã hẹn giữ nguyên; bản hẹn đã tự đổi cờ thì không bị đè; ngày chạm kỳ đã khoá → 409 `PERIOD_LOCKED`.
 - S-AT-60: mở đối chiếu thiếu hạn → 400, hạn đã qua → 422, hạn đúng hôm nay thì được; quá hạn kỳ vẫn ở bước cũ và hiện nhãn quá hạn.
+- S-AT-64: HR thêm ngày lễ → ca không chấm công hôm đó vẫn `absent`, loại ngày `holiday`, bỏ ca được; ca có chấm công tính đủ phút; khoá kỳ → loại ngày vào số chốt và cột cuối của CSV; ngày thuộc kỳ khoá → 409 `PERIOD_LOCKED`; hai HR thêm cùng ngày → một bên 409.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -200,6 +202,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-58 | biên | Given ca giao không đủ thời gian nghỉ theo luật, When giao ca hoặc xem màn ca, kỳ công, Then có cảnh báo trong phạm vi quản lý và ca vẫn được giao | S-AT-58 |
 | AC-AT-59 | biên | Given đã có bản hẹn muộn hơn, When bật hoặc tắt cờ bằng chứng vị trí, Then bản hẹn chưa tự đổi cờ nhận cờ mới và giữ ngưỡng của nó | S-AT-59 |
 | AC-AT-60 | chuẩn | Given kỳ đang mở, When HR mở đối chiếu, Then phải có hạn từ hôm nay; quá hạn Then kỳ không tự chuyển bước | S-AT-60 |
+| AC-AT-64 | chuẩn | Given lịch nghỉ lễ do HR nhập, When có ca trùng ngày lễ không chấm công, Then ghi nghỉ lễ, không phải ngoại lệ, và loại ngày được chốt khi khoá; kỳ đã khoá Then không đổi được lịch | S-AT-64 |
 
 ## Ca biên
 

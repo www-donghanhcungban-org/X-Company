@@ -67,6 +67,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/leave-requests/:id/cancel | `attendance.approve` trong phạm vi, ≠ chủ đơn và người tạo; lý do bắt buộc, hoàn phép; kỳ đã khoá → cần `period.manage` |
 | POST | /api/app/ot-requests/:id/consent | chính chủ, đơn còn chờ và chưa đồng ý; khác → 404 |
 | GET · POST | /api/app/approvals · /approvals/:type/:id/{approve,reject} | người duyệt trong phạm vi, ≠ người tạo |
+| POST | /api/app/holidays · /holidays/remove | `period.manage`; ngày thuộc kỳ đã khoá → 409 `PERIOD_LOCKED` |
 | GET/POST | /api/app/periods | `period.manage` (HR, phạm vi công ty); `period.read_locked` chỉ GET, chỉ thấy kỳ đã khoá |
 | POST | /api/app/periods/:id/{advance,explain,lock} · GET /periods/:id/exceptions | `period.manage`; `advance` kèm bước đích (mở đối chiếu kèm `review_deadline` từ hôm nay), `explain` kèm `previous_note` để chống ghi đè |
 | GET | /api/app/periods/:id/export?version= | đọc được kỳ **và** `export.sensitive` (R6); mỗi lần tải ghi audit `period.export` |

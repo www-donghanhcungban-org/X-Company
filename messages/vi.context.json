@@ -671,7 +671,10 @@
       "nguonQuaDai": "Lỗi khi nguồn căn cứ quá dài. {max}: số ký tự tối đa.",
       "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ.",
       "hanDoiChieuKhiMo": "Lỗi 400 khi mở đối chiếu kỳ công mà thiếu hạn, hoặc gửi hạn ở bước khác.",
-      "hanDoiChieuDaQua": "Lỗi 422 khi HR đặt hạn đối chiếu kỳ công ở ngày đã qua."
+      "hanDoiChieuDaQua": "Lỗi 422 khi HR đặt hạn đối chiếu kỳ công ở ngày đã qua.",
+      "kyDaKhoaKhongDoiLe": "Lỗi 409 khi thêm hoặc bỏ ngày lễ thuộc kỳ đã khoá; {code} là mã kỳ.",
+      "ngayLeDaCo": "Lỗi 409 khi thêm ngày lễ trùng ngày.",
+      "khongTimThayNgayLe": "Lỗi 404 khi bỏ ngày lễ không có (hoặc vừa bị bỏ)."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1169,7 +1172,8 @@
       "attendancePolicy": "Mô tả phân hệ Chính sách chấm công ở trang Quản lý.",
       "otPolicy": "Mô tả phân hệ Hạn mức làm thêm ở trang Quản lý.",
       "approvedLeave": "Mô tả phân hệ Đơn nghỉ đã duyệt ở trang Quản lý.",
-      "weekPlan": "Mô tả phân hệ kế hoạch tuần của nhóm."
+      "weekPlan": "Mô tả phân hệ kế hoạch tuần của nhóm.",
+      "holidays": "Mô tả phân hệ Ngày nghỉ lễ ở trang Quản lý."
     },
     "field": {
       "required": "Nhãn ô bắt buộc; {label} là tên ô.",
@@ -2396,5 +2400,22 @@
     "loadHint": "Giải thích cách tính ước lượng và giờ ca ở kế hoạch của tôi.",
     "unlisted": "Tiêu đề khối việc của người không hiện trong phần từng người.",
     "unlistedHint": "Giải thích vì sao có việc ngoài danh sách từng người."
+  },
+  "holidays": {
+    "title": "Tiêu đề trang và phân hệ lịch nghỉ lễ của công ty.",
+    "intro": "Giải thích đầu trang lịch nghỉ lễ.",
+    "empty": "Trạng thái rỗng của lịch nghỉ lễ.",
+    "date": "Tên cột và ô nhập ngày nghỉ lễ.",
+    "name": "Tên cột và ô nhập tên ngày nghỉ lễ.",
+    "nameHint": "Gợi ý dưới ô tên ngày lễ.",
+    "action": "Tên cột chứa nút bỏ ngày lễ.",
+    "add": "Tiêu đề biểu mẫu và nút thêm ngày lễ.",
+    "added": "Thông báo sau khi thêm ngày lễ.",
+    "remove": "Nút bỏ một ngày khỏi lịch nghỉ lễ, cũng là nút xác nhận.",
+    "removed": "Thông báo sau khi bỏ ngày lễ.",
+    "removeTitle": "Tiêu đề hộp thoại xác nhận bỏ ngày lễ.",
+    "object": "Đối tượng trong hộp thoại bỏ ngày lễ: {date} là ngày, {name} là tên.",
+    "removeConsequence": "Hậu quả nêu trong hộp thoại bỏ ngày lễ.",
+    "cancel": "Nút đóng hộp thoại bỏ ngày lễ."
   }
 }

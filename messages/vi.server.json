@@ -482,7 +482,10 @@
       "nguonQuaDai": "Nguồn căn cứ tối đa {max} ký tự",
       "chinhSachVaoKyKhoa": "Kỳ công {code} đã khoá tới {date}; chọn ngày hiệu lực sau ngày đó",
       "hanDoiChieuKhiMo": "Chọn hạn đối chiếu khi mở bước nhân viên rà soát",
-      "hanDoiChieuDaQua": "Hạn đối chiếu phải từ hôm nay trở đi"
+      "hanDoiChieuDaQua": "Hạn đối chiếu phải từ hôm nay trở đi",
+      "kyDaKhoaKhongDoiLe": "Kỳ công {code} đã khoá nên không đổi ngày lễ được",
+      "ngayLeDaCo": "Ngày này đã có trong lịch nghỉ lễ; bỏ ngày cũ trước nếu muốn đổi tên",
+      "khongTimThayNgayLe": "Ngày này không còn trong lịch nghỉ lễ; tải lại trang để xem danh sách mới"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -904,7 +907,8 @@
       "attendancePolicy": "Đặt ngưỡng lệch giờ, hạn ngoại tuyến, hạn mã QR và cửa sổ trùng theo ngày hiệu lực.",
       "otPolicy": "Đặt hạn mức làm thêm theo ngày, tháng, năm và nguồn căn cứ.",
       "approvedLeave": "Xem và huỷ đơn nghỉ đã duyệt, phép được hoàn lại.",
-      "weekPlan": "Mốc, việc tồn, ca, nghỉ và việc trong tuần của từng người."
+      "weekPlan": "Mốc, việc tồn, ca, nghỉ và việc trong tuần của từng người.",
+      "holidays": "Nhập ngày nghỉ lễ của công ty để bảng công không ghi vắng."
     },
     "field": {
       "required": "{label} (bắt buộc)",
@@ -2173,5 +2177,22 @@
     "loadHint": "Giờ ca đã trừ nghỉ giữa ca và nghỉ đã duyệt. Ước lượng chỉ tính việc bạn thực hiện, không tính việc phối hợp.",
     "unlisted": "Việc của người ngoài danh sách",
     "unlistedHint": "Việc đang mở, đến hạn trong tuần, nhưng người thực hiện không có trong phần Từng người (đã nghỉ việc hoặc ngoài phạm vi của bạn)."
+  },
+  "holidays": {
+    "title": "Ngày nghỉ lễ",
+    "intro": "Ca trùng ngày lễ mà không chấm công được ghi là Nghỉ lễ thay vì Vắng. Hệ số trả lương không đổi theo lịch này.",
+    "empty": "Chưa có ngày lễ nào. Thêm từng ngày theo thông báo nghỉ của công ty.",
+    "date": "Ngày",
+    "name": "Tên ngày lễ",
+    "nameHint": "Ví dụ Quốc khánh",
+    "action": "Thao tác",
+    "add": "Thêm ngày lễ",
+    "added": "Đã thêm ngày lễ.",
+    "remove": "Bỏ ngày lễ",
+    "removed": "Đã bỏ ngày lễ.",
+    "removeTitle": "Bỏ ngày lễ này?",
+    "object": "{date}, {name}",
+    "removeConsequence": "Ca không chấm công trong ngày này trở lại là Vắng.",
+    "cancel": "Để sau"
   }
 }

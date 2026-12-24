@@ -126,6 +126,12 @@ export const MODULES: readonly AdminModule[] = [
     visible: canReadPeriods,
   },
   {
+    href: "/app/quan-ly/ngay-le",
+    title: t("holidays.title"),
+    description: t("manage.module.holidays"),
+    visible: canManagePeriods,
+  },
+  {
     href: "/app/quan-ly/diem-qr",
     title: t("qr.title"),
     description: t("manage.module.qr"),

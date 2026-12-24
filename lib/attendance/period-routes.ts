@@ -1,5 +1,5 @@
 // Route kỳ công (F-006): GET/POST /api/app/periods, POST /periods/:id/{advance,lock,explain}, GET /periods/:id/{exceptions,export};
-// và POST /api/app/attendance/location-proof (cờ "cần bằng chứng vị trí" có ngày hiệu lực). Quyền kiểm trong hàm nghiệp vụ.
+// POST /api/app/holidays[/remove] (lịch nghỉ lễ); và POST /api/app/attendance/location-proof (cờ "cần bằng chứng vị trí" có ngày hiệu lực). Quyền kiểm trong hàm nghiệp vụ.
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
 import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
@@ -8,6 +8,7 @@ import { dateField } from "../nen/date-field.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { addDays } from "./compute.ts";
+import { addHoliday, removeHoliday } from "./holidays.ts";
 import { advancePeriod, createPeriod, explainException, lockPeriod } from "./period.ts";
 import { downloadExport, listExceptions, listPeriods } from "./period-view.ts";
 import { carriedNote, setLocationProof } from "./policy.ts";
@@ -62,6 +63,16 @@ export const PeriodExplainBody = z.object({
   /** Giải trình đang hiện trên màn hình (null = chưa có): khác bản hiện tại → 409. */
   previous_note: z.string().max(1000).nullable(),
 });
+
+export const HolidayBody = z.object({
+  holiday_date: date,
+  name: z
+    .string({ error: t("err.shared.tenKhongHopLe") })
+    .trim()
+    .min(1, t("err.shared.tenKhongHopLe"))
+    .max(100, t("err.shared.tenKhongHopLe")),
+});
+export const HolidayRemoveBody = z.object({ holiday_date: date });
 
 export const LocationProofBody = z.object({
   require: z.boolean({ error: t("err.attendance.chonBatHoacTat") }),
@@ -129,6 +140,18 @@ export const getPeriodExport = withActor(async (ctx) => {
     },
   });
 });
+
+export const postHoliday = withActor(async (ctx) => {
+  const b = HolidayBody.parse(await readJson(ctx.req));
+  await withTx((tx) => addHoliday(tx, ctx.actor, b.holiday_date, b.name));
+  return json({ ok: true }, 201);
+}, IDEMPOTENT);
+
+export const postHolidayRemove = withActor(async (ctx) => {
+  const b = HolidayRemoveBody.parse(await readJson(ctx.req));
+  await withTx((tx) => removeHoliday(tx, ctx.actor, b.holiday_date));
+  return json({ ok: true });
+}, IDEMPOTENT);
 
 export const postLocationProof = withActor(async (ctx) => {
   const b = LocationProofBody.parse(await readJson(ctx.req));

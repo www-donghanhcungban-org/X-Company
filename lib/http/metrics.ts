@@ -41,6 +41,8 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "/api/app/errors",
   "/api/app/files/[id]",
   "/api/app/files",
+  "/api/app/holidays/remove",
+  "/api/app/holidays",
   "/api/app/inquiries/[id]/update",
   "/api/app/inquiries",
   "/api/app/leave-ledger",

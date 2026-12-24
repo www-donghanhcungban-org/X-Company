@@ -8,7 +8,7 @@ import { log } from "../lib/nen/log.ts";
 import { alertConfig, runAlertLoop } from "../lib/ops/index.ts";
 import { engineFromConfig } from "./alert-channels.ts";
 import { MS_PER_MINUTE } from "../lib/nen/units.ts";
-import { runEvery, runLoop } from "../lib/worker/index.ts";
+import { REMINDER_WINDOW_DAYS, runEvery, runLoop, scanReminders } from "../lib/worker/index.ts";
 
 const ctl = new AbortController();
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
@@ -37,6 +37,10 @@ try {
     }),
     // Người tới ngày nghỉ việc: vô hiệu tài khoản, thu hồi vai trò, bỏ ca (S-ID-36). Truy cập đã bị chặn từ 0 giờ dù vòng này trễ.
     runEvery(ctl.signal, MS_PER_MINUTE, "offboarding", () => closeDueOffboardings(getPool())),
+    // Mục mới chờ duyệt và việc tới hạn. Cửa sổ không dài hơn thời hạn giữ outbox đã xong, nếu không khoá chống trùng mất trước.
+    runEvery(ctl.signal, MS_PER_MINUTE, "reminders", () =>
+      scanReminders(getPool(), new Date(), Math.min(REMINDER_WINDOW_DAYS, env("RETENTION_OUTBOX_DONE_DAYS"))),
+    ),
     alertLoop,
   ]);
   log.info("[worker] đã dừng");

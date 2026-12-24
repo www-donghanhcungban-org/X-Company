@@ -8,6 +8,13 @@ import type { Tx } from "../db/index.ts";
 import { getStorage, STORAGE_KEY_RE, type Storage } from "../files/storage.ts";
 import { addNotifications, usersOfEmployees, usersWhoCan, type RefType } from "../notify/index.ts";
 import { isProcessingBlocked } from "../privacy/consent.ts";
+import {
+  ApprovalRequested,
+  approvalRecipients,
+  ConsentNeeded,
+  consentRecipients,
+  REQUEST_REF,
+} from "./approval-notice.ts";
 import { ChannelDisabledError, logChannel, type Channel } from "./channels.ts";
 
 export interface JobEvent {
@@ -67,7 +74,8 @@ export const BlobDelete = z.object({ storageKey: z.string().regex(STORAGE_KEY_RE
 export const TaskNotice = z.object({
   taskId: z.uuid(),
   employeeIds: z.array(z.uuid()).min(1).max(200),
-  byUserId: z.uuid(),
+  /** Người thao tác; vắng = nhắc hạn tự động (lib/worker/reminders.ts). */
+  byUserId: z.uuid().optional(),
 });
 
 /** Đơn nghỉ/OT/sửa công/giờ dự án đã được quyết định, hoặc đơn đã duyệt bị huỷ → báo người lao động (lib/attendance/scope.ts notifyDecision). */
@@ -77,13 +85,6 @@ export const RequestDecided = z.object({
   employeeId: z.uuid(),
   byUserId: z.uuid(),
 });
-const REQUEST_REF: Record<z.output<typeof RequestDecided>["requestType"], RefType> = {
-  leave: "leave_request",
-  ot: "ot_request",
-  adjustment: "attendance_adjustment",
-  timesheet: "timesheet_entry",
-};
-
 /** Chủ thể của payload (liên hệ/ứng viên) đã rút đồng ý hoặc bị hạn chế xử lý? Payload khác → không chặn. */
 async function subjectBlocked(tx: Tx, payload: unknown): Promise<boolean> {
   const p = payload as { inquiryId?: unknown; applicationId?: unknown };
@@ -133,6 +134,26 @@ function inApp(topic: string, payload: unknown): InApp | null {
       code: p.code,
       // Ai đang có quyền đọc hồ sơ ứng viên của công ty (cùng quyết định với GET /api/app/applications).
       recipients: (tx, companyId) => usersWhoCan(tx, "application.read", { companyId }),
+    };
+  }
+  if (topic === "approval.requested") {
+    const p = payload as ApprovalRequested;
+    return {
+      // Baseline không có trang riêng: dẫn tới dự án chứa nó.
+      ...(p.requestType === "baseline"
+        ? { refType: "project" as const, refId: p.projectId }
+        : { refType: REQUEST_REF[p.requestType], refId: p.requestId }),
+      code: null,
+      recipients: (tx, companyId) => approvalRecipients(tx, companyId, p),
+    };
+  }
+  if (topic === "approval.consent_needed") {
+    const p = payload as z.output<typeof ConsentNeeded>;
+    return {
+      refType: "ot_request",
+      refId: p.requestId,
+      code: null,
+      recipients: (tx, companyId) => consentRecipients(tx, companyId, p.requestId),
     };
   }
   if (topic.startsWith("request.")) {
@@ -209,6 +230,8 @@ export function defaultRegistry(
   notify("notify.inquiry_received", "inquiry.received", InquiryReceived);
   notify("notify.application", "application.received", ApplicationReceived);
   notify("notify.request", /^request\.(approved|rejected|cancelled)$/, RequestDecided);
+  notify("notify.approval", "approval.requested", ApprovalRequested);
+  notify("notify.consent", "approval.consent_needed", ConsentNeeded);
   notify("notify.task", /^task\.[a-z_]+$/, TaskNotice);
   return registry.register({
     consumer: "files.blob_delete",

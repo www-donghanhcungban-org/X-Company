@@ -1088,7 +1088,9 @@
       "taskUpdated": "Câu thông báo việc liên quan có cập nhật (đổi trạng thái, sửa).",
       "other": "Câu thông báo dự phòng cho chủ đề chưa biết.",
       "inquiryReceived": "Thông báo khi yêu cầu mới không khớp quy tắc phân công; {code} là mã yêu cầu.",
-      "taskFeedback": "Câu thông báo cho quản lý dự án khi người làm báo quá tải hoặc thiếu điều kiện."
+      "taskFeedback": "Câu thông báo cho quản lý dự án khi người làm báo quá tải hoặc thiếu điều kiện.",
+      "taskDueSoon": "Câu nhắc: việc được giao có hạn hôm nay hoặc ngày mai mà chưa xong.",
+      "taskOverdue": "Câu nhắc: việc được giao đã quá hạn mà chưa xong."
     },
     "request": {
       "leaveApproved": "Câu thông báo: đơn nghỉ được duyệt.",
@@ -1104,7 +1106,17 @@
       "leaveCancelled": "Thông báo cho nhân viên khi người duyệt huỷ đơn nghỉ đã duyệt."
     },
     "openInquiry": "Nút mở yêu cầu liên hệ từ thông báo.",
-    "openApplication": "Nút mở hồ sơ ứng viên từ thông báo."
+    "openApplication": "Nút mở hồ sơ ứng viên từ thông báo.",
+    "approval": {
+      "leave": "Câu thông báo cho người duyệt: có đơn nghỉ mới.",
+      "ot": "Câu thông báo cho người duyệt: có đơn làm thêm mới (người lao động đã đồng ý).",
+      "adjustment": "Câu thông báo cho người duyệt: có đề nghị sửa công mới.",
+      "timesheet": "Câu thông báo cho quản lý dự án: có giờ dự án mới khai.",
+      "baseline": "Câu thông báo cho lãnh đạo: có baseline (kế hoạch gốc) mới được đề xuất.",
+      "consent": "Câu thông báo cho người lao động khi người khác tạo đơn làm thêm hộ và còn thiếu đồng ý.",
+      "open": "Liên kết tới hộp phê duyệt từ thông báo có đơn mới.",
+      "openBaseline": "Liên kết tới trang kế hoạch dự án từ thông báo có baseline mới."
+    }
   },
   "accountDelete": {
     "heading": "Tiêu đề khối xoá tài khoản trong trang Cá nhân.",

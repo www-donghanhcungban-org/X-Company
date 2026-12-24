@@ -20,6 +20,7 @@ export { ChannelDisabledError, PermanentJobError, logChannel } from "./channels.
 export type { Channel, DeliveryMessage } from "./channels.ts";
 export { BLOB_DELETE_TOPIC, defaultRegistry, Registry } from "./handlers.ts";
 export type { Handler, JobEvent } from "./handlers.ts";
+export { REMINDER_WINDOW_DAYS, scanReminders } from "./reminders.ts";
 
 export interface WorkerOptions {
   registry?: Registry;

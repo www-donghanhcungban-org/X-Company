@@ -35,12 +35,22 @@ const REQUEST_TEXT: Record<string, { approved: string; rejected: string; cancell
   },
 };
 
+const APPROVAL_TEXT: Record<string, string> = {
+  leave_request: t("notifications.approval.leave"),
+  ot_request: t("notifications.approval.ot"),
+  attendance_adjustment: t("notifications.approval.adjustment"),
+  timesheet_entry: t("notifications.approval.timesheet"),
+  project: t("notifications.approval.baseline"),
+};
+
 /** Câu mô tả theo chủ đề (không PII: chỉ mã tra cứu). */
 export function notificationText(topic: string, code: string | null, refType = ""): string {
   const request = REQUEST_TEXT[refType];
   if (request && topic === "request.approved") return request.approved;
   if (request && topic === "request.rejected") return request.rejected;
   if (request?.cancelled && topic === "request.cancelled") return request.cancelled;
+  if (topic === "approval.requested") return APPROVAL_TEXT[refType] ?? t("notifications.text.other");
+  if (topic === "approval.consent_needed") return t("notifications.approval.consent");
   if (topic === "inquiry.assigned")
     return code
       ? t("notifications.text.inquiryAssigned", { code })
@@ -50,12 +60,22 @@ export function notificationText(topic: string, code: string | null, refType = "
     return code ? t("notifications.text.applicationReceived", { code }) : t("notifications.text.other");
   if (topic === "task.assigned") return t("notifications.text.taskAssigned");
   if (topic === "task.feedback") return t("notifications.text.taskFeedback");
+  if (topic === "task.due_soon") return t("notifications.text.taskDueSoon");
+  if (topic === "task.overdue") return t("notifications.text.taskOverdue");
   if (topic.startsWith("task.")) return t("notifications.text.taskUpdated");
   return t("notifications.text.other");
 }
 
 /** Trang đích của đối tượng và chữ trên nút; loại lạ → không liên kết. Trang đích tự kiểm quyền. */
-export function notificationTarget(refType: string, refId: string): { href: string; label: string } | null {
+export function notificationTarget(
+  refType: string,
+  refId: string,
+  topic = "",
+): { href: string; label: string } | null {
+  if (refType === "project")
+    return { href: `/app/du-an/${refId}/ke-hoach`, label: t("notifications.approval.openBaseline") };
+  if (topic === "approval.requested" && refType in APPROVAL_TEXT)
+    return { href: "/app/approvals", label: t("notifications.approval.open") };
   if (refType === "timesheet_entry")
     return { href: "/app/gio-du-an", label: t("notifications.request.openTimesheets") };
   if (refType in REQUEST_TEXT) return { href: "/app/don-cua-toi", label: t("notifications.request.open") };
@@ -99,7 +119,7 @@ export function NotificationsView({
         <ul className="list" aria-label={t("notifications.listLabel")}>
           {items.map((n) => {
             const text = notificationText(n.topic, n.code, n.ref_type);
-            const target = notificationTarget(n.ref_type, n.ref_id);
+            const target = notificationTarget(n.ref_type, n.ref_id, n.topic);
             const isUnread = n.read_at === null;
             return (
               <li key={n.id} className={isUnread ? "notif notif-unread" : "notif"}>

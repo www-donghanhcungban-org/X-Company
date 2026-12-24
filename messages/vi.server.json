@@ -1349,7 +1349,9 @@
       "taskAssigned": "Bạn được giao một việc mới",
       "taskUpdated": "Việc của bạn có cập nhật",
       "other": "Có thông báo mới",
-      "taskFeedback": "Người làm phản hồi về kế hoạch của một việc"
+      "taskFeedback": "Người làm phản hồi về kế hoạch của một việc",
+      "taskDueSoon": "Việc của bạn sắp đến hạn",
+      "taskOverdue": "Việc của bạn đã quá hạn"
     },
     "title": "Thông báo",
     "empty": "Chưa có thông báo nào.",
@@ -1361,7 +1363,17 @@
     "prev": "Trang trước",
     "next": "Trang sau",
     "listLabel": "Danh sách thông báo",
-    "pagerLabel": "Phân trang thông báo"
+    "pagerLabel": "Phân trang thông báo",
+    "approval": {
+      "leave": "Có đơn nghỉ mới chờ bạn duyệt",
+      "ot": "Có đơn làm thêm mới chờ bạn duyệt",
+      "adjustment": "Có đề nghị sửa công mới chờ bạn duyệt",
+      "timesheet": "Có giờ dự án mới chờ bạn duyệt",
+      "baseline": "Có kế hoạch gốc mới của dự án chờ bạn duyệt",
+      "consent": "Có đơn làm thêm tạo cho bạn, cần bạn đồng ý",
+      "open": "Mở hộp duyệt",
+      "openBaseline": "Xem kế hoạch dự án"
+    }
   },
   "period": {
     "title": "Kỳ công",

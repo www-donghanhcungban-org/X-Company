@@ -512,6 +512,11 @@
       "news": "Tiêu đề trang danh mục tin tức.",
       "jobs": "Tiêu đề trang danh mục tuyển dụng.",
       "empty": "Thông báo khi một danh mục chưa có bài nào."
+    },
+    "contactService": {
+      "label": "Nhãn ô chọn dịch vụ ở biểu mẫu liên hệ công khai.",
+      "none": "Lựa chọn trống của ô dịch vụ quan tâm.",
+      "ask": "Liên kết ở trang dịch vụ, mở biểu mẫu liên hệ đã chọn sẵn dịch vụ."
     }
   },
   "validation": {

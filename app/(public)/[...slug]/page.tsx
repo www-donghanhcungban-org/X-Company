@@ -8,6 +8,7 @@ import { PRIVACY_PATH, sectionTypeOf } from "@/lib/site";
 import { DefaultPrivacy } from "@/app/components/default-privacy";
 import { ApplicationForm } from "@/app/components/application-form";
 import { ContactForm } from "@/app/components/contact-form";
+import { ServiceField } from "@/app/components/service-field";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +30,12 @@ function sectionOf(slug: string[]): { type: PageType; title: string } | undefine
 /** Hai biểu mẫu công khai và chân trang dẫn tới đây: chưa có bản CMS thì hiện bản mặc định, không để 404. */
 const isPrivacy = (slug: string[]) => slug.length === 1 && `/${slug[0]}` === PRIVACY_PATH;
 
-type Props = { params: Promise<{ slug: string[] }> };
+type Props = {
+  params: Promise<{ slug: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { slug } = await params;
   const section = sectionOf(slug);
   if (section) return pageMetadata({ title: section.title, path: `/${slug[0]}` });
@@ -44,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {};
 }
 
-export default async function CmsPage({ params }: Props) {
+export default async function CmsPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const section = sectionOf(slug);
   if (section) {
@@ -92,7 +96,18 @@ export default async function CmsPage({ params }: Props) {
         <h1>{t("contact.title")}</h1>
       )}
       {r.kind === "page" && r.page.type === "job" && <ApplicationForm jobSlug={r.page.slug} />}
-      {isContact && <ContactForm />}
+      {r.kind === "page" && r.page.type === "service" && (
+        <p>
+          <Link href={`/lien-he?dich-vu=${encodeURIComponent(r.page.slug)}`}>
+            {t("site.contactService.ask")}
+          </Link>
+        </p>
+      )}
+      {isContact && (
+        <ContactForm>
+          <ServiceField services={await sectionPages("service")} selected={(await searchParams)["dich-vu"]} />
+        </ContactForm>
+      )}
     </>
   );
 }

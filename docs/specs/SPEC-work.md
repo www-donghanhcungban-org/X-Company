@@ -73,6 +73,10 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - Mỗi cảnh báo có `owner` và `next_action`: việc quá hạn, mốc nguy cơ trễ (planned > accepted + ngưỡng⚙ 10 điểm % và hạn ≤ 7 ngày), việc `blocked` > 3 ngày⚙, công cần xử lý (ngoại lệ chấm công trong phạm vi).
 - Bảng mốc bàn giao luôn hiển thị riêng, không bị % tổng che.
 
+## Tìm kiếm
+- `/app/tim-kiem` (liên kết ở đầu mọi trang nội bộ) và `GET /api/app/search?q=`: tìm việc, dự án (tên, mã), tiêu đề tài liệu; 2 đến 100 ký tự, khớp một phần, `%` và `_` khớp theo nghĩa đen. Phân biệt dấu tiếng Việt.
+- Quyền lọc trong truy vấn, cùng điều kiện với danh sách dự án; tối đa 20 mục mỗi loại, còn nữa thì nói rõ. Từ khoá không ghi vào log.
+
 ## Kịch bản
 - S-WK-01 (AT09): task `evidence_required`, chuyển `awaiting_acceptance` không tệp → 422.
 - S-WK-02 (AT09): reviewer trả lại kèm lý do → `returned` → `in_progress`, lịch sử có 2 dòng; mở lại `done` → lịch sử có lý do.
@@ -102,6 +106,8 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - S-WK-81: bảng điều hành có tiến độ kế hoạch, người làm báo, đã nghiệm thu của từng dự án đang chạy mà người xem đọc được, cùng số với trang dự án.
 - S-WK-82: quản lý dự án gỡ việc đi trước khỏi một việc → lịch sử và audit có việc bị gỡ; gỡ phụ thuộc không có hoặc đã gỡ → 404.
 - S-WK-83: trang dự án có tài liệu (nhiều phiên bản) và bình luận của dự án: thành viên và quản lý thêm được tài liệu, người chỉ có quyền đọc thì bình luận được nhưng không thêm tài liệu, người ngoài 404.
+- S-WK-84: tìm kiếm chỉ trả việc, dự án, tài liệu của dự án người gọi đọc được; người ngoài dự án, công ty khác không thấy gì; rời dự án thì hết thấy.
+- S-WK-85: `%`, `_`, `\` trong từ khoá khớp theo nghĩa đen; từ khoá ngắn hơn 2 hoặc dài hơn 100 ký tự → 400; quá 20 mục thì cắt và báo còn nữa.
 - Ca biên: dự án không có lá trọng số → `accepted_pct = null` (không phải 0); tổng trọng số 0 → null; reviewer = responsible → 409 `SELF_APPROVAL`.
 
 ## Tiêu chí chấp nhận
@@ -138,6 +144,8 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WK-81 | chuẩn | Given dự án có baseline đã duyệt, When mở bảng điều hành Then ba con số bằng trang dự án; người ngoài dự án Then không thấy dòng nào | S-WK-81 |
 | AC-WK-82 | chuẩn | Given hai việc có phụ thuộc, When quản lý dự án gỡ Then phụ thuộc mất, có lịch sử và audit; thành viên thường Then 403, ngoài dự án hoặc gỡ lần hai Then 404 | S-WK-82 |
 | AC-WK-83 | chuẩn | Given thành viên dự án, When thêm tài liệu và bình luận ở trang dự án Then hiện ở trang; người chỉ đọc tải tài liệu lên Then 403; người ngoài Then 404 | S-WK-83 |
+| AC-WK-84 | lỗi | Given từ khoá khớp việc, dự án, tài liệu của một dự án, When người ngoài dự án tìm Then không có kết quả nào; thành viên Then thấy đủ | S-WK-84 |
+| AC-WK-85 | biên | Given từ khoá có ký tự đại diện Then chỉ khớp đúng chữ đó; quá ngắn hoặc quá dài Then 400; quá 20 mục Then cắt và báo còn nữa | S-WK-85 |
 
 ## Ca biên
 

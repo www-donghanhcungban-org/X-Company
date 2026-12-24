@@ -243,6 +243,10 @@
     "/app/don-cua-toi/vuot-han-muc": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
+    },
+    "/app/tim-kiem": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
     }
   }
 }

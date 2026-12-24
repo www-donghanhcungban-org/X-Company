@@ -22,7 +22,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 - **Phạm vi khoá**: `(company_id, user_id, key)` — khoá của người này vô nghĩa với người khác. `request_hash` = HMAC-SHA256(khoá dẫn từ `SESSION_SECRET`; method + route + body chuẩn hoá: khoá JSON sắp xếp; multipart băm trường + nội dung tệp) — có khoá vì body có thể chứa mật khẩu (xác thực lại).
 - **Kết quả**: thiếu/sai định dạng → 400 `IDEMPOTENCY_KEY_REQUIRED` · cùng khoá + cùng hash → phát lại đúng status/body đã lưu (header `Idempotent-Replayed: true`), không ghi lần hai · cùng khoá khác hash (payload hoặc route) → 422 `IDEMPOTENCY_KEY_REUSED` · đang xử lý → 409 `IDEMPOTENCY_IN_PROGRESS` (`Retry-After: 1`). Chỉ phản hồi 2xx được lưu; lỗi nhả khoá để sửa payload rồi gửi lại. Lưu 24 giờ (`expires_at`; hàng hết hạn coi như không có, job dọn: T-029). `processing` quá 120 giây (tiến trình chết) cho chạy lại.
 - **Giới hạn**: phản hồi lưu ở giao dịch riêng ngay sau commit nghiệp vụ (handler tự mở giao dịch); tiến trình chết đúng giữa hai commit có thể ghi trùng một lần sau khi hết 120 giây.
-- **Giới hạn tần suất** theo `user_id`, cửa sổ cố định 60 giây, đếm ở DB (đúng khi nhiều instance): `/files` và `/tasks/:id/evidence-file` (chung nhóm đếm) 60, `/comments` 60, `/sync` 60, `/attendance/events` 60 lượt/phút (bucket riêng; lượt bị từ chối vì body sai vẫn được đếm) → 429 `RATE_LIMITED` + `Retry-After` (giây tới hết cửa sổ).
+- **Giới hạn tần suất** theo `user_id`, cửa sổ cố định 60 giây, đếm ở DB (đúng khi nhiều instance): `/files` và `/tasks/:id/evidence-file` (chung nhóm đếm) 60, `/comments` 60, `/search` 60, `/sync` 60, `/attendance/events` 60 lượt/phút (bucket riêng; lượt bị từ chối vì body sai vẫn được đếm) → 429 `RATE_LIMITED` + `Retry-After` (giây tới hết cửa sổ).
 - **Client** (`app/components/api.ts`): mỗi POST tự sinh khoá; lỗi mạng/timeout/5xx/409/429 giữ khoá cho lần gửi lại cùng route + cùng nội dung; thành công hoặc 4xx rõ ràng thì bỏ khoá. Nút gửi vô hiệu + `aria-busy` khi đang gửi.
 
 ## Công khai (không xác thực)
@@ -78,6 +78,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET/POST | /api/app/tasks/:id/evidence · POST /tasks/:id/evidence-file (multipart) | đọc: ai đọc được dự án; ghi: người thực hiện/phối hợp |
 | POST | /api/app/tasks/:id/feedback (`kind`: `overload` \| `missing_condition`, `reason`, `version`) | người thực hiện/phối hợp, khi việc còn mở; báo quản lý dự án, không đổi `version` |
 | POST | /api/app/tasks/:id/checklist · /tasks/:id/checklist/:itemId/{check,uncheck,up,down,remove} (`version` của mục) | người thực hiện/phối hợp/quản lý dự án, khi việc còn mở; không đổi việc |
+| GET | /api/app/search?q= (2–100 ký tự) | việc, dự án, tiêu đề tài liệu của dự án người gọi đọc được; tối đa 20 mục mỗi loại; `q` không ghi log |
 | GET/POST | /api/app/timesheets | giờ của chính mình; duyệt qua `/approvals/timesheet/:id/:decision` (quản lý dự án) |
 | GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |
 | POST · GET | /api/app/files · /api/app/files/:id | quyền đối tượng chứa; `document_id` = phiên bản mới; việc đã đóng → 409, thay tệp bằng chứng: chỉ người thực hiện/phối hợp, và tăng `version` của việc khi đang chờ nghiệm thu |

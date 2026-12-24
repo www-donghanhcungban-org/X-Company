@@ -19,6 +19,7 @@ export const KNOWN_APP_SECTIONS: readonly string[] = [
   "quan-ly",
   "tasks",
   "thong-bao",
+  "tim-kiem",
   "today",
 ] as const;
 

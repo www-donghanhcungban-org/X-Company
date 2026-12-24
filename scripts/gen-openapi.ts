@@ -153,6 +153,10 @@ const pageOf = (item: string): Json =>
     next_offset: { type: ["integer", "null"], description: "Offset của trang kế; null khi đã hết." },
   });
 
+/** Một nhóm kết quả tìm kiếm: tối đa 20 mục, `more` = còn nữa. */
+const foundOf = (props: Record<string, Json>): Json =>
+  obj({ items: { type: "array", items: obj(props) }, more: { type: "boolean" } });
+
 const ref = (name: string): Json => ({ $ref: `#/components/schemas/${name}` });
 /** Một trang phiên bản chính sách, kèm dấu của lịch để gửi lại khi đổi. */
 const withTag = (item: string, extra: Record<string, Json>): Json => {
@@ -319,6 +323,27 @@ const SCHEMAS: Record<string, Json> = {
     added_at: dateTime,
   }),
   EvidencePage: pageOf("EvidenceItem"),
+  SearchResult: obj({
+    tasks: foundOf({
+      id: uuid,
+      title: { type: "string" },
+      status: { type: "string" },
+      project_name: { type: "string" },
+    }),
+    projects: foundOf({
+      id: uuid,
+      code: { type: "string" },
+      name: { type: "string" },
+      status: { type: "string", enum: ["active", "on_hold", "closed"] },
+    }),
+    documents: foundOf({
+      id: uuid,
+      title: { type: "string" },
+      object_type: { type: "string", enum: ["task", "project"] },
+      object_id: uuid,
+      object_name: { type: "string" },
+    }),
+  }),
   ProjectItem: obj({
     id: uuid,
     code: { type: "string" },
@@ -2378,6 +2403,29 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "ReconcileExplainRequest" },
       ok: idemOk(200, "OkResult", "Đã lưu giải trình"),
       errors: [403, 404, 422],
+    },
+  },
+  "/api/app/search": {
+    GET: {
+      source: "lib/search/routes.ts#getSearch",
+      operationId: "search",
+      tag: "Công việc",
+      summary: "Tìm việc, dự án, tiêu đề tài liệu",
+      description:
+        "Khớp một phần, không phân biệt hoa thường; `%`, `_` khớp theo nghĩa đen. Tối đa 20 mục mỗi loại.",
+      permission: "Chỉ trả mục thuộc dự án người gọi đọc được.",
+      idempotency: "none",
+      rateLimited: true,
+      params: [
+        {
+          name: "q",
+          in: "query",
+          required: true,
+          schema: { type: "string", minLength: 2, maxLength: 100 },
+          description: "Từ khoá.",
+        },
+      ],
+      ok: { 200: { description: "Kết quả theo loại.", schema: "SearchResult" } },
     },
   },
   "/api/app/sync": {

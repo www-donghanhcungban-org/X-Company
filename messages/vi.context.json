@@ -977,6 +977,9 @@
     "sync": {
       "invalidRecord": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (400 VALIDATION): bản ghi không qua kiểm tra schema.",
       "internalRetry": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (500 INTERNAL): ứng dụng sẽ tự gửi lại sau."
+    },
+    "search": {
+      "tuKhoa": "Lỗi ô từ khoá tìm kiếm quá ngắn, quá dài hoặc có ký tự không hợp lệ."
     }
   },
   "msg": {
@@ -2405,5 +2408,17 @@
     "loadHint": "Giải thích cách tính ước lượng và giờ ca ở kế hoạch của tôi.",
     "unlisted": "Tiêu đề khối việc của người không hiện trong phần từng người.",
     "unlistedHint": "Giải thích vì sao có việc ngoài danh sách từng người."
+  },
+  "search": {
+    "title": "Tiêu đề trang tìm kiếm và liên kết ở đầu trang nội bộ.",
+    "query": "Nhãn ô nhập từ khoá tìm kiếm.",
+    "hint": "Gợi ý dưới ô từ khoá tìm kiếm.",
+    "submit": "Nút gửi biểu mẫu tìm kiếm.",
+    "tasks": "Tiêu đề nhóm kết quả là công việc.",
+    "projects": "Tiêu đề nhóm kết quả là dự án.",
+    "documents": "Tiêu đề nhóm kết quả là tài liệu.",
+    "empty": "Trạng thái rỗng của một nhóm kết quả tìm kiếm.",
+    "more": "Câu báo kết quả bị cắt; {count} = số mục tối đa mỗi nhóm.",
+    "in": "Nơi chứa kết quả; {name} = tên dự án hoặc tên việc."
   }
 }

@@ -27,6 +27,7 @@ Cột "Công khai" liệt kê tệp (tương đối `lib/<miền>/`) mà miền 
 | `notify` | `index.ts`, `routes.ts` | thông báo trong ứng dụng (T-080, D-058): worker ghi một hàng/người nhận trong giao dịch xử lý outbox (lũy đẳng), API đọc/đánh dấu đã đọc của chính mình — không PII |
 | `worker` | `index.ts`, `retention.ts` | relay outbox (SKIP LOCKED, retry, DLQ), retention; `backoff.pure.ts` là lõi thuần; handler có `effect` gọi mạng NGOÀI giao dịch (DB-TX-003) |
 | `dashboard`  | `index.ts`            | tổng hợp cho trang điều hành                                     |
+| `search` | `index.ts`, `routes.ts` | tìm việc, dự án, tiêu đề tài liệu; quyền lọc trong truy vấn; từ khoá không ghi log |
 | `today`      | `index.ts`            | màn hình "hôm nay" của nhân viên                                 |
 | `site`       | `index.ts`            | cấu hình/ngữ cảnh website công khai                              |
 

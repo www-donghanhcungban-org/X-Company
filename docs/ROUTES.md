@@ -32,6 +32,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/app/me`                              | `app/app/(secure)/me/page.tsx`                       | động   | Dữ liệu theo người dùng                                    |
 | `/app/quan-ly`                         | `app/app/(secure)/quan-ly/page.tsx`                  | động   | Phân hệ quản lý theo quyền (sổ `app/server/modules.ts`)    |
 | `/app/doi-mat-khau` | `app/app/(secure)/doi-mat-khau/page.tsx` | động | Buộc đổi mật khẩu tạm; trang duy nhất mở được khi còn cờ, `force-dynamic` |
+| `/app/tim-kiem` | `app/app/(secure)/tim-kiem/page.tsx` | động | Tìm việc, dự án, tài liệu trong quyền đọc |
+| `/app/tim-kiem/tim` | `app/app/(secure)/tim-kiem/tim/route.ts` | động | Đích POST của form tìm kiếm: 303 sang `?q=`, không đọc dữ liệu; `no-store` |
 | `/app/quan-ly/chi-nhanh` | `app/app/(secure)/quan-ly/chi-nhanh/page.tsx` | động | Chi nhánh theo phạm vi quyền `org.manage` |
 | `/app/quan-ly/dia-diem` | `app/app/(secure)/quan-ly/dia-diem/page.tsx` | động | Địa điểm theo phạm vi quyền `org.manage` |
 | `/app/quan-ly/nhan-vien` | `app/app/(secure)/quan-ly/nhan-vien/page.tsx` | động | Nhân viên theo phạm vi quyền `employee.manage` |
@@ -171,3 +173,4 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/tasks/[id]/checklist/[itemId]/[op]` | `app/api/app/tasks/[id]/checklist/[itemId]/[op]/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/timesheets` | `app/api/app/timesheets/route.ts` | động | API có xác thực, `no-store` |
 | `/api/app/reconcile` | `app/api/app/reconcile/route.ts` | động | API có xác thực, `no-store` |
+| `/api/app/search` | `app/api/app/search/route.ts` | động | API có xác thực, `no-store` |

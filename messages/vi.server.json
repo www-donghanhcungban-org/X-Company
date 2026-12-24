@@ -788,6 +788,9 @@
     "sync": {
       "invalidRecord": "Dữ liệu bản ghi không hợp lệ",
       "internalRetry": "Lỗi hệ thống, sẽ thử lại"
+    },
+    "search": {
+      "tuKhoa": "Từ khoá cần từ {min} đến {max} ký tự"
     }
   },
   "msg": {
@@ -2182,5 +2185,17 @@
     "loadHint": "Giờ ca đã trừ nghỉ giữa ca và nghỉ đã duyệt. Ước lượng chỉ tính việc bạn thực hiện, không tính việc phối hợp.",
     "unlisted": "Việc của người ngoài danh sách",
     "unlistedHint": "Việc đang mở, đến hạn trong tuần, nhưng người thực hiện không có trong phần Từng người (đã nghỉ việc hoặc ngoài phạm vi của bạn)."
+  },
+  "search": {
+    "title": "Tìm kiếm",
+    "query": "Từ khoá",
+    "hint": "Tên việc, tên hoặc mã dự án, tên tài liệu. Ít nhất 2 ký tự.",
+    "submit": "Tìm",
+    "tasks": "Công việc",
+    "projects": "Dự án",
+    "documents": "Tài liệu",
+    "empty": "Không tìm thấy mục nào bạn xem được.",
+    "more": "Chỉ hiện {count} mục đầu. Gõ từ khoá cụ thể hơn để thu hẹp.",
+    "in": "Thuộc: {name}"
   }
 }

@@ -3381,6 +3381,36 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/search": {
+      "get": {
+        "operationId": "search",
+        "tags": ["Công việc"],
+        "summary": "Tìm việc, dự án, tiêu đề tài liệu",
+        "description": "Khớp một phần, không phân biệt hoa thường; `%`, `_` khớp theo nghĩa đen. Tối đa 20 mục mỗi loại.\n\nQuyền: Chỉ trả mục thuộc dự án người gọi đọc được.",
+        "x-permission": "Chỉ trả mục thuộc dự án người gọi đọc được.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Từ khoá.",
+            "schema": { "type": "string", "minLength": 2, "maxLength": 100 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả theo loại.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResult" } } }
+          },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      }
+    },
     "/api/app/sync": {
       "post": {
         "operationId": "syncOfflineQueue",
@@ -4660,6 +4690,73 @@
           }
         },
         "required": ["items", "limit", "offset", "next_offset"]
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "title": { "type": "string" },
+                    "status": { "type": "string" },
+                    "project_name": { "type": "string" }
+                  },
+                  "required": ["id", "title", "status", "project_name"]
+                }
+              },
+              "more": { "type": "boolean" }
+            },
+            "required": ["items", "more"]
+          },
+          "projects": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "code": { "type": "string" },
+                    "name": { "type": "string" },
+                    "status": { "type": "string", "enum": ["active", "on_hold", "closed"] }
+                  },
+                  "required": ["id", "code", "name", "status"]
+                }
+              },
+              "more": { "type": "boolean" }
+            },
+            "required": ["items", "more"]
+          },
+          "documents": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "title": { "type": "string" },
+                    "object_type": { "type": "string", "enum": ["task", "project"] },
+                    "object_id": { "type": "string", "format": "uuid" },
+                    "object_name": { "type": "string" }
+                  },
+                  "required": ["id", "title", "object_type", "object_id", "object_name"]
+                }
+              },
+              "more": { "type": "boolean" }
+            },
+            "required": ["items", "more"]
+          }
+        },
+        "required": ["tasks", "projects", "documents"]
       },
       "ProjectItem": {
         "type": "object",

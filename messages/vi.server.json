@@ -659,7 +659,9 @@
       "khongTimThayHoSo": "Không tìm thấy hồ sơ ứng viên",
       "maDichVuKhongHopLe": "Mã dịch vụ chỉ gồm chữ thường không dấu, số và gạch nối",
       "trangThaiUngVienKhongHopLe": "Không chuyển được hồ sơ sang trạng thái này",
-      "khongCoThayDoi": "Chưa có thay đổi nào: hãy đổi trạng thái, đổi người phụ trách hoặc ghi chú"
+      "khongCoThayDoi": "Chưa có thay đổi nào: hãy đổi trạng thái, đổi người phụ trách hoặc ghi chú",
+      "daCoDuAn": "Yêu cầu này đã có dự án",
+      "chiChuyenYeuCauDuDieuKien": "Chỉ chuyển được yêu cầu ở trạng thái đủ điều kiện"
     },
     "org": {
       "maDaTonTai": "Mã đã tồn tại",
@@ -1644,7 +1646,8 @@
       "range": "Đang chọn trong nhóm từ {from} đến {to}.",
       "pager": "Phân trang nhân viên",
       "empty": "Không còn nhân viên nào để chọn."
-    }
+    },
+    "sourceInquiry": "Từ yêu cầu liên hệ:"
   },
   "timesheets": {
     "title": "Giờ dự án",
@@ -1893,6 +1896,14 @@
       "scopeHint": "Quy tắc theo dịch vụ khớp khi khách chọn dịch vụ đó ở biểu mẫu Liên hệ. Yêu cầu không chọn dịch vụ theo quy tắc mặc định.",
       "allSet": "Mọi phạm vi đã có quy tắc.",
       "noHandlers": "Chưa có ai có quyền xử lý liên hệ. Hãy nhờ quản trị hệ thống cấp quyền kinh doanh."
+    },
+    "convert": {
+      "title": "Tạo dự án",
+      "intro": "Dự án không chép họ tên, liên hệ hay nội dung khách gửi. Hai bên nối nhau bằng mã yêu cầu.",
+      "nameHint": "Không ghi tên hay liên hệ của khách: nhiều người đọc được dự án.",
+      "submit": "Tạo dự án",
+      "done": "Đã tạo dự án.",
+      "linked": "Đã tạo dự án:"
     }
   },
   "candidates": {

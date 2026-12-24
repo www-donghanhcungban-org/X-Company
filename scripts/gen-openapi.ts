@@ -1929,6 +1929,22 @@ export const REGISTRY: Registry = {
       errors: [403],
     },
   },
+  "/api/app/inquiries/{id}/convert": {
+    POST: {
+      source: "lib/inquiry/routes.ts#postInquiryConvert",
+      operationId: "convertInquiry",
+      tag: "Liên hệ",
+      summary: "Chuyển yêu cầu liên hệ thành dự án",
+      description:
+        "Chỉ yêu cầu ở trạng thái `qualified`, mỗi yêu cầu một dự án. Không chép dữ liệu của khách sang dự án.",
+      permission: "Cả `inquiry.manage` và `project.create`.",
+      idempotency: "guard",
+      params: [idParam("Id yêu cầu.")],
+      body: { kind: "json", schema: "ProjectCreateRequest" },
+      ok: created("IdResult", "Đã tạo dự án"),
+      errors: [403, 404, 409, 422],
+    },
+  },
   "/api/app/inquiries/{id}/update": {
     POST: {
       source: "lib/inquiry/routes.ts#postInquiryUpdate",

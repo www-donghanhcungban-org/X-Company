@@ -849,7 +849,9 @@
       "khongTimThayHoSo": "Lỗi 404 của hồ sơ ứng viên.",
       "maDichVuKhongHopLe": "Lỗi dưới ô mã dịch vụ của quy tắc phân công.",
       "trangThaiUngVienKhongHopLe": "Lỗi khi chuyển trạng thái tuyển dụng sai luồng.",
-      "khongCoThayDoi": "Lỗi khi bấm lưu mà không đổi gì."
+      "khongCoThayDoi": "Lỗi khi bấm lưu mà không đổi gì.",
+      "daCoDuAn": "Lỗi khi chuyển một yêu cầu liên hệ thành dự án lần thứ hai.",
+      "chiChuyenYeuCauDuDieuKien": "Lỗi khi chuyển yêu cầu liên hệ chưa đủ điều kiện hoặc đã đóng thành dự án."
     },
     "org": {
       "maDaTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE 409); miền org. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1840,7 +1842,8 @@
       "range": "Khi công ty có hơn 200 người: khoảng tên đang có trong ô chọn nhân viên.",
       "pager": "Tên vùng phân trang danh sách nhân viên để chọn (trình đọc màn hình).",
       "empty": "Trạng thái rỗng khi mọi nhân viên đã là thành viên."
-    }
+    },
+    "sourceInquiry": "Đứng trước mã yêu cầu liên hệ mà dự án bắt nguồn."
   },
   "timesheets": {
     "title": "Tiêu đề trang khai giờ và đối chiếu với công.",
@@ -2089,6 +2092,14 @@
       "scopeHint": "Gợi ý phạm vi quy tắc.",
       "allSet": "Khi không còn phạm vi nào để thêm quy tắc.",
       "noHandlers": "Khi không có ứng viên người nhận."
+    },
+    "convert": {
+      "title": "Tiêu đề khu chuyển yêu cầu liên hệ thành dự án.",
+      "intro": "Giải thích phần dữ liệu không được chép sang dự án.",
+      "nameHint": "Gợi ý ô tên dự án khi tạo từ yêu cầu liên hệ.",
+      "submit": "Nút tạo dự án từ yêu cầu liên hệ.",
+      "done": "Thông báo sau khi tạo dự án từ yêu cầu liên hệ.",
+      "linked": "Đứng trước mã dự án đã tạo từ yêu cầu liên hệ này."
     }
   },
   "candidates": {

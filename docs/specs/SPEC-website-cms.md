@@ -57,6 +57,8 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - S-WEB-41: biên tập viên tải ảnh PNG/JPEG/WebP kèm mô tả → bản lưu không còn EXIF, GPS, XMP, chú thích hay dữ liệu sau ảnh; hướng xoay được giữ.
 - S-WEB-42: SVG, HTML, PDF, ảnh hỏng, thiếu mô tả → 422; quá 5 MB → 413; người không có quyền soạn → 403.
 - S-WEB-43: ảnh chỉ xem công khai được khi một trang đang hiện dùng nó (ảnh đại diện hoặc trong nội dung); nháp, hẹn giờ, bản đã thay, trang đã gỡ, công ty khác → 404; người soạn, người duyệt xem trước được.
+- S-WEB-44: người có cả quyền hộp tiếp nhận và quyền tạo dự án chuyển yêu cầu đủ điều kiện thành dự án → hai bên nối nhau bằng mã; dự án không có họ tên, liên hệ hay nội dung của khách.
+- S-WEB-45: thiếu một trong hai quyền → 403; công ty khác → 404; sai trạng thái, đã ẩn danh, đã rút đồng ý, đang bị hạn chế, hoặc chuyển lần hai (kể cả cùng lúc) → 409, không tạo dự án.
 - Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới, trừ khi trang đích còn nháp, hẹn giờ hoặc đã gỡ (404; riêng `/chinh-sach-du-lieu` hiện bản mặc định); thiếu cả email lẫn điện thoại → 422.
 
 ## Tiêu chí chấp nhận
@@ -79,6 +81,8 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WEB-41 | chuẩn | Given ảnh có toạ độ GPS, When tải lên Then bản lưu không còn toạ độ và ảnh vẫn hiện đúng | S-WEB-41 |
 | AC-WEB-42 | lỗi | Given tệp không hợp lệ hoặc thiếu mô tả, When tải lên Then bị từ chối và không lưu gì | S-WEB-42 |
 | AC-WEB-43 | biên | Given ảnh của bản nháp, When khách mở Then 404; xuất bản Then 200; gỡ trang Then 404 | S-WEB-43 |
+| AC-WEB-44 | chuẩn | Given yêu cầu `qualified`, When chuyển thành dự án Then dự án mới có liên kết hai chiều và không chứa dữ liệu của khách | S-WEB-44 |
+| AC-WEB-45 | lỗi | Given không đủ điều kiện, When chuyển Then 403/404/409 và không có dự án mới; hai người cùng chuyển Then đúng một dự án | S-WEB-45 |
 
 ## Ca biên
 

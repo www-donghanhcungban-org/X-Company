@@ -101,6 +101,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/cms/media/[id]` | `app/api/app/cms/media/[id]/route.ts` | động | Xem ảnh khi soạn và duyệt, quyền `cms.edit`/`cms.approve`, `no-store` |
 | `/api/app/cms/revisions/[id]/[action]` | `app/api/app/cms/revisions/[id]/[action]/route.ts` | động | Lưu, gửi duyệt, duyệt, trả lại, xuất bản, huỷ lịch, `no-store` |
 | `/api/app/inquiries/[id]/update` | `app/api/app/inquiries/[id]/update/route.ts` | động | Cập nhật xử lý liên hệ (quyền `inquiry.manage`), `no-store` |
+| `/api/app/inquiries/[id]/convert` | `app/api/app/inquiries/[id]/convert/route.ts` | động | Chuyển yêu cầu liên hệ thành dự án, cần `inquiry.manage` và `project.create`, `no-store` |
 | `/api/app/inquiry-routes/[id]/delete` | `app/api/app/inquiry-routes/[id]/delete/route.ts` | động | Xoá quy tắc phân công (quyền `inquiry.manage`), `no-store` |
 | `/api/app/inquiry-routes` | `app/api/app/inquiry-routes/route.ts` | động | Tạo/đổi quy tắc phân công (quyền `inquiry.manage`), `no-store` |
 | `/api/app/applications`                | `app/api/app/applications/route.ts`                  | động   | API có xác thực, `no-store`                                |

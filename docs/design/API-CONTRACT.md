@@ -80,6 +80,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/tasks/:id/feedback (`kind`: `overload` \| `missing_condition`, `reason`, `version`) | người thực hiện/phối hợp, khi việc còn mở; báo quản lý dự án, không đổi `version` |
 | POST | /api/app/tasks/:id/checklist · /tasks/:id/checklist/:itemId/{check,uncheck,up,down,remove} (`version` của mục) | người thực hiện/phối hợp/quản lý dự án, khi việc còn mở; không đổi việc |
 | POST | /api/app/org/{branches,departments,worksites}/:id/update | `org.manage` như lúc tạo; kèm `version`; `active: false` = ngừng dùng, còn được dùng → 409 `IN_USE`; mã không đổi được |
+| POST | /api/app/inquiries/:id/convert | Cả `inquiry.manage` và `project.create`; chỉ yêu cầu `qualified`, lần hai 409; không chép dữ liệu của khách |
 | GET | /api/app/search?q= (2–100 ký tự) | việc, dự án, tiêu đề tài liệu của dự án người gọi đọc được; tối đa 20 mục mỗi loại; `q` không ghi log |
 | GET/POST | /api/app/timesheets | giờ của chính mình; duyệt qua `/approvals/timesheet/:id/:decision` (quản lý dự án) |
 | GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |

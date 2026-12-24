@@ -213,14 +213,15 @@ export interface ShiftEmployee {
   department: string | null;
 }
 
-/** Nhân viên actor giao ca được ở ngày `date` (đang làm việc), theo mã. */
+/** Nhân viên đang làm việc mà actor có quyền `action` ở ngày `date` (mặc định: giao ca được), theo mã. */
 export async function shiftEmployees(
   db: Queryable,
   actor: ActorContext,
   date: string,
   page: PageRequest,
+  action: "shift.manage" | "attendance.approve" = "shift.manage",
 ): Promise<Page<ShiftEmployee>> {
-  const s = actionScope(actor, "shift.manage");
+  const s = actionScope(actor, action);
   const { rows } = await db.query<{
     id: string;
     code: string;

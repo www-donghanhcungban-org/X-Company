@@ -68,6 +68,9 @@ Trạng thái: Approved for implementation (D-006)
 - Đơn của tôi: nhân viên xem số dư, trạng thái và ghi chú duyệt, huỷ đơn nghỉ/OT/sửa công **còn chờ**; đơn nghỉ đã duyệt do người duyệt trong phạm vi huỷ ở `/app/quan-ly/don-nghi`: lý do bắt buộc, hoàn phép bằng bút toán `reversal`, không huỷ đơn của mình hoặc do mình tạo, kỳ đã khoá thì chỉ `period.manage` và phát hành lại bảng công. Đơn nghỉ nhiều ngày là một đơn có ngày đầu và ngày cuối; số phút tính theo D-012.
 - Duyệt/từ chối đơn nghỉ, OT, sửa công, giờ dự án → sự kiện outbox `request.approved|request.rejected` (huỷ đơn nghỉ đã duyệt: `request.cancelled`) cùng giao dịch → thông báo trong ứng dụng cho người lao động (chỉ id; lý do xem ở Đơn của tôi, giờ dự án xem ở trang Giờ dự án).
 
+## Tạo hộ
+- Người có `attendance.approve` trên nhân viên gửi được đơn nghỉ, làm thêm, sửa công đứng tên nhân viên (`employee_id`), ở mục Tạo hộ nhân viên của `/app/approvals`. Người tạo không duyệt được (R5). Làm thêm tạo hộ chưa có đồng ý: chính nhân viên đồng ý ở Đơn của tôi.
+
 ## OT
 - Đơn OT: `minutes`, `reason`, `employee_consent_at` (đồng ý của người lao động — ghi riêng, BLLĐ Điều 107), người duyệt.
 - Đơn đã tạo mà chưa có đồng ý thì không duyệt được. Biểu mẫu web bắt buộc tích đồng ý khi gửi; đơn gửi qua API chưa có đồng ý thì chính chủ đồng ý sau ở Đơn của tôi, người khác không đồng ý thay được.
@@ -145,6 +148,7 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-61: ca 08:00–12:00, 12:00–17:00, 17:00–21:00; vào 08:00 đã nhận, ra 21:00 cần xác minh hoặc đang chờ ở đơn sửa công → bỏ ca giữa: 409 `SHIFT_HAS_EVENTS`; giờ ra đã bị bác hoặc đơn đã huỷ → bỏ được.
 - S-AT-62: hộp Phê duyệt: đơn làm thêm chưa được đồng ý, đơn có căn cứ vượt hạn mức mà người xem thiếu `attendance.ot_exception`, đơn đổi số của kỳ đã khoá mà người xem thiếu `period.manage` → nêu lý do và ai duyệt được, không có nút Duyệt, vẫn từ chối được; HR thì duyệt được hai loại sau.
 - S-AT-63: lần chấm `needs_review`: trưởng nhóm trong phạm vi hoặc HR chấp nhận (`accepted`, tính vào công, lý do cũ ghi ở audit) hoặc bác (`rejected`, giữ lý do), căn cứ bắt buộc; lần hai, đã huỷ → 409; giờ ở tương lai → không chấp nhận được (422); lần chấm của mình → 409 `SELF_APPROVAL`; ngày thuộc kỳ đã khoá (hoặc chấp nhận làm đổi số kỳ khoá liền kề) → trưởng nhóm 403, HR được và chấp nhận thì phát hành phiên bản mới.
+- S-AT-64: trưởng nhóm tạo hộ đơn nghỉ, làm thêm, sửa công cho nhân viên phòng mình → đơn chờ đứng tên nhân viên; người tạo tự duyệt → 409 `SELF_APPROVAL`, HR duyệt được; làm thêm phải chờ chính nhân viên đồng ý, tạo hộ kèm đồng ý → 422; nhân viên gửi mã người khác hoặc nhân viên ngoài phạm vi → 403, không tạo đơn.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -209,6 +213,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-61 | lỗi | Given một đầu cặp vào–ra còn chờ xác minh hoặc chờ duyệt, When bỏ ca nằm giữa, Then 409 `SHIFT_HAS_EVENTS` | S-AT-61 |
 | AC-AT-62 | lỗi | Given đơn mà người xem bấm Duyệt sẽ bị từ chối, When mở hộp Phê duyệt, Then thấy lý do thay cho nút Duyệt; máy chủ vẫn là nơi quyết | S-AT-62 |
 | AC-AT-63 | chuẩn | Given lần chấm cần xác minh trong phạm vi, When người quản lý chấp nhận hoặc bác kèm căn cứ, Then trạng thái đổi đúng một lần, có audit, kỳ đã khoá chỉ đổi qua phiên bản mới của HR | S-AT-63 |
+| AC-AT-64 | chuẩn | Given người có `attendance.approve` trên nhân viên, When tạo hộ đơn, Then đơn chờ đứng tên nhân viên và người khác duyệt; ngoài phạm vi Then 403 | S-AT-64 |
 
 ## Ca biên
 

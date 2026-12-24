@@ -20,11 +20,17 @@ const IDEMPOTENT: GuardOptions = { idempotent: true };
 /** Thân POST /api/app/approvals/:type/:id/:decision — xuất ra cho hợp đồng OpenAPI. */
 export const DecisionBody = z.object({ note: z.string().max(1000).nullish() });
 
-/**
- * Thân POST /api/app/ot-requests: thêm căn cứ vượt hạn mức vào OtInput. Khai ở đây, không ở request-schema.pure.ts, để phần chỉ
- * server dùng không vào JS trình duyệt.
- */
+// Trường chỉ server dùng khai ở đây, không ở request-schema.pure.ts, để không vào JS trình duyệt.
+
+/** Nhân viên được tạo hộ đơn; bỏ trống = chính mình. Khác chính mình → cần `attendance.approve` trên người đó. */
+const onBehalf = { employee_id: mini.nullish(mini.uuid(t("err.attendance.khongTimThayNhanVien"))) };
+/** Thân POST /api/app/leave-requests. */
+export const LeaveRequestBody = mini.extend(LeaveInput, onBehalf);
+/** Thân POST /api/app/adjustments. */
+export const AdjustmentBody = mini.extend(AdjustmentInput, onBehalf);
+/** Thân POST /api/app/ot-requests: thêm căn cứ vượt hạn mức. */
 export const OtRequestBody = mini.extend(OtInput, {
+  ...onBehalf,
   exception_basis: mini.nullish(
     mini.string().check(mini.trim(), mini.maxLength(1000, t("err.attendance.lyDoQuaDai", { max: 1000 }))),
   ),
@@ -51,9 +57,10 @@ export const postDecision = withActor(async (ctx) => {
 }, IDEMPOTENT);
 
 export const postLeave = withActor(async (ctx) => {
-  const b = LeaveInput.parse(await readJson(ctx.req));
+  const b = LeaveRequestBody.parse(await readJson(ctx.req));
   const id = await withTx((tx) =>
     requestLeave(tx, ctx.actor, {
+      employeeId: b.employee_id ?? undefined,
       leaveTypeId: b.leave_type_id,
       startAt: new Date(b.start_at),
       endAt: new Date(b.end_at),
@@ -68,6 +75,7 @@ export const postOt = withActor(async (ctx) => {
   const b = OtRequestBody.parse(await readJson(ctx.req));
   const id = await withTx((tx) =>
     requestOt(tx, ctx.actor, {
+      employeeId: b.employee_id ?? undefined,
       businessDate: b.business_date,
       minutes: b.minutes,
       reason: b.reason,
@@ -85,11 +93,12 @@ export const postOtConsent = withActor(async (ctx) => {
 }, IDEMPOTENT);
 
 export const postAdjustment = withActor(async (ctx) => {
-  const b = AdjustmentInput.parse(await readJson(ctx.req));
-  if (!ctx.actor.employeeId) throw new AppError("NO_EMPLOYEE", 403, t("err.shared.taiKhoanKhongGanHoSo"));
+  const b = AdjustmentBody.parse(await readJson(ctx.req));
+  const employeeId = b.employee_id ?? ctx.actor.employeeId;
+  if (!employeeId) throw new AppError("NO_EMPLOYEE", 403, t("err.shared.taiKhoanKhongGanHoSo"));
   const id = await withTx((tx) =>
     requestAdjustment(tx, ctx.actor, {
-      employeeId: ctx.actor.employeeId!,
+      employeeId,
       action: b.action,
       targetEventId: b.target_event_id,
       newKind: b.new_kind,

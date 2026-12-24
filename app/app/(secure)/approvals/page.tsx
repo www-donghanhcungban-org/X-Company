@@ -4,6 +4,7 @@ import { getPool } from "@/lib/db";
 import { pendingApprovals, type BlockedReason } from "@/lib/attendance/approvals";
 import { canSomewhere } from "@/lib/authz";
 import { ApiForm } from "@/app/components/api-form";
+import { OnBehalfForms } from "@/app/components/onbehalf-forms";
 import { ReviewSection } from "@/app/components/review-section";
 import type { SearchParams } from "@/app/server/page-params";
 import { formatDateTime } from "@/lib/i18n/format";
@@ -71,7 +72,12 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           ))}
         </ul>
       )}
-      {canSomewhere(actor, "attendance.approve") && <ReviewSection actor={actor} params={params} />}
+      {canSomewhere(actor, "attendance.approve") && (
+        <>
+          <ReviewSection actor={actor} params={params} />
+          <OnBehalfForms actor={actor} params={params} />
+        </>
+      )}
     </>
   );
 }

@@ -11,7 +11,12 @@ import * as z from "zod";
 import { EventBody, ReviewBody } from "../lib/attendance/routes.ts";
 import { APPROVAL_TYPES } from "../lib/attendance/approvals.ts";
 import { AttendancePolicyBody, OtPolicyBody } from "../lib/attendance/policy-routes.ts";
-import { DecisionBody, OtRequestBody } from "../lib/attendance/request-routes.ts";
+import {
+  AdjustmentBody,
+  DecisionBody,
+  LeaveRequestBody,
+  OtRequestBody,
+} from "../lib/attendance/request-routes.ts";
 import { PERIOD_FLOW } from "../lib/attendance/period.ts";
 import {
   LocationProofBody,
@@ -19,7 +24,6 @@ import {
   PeriodCreateBody,
   PeriodExplainBody,
 } from "../lib/attendance/period-routes.ts";
-import { AdjustmentInput, LeaveInput } from "../lib/attendance/request-schema.pure.ts";
 import {
   LeaveCancelBody,
   LeaveLedgerBody,
@@ -776,9 +780,9 @@ function requestSchemas(): Record<string, Json> {
     GrantRequest: fromZod(GrantBody),
     ChangePasswordRequest: fromZod(ChangePasswordBody),
     AttendanceEventRequest: fromZod(EventBody),
-    LeaveRequestInput: fromZod(LeaveInput),
+    LeaveRequestInput: fromZod(LeaveRequestBody),
     OtRequestInput: fromZod(OtRequestBody),
-    AdjustmentRequestInput: fromZod(AdjustmentInput),
+    AdjustmentRequestInput: fromZod(AdjustmentBody),
     ApprovalDecisionRequest: fromZod(DecisionBody),
     ShiftAssignRequest: fromZod(AssignShiftsBody),
     ShiftRangeRequest: fromZod(ShiftRangeBody),
@@ -891,7 +895,8 @@ export const REGISTRY: Registry = {
       operationId: "createAdjustment",
       tag: "Chấm công",
       summary: "Gửi yêu cầu sửa công (thêm/huỷ sự kiện)",
-      permission: "Nhân viên gửi cho chính mình (`self`); tài khoản phải gắn hồ sơ nhân viên.",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
       body: { kind: "json", schema: "AdjustmentRequestInput" },
       ok: created("IdResult", "Đã tạo yêu cầu sửa công"),
@@ -1877,7 +1882,8 @@ export const REGISTRY: Registry = {
       operationId: "createLeaveRequest",
       tag: "Chấm công",
       summary: "Gửi đơn nghỉ",
-      permission: "Nhân viên gửi cho chính mình (`self`).",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
       body: { kind: "json", schema: "LeaveRequestInput" },
       ok: created("IdResult", "Đã tạo đơn nghỉ"),
@@ -1988,7 +1994,8 @@ export const REGISTRY: Registry = {
       summary: "Gửi đề nghị làm thêm giờ",
       description:
         "Vượt hạn mức mà thiếu `exception_basis` → 422 `OT_LIMIT_*`. Có căn cứ thì nhận đơn, nhưng chỉ người có `attendance.ot_exception` duyệt được.",
-      permission: "Nhân viên gửi cho chính mình (`self`).",
+      permission:
+        "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
       idempotency: "guard",
       body: { kind: "json", schema: "OtRequestInput" },
       ok: created("IdResult", "Đã tạo đề nghị làm thêm giờ"),

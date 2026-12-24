@@ -489,7 +489,8 @@
       "khongTimThayLanCham": "Không tìm thấy lần chấm",
       "xacMinhCanLyDo": "Cần ghi căn cứ khi xác minh lần chấm",
       "lanChamDaDuocXuLy": "Lần chấm đã được xử lý",
-      "khongNhanGioTuongLai": "Giờ của lần chấm ở tương lai nên không chấp nhận được; hãy bác và gửi đề nghị sửa công"
+      "khongNhanGioTuongLai": "Giờ của lần chấm ở tương lai nên không chấp nhận được; hãy bác và gửi đề nghị sửa công",
+      "khongDongYThay": "Không đồng ý làm thêm thay nhân viên được; nhân viên tự bấm Đồng ý ở Đơn của tôi"
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Tài khoản không gắn hồ sơ nhân viên",
@@ -2197,5 +2198,41 @@
     "note": "Căn cứ",
     "keep": "Để sau",
     "pager": "Trang chấm công cần xác minh"
+  },
+  "onBehalf": {
+    "title": "Tạo hộ nhân viên",
+    "intro": "Đơn đứng tên nhân viên và do người khác duyệt: bạn không duyệt được đơn mình tạo.",
+    "empty": "Không có nhân viên nào trong phạm vi của bạn.",
+    "choose": "Chọn nhân viên",
+    "employee": "Nhân viên",
+    "sent": "Đã gửi đơn, chờ người khác duyệt.",
+    "pager": "Trang danh sách nhân viên",
+    "adjustment": {
+      "title": "Thêm lần chấm quên",
+      "kind": "Loại",
+      "at": "Thời điểm",
+      "reason": "Lý do",
+      "submit": "Gửi đề nghị sửa công"
+    },
+    "leave": {
+      "title": "Đơn nghỉ",
+      "noType": "Công ty chưa có loại nghỉ nào đang dùng.",
+      "type": "Loại nghỉ",
+      "from": "Từ lúc",
+      "to": "Đến lúc",
+      "minutes": "Tổng số phút làm việc nghỉ",
+      "reason": "Lý do",
+      "submit": "Gửi đơn nghỉ hộ"
+    },
+    "ot": {
+      "title": "Đơn làm thêm",
+      "date": "Ngày làm thêm",
+      "minutes": "Số phút",
+      "reason": "Lý do",
+      "basis": "Căn cứ vượt hạn mức",
+      "basisHint": "Chỉ điền khi vượt hạn mức làm thêm.",
+      "submit": "Gửi đơn làm thêm hộ",
+      "sent": "Đã gửi đơn. Nhân viên cần bấm Đồng ý ở Đơn của tôi thì đơn mới duyệt được."
+    }
   }
 }

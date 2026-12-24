@@ -678,7 +678,8 @@
       "khongTimThayLanCham": "Lỗi 404 khi xác minh lần chấm không tồn tại.",
       "xacMinhCanLyDo": "Lỗi khi chấp nhận hoặc bác lần chấm mà bỏ trống ô căn cứ.",
       "lanChamDaDuocXuLy": "Lỗi 409 khi lần chấm không còn chờ xác minh (người khác vừa xử lý, hoặc đã bị huỷ).",
-      "khongNhanGioTuongLai": "Lỗi 422 khi chấp nhận lần chấm có giờ thiết bị ở tương lai quá dung sai."
+      "khongNhanGioTuongLai": "Lỗi 422 khi chấp nhận lần chấm có giờ thiết bị ở tương lai quá dung sai.",
+      "khongDongYThay": "Lỗi 422 khi tạo hộ đơn làm thêm mà đánh dấu đã đồng ý."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -2420,5 +2421,41 @@
     "note": "Nhãn ô bắt buộc trong hộp thoại: người quản lý ghi đã kiểm bằng cách nào.",
     "keep": "Nút đóng hộp thoại mà không chấp nhận hay bác.",
     "pager": "Tên vùng phân trang của danh sách lần chấm cần xác minh, cho trình đọc màn hình."
+  },
+  "onBehalf": {
+    "title": "Tiêu đề mục ở trang Phê duyệt, nơi quản lý gửi đơn thay nhân viên trong phạm vi của mình.",
+    "intro": "Câu giới thiệu mục Tạo hộ nhân viên.",
+    "empty": "Mục Tạo hộ khi người xem không quản lý ai.",
+    "choose": "Dòng đầu, chưa chọn gì, của ô chọn nhân viên.",
+    "employee": "Nhãn ô chọn nhân viên được tạo hộ đơn.",
+    "sent": "Thông báo sau khi tạo hộ đơn nghỉ hoặc đề nghị sửa công.",
+    "pager": "Tên vùng phân trang của ô chọn nhân viên khi phạm vi có hơn 200 người, cho trình đọc màn hình.",
+    "adjustment": {
+      "title": "Dòng mở biểu mẫu đề nghị sửa công thay nhân viên.",
+      "kind": "Nhãn ô chọn Vào ca/Ra ca/Bắt đầu nghỉ/Hết nghỉ.",
+      "at": "Nhãn ô ngày giờ của lần chấm bị quên.",
+      "reason": "Nhãn ô lý do đề nghị sửa công.",
+      "submit": "Nút gửi đề nghị sửa công thay nhân viên."
+    },
+    "leave": {
+      "title": "Dòng mở biểu mẫu xin nghỉ thay nhân viên.",
+      "noType": "Hiện thay biểu mẫu xin nghỉ khi chưa có loại nghỉ.",
+      "type": "Nhãn ô chọn loại nghỉ.",
+      "from": "Nhãn ô ngày giờ bắt đầu nghỉ.",
+      "to": "Nhãn ô ngày giờ kết thúc nghỉ.",
+      "minutes": "Nhãn ô số phút trừ vào phép.",
+      "reason": "Nhãn ô lý do nghỉ, không bắt buộc.",
+      "submit": "Nút gửi đơn nghỉ thay nhân viên."
+    },
+    "ot": {
+      "title": "Dòng mở biểu mẫu làm thêm giờ thay nhân viên.",
+      "date": "Nhãn ô ngày làm thêm.",
+      "minutes": "Nhãn ô số phút làm thêm.",
+      "reason": "Nhãn ô lý do làm thêm.",
+      "basis": "Nhãn ô văn bản căn cứ khi đơn vượt hạn mức làm thêm.",
+      "basisHint": "Gợi ý dưới ô căn cứ vượt hạn mức.",
+      "submit": "Nút gửi đơn làm thêm thay nhân viên.",
+      "sent": "Thông báo sau khi tạo hộ đơn làm thêm."
+    }
   }
 }

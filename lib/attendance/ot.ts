@@ -122,6 +122,8 @@ export async function requestOt(
     type: "employee",
     id: employeeId,
   });
+  // Đồng ý làm thêm chỉ do chính người lao động đưa ra: tạo hộ thì đơn chờ người đó đồng ý.
+  if (!self && r.consent) throw new AppError("VALIDATION", 422, t("err.attendance.khongDongYThay"));
   if (r.reason.trim() === "") throw new AppError("VALIDATION", 422, t("err.attendance.canLyDoLamThem"));
   // Căn cứ là văn bản tự do, nằm ở đơn (xoá được theo yêu cầu dữ liệu); audit chỉ ghi có hay không.
   const { exceptionBasis, ...audited } = r;
@@ -129,8 +131,7 @@ export async function requestOt(
   const policy = await otPolicyAt(tx, actor.companyId, r.businessDate);
   const v = await checkOtLimits(tx, employeeId, r.businessDate, r.minutes, policy);
   if (v.length > 0 && basis === "") throw limitError(v, t("err.attendance.vuotHanMucGuiCanCu"));
-  // Đồng ý chỉ do chính người lao động đưa ra; người khác tạo hộ thì chờ đồng ý.
-  const consentAt = self && r.consent ? new Date() : null;
+  const consentAt = r.consent ? new Date() : null;
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO ot_request (company_id, employee_id, business_date, minutes, reason, employee_consent_at, exception_basis,
        policy_id, created_by_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,

@@ -33,8 +33,8 @@
         "operationId": "createAdjustment",
         "tags": ["Chấm công"],
         "summary": "Gửi yêu cầu sửa công (thêm/huỷ sự kiện)",
-        "description": "Quyền: Nhân viên gửi cho chính mình (`self`); tài khoản phải gắn hồ sơ nhân viên.",
-        "x-permission": "Nhân viên gửi cho chính mình (`self`); tài khoản phải gắn hồ sơ nhân viên.",
+        "description": "Quyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -1582,8 +1582,8 @@
         "operationId": "createLeaveRequest",
         "tags": ["Chấm công"],
         "summary": "Gửi đơn nghỉ",
-        "description": "Quyền: Nhân viên gửi cho chính mình (`self`).",
-        "x-permission": "Nhân viên gửi cho chính mình (`self`).",
+        "description": "Quyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -2409,8 +2409,8 @@
         "operationId": "createOtRequest",
         "tags": ["Chấm công"],
         "summary": "Gửi đề nghị làm thêm giờ",
-        "description": "Vượt hạn mức mà thiếu `exception_basis` → 422 `OT_LIMIT_*`. Có căn cứ thì nhận đơn, nhưng chỉ người có `attendance.ot_exception` duyệt được.\n\nQuyền: Nhân viên gửi cho chính mình (`self`).",
-        "x-permission": "Nhân viên gửi cho chính mình (`self`).",
+        "description": "Vượt hạn mức mà thiếu `exception_basis` → 422 `OT_LIMIT_*`. Có căn cứ thì nhận đơn, nhưng chỉ người có `attendance.ot_exception` duyệt được.\n\nQuyền: Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
+        "x-permission": "Nhân viên gửi cho chính mình (`self`); `employee_id` của người khác: `attendance.approve` trên người đó.",
         "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": {
           "required": true,
@@ -5894,7 +5894,8 @@
           "start_at": { "type": "string", "format": "date-time" },
           "end_at": { "type": "string", "format": "date-time" },
           "minutes": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
-          "reason": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
+          "reason": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] },
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
         },
         "required": ["leave_type_id", "start_at", "end_at", "minutes"]
       },
@@ -5905,6 +5906,7 @@
           "minutes": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
           "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
           "consent": { "type": "boolean" },
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
           "exception_basis": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
         },
         "required": ["business_date", "minutes", "reason", "consent"]
@@ -5916,7 +5918,8 @@
           "target_event_id": { "type": "string", "format": "uuid" },
           "new_kind": { "type": "string", "enum": ["in", "out", "break_start", "break_end"] },
           "new_at": { "type": "string", "format": "date-time" },
-          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "employee_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
         },
         "required": ["action", "reason"]
       },

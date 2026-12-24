@@ -3659,6 +3659,7 @@
             "description": "Kết quả theo loại.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResult" } } }
           },
+          "400": { "$ref": "#/components/responses/Problem400" },
           "401": { "$ref": "#/components/responses/Problem401" },
           "403": { "$ref": "#/components/responses/Problem403" },
           "429": { "$ref": "#/components/responses/Problem429" },

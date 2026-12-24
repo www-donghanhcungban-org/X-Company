@@ -2539,6 +2539,7 @@ export const REGISTRY: Registry = {
         },
       ],
       ok: { 200: { description: "Kết quả theo loại.", schema: "SearchResult" } },
+      errors: [400],
     },
   },
   "/api/app/sync": {

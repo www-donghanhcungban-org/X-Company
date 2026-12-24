@@ -50,6 +50,11 @@ test("tài liệu là OpenAPI 3.1, tự lint sạch và mọi $ref resolve", () 
   assert.equal(resolveRef(d, "#/components/schemas/KhongCo"), undefined);
 });
 
+test("GET /api/app/search khai 400: từ khoá thiếu, quá ngắn, quá dài bị từ chối", () => {
+  const { responses } = doc().paths["/api/app/search"].get;
+  assert.deepEqual(Object.keys(responses).sort(), ["200", "400", "401", "403", "429", "500", "503"]);
+});
+
 test("mọi route dưới app/api có mặt, không thừa (test đỏ khi thiếu/thừa)", () => {
   const real = listRouteFiles(ROOT)
     .filter((f) => f.startsWith("app/api/") && f.endsWith("route.ts"))

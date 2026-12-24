@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
 import { reviewReasonText } from "@/lib/attendance/labels";
+import { requestText } from "@/app/server/request-text";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { EVENT_STATUS, KIND_LABEL } from "@/app/components/labels";
@@ -97,7 +98,7 @@ export default async function AttendancePage() {
         )}
       </section>
       {!shared && <p className="muted">{t("attendance.draftNotice")}</p>}
-      <RequestForms leaveTypes={types} />
+      <RequestForms leaveTypes={types} text={requestText()} />
     </>
   );
 }

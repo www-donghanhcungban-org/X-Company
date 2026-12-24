@@ -92,6 +92,30 @@ test("tạo tài khoản, đổi mật khẩu tạm, cấp vai trò, vô hiệu"
   await mine.getByLabel("Mật khẩu").fill(temp!);
   await mine.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
+  // Trình duyệt không hiểu Clear-Site-Data: trang vẫn phải tự xoá dấu đăng nhập, nháp đơn và hàng chờ.
+  await expect.poll(() => mine.evaluate(() => localStorage.length)).toBe(1);
+  await expect.poll(() => mine.evaluate(deviceDatabases)).toBe(1);
+  await mine.evaluate(() => {
+    const m = JSON.parse(localStorage.getItem("xc-device")!) as object;
+    const drafts = { ot: { at: Date.now(), v: { reason: "nháp riêng tư" } } };
+    localStorage.setItem("xc-device", JSON.stringify({ ...m, drafts }));
+  });
+  await mine.route("**/api/app/auth/logout", async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    expect(headers["clear-site-data"]).toBeTruthy();
+    delete headers["clear-site-data"];
+    await route.fulfill({ response, headers });
+  });
+  await mine.getByRole("button", { name: "Đăng xuất" }).click();
+  await discard.getByRole("button", { name: "Xoá và đăng xuất" }).click();
+  await expect(mine).toHaveURL(/\/app\/login$/);
+  expect(await mine.evaluate(() => localStorage.length)).toBe(0);
+  await expect.poll(() => mine.evaluate(deviceDatabases)).toBe(0);
+  await mine.getByLabel("Email").fill(email);
+  await mine.getByLabel("Mật khẩu").fill(temp!);
+  await mine.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
   await mine.goto("/app/me");
   await expect(mine).toHaveURL(/\/app\/doi-mat-khau$/);
   await expectNoHorizontalScroll(mine);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ROLE_LABEL } from "@/app/server/admin-labels";
 import Link from "next/link";
+import { logoutText } from "@/app/server/logout-text";
 import { requireSession } from "@/app/server/session";
 import { t } from "@/lib/i18n";
 import { EMPTY } from "@/lib/i18n/format";
@@ -28,7 +29,7 @@ export default async function MePage() {
         </p>
       </section>
       <SyncStatus />
-      <LogoutButton />
+      <LogoutButton text={logoutText()} />
       <OwnPasswordForm />
       {/* Xoá tài khoản tự phục vụ (T-121): chỉ tài khoản gắn nhân viên — server kiểm lại bằng account.delete_own. */}
       {s.actor.employeeId !== null && (
@@ -40,6 +41,10 @@ export default async function MePage() {
             totp: t("accountDelete.totp"),
             confirmLabel: t("accountDelete.confirmLabel", { phrase: SELF_DELETE_CONFIRM }),
             submit: t("accountDelete.submit"),
+            busy: t("accountDelete.busy"),
+            passwordRequired: t("accountDelete.passwordRequired"),
+            confirmMismatch: t("accountDelete.confirmMismatch"),
+            cancelled: t("accountDelete.cancelled"),
           }}
           confirmText={{
             title: t("accountDelete.dialogTitle"),

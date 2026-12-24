@@ -23,7 +23,7 @@ test("S-PWA-09: nháp còn sau khi tải lại, gửi xong thì xoá, đăng xu�
 }) => {
   await login(page, "nv2");
   await page.goto("/app/attendance");
-  await expect(page.getByText(/được giữ làm nháp trên máy này tối đa 72 giờ/)).toBeVisible();
+  await expect(page.getByText(/được giữ làm nháp trên máy này.*Nháp quá 72 giờ bị xoá/)).toBeVisible();
   await leave(page).getByLabel("Ngày (bắt buộc)").fill("2027-03-01");
   await leave(page).getByLabel("Tổng số phút làm việc nghỉ").fill("240");
   await leave(page).getByLabel("Lý do").fill("khám bệnh riêng tư");

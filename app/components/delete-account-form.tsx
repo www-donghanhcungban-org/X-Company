@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { t } from "@/lib/i18n/client-app";
+import { t } from "@/lib/i18n/client";
 import { SELF_DELETE_CONFIRM } from "@/lib/privacy/self-delete.pure";
 import { api } from "./api";
 import { useConfirm } from "./confirm-dialog";
@@ -18,10 +18,13 @@ import { leaveDevice } from "./offline/idb-store";
 import { useSession } from "./session-context";
 
 /** Lỗi kiểm phía client trước khi hỏi xác nhận: thiếu mật khẩu, gõ sai chuỗi xác nhận. Thuần để test không cần DOM. */
-export function deleteAccountErrors(f: { password: string | null; confirm: string | null }): FieldErrors {
+export function deleteAccountErrors(
+  f: { password: string | null; confirm: string | null },
+  text: Record<"passwordRequired" | "confirmMismatch", string>,
+): FieldErrors {
   const errors: FieldErrors = {};
-  if (f.password === null) errors.password = t("accountDelete.passwordRequired");
-  if (f.confirm?.trim() !== SELF_DELETE_CONFIRM) errors.confirm = t("accountDelete.confirmMismatch");
+  if (f.password === null) errors.password = text.passwordRequired;
+  if (f.confirm?.trim() !== SELF_DELETE_CONFIRM) errors.confirm = text.confirmMismatch;
   return errors;
 }
 
@@ -34,7 +37,19 @@ export function DeleteAccountForm({
   confirmText,
 }: {
   /** Chuỗi tĩnh do trang (server) dịch sẵn: không nằm trong JS tải về của mọi trang nội bộ. */
-  text: Record<"heading" | "intro" | "password" | "totp" | "confirmLabel" | "submit", string>;
+  text: Record<
+    | "heading"
+    | "intro"
+    | "password"
+    | "totp"
+    | "confirmLabel"
+    | "submit"
+    | "busy"
+    | "cancelled"
+    | "passwordRequired"
+    | "confirmMismatch",
+    string
+  >;
   confirmText: Parameters<ReturnType<typeof useConfirm>["ask"]>[0];
 }) {
   const { csrf, userId } = useSession();
@@ -54,7 +69,7 @@ export function DeleteAccountForm({
     const password = textOrNull(data.get("password"));
     const totp = textOrNull(data.get("totp"));
     const confirm = textOrNull(data.get("confirm"));
-    const bad = deleteAccountErrors({ password, confirm });
+    const bad = deleteAccountErrors({ password, confirm }, text);
     setErrors(bad);
     if (Object.keys(bad).length > 0) {
       focusFirstInvalid(form);
@@ -62,7 +77,7 @@ export function DeleteAccountForm({
     }
     const sure = await ask(confirmText);
     if (!sure.confirmed) {
-      setMsg({ text: t("accountDelete.cancelled"), cls: "" });
+      setMsg({ text: text.cancelled, cls: "" });
       return;
     }
     sending.current = true;
@@ -119,7 +134,7 @@ export function DeleteAccountForm({
           <input name="confirm" autoComplete="off" required {...fieldA11y(base, "confirm", errors)} />
         </label>
         <FieldError base={base} name="confirm" errors={errors} />
-        <SubmitButton className="btn" busy={busy} busyText={t("accountDelete.busy")}>
+        <SubmitButton className="btn" busy={busy} busyText={text.busy}>
           {text.submit}
         </SubmitButton>
         <p role="status" tabIndex={-1} className={msg?.cls}>

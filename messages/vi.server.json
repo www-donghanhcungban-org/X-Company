@@ -133,6 +133,10 @@
     }
   },
   "accountDelete": {
+    "passwordRequired": "Nhập mật khẩu hiện tại",
+    "confirmMismatch": "Chưa gõ đúng chuỗi xác nhận",
+    "busy": "Đang xoá…",
+    "cancelled": "Đã huỷ — tài khoản vẫn còn.",
     "heading": "Xoá tài khoản",
     "intro": "Tài khoản đăng nhập, thông tin liên hệ, thông báo và vị trí chấm công của bạn sẽ bị xoá ngay; bạn bị đăng xuất và không đăng nhập lại được. Hồ sơ lao động và bảng công được giữ theo luật, kèm căn cứ.",
     "password": "Mật khẩu hiện tại (bắt buộc)",
@@ -145,11 +149,54 @@
     "dialogConfirm": "Xoá tài khoản",
     "dialogCancel": "Giữ tài khoản"
   },
+  "logout": {
+    "button": "Đăng xuất",
+    "pendingObject": "{count} thao tác chưa gửi",
+    "draftObject": "Nháp đơn chưa gửi",
+    "syncTitle": "Đồng bộ trước khi đăng xuất?",
+    "syncConsequence": "Nên gửi chúng lên máy chủ trước khi rời đi.",
+    "syncConfirm": "Đồng bộ",
+    "syncCancel": "Không đồng bộ",
+    "discardTitle": "Xoá thao tác chưa gửi và đăng xuất?",
+    "discardConsequence": "Sẽ bị xoá khỏi thiết bị, không thể khôi phục.",
+    "discardConfirm": "Xoá và đăng xuất",
+    "discardCancel": "Giữ lại",
+    "cancelled": "Đã huỷ đăng xuất — dữ liệu chưa gửi vẫn còn trên thiết bị.",
+    "failed": "Chưa đăng xuất được: {reason}. Bạn vẫn đang đăng nhập, hãy thử lại."
+  },
+  "requests": {
+    "required": "{label} (bắt buộc)",
+    "sent": "Đã gửi đơn, chờ duyệt.",
+    "maybeSent": "Đơn này có thể đã được gửi. Hãy kiểm tra ở Xem đơn của tôi; chưa thấy đơn thì gửi lại.",
+    "date": "Ngày",
+    "reason": "Lý do",
+    "leave": {
+      "heading": "Xin nghỉ",
+      "type": "Loại nghỉ",
+      "from": "Từ",
+      "to": "Đến",
+      "minutes": "Tổng số phút làm việc nghỉ",
+      "submit": "Gửi đơn nghỉ",
+      "endDate": "Đến hết ngày (bỏ trống nếu nghỉ một ngày)"
+    },
+    "ot": {
+      "heading": "Làm thêm giờ",
+      "minutes": "Số phút",
+      "consent": "Tôi đồng ý làm thêm giờ theo đề nghị này",
+      "submit": "Gửi đơn OT"
+    },
+    "adjustment": {
+      "heading": "Đề nghị sửa công (quên chấm)",
+      "kind": "Loại",
+      "time": "Giờ",
+      "submit": "Gửi đề nghị"
+    }
+  },
   "attendance": {
     "title": "Chấm công",
     "historyHeading": "14 ngày gần đây",
     "historyEmpty": "Chưa có lần chấm nào.",
-    "draftNotice": "Nội dung bạn nhập vào các đơn dưới đây được giữ làm nháp trên máy này tối đa 72 giờ, trừ lý do nghỉ và ô đồng ý làm thêm. Nháp không tự gửi; gửi xong hoặc đăng xuất là xoá.",
+    "draftNotice": "Nội dung bạn nhập vào các đơn dưới đây được giữ làm nháp trên máy này, trừ lý do nghỉ và ô đồng ý làm thêm. Nháp không tự gửi; gửi xong hoặc đăng xuất là xoá. Nháp quá 72 giờ bị xoá ở lần mở ứng dụng kế tiếp.",
     "voidEvent": "Huỷ hiệu lực",
     "voidTitle": "Đề nghị huỷ hiệu lực lần chấm?",
     "voidObject": "{kind} · {time}",
@@ -1126,8 +1173,6 @@
     "newPasswordHint": "Ít nhất 12 ký tự, không chứa tên đăng nhập, không phải mật khẩu phổ biến.",
     "confirmPassword": "Nhập lại mật khẩu mới",
     "passwordChanged": "Đã đổi mật khẩu.",
-    "logout": "Đăng xuất",
-    "loggedOut": "Đã đăng xuất.",
     "logoutTitle": "Đăng xuất khi chưa đổi mật khẩu?",
     "logoutConsequence": "Lượt chấm công và nháp đơn chưa gửi trên thiết bị này (nếu có) sẽ bị xoá, không thể khôi phục. Muốn gửi chúng, hãy đổi mật khẩu trước.",
     "logoutConfirm": "Xoá và đăng xuất",

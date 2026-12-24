@@ -442,6 +442,7 @@
   "requests": {
     "required": "Nhãn ô bắt buộc của biểu mẫu đơn: {label} là tên ô, thêm '(bắt buộc)' để người dùng đọc màn hình biết trước khi nhập.",
     "sent": "Thông báo thành công sau khi gửi một đơn (nghỉ, làm thêm, sửa công).",
+    "maybeSent": "Câu nhắc trên biểu mẫu đơn khi lần gửi trước chưa rõ kết quả, hoặc máy chủ đã nhận đơn cùng nháp với lý do khác. Trỏ tới nút Xem đơn của tôi ở đầu trang.",
     "date": "Nhãn ô chọn ngày dùng chung cho các biểu mẫu đơn.",
     "reason": "Nhãn ô nhập lý do dùng chung cho các biểu mẫu đơn.",
     "leave": {
@@ -1378,8 +1379,6 @@
     "newPasswordHint": "Gợi ý luật mật khẩu; khớp MIN_PASSWORD_LENGTH.",
     "confirmPassword": "Nhãn ô nhập lại mật khẩu mới.",
     "passwordChanged": "Thông báo sau khi tự đổi mật khẩu.",
-    "logout": "Nút đăng xuất trên trang buộc đổi mật khẩu tạm.",
-    "loggedOut": "Thông báo sau khi đăng xuất ở trang buộc đổi mật khẩu tạm.",
     "logoutTitle": "Tiêu đề hộp thoại đăng xuất trên trang buộc đổi mật khẩu tạm (dạng câu hỏi).",
     "logoutConsequence": "Hậu quả: đăng xuất xoá dữ liệu trên thiết bị, kể cả lượt chấm công ngoại tuyến và nháp đơn chưa gửi.",
     "logoutConfirm": "Nút xác nhận xoá dữ liệu chưa gửi và đăng xuất.",

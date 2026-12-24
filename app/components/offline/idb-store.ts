@@ -12,9 +12,10 @@ import {
   putDraft,
   SCHEMA_VERSION,
   type DeviceInfo,
-  type Drafts,
 } from "@/lib/offline/device";
+import type { Drafts } from "@/lib/offline/drafts.pure";
 import { memoryStore, type QueueItem, type QueueStore } from "@/lib/offline/queue";
+import { newIdempotencyKey } from "../api";
 import { reportClientError } from "../client-log";
 
 const STORE = "queue";
@@ -148,14 +149,39 @@ export function readDrafts(userId: string): Drafts {
   }
 }
 
-/** Ghi nháp của một đơn; bỏ trống `values` = xoá (đã gửi xong). */
-export function saveDraft(userId: string, form: string, values?: Record<string, string>): void {
+/** Ghi nháp của một đơn; bỏ trống `values` = xoá. `sent`: xem `putDraft`. */
+export function saveDraft(
+  userId: string,
+  form: string,
+  values?: Record<string, string>,
+  sent?: Drafts[string]["sent"],
+): void {
   try {
-    const m = putDraft(localStorage.getItem(DEVICE_KEY), userId, form, values);
+    const m = putDraft(localStorage.getItem(DEVICE_KEY), userId, form, values, undefined, sent);
     if (m) localStorage.setItem(DEVICE_KEY, JSON.stringify(m));
   } catch {
     // Bộ nhớ đầy hoặc bị chặn: mất tiện ích lưu nháp, biểu mẫu vẫn gửi được.
   }
+}
+
+/**
+ * Bắt đầu gửi: ghi khoá cùng nháp TRƯỚC khi gửi, để tải lại trang rồi gửi đúng nội dung ấy thì máy chủ nhận ra đơn cũ. Không ghi
+ * được (thiết bị dùng chung, bộ nhớ đầy) → undefined: `api` tự giữ khoá trong bộ nhớ của trang.
+ */
+export function draftKey(userId: string, form: string, values: Record<string, string>): string | undefined {
+  const v = JSON.stringify(values);
+  const read = () => readDrafts(userId)[form]?.sent;
+  const old = read();
+  saveDraft(userId, form, values, old?.v === v ? old : { key: newIdempotencyKey(), v });
+  const now = read();
+  return now?.v === v ? now.key : undefined;
+}
+
+/** Lần gửi nội dung `v` đã rõ kết quả: quên khoá; máy chủ đã nhận mà nháp vẫn đúng nội dung ấy thì xoá nháp. */
+export function settleDraft(userId: string, form: string, v: string, accepted: boolean): void {
+  const d = readDrafts(userId)[form];
+  if (d?.sent?.v === v)
+    saveDraft(userId, form, accepted && JSON.stringify(d.v) === v ? undefined : d.v, null);
 }
 
 /** Xoá database của người dùng khác (thiết bị dùng chung, AT12). */

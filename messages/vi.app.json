@@ -47,48 +47,6 @@
     "result": "{kind}: {state}",
     "resultWithReason": "{kind}: {state} ({reason})"
   },
-  "logout": {
-    "button": "Đăng xuất",
-    "pendingObject": "{count} thao tác chưa gửi",
-    "draftObject": "Nháp đơn chưa gửi",
-    "syncTitle": "Đồng bộ trước khi đăng xuất?",
-    "syncConsequence": "Nên gửi chúng lên máy chủ trước khi rời đi.",
-    "syncConfirm": "Đồng bộ",
-    "syncCancel": "Không đồng bộ",
-    "discardTitle": "Xoá thao tác chưa gửi và đăng xuất?",
-    "discardConsequence": "Sẽ bị xoá khỏi thiết bị, không thể khôi phục.",
-    "discardConfirm": "Xoá và đăng xuất",
-    "discardCancel": "Giữ lại",
-    "cancelled": "Đã huỷ đăng xuất — dữ liệu chưa gửi vẫn còn trên thiết bị.",
-    "failed": "Chưa đăng xuất được: {reason}. Bạn vẫn đang đăng nhập, hãy thử lại."
-  },
-  "requests": {
-    "required": "{label} (bắt buộc)",
-    "sent": "Đã gửi đơn, chờ duyệt.",
-    "date": "Ngày",
-    "reason": "Lý do",
-    "leave": {
-      "heading": "Xin nghỉ",
-      "type": "Loại nghỉ",
-      "from": "Từ",
-      "to": "Đến",
-      "minutes": "Tổng số phút làm việc nghỉ",
-      "submit": "Gửi đơn nghỉ",
-      "endDate": "Đến hết ngày (bỏ trống nếu nghỉ một ngày)"
-    },
-    "ot": {
-      "heading": "Làm thêm giờ",
-      "minutes": "Số phút",
-      "consent": "Tôi đồng ý làm thêm giờ theo đề nghị này",
-      "submit": "Gửi đơn OT"
-    },
-    "adjustment": {
-      "heading": "Đề nghị sửa công (quên chấm)",
-      "kind": "Loại",
-      "time": "Giờ",
-      "submit": "Gửi đề nghị"
-    }
-  },
   "attendance": {
     "kind": {
       "in": "Vào ca",
@@ -152,11 +110,5 @@
     "markAll": "Đánh dấu tất cả đã đọc",
     "markOne": "Đánh dấu đã đọc",
     "markOneFor": "Đánh dấu đã đọc: {text}"
-  },
-  "accountDelete": {
-    "busy": "Đang xoá…",
-    "passwordRequired": "Nhập mật khẩu hiện tại",
-    "confirmMismatch": "Chưa gõ đúng chuỗi xác nhận",
-    "cancelled": "Đã huỷ — tài khoản vẫn còn."
   }
 }

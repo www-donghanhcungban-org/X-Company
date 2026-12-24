@@ -101,6 +101,7 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - S-WK-80: mỗi cảnh báo ở bảng điều hành là liên kết tới nơi xử lý (việc, kế hoạch dự án, công cần xác minh, lịch ca đúng tuần); lời khuyên cho việc quá hạn chỉ nêu thao tác có thật.
 - S-WK-81: bảng điều hành có tiến độ kế hoạch, người làm báo, đã nghiệm thu của từng dự án đang chạy mà người xem đọc được, cùng số với trang dự án.
 - S-WK-82: quản lý dự án gỡ việc đi trước khỏi một việc → lịch sử và audit có việc bị gỡ; gỡ phụ thuộc không có hoặc đã gỡ → 404.
+- S-WK-83: trang dự án có tài liệu (nhiều phiên bản) và bình luận của dự án: thành viên và quản lý thêm được tài liệu, người chỉ có quyền đọc thì bình luận được nhưng không thêm tài liệu, người ngoài 404.
 - Ca biên: dự án không có lá trọng số → `accepted_pct = null` (không phải 0); tổng trọng số 0 → null; reviewer = responsible → 409 `SELF_APPROVAL`.
 
 ## Tiêu chí chấp nhận
@@ -136,6 +137,7 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WK-80 | chuẩn | Given có cảnh báo trong phạm vi người xem, Then mỗi cảnh báo có liên kết tới đúng đối tượng mà người xem mở được | S-WK-80 |
 | AC-WK-81 | chuẩn | Given dự án có baseline đã duyệt, When mở bảng điều hành Then ba con số bằng trang dự án; người ngoài dự án Then không thấy dòng nào | S-WK-81 |
 | AC-WK-82 | chuẩn | Given hai việc có phụ thuộc, When quản lý dự án gỡ Then phụ thuộc mất, có lịch sử và audit; thành viên thường Then 403, ngoài dự án hoặc gỡ lần hai Then 404 | S-WK-82 |
+| AC-WK-83 | chuẩn | Given thành viên dự án, When thêm tài liệu và bình luận ở trang dự án Then hiện ở trang; người chỉ đọc tải tài liệu lên Then 403; người ngoài Then 404 | S-WK-83 |
 
 ## Ca biên
 

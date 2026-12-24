@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { getApprovals, postDecision } from "../../lib/attendance/request-routes.ts";
+import { documentVersions, listDocuments } from "../../lib/files/documents.ts";
+import * as files from "../../lib/files/routes.ts";
 import { diskStorage, setStorage } from "../../lib/files/storage.ts";
 import { localDate } from "../../lib/nen/time.ts";
 import { MS_PER_DAY } from "../../lib/nen/units.ts";
@@ -555,6 +557,52 @@ describe("công việc", () => {
     assert.deepEqual(rows, [{ changes: { predecessorId: a }, audits: 1 }]);
     // Gỡ xong thì thêm chiều ngược lại được.
     await expect(post(pm, work.postDependency, `tasks/${a}/dependencies`, { predecessor_id: b }), 200);
+  });
+});
+
+describe("tài liệu và bình luận của dự án", () => {
+  test("S-WK-83 thành viên thêm được, người chỉ đọc bình luận nhưng không thêm tài liệu, người ngoài 404", async () => {
+    const upload = (s: S) => {
+      const form = new FormData();
+      form.set("object_type", "project");
+      form.set("object_id", projectId);
+      form.set("title", "Hợp đồng");
+      form.set("file", new File([new Uint8Array(PDF)], "hd.pdf"));
+      return files.postFile(
+        new Request("http://xc.test/api/app/files", {
+          method: "POST",
+          headers: {
+            origin: "http://xc.test",
+            cookie: s.cookie,
+            "x-csrf-token": s.csrf,
+            "idempotency-key": randomUUID(),
+          },
+          body: form,
+        }),
+      );
+    };
+    const say = (s: S) =>
+      post(s, files.postComment, "comments", { object_type: "project", object_id: projectId, body: "Đã ký" });
+    await expect(upload(ed), 201);
+    await expect(say(ed), 201);
+    await expect(upload(exec), 403);
+    await expect(say(exec), 201);
+    await expect(upload(outsider), 404);
+    await expect(say(outsider), 404);
+
+    const actor = async (s: S) => (await loadActor(db.app, s.userId))!;
+    const page = { limit: 10, offset: 0 };
+    const docs = await listDocuments(db.app, await actor(exec), "project", projectId, page);
+    assert.deepEqual(
+      docs.items.map((d) => [d.title, d.evidence, d.versionCount]),
+      [["Hợp đồng", false, 1]],
+    );
+    const doc = docs.items[0]!.id;
+    const h = await documentVersions(db.app, await actor(ed), "project", projectId, doc, page);
+    assert.equal(h.versions.items.length, 1);
+    await assert.rejects(listDocuments(db.app, await actor(outsider), "project", projectId, page), {
+      status: 404,
+    });
   });
 });
 

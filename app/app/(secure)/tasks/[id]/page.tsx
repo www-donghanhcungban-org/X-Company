@@ -5,8 +5,9 @@ import { ACTION, TaskActionForms } from "@/app/components/task-action-forms";
 import {
   CHECKLIST_OP,
   FEEDBACK_KIND,
+  ObjectComments,
+  ObjectDocuments,
   TaskChecklist,
-  TaskDocuments,
   TaskFeedbackForm,
 } from "@/app/components/task-parts";
 import { EmptyState, Field, Pager, StatusBadge } from "@/app/components/ui";
@@ -414,8 +415,10 @@ export default async function TaskPage({
           </>
         )}
       </section>
-      <TaskDocuments
-        taskId={id}
+      <ObjectDocuments
+        type="task"
+        id={id}
+        base={base}
         params={query}
         docs={docs}
         history={versions}
@@ -453,33 +456,7 @@ export default async function TaskPage({
           </ul>
         </section>
       )}
-      <section className="card" aria-labelledby="binh-luan">
-        <h2 id="binh-luan">{t("tasks.comments.heading")}</h2>
-        {comments.items.length === 0 ? (
-          <EmptyState>{t("tasks.comments.empty")}</EmptyState>
-        ) : (
-          <ul className="list" aria-labelledby="binh-luan">
-            {comments.items.map((c) => (
-              <li key={c.id}>
-                <strong>{c.display_name}</strong>{" "}
-                <span className="muted">{formatDateTime(c.created_at)}</span>
-                <p className="pre">{c.body}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Pager base={base} params={query} page={comments} name="comments" label={t("tasks.comments.pager")} />
-        <ApiForm
-          action="/api/app/comments"
-          submit={t("tasks.comments.submit")}
-          success={t("tasks.comments.done")}
-          values={{ object_type: "task", object_id: id }}
-          labelledBy="binh-luan"
-          reset
-        >
-          <Field name="body" label={t("tasks.comments.body")} rows={3} required maxLength={4000} />
-        </ApiForm>
-      </section>
+      <ObjectComments type="task" id={id} base={base} params={query} comments={comments} />
       {task.canManage && open && <EditTask task={task} actor={actor} />}
       <section className="card" aria-labelledby="lich-su">
         <h2 id="lich-su">{t("tasks.history.heading")}</h2>

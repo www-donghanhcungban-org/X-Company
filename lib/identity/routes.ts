@@ -4,6 +4,7 @@ import { getPool, withTx } from "../db/index.ts";
 import {
   assertSameOrigin,
   clientIp,
+  getCookie,
   json,
   publicRoute,
   readJson,
@@ -11,10 +12,18 @@ import {
   withActor,
 } from "../http/index.ts";
 import { appendAudit } from "../audit/index.ts";
+import { log } from "../nen/log.ts";
 import { logSecurityEvent } from "../nen/security-event.ts";
 import { login } from "./auth.ts";
 import { verifyMfa } from "./mfa.ts";
-import { ABSOLUTE_MS, csrfTokenFor, destroySession, SHARED_ABSOLUTE_MS } from "./session.ts";
+import {
+  ABSOLUTE_MS,
+  checkCsrf,
+  cookieName,
+  csrfTokenFor,
+  destroySession,
+  SHARED_ABSOLUTE_MS,
+} from "./session.ts";
 import { kb, msToSeconds } from "../nen/units.ts";
 
 /** Thân POST /api/app/auth/login — xuất ra cho hợp đồng OpenAPI. */
@@ -75,18 +84,24 @@ export const mfaHandler = publicRoute(async ({ req, requestId }) => {
   return sessionResponse(r.token, r.userId, body.shared);
 });
 
-export const logoutHandler = withActor(
-  async ({ actor, sessionToken, requestId }) => {
-    await withTx(async (tx) => {
-      await destroySession(tx, sessionToken);
-      await appendAudit(tx, {
-        actorUserId: actor.userId,
-        companyId: actor.companyId,
-        action: "auth.logout",
-        objectType: "session",
-        requestId,
-      });
+/** Xoá phiên kèm audit; phiên không còn thì không ghi gì. */
+async function endSession(token: string, requestId?: string): Promise<void> {
+  await withTx(async (tx) => {
+    const owner = await destroySession(tx, token);
+    if (!owner) return;
+    await appendAudit(tx, {
+      actorUserId: owner.userId,
+      companyId: owner.companyId,
+      action: "auth.logout",
+      objectType: "session",
+      requestId,
     });
+  });
+}
+
+const logoutActive = withActor(
+  async ({ actor, sessionToken, requestId }) => {
+    await endSession(sessionToken, requestId);
     logSecurityEvent({
       event: "auth.logout",
       outcome: "success",
@@ -101,6 +116,20 @@ export const logoutHandler = withActor(
   },
   { allowPendingPassword: true },
 );
+
+/**
+ * Đăng xuất. Phiên đã hết hạn trượt vẫn trả 401 (client coi như đã ra), nhưng hàng phiên phải mất ngay: đăng ký Web Push sống theo nó và sẽ còn
+ * nhận thông báo tới khi retention dọn. Mã CSRF gắn với token nên trang khác không gọi hộ được.
+ */
+export const logoutHandler = async (req: Request): Promise<Response> => {
+  const res = await logoutActive(req);
+  const token = getCookie(req, cookieName());
+  if (res.status === 401 && token && checkCsrf(token, req.headers.get("x-csrf-token")))
+    await endSession(token).catch((err: unknown) =>
+      log.error("xoá phiên hết hạn lúc đăng xuất lỗi", { err }),
+    );
+  return res;
+};
 
 export const meHandler = withActor(async ({ actor, sessionToken }) => {
   const { rows } = await getPool().query<{ email: string; display_name: string }>(

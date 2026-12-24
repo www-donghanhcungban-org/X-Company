@@ -8,6 +8,7 @@ import { parsePage } from "../nen/pagination.ts";
 import { t } from "../i18n/index.ts";
 import { listMine, markRead, MARK_READ_MAX_IDS, unreadCount } from "./index.ts";
 import {
+  detachPush,
   MAX_ENDPOINT_CHARS,
   pushPublicKey,
   refreshPush,
@@ -70,7 +71,7 @@ export const postPushSubscription = withActor(
       // Máy dùng chung hoặc kênh đã tắt: gỡ luôn, trình duyệt huỷ đăng ký.
       const subscribed = await withTx(async (tx) => {
         if (!off && !ctx.session.shared) return refreshPush(tx, owner, b.endpoint);
-        await unsubscribePush(tx, owner, b.endpoint);
+        await detachPush(tx, owner, b.endpoint);
         return false;
       });
       return json({ subscribed });

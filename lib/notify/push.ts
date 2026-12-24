@@ -20,7 +20,7 @@ export function pushPublicKey(): string | null {
   return key !== undefined && env("VAPID_PRIVATE_KEY") !== undefined ? key : null;
 }
 
-/** Endpoint dùng được, nguyên văn; null = không nhận: chỉ https cổng 443 tới tên miền công khai, không IP, không thông tin đăng nhập. */
+/** Endpoint dùng được, nguyên văn; null = không nhận: dạng chuẩn (như trình duyệt đưa ra), chỉ https cổng 443 tới tên miền công khai, không IP, không thông tin đăng nhập. */
 export function parsePushEndpoint(raw: string): string | null {
   if (raw.length > MAX_ENDPOINT_CHARS) return null;
   let u: URL;
@@ -29,7 +29,14 @@ export function parsePushEndpoint(raw: string): string | null {
   } catch {
     return null;
   }
-  if (u.protocol !== "https:" || u.port !== "" || u.username !== "" || u.password !== "" || u.hash !== "")
+  if (
+    u.href !== raw ||
+    u.protocol !== "https:" ||
+    u.port !== "" ||
+    u.username !== "" ||
+    u.password !== "" ||
+    u.hash !== ""
+  )
     return null;
   const host = u.hostname.replace(/\.+$/, "");
   if (host.startsWith("[") || isIP(host) !== 0 || !host.includes(".") || INTERNAL_SUFFIX.test(host))
@@ -100,9 +107,13 @@ export async function refreshPush(tx: Queryable, o: PushOwner, endpoint: string)
     [endpoint, o.companyId, o.userId, o.sessionId],
   );
   if ((mine.rowCount ?? 0) > 0) return true;
-  await removeByEndpoint(tx, o, endpoint, false);
+  await detachPush(tx, o, endpoint);
   return false;
 }
+
+/** Trình duyệt này không được giữ đăng ký nào (máy dùng chung, kênh đã tắt) → gỡ dù là của ai. Biết endpoint nghĩa là đang ngồi ở trình duyệt đó. */
+export const detachPush = (tx: Queryable, o: PushOwner, endpoint: string): Promise<void> =>
+  removeByEndpoint(tx, o, endpoint, false);
 
 /** Tắt trên trình duyệt này. Chỉ của mình; không có thì không làm gì (không lộ tồn tại). */
 export const unsubscribePush = (tx: Queryable, o: PushOwner, endpoint: string): Promise<void> =>

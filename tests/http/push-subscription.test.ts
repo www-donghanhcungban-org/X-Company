@@ -113,6 +113,9 @@ describe("API đăng ký Web Push", () => {
       "https://169.254.169.254/latest",
       "https://db.internal/x",
       "https://localhost/x",
+      "HTTPS://push.example.com/a",
+      " https://push.example.com/a",
+      "https:push.example.com/a",
     ])
       assert.deepEqual(await code(await on(sa, browser(endpoint))), [422, "VALIDATION"], endpoint);
     const s = browser();
@@ -131,6 +134,25 @@ describe("API đăng ký Web Push", () => {
     );
     assert.equal(r.status, 200);
     assert.equal((await owners()).length, 1);
+  });
+
+  test("S-PWA-09: bấm Đăng xuất khi phiên đã hết hạn trượt → vẫn 401 nhưng đăng ký mất; thiếu mã CSRF thì không đụng tới phiên", async () => {
+    const s = await login(a.email);
+    await on(s, browser());
+    await db.admin.query(
+      "UPDATE session SET idle_expires_at = now() - interval '1 minute' WHERE id IN (SELECT session_id FROM push_subscription)",
+    );
+    const out = (csrf?: string) =>
+      logoutHandler(req("POST", "/api/app/auth/logout", { cookie: s.cookie, csrf, body: {} }));
+    assert.equal((await out()).status, 401);
+    assert.equal((await owners()).length, 1);
+    assert.equal((await out(s.csrf)).status, 401);
+    assert.deepEqual(await owners(), []);
+    const { rows } = await db.admin.query(
+      "SELECT actor_user_id FROM audit_event WHERE action = 'auth.logout' ORDER BY occurred_at DESC LIMIT 1",
+    );
+    assert.equal(rows[0]?.actor_user_id, a.userId);
+    assert.equal((await out(s.csrf)).status, 401, "bấm lần nữa không lỗi");
   });
 
   test("mở lại ứng dụng (refresh): của mình → chuyển sang phiên mới; chưa có → không tự bật; của người trước → gỡ", async () => {
@@ -168,9 +190,16 @@ describe("API đăng ký Web Push", () => {
     await on(sa, s);
     assert.deepEqual(await (await on(shared, { ...s, refresh: true })).json(), { subscribed: false });
     assert.deepEqual(await owners(), []);
+    // Người trước là người khác: đăng ký của họ trên máy này cũng phải gỡ.
+    await on(sb, s);
+    assert.deepEqual(await (await on(shared, { ...s, refresh: true })).json(), { subscribed: false });
+    assert.deepEqual(await owners(), []);
+    await on(sb, s);
     delete process.env.VAPID_PUBLIC_KEY;
     delete process.env.VAPID_PRIVATE_KEY;
     assert.deepEqual(await code(await on(sa, s)), [409, "PUSH_DISABLED"]);
+    assert.deepEqual(await (await on(sa, { ...s, refresh: true })).json(), { subscribed: false });
+    assert.deepEqual(await owners(), []);
   });
 
   test("quá số trình duyệt tối đa → bỏ cái cũ nhất", async () => {

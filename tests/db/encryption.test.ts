@@ -393,7 +393,7 @@ describe("cột PII mã hoá trong Postgres", () => {
         cls: /class: (\w+)/.exec(b)![1]!,
         status: /status: (\w+)/.exec(b)![1]!,
       }));
-    assert.equal(map.length, 50); // +error_group.message (T-122); +inquiry_history.note; +reconciliation_note.note, period_exception_note.note; +document.title
+    assert.equal(map.length, 51); // +error_group.message (T-122); +inquiry_history.note; +reconciliation_note.note, period_exception_note.note; +document.title; +period_confirmation.note
     const { rows } = await db.admin.query(
       `SELECT c.relname || '.' || a.attname AS key, d.description
          FROM pg_description d JOIN pg_class c ON c.oid = d.objoid JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -402,7 +402,7 @@ describe("cột PII mã hoá trong Postgres", () => {
     );
     const inDb = new Map(rows.map((r) => [r.key as string, r.description as string]));
     const implemented = map.filter((m) => m.status === "implemented");
-    assert.equal(implemented.length, 49);
+    assert.equal(implemented.length, 51);
     assert.deepEqual(
       [...inDb.keys()].sort(),
       implemented.map((m) => m.key).sort(),

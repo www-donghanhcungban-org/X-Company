@@ -25,6 +25,12 @@ export interface RateLimit {
   windowSec: number;
 }
 
+/**
+ * Đơn từ, giờ dự án, phản hồi và checklist của nhân viên: MỘT nhóm đếm cho mọi route, để đổi route không nhân lên hạn mức. Mỗi lần ghi khoá
+ * chuỗi audit của cả công ty nên một người gửi liên tục làm chậm mọi người.
+ */
+export const EMPLOYEE_WRITE: RateLimit = { bucket: "employee.write", max: 60, windowSec: 60 };
+
 export interface GuardOptions {
   /** true = bắt buộc header Idempotency-Key. */
   idempotent?: boolean;

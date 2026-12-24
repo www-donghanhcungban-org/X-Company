@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
 import { NewTaskForm } from "@/app/components/new-task-form";
+import { ObjectComments, ObjectDocuments } from "@/app/components/task-parts";
 import { TaskView, TaskViewNav, viewOf } from "@/app/components/task-views";
 import { DataTable, Field, Pager, StatusBadge } from "@/app/components/ui";
 import {
@@ -13,14 +14,24 @@ import {
   TaskStatusBadge,
 } from "@/app/components/work-ui";
 import { idParam, orNotFound } from "@/app/server/load";
-import { offsetOf, type SearchParams } from "@/app/server/page-params";
+import { canCompany } from "@/app/server/modules";
+import { isUuid, offsetOf, textParam, type SearchParams } from "@/app/server/page-params";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
+import { listComments, objectAccess } from "@/lib/files";
+import { documentVersions, listDocuments } from "@/lib/files/documents";
 import { t } from "@/lib/i18n";
 import { EMPTY, formatDate, formatNumber } from "@/lib/i18n/format";
+import { inquiryOfProject } from "@/lib/inquiry/convert";
 import { localDate } from "@/lib/nen/time";
 import { projectProgress } from "@/lib/work/progress";
-import { listMembers, listProjectTasks, listWorkPackages, projectDetail } from "@/lib/work/project-read";
+import {
+  listMembers,
+  listPeople,
+  listProjectTasks,
+  listWorkPackages,
+  projectDetail,
+} from "@/lib/work/project-read";
 
 export const metadata: Metadata = { title: t("projects.detailTitle") };
 
@@ -39,12 +50,28 @@ export default async function ProjectPage({
   const pool = getPool();
   const project = await orNotFound(projectDetail(pool, actor, id));
   const view = viewOf(query);
-  const [progress, tasks, packages] = await Promise.all([
+  const docId = textParam(query["tai-lieu"]);
+  const [progress, tasks, packages, comments, docs, versions, object, inquiry] = await Promise.all([
     projectProgress(pool, id, localDate(new Date())),
     view === null ? listProjectTasks(pool, actor, id, { limit: 20, offset: offsetOf(query.offset) }) : null,
     listWorkPackages(pool, actor, id),
+    listComments(pool, actor, "project", id, { limit: 50, offset: offsetOf(query.comments) }),
+    listDocuments(pool, actor, "project", id, { limit: 10, offset: offsetOf(query.documents) }),
+    isUuid(docId)
+      ? orNotFound(
+          documentVersions(pool, actor, "project", id, docId, {
+            limit: 20,
+            offset: offsetOf(query.versions),
+          }),
+        )
+      : null,
+    objectAccess(pool, actor, "project", id),
+    canCompany(actor, "inquiry.manage") ? inquiryOfProject(pool, actor.companyId, id) : null,
   ]);
   const manage = project.access.canManage;
+  const heirs = project.canReplaceManager
+    ? await listPeople(pool, actor, null, { limit: 200, offset: offsetOf(query.nguoi) })
+    : null;
   const members = manage ? (await listMembers(pool, actor, id)).items.filter((m) => m.active) : [];
   const wpName = new Map(packages.map((w) => [w.id, w.name]));
   const share = (ratio: number) => pct(Number((ratio * 100).toFixed(1)));
@@ -65,6 +92,40 @@ export default async function ProjectPage({
           [t("projects.due"), formatDate(project.dueDate)],
         ]}
       />
+      {inquiry && (
+        <p>
+          {t("projects.sourceInquiry")}{" "}
+          <Link href={`/app/quan-ly/lien-he/${inquiry.id}`}>{inquiry.code}</Link>
+        </p>
+      )}
+      {heirs && (
+        <section className="card" aria-labelledby="doi-quan-ly">
+          <h2 id="doi-quan-ly">{t("projects.replace.heading")}</h2>
+          <p>{t("projects.replace.intro", { name: project.managerName })}</p>
+          <ApiForm
+            action={`/api/app/projects/${id}/manager`}
+            submit={t("projects.replace.submit")}
+            success={t("projects.replace.done")}
+            values={{ version: project.version }}
+            labelledBy="doi-quan-ly"
+          >
+            <Field
+              name="manager_employee_id"
+              label={t("projects.replace.manager")}
+              required
+              options={[{ value: "", label: t("org.choose") }, ...heirs.items.map(personOption)]}
+            />
+            <Field name="reason" label={t("projects.reason")} required maxLength={1000} />
+          </ApiForm>
+          <Pager
+            base={`/app/du-an/${id}`}
+            params={query}
+            page={heirs}
+            name="nguoi"
+            label={t("projects.replace.pager")}
+          />
+        </section>
+      )}
       <section className="card" aria-labelledby="tien-do">
         <h2 id="tien-do">{t("projects.progress.heading")}</h2>
         <p className="muted">
@@ -158,6 +219,16 @@ export default async function ProjectPage({
           </>
         )}
       </section>
+      <ObjectDocuments
+        type="project"
+        id={id}
+        base={`/app/du-an/${id}`}
+        params={query}
+        docs={docs}
+        history={versions}
+        canAttach={object.canWrite}
+      />
+      <ObjectComments type="project" id={id} base={`/app/du-an/${id}`} params={query} comments={comments} />
       {manage && project.status !== "closed" && (
         <section className="card" aria-labelledby="tao-viec">
           <h2 id="tao-viec">{t("projects.newTask.heading")}</h2>

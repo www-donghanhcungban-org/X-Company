@@ -8,9 +8,10 @@ import { ROLE_LABEL, SCOPE_LABEL, scopeText } from "@/app/server/admin-labels";
 import { isUuid } from "@/app/server/page-params";
 import { requirePageAccess } from "@/app/server/session";
 import { can, ROLES } from "@/lib/authz";
+import { outdatedGrants } from "@/lib/authz/grants";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
-import { EMPTY, formatDateTime } from "@/lib/i18n/format";
+import { EMPTY, formatDate, formatDateTime } from "@/lib/i18n/format";
 import { getUser, grantScopeOptions } from "@/lib/identity/users";
 
 export const metadata: Metadata = { title: t("account.detail") };
@@ -23,6 +24,13 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   if (!u) notFound();
   const access = can(actor, "access.manage", { companyId: actor.companyId });
   const scopes = await grantScopeOptions(db, actor);
+  // Vai trò còn gắn nơi làm việc trước (điều chuyển): chỉ người cấp vai trò mới xử lý được nên chỉ họ thấy.
+  const outdated = new Map(
+    access && u.employee
+      ? (await outdatedGrants(db, actor.companyId, u.employee.id)).map((g) => [g.id, g.since] as const)
+      : [],
+  );
+  const now = new Date();
   return (
     <>
       <p>
@@ -54,32 +62,63 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         ]}
         empty={t("account.noRoles")}
       >
-        {u.grants.map((g) => (
-          <tr key={g.id}>
-            <td>{ROLE_LABEL[g.role]}</td>
-            <td>{scopeText(g.scope_type, g.scope_name)}</td>
-            <td>{formatDateTime(g.valid_to)}</td>
-            {access && (
+        {u.grants.map((g) => {
+          const since = outdated.get(g.id);
+          return (
+            <tr key={g.id}>
+              <td>{ROLE_LABEL[g.role]}</td>
               <td>
-                <ApiForm
-                  action={`/api/app/grants/${g.id}/revoke`}
-                  submit={t("account.revoke")}
-                  success={t("account.revoked")}
-                  plain
-                  confirm={{
-                    title: t("account.revokeTitle"),
-                    object: t("account.revokeObject", { role: ROLE_LABEL[g.role], name: u.displayName }),
-                    consequence: t("account.revokeConsequence"),
-                    confirmLabel: t("account.revokeConfirm"),
-                    cancelLabel: t("account.keep"),
-                    reasonLabel: t("account.reason"),
-                    reasonField: "reason",
-                  }}
-                />
+                {scopeText(g.scope_type, g.scope_name)}
+                {since && (
+                  <>
+                    <br />
+                    <StatusBadge tone="warn">
+                      {t("account.outdated", { date: formatDate(since) })}
+                    </StatusBadge>
+                  </>
+                )}
               </td>
-            )}
-          </tr>
-        ))}
+              <td>{formatDateTime(g.valid_to)}</td>
+              {access && (
+                <td>
+                  {since && since > now && since > g.valid_from && (
+                    <ApiForm
+                      action={`/api/app/grants/${g.id}/end`}
+                      submit={t("account.endGrant", { date: formatDate(since) })}
+                      success={t("account.endGrantDone")}
+                      values={{ valid_to: since.toISOString() }}
+                      plain
+                      confirm={{
+                        title: t("account.endGrantTitle"),
+                        object: t("account.revokeObject", { role: ROLE_LABEL[g.role], name: u.displayName }),
+                        consequence: t("account.endGrantConsequence", { date: formatDate(since) }),
+                        confirmLabel: t("account.endGrant", { date: formatDate(since) }),
+                        cancelLabel: t("account.keep"),
+                        reasonLabel: t("account.reason"),
+                        reasonField: "reason",
+                      }}
+                    />
+                  )}
+                  <ApiForm
+                    action={`/api/app/grants/${g.id}/revoke`}
+                    submit={t("account.revoke")}
+                    success={t("account.revoked")}
+                    plain
+                    confirm={{
+                      title: t("account.revokeTitle"),
+                      object: t("account.revokeObject", { role: ROLE_LABEL[g.role], name: u.displayName }),
+                      consequence: t("account.revokeConsequence"),
+                      confirmLabel: t("account.revokeConfirm"),
+                      cancelLabel: t("account.keep"),
+                      reasonLabel: t("account.reason"),
+                      reasonField: "reason",
+                    }}
+                  />
+                </td>
+              )}
+            </tr>
+          );
+        })}
       </DataTable>
 
       {access && !u.disabled && (

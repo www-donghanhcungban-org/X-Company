@@ -36,6 +36,10 @@
       "max_js_gzip_kb": 200,
       "max_requests": 15
     },
+    "/app/approvals/da-xu-ly": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
     "/app/dashboard": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
@@ -140,7 +144,15 @@
       "max_js_gzip_kb": 200,
       "max_requests": 15
     },
+    "/app/quan-ly/ngay-le": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
     "/app/quan-ly/ky-cong/[id]": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/bang-cong": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
     },
@@ -241,6 +253,10 @@
       "max_requests": 15
     },
     "/app/don-cua-toi/vuot-han-muc": {
+      "max_js_gzip_kb": 200,
+      "max_requests": 15
+    },
+    "/app/tim-kiem": {
       "max_js_gzip_kb": 200,
       "max_requests": 15
     }

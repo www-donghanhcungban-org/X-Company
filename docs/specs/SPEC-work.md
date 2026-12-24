@@ -4,7 +4,7 @@ features: [F-007, F-008, F-009, F-010, F-012]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # SPEC — Dự án, công việc, nghiệm thu, tiến độ, giờ dự án, tệp, dashboard (F-007…F-010, F-012)
@@ -61,17 +61,23 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 ## Giờ dự án (F-009)
 - `timesheet_entry(employee, task, business_date, minutes, note)`; duyệt bởi PM/trưởng nhóm. Đối chiếu với `present_minutes` cùng ngày: chênh lệch > ngưỡng⚙(60') cần lý do; **không ép** hai tổng bằng nhau (§6). Không cộng trùng thời gian giữa hai dự án: tổng giờ dự án một ngày > present → cảnh báo `PROJECT_GT_PRESENT`.
 - Duyệt/từ chối giờ → người khai nhận một thông báo trong ứng dụng (cùng cơ chế với đơn từ, S-AT-36), dẫn tới `/app/gio-du-an` nơi hiện lý do.
+- Dòng giờ mới khai → quản lý dự án (người quản lý và grant `project.manage`) nhận một thông báo. Baseline mới đề xuất → người có `project.approve_baseline` nhận một thông báo dẫn tới trang kế hoạch dự án; người đề xuất không nhận.
+- Nhắc hạn: việc chưa xong có hạn hôm nay hoặc ngày mai → người chịu trách nhiệm được nhắc "sắp đến hạn"; quá hạn (trong 7 ngày) → "quá hạn". Mỗi hạn, mỗi trạng thái, mỗi người một lần; dời hạn hoặc giao người khác thì nhắc lại. Dự án tạm dừng/đã đóng không nhắc.
 
 ## Tệp & bình luận (F-010)
 - `file_object` private (lưu qua adapter, khoá ngẫu nhiên, sha256, mime đã dò từ nội dung, kích thước ≤ giới hạn⚙ 20 MB); `document` + `document_version`.
 - Tải về chỉ qua route có xác thực `/api/app/files/:id` → kiểm quyền đối tượng chứa tệp mỗi lần (thu hồi có hiệu lực ngay — §12); không phát URL công khai.
-- `comment(object_type, object_id, author, body, created_at)`; quyền đọc = quyền đọc đối tượng.
+- `comment(object_type, object_id, author, body, created_at)`; quyền đọc = quyền đọc đối tượng. Đơn nghỉ, làm thêm, sửa công chỉ nhận bình luận, không nhận tệp (SPEC-attendance S-AT-67).
 - Trang việc liệt kê tài liệu của việc, mỗi tài liệu có lịch sử phiên bản (số bản, tên tệp, dung lượng, người tải, giờ) và liên kết tải từng bản; bản cũ không bị ghi đè. Phiên bản mới gửi `document_id` tới `/api/app/files`.
 - Việc đã hoàn tất/huỷ không nhận tệp hay phiên bản mới (409 `INVALID_STATE`): hồ sơ đã nghiệm thu không đổi sau lưng người nghiệm thu. Tài liệu đang là bằng chứng chỉ người thực hiện/phối hợp thêm phiên bản được (403 với người khác), cùng luật với thêm bằng chứng. Thay tệp bằng chứng khi việc đang chờ nghiệm thu làm tăng `version` của việc và ghi lịch sử: nghiệm thu theo `version` cũ → 409, người nghiệm thu phải xem lại.
 
 ## Dashboard ngoại lệ (F-012)
 - Mỗi cảnh báo có `owner` và `next_action`: việc quá hạn, mốc nguy cơ trễ (planned > accepted + ngưỡng⚙ 10 điểm % và hạn ≤ 7 ngày), việc `blocked` > 3 ngày⚙, công cần xử lý (ngoại lệ chấm công trong phạm vi).
 - Bảng mốc bàn giao luôn hiển thị riêng, không bị % tổng che.
+
+## Tìm kiếm
+- `/app/tim-kiem` (liên kết ở đầu mọi trang nội bộ) và `GET /api/app/search?q=`: tìm việc, dự án (tên, mã), tiêu đề tài liệu; 2 đến 100 ký tự, khớp một phần, `%` và `_` khớp theo nghĩa đen. Phân biệt dấu tiếng Việt.
+- Quyền lọc trong truy vấn, cùng điều kiện với danh sách dự án; tối đa 20 mục mỗi loại, còn nữa thì nói rõ. Từ khoá không ghi vào log của ứng dụng lẫn của reverse proxy (bộ lọc `log_format` trong `ops/caddy/Caddyfile`, thử bằng `npm run -s staging:drill`); proxy khác thì phải tự che tham số `q`.
 
 ## Kịch bản
 - S-WK-01 (AT09): task `evidence_required`, chuyển `awaiting_acceptance` không tệp → 422.
@@ -98,6 +104,13 @@ Không có bảng "kế hoạch tuần" riêng: kế hoạch của một tuần 
 - S-WK-65: nhân viên chuyển phòng giữa tuần → mỗi trưởng phòng chỉ thấy ca, nghỉ của những ngày người đó ở phòng mình.
 - S-WK-66: mở lại việc không làm phản hồi cũ chờ trở lại; rời dự án → kế hoạch của mình không còn việc đã xong của dự án đó.
 - S-WK-67: thêm hoặc thay bằng chứng khi chờ nghiệm thu → nghiệm thu theo `version` cũ 409.
+- S-WK-80: mỗi cảnh báo ở bảng điều hành là liên kết tới nơi xử lý (việc, kế hoạch dự án, công cần xác minh, lịch ca đúng tuần); lời khuyên cho việc quá hạn chỉ nêu thao tác có thật.
+- S-WK-81: bảng điều hành có tiến độ kế hoạch, người làm báo, đã nghiệm thu của từng dự án đang chạy mà người xem đọc được, cùng số với trang dự án.
+- S-WK-82: quản lý dự án gỡ việc đi trước khỏi một việc → lịch sử và audit có việc bị gỡ; gỡ phụ thuộc không có hoặc đã gỡ → 404.
+- S-WK-83: trang dự án có tài liệu (nhiều phiên bản) và bình luận của dự án: thành viên và quản lý thêm được tài liệu, người chỉ có quyền đọc thì bình luận được nhưng không thêm tài liệu, người ngoài 404.
+- S-WK-84: tìm kiếm chỉ trả việc, dự án, tài liệu của dự án người gọi đọc được; người ngoài dự án, công ty khác không thấy gì; rời dự án thì hết thấy.
+- S-WK-85: `%`, `_`, `\` trong từ khoá khớp theo nghĩa đen; từ khoá ngắn hơn 2 hoặc dài hơn 100 ký tự → 400; quá 20 mục thì cắt và báo còn nữa.
+- S-WK-86: quản lý dự án đã nghỉ việc → người có `project.create` đọc được dự án đổi được quản lý ở trang dự án (chỉ đổi người, có lý do và audit), người mới quản lý được ngay; quản lý còn làm việc → 403; thành viên 403; người ngoài 404.
 - Ca biên: dự án không có lá trọng số → `accepted_pct = null` (không phải 0); tổng trọng số 0 → null; reviewer = responsible → 409 `SELF_APPROVAL`.
 
 ## Tiêu chí chấp nhận
@@ -130,6 +143,13 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WK-65 | lỗi | Given nhân viên chuyển phòng giữa tuần, Then trưởng phòng cũ không thấy ca, nghỉ từ ngày chuyển; trưởng phòng mới không thấy những ngày trước | S-WK-65 |
 | AC-WK-66 | biên | Given phản hồi rồi việc đóng, When mở lại, Then phản hồi không chờ trở lại; Given đã rời dự án, Then không thấy việc của dự án đó | S-WK-66 |
 | AC-WK-67 | lỗi | Given việc chờ nghiệm thu, When thêm bằng chứng hoặc tệp bằng chứng có bản mới, Then nghiệm thu theo `version` cũ → 409 | S-WK-67 |
+| AC-WK-80 | chuẩn | Given có cảnh báo trong phạm vi người xem, Then mỗi cảnh báo có liên kết tới đúng đối tượng mà người xem mở được | S-WK-80 |
+| AC-WK-81 | chuẩn | Given dự án có baseline đã duyệt, When mở bảng điều hành Then ba con số bằng trang dự án; người ngoài dự án Then không thấy dòng nào | S-WK-81 |
+| AC-WK-82 | chuẩn | Given hai việc có phụ thuộc, When quản lý dự án gỡ Then phụ thuộc mất, có lịch sử và audit; thành viên thường Then 403, ngoài dự án hoặc gỡ lần hai Then 404 | S-WK-82 |
+| AC-WK-83 | chuẩn | Given thành viên dự án, When thêm tài liệu và bình luận ở trang dự án Then hiện ở trang; người chỉ đọc tải tài liệu lên Then 403; người ngoài Then 404 | S-WK-83 |
+| AC-WK-84 | lỗi | Given từ khoá khớp việc, dự án, tài liệu của một dự án, When người ngoài dự án tìm Then không có kết quả nào; thành viên Then thấy đủ | S-WK-84 |
+| AC-WK-85 | biên | Given từ khoá có ký tự đại diện Then chỉ khớp đúng chữ đó; quá ngắn hoặc quá dài Then 400; quá 20 mục Then cắt và báo còn nữa | S-WK-85 |
+| AC-WK-86 | chuẩn | Given quản lý dự án đã nghỉ, When lãnh đạo chọn quản lý mới Then người đó quản lý được dự án; quản lý chưa nghỉ Then 403; hai người đổi cùng lúc Then một lần thắng | S-WK-86 |
 
 ## Ca biên
 

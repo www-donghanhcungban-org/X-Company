@@ -11,6 +11,7 @@ import {
   withActor,
   type ActorRequestContext,
   type GuardOptions,
+  EMPLOYEE_WRITE,
 } from "../http/index.ts";
 import { MAX_FILE_BYTES, uploadFile } from "../files/index.ts";
 import { AppError } from "../nen/app-error.ts";
@@ -31,6 +32,7 @@ import {
 import { listEvidence, taskDetail } from "./task-read.ts";
 import {
   addDependency,
+  removeDependency,
   addEvidence,
   createTask,
   requireEvidenceWriter,
@@ -41,6 +43,7 @@ import {
 } from "./tasks.ts";
 import { sendFeedback } from "./week-plan.ts";
 import { t } from "../i18n/index.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 export const ACTIONS: readonly TaskAction[] = [
   "start",
@@ -113,8 +116,8 @@ export const Body = z.object({
 async function taskAction(ctx: ActorRequestContext): Promise<Response> {
   const parts = new URL(ctx.req.url).pathname.split("/");
   const action = parts.pop() as TaskAction;
-  const id = parts.pop() ?? "";
-  if (!ACTIONS.includes(action) || !z.uuid().safeParse(id).success)
+  const id = parseUuid(parts.pop());
+  if (id === null || !ACTIONS.includes(action))
     throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
   const b = Body.parse(await readJson(ctx.req));
   const version = await withTx((tx) =>
@@ -127,7 +130,7 @@ export const postTaskAction = withActor(taskAction, { idempotent: true }); // AR
 
 /** Bản ghi `task` của hàng chờ ngoại tuyến. Chỉ thao tác của người làm: nghiệm thu, trả lại, mở lại, huỷ là phê duyệt nên cần mạng. */
 const QueuedTask = z.object({
-  task_id: z.uuid(),
+  task_id: uuidField(),
   action: z.enum(["start", "submit", "block", "unblock"]),
   version: Body.shape.version,
   reason: Body.shape.reason,
@@ -265,25 +268,41 @@ export const postDependency = withActor(async (ctx) => {
   return json({ ok: true });
 }, IDEMPOTENT);
 
-export const postFeedback = withActor(async (ctx) => {
-  const taskId = pathId(ctx.req, 1);
-  const b = FeedbackBody.parse(await readJson(ctx.req));
-  await withTx((tx) => sendFeedback(tx, ctx.actor, taskId, b));
-  return json({ ok: true }, 201);
+export const postDependencyRemove = withActor(async (ctx) => {
+  const taskId = pathId(ctx.req, 2);
+  const b = DependencyBody.parse(await readJson(ctx.req));
+  await withTx((tx) => removeDependency(tx, ctx.actor, b.predecessor_id, taskId));
+  return json({ ok: true });
 }, IDEMPOTENT);
 
-export const postChecklistItem = withActor(async (ctx) => {
-  const taskId = pathId(ctx.req, 1);
-  const b = ChecklistAddBody.parse(await readJson(ctx.req));
-  const id = await withTx((tx) => addChecklistItem(tx, ctx.actor, taskId, b.text));
-  return json({ id }, 201);
-}, IDEMPOTENT);
+export const postFeedback = withActor(
+  async (ctx) => {
+    const taskId = pathId(ctx.req, 1);
+    const b = FeedbackBody.parse(await readJson(ctx.req));
+    await withTx((tx) => sendFeedback(tx, ctx.actor, taskId, b));
+    return json({ ok: true }, 201);
+  },
+  { ...IDEMPOTENT, rateLimit: EMPLOYEE_WRITE },
+);
 
-export const postChecklistOp = withActor(async (ctx) => {
-  const op = new URL(ctx.req.url).pathname.split("/").pop() as ChecklistOp;
-  if (!CHECKLIST_OPS.includes(op)) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
-  const [taskId, itemId] = [pathId(ctx.req, 3), pathId(ctx.req, 1)];
-  const b = ChecklistOpBody.parse(await readJson(ctx.req));
-  const version = await withTx((tx) => changeChecklistItem(tx, ctx.actor, taskId, itemId, op, b.version));
-  return json({ id: itemId, version });
-}, IDEMPOTENT);
+export const postChecklistItem = withActor(
+  async (ctx) => {
+    const taskId = pathId(ctx.req, 1);
+    const b = ChecklistAddBody.parse(await readJson(ctx.req));
+    const id = await withTx((tx) => addChecklistItem(tx, ctx.actor, taskId, b.text));
+    return json({ id }, 201);
+  },
+  { ...IDEMPOTENT, rateLimit: EMPLOYEE_WRITE },
+);
+
+export const postChecklistOp = withActor(
+  async (ctx) => {
+    const op = new URL(ctx.req.url).pathname.split("/").pop() as ChecklistOp;
+    if (!CHECKLIST_OPS.includes(op)) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+    const [taskId, itemId] = [pathId(ctx.req, 3), pathId(ctx.req, 1)];
+    const b = ChecklistOpBody.parse(await readJson(ctx.req));
+    const version = await withTx((tx) => changeChecklistItem(tx, ctx.actor, taskId, itemId, op, b.version));
+    return json({ id: itemId, version });
+  },
+  { ...IDEMPOTENT, rateLimit: EMPLOYEE_WRITE },
+);

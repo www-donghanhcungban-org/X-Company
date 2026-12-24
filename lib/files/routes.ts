@@ -5,17 +5,10 @@ import { json, readFormCapped, readJson, withActor } from "../http/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
 import { containsNul } from "../nen/text.ts";
-import {
-  addComment,
-  downloadFile,
-  listComments,
-  MAX_FILE_BYTES,
-  OBJECT_TYPES,
-  uploadFile,
-  type ObjectType,
-} from "./index.ts";
+import { addComment, downloadFile, listComments, MAX_FILE_BYTES, OBJECT_TYPES, uploadFile } from "./index.ts";
 import { kb } from "../nen/units.ts";
 import { t } from "../i18n/index.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 // BE-REL-006: route đắt (tải tệp: băm/quét/ghi đĩa; bình luận: ghi + audit) giới hạn theo user_id, đếm ở DB.
 // 60 lượt/phút/người cho mỗi nhóm: cao hơn thao tác tay bình thường, thấp hơn mức một script lặp có thể làm.
@@ -24,8 +17,8 @@ const COMMENT_LIMIT = { bucket: "comments.post", max: 60, windowSec: 60 };
 
 /** Tham chiếu đối tượng (query/thân) — xuất ra cho hợp đồng OpenAPI. */
 export const ObjectRef = z.object({
-  object_type: z.enum(OBJECT_TYPES as [ObjectType, ...ObjectType[]]),
-  object_id: z.uuid(),
+  object_type: z.enum(OBJECT_TYPES),
+  object_id: uuidField(),
 });
 
 export const postFile = withActor(
@@ -53,9 +46,7 @@ export const postFile = withActor(
         objectType: ref.object_type,
         objectId: ref.object_id,
         documentId:
-          typeof documentId === "string" && documentId !== ""
-            ? z.uuid().parse(documentId).toLowerCase()
-            : null,
+          typeof documentId === "string" && documentId !== "" ? uuidField().parse(documentId) : null,
         title: typeof title === "string" ? title : null,
         originalName: file.name,
         data: Buffer.from(await file.arrayBuffer()),
@@ -71,8 +62,8 @@ export const postFile = withActor(
 );
 
 export const getFile = withActor(async (ctx) => {
-  const id = new URL(ctx.req.url).pathname.split("/").pop() ?? "";
-  if (!z.uuid().safeParse(id).success) throw new AppError("NOT_FOUND", 404, t("err.files.khongTimThayTep"));
+  const id = parseUuid(new URL(ctx.req.url).pathname.split("/").pop());
+  if (id === null) throw new AppError("NOT_FOUND", 404, t("err.files.khongTimThayTep"));
   const f = await downloadFile(getPool(), ctx.actor, id);
   return new Response(new Uint8Array(f.data), {
     status: 200,

@@ -1,6 +1,6 @@
 // Route: POST /api/public/inquiries, POST /api/public/applications (công khai);
 // GET /api/app/inquiries (sales), GET /api/app/applications (hr) — S-WEB-05 tách quyền ứng viên.
-// Hộp tiếp nhận (day-du-8): POST /api/app/inquiries/:id/update, POST /api/app/inquiry-routes[/:id/delete] (sales);
+// Hộp tiếp nhận (day-du-8): POST /api/app/inquiries/:id/{update,convert}, POST /api/app/inquiry-routes[/:id/delete] (sales);
 // POST /api/app/applications/:id/status, GET /api/app/applications/:id/files/:fileId (hr).
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
@@ -24,6 +24,8 @@ import {
   submitInquiry,
   updateInquiry,
 } from "./index.ts";
+import { convertInquiry } from "./convert.ts";
+import { ProjectCreateBody } from "../work/schemas.ts";
 import {
   APPLICATION_STATUSES,
   deleteInquiryRoute,
@@ -36,6 +38,7 @@ import {
 import { parsePage } from "../nen/pagination.ts";
 import { SLUG_MAX } from "../nen/text.ts";
 import { kb } from "../nen/units.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 export const postInquiry = publicRoute(async ({ req, requestId }) => {
   const ip = clientIp(req);
@@ -66,12 +69,12 @@ export const listApplications = withActor(async (ctx) => {
 });
 
 const invalid = t("err.shared.giaTriKhongHopLe");
-const uuid = z.uuid(invalid);
+const uuid = uuidField(invalid);
 
 /** Đoạn thứ `fromEnd` tính từ cuối đường dẫn (1 = cuối) phải là uuid; không thì 404. */
 function pathId(req: Request, fromEnd: number): string {
-  const id = new URL(req.url).pathname.split("/").at(-fromEnd) ?? "";
-  if (!uuid.safeParse(id).success) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  const id = parseUuid(new URL(req.url).pathname.split("/").at(-fromEnd));
+  if (id === null) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
   return id;
 }
 const actorOf = (ctx: ActorRequestContext) => ({
@@ -108,6 +111,31 @@ export const postInquiryUpdate = withActor(
       }),
     );
     return json({ ok: true });
+  },
+  { idempotent: true },
+);
+
+export const postInquiryConvert = withActor(
+  async (ctx) => {
+    const id = pathId(ctx.req, 2);
+    await authorizeInquiry(ctx, "inquiry", id);
+    const b = ProjectCreateBody.parse(await readJson(ctx.req, kb(4)));
+    const projectId = await withTx((tx) =>
+      convertInquiry(
+        tx,
+        ctx.actor,
+        id,
+        {
+          code: b.code,
+          name: b.name,
+          managerEmployeeId: b.manager_employee_id,
+          startDate: b.start_date,
+          dueDate: b.due_date,
+        },
+        ctx.requestId,
+      ),
+    );
+    return json({ id: projectId }, 201);
   },
   { idempotent: true },
 );

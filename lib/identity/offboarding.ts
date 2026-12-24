@@ -15,12 +15,14 @@ import { AppError } from "../nen/app-error.ts";
 import { log } from "../nen/log.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { employeeScope } from "../org/directory.ts";
+import { enqueue } from "../outbox/index.ts";
 import { projectScope } from "../work/project-read.ts";
 import { destroyUserCredentials } from "./session.ts";
 import { requireMayDisable, type UserActor } from "./users.ts";
 
 interface Locked {
   id: string;
+  code: string;
   companyId: string;
   version: number;
   hiredOn: string | null;
@@ -35,13 +37,14 @@ async function lockEmployee(tx: Queryable, companyId: string, employeeId: string
   await lockSysadminChanges(tx, companyId);
   await lockEmployees(tx, [employeeId]);
   const { rows } = await tx.query<{
+    code: string;
     version: number;
     hired_on: string | null;
     terminated_on: string | null;
     offboarded: boolean;
     anonymized: boolean;
   }>(
-    `SELECT version, hired_on, terminated_on, offboarded_at IS NOT NULL AS offboarded, anonymized_at IS NOT NULL AS anonymized
+    `SELECT code, version, hired_on, terminated_on, offboarded_at IS NOT NULL AS offboarded, anonymized_at IS NOT NULL AS anonymized
        FROM employee WHERE company_id = $1 AND id = $2 FOR NO KEY UPDATE`,
     [companyId, employeeId],
   );
@@ -54,6 +57,7 @@ async function lockEmployee(tx: Queryable, companyId: string, employeeId: string
   );
   return {
     id: employeeId,
+    code: e.code,
     companyId,
     version: e.version,
     hiredOn: e.hired_on,
@@ -145,6 +149,7 @@ export async function terminateEmployee(
     requestId: actor.requestId ?? null,
   });
   if (closed) await auditClosed(tx, e, actor, closed);
+  await noticeLeaver(tx, "employee.leaving", e, actor.userId);
   return { closed: due };
 }
 
@@ -263,6 +268,23 @@ async function auditClosed(tx: Queryable, e: Locked, actor: UserActor | null, c:
   });
 }
 
+/** Người xem không có quyền nào: chỉ để đếm việc còn treo, không đọc được tên mục nào. */
+const nobody = (companyId: string): ActorContext => ({ userId: "", companyId, employeeId: null, grants: [] });
+
+/**
+ * Báo nhân sự và quản lý trực tiếp (người nhận tính lúc worker chạy — lib/worker/employee-notice.ts). Quản lý trực tiếp có chủ đề riêng
+ * vì họ thường không mở được hồ sơ nhân viên.
+ */
+async function noticeLeaver(
+  tx: Queryable,
+  topic: "employee.leaving" | "employee.handover_open",
+  e: Locked,
+  byUserId?: string,
+): Promise<void> {
+  for (const to of [topic, `${topic}_team`])
+    await enqueue(tx, e.companyId, to, { employeeId: e.id, code: e.code, byUserId });
+}
+
 /** Số người đóng mỗi lượt: mỗi người một giao dịch, còn lại để lượt sau. */
 const CLOSE_BATCH = 100;
 
@@ -281,6 +303,8 @@ export async function closeDueOffboardings(pool: pg.Pool, now: Date = new Date()
         // Kiểm lại sau khi khoá: worker khác vừa đóng, hoặc HR vừa huỷ lịch.
         if (e.offboarded || e.terminatedOn === null || e.terminatedOn > localDate(now)) return false;
         await auditClosed(tx, e, null, await closeEmployment(tx, e, now));
+        if ((await handoverOf(tx, nobody(company_id), { ...e, offboarded: true }, now)).length > 0)
+          await noticeLeaver(tx, "employee.handover_open", e);
         return true;
       }, pool);
       if (done) closed++;
@@ -304,6 +328,7 @@ export const HANDOVER_KINDS = [
   "shifts",
   "inquiries",
   "routes",
+  "collaborations",
 ] as const;
 export type HandoverKind = (typeof HANDOVER_KINDS)[number];
 
@@ -349,6 +374,7 @@ const HANDOVER_SQL: Record<HandoverKind, string> = {
   requests: `SELECT to_char(day, 'DD/MM/YYYY') AS label, true AS seen FROM (
        SELECT id, (start_at AT TIME ZONE $4)::date AS day FROM leave_request WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, business_date FROM ot_request WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
+       UNION ALL SELECT id, start_date FROM attendance_trip WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, (created_at AT TIME ZONE $4)::date FROM attendance_adjustment WHERE company_id = $1 AND employee_id = $2 AND status = 'pending'
        UNION ALL SELECT id, business_date FROM timesheet_entry WHERE company_id = $1 AND employee_id = $2 AND status = 'submitted') r
      ORDER BY day, id`,
@@ -369,6 +395,12 @@ const HANDOVER_SQL: Record<HandoverKind, string> = {
      WHERE i.company_id = $1 AND u.employee_id = $2 AND i.status NOT IN ('closed', 'processing_stopped') ORDER BY i.due_at, i.id`,
   routes: `SELECT COALESCE(r.service_slug, '*') AS label, $12::boolean AS seen FROM inquiry_route r JOIN app_user u ON u.id = r.assignee_user_id
      WHERE r.company_id = $1 AND u.employee_id = $2 ORDER BY r.service_slug NULLS FIRST, r.id`,
+  // Việc mở đang phối hợp: chặn gỡ người đó khỏi dự án (`removeMember`).
+  // sql-interp-allow: PROJECT_SEEN là hằng SQL ngay phía trên, không chứa đầu vào.
+  collaborations: `SELECT p.code || ' · ' || k.title AS label, ${PROJECT_SEEN} AS seen FROM task_collaborator c
+      JOIN task k ON k.id = c.task_id JOIN project p ON p.id = k.project_id
+     WHERE k.company_id = $1 AND c.employee_id = $2 AND k.status NOT IN ('done', 'cancelled')
+     ORDER BY k.due_date NULLS LAST, k.id`,
 };
 
 /**

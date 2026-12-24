@@ -1,6 +1,5 @@
-// Bộ dịch cho client của website công khai: lõi + `messages/vi.site.json` (xem client.ts).
-import core from "../../messages/vi.json";
+// Bộ dịch cho client của website công khai: chỉ `messages/vi.site.json`, không kèm chuỗi lõi vì biểu mẫu công khai không dùng (xem client.ts).
 import site from "../../messages/vi.site.json";
-import { createTranslator, mergeMessages } from "./core.ts";
+import { createTranslator } from "./core.ts";
 
-export const t = createTranslator(mergeMessages(core, site) as typeof core & typeof site);
+export const t = createTranslator(site);

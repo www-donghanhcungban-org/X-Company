@@ -79,6 +79,33 @@ vendors:
     reviewed: 2026-11-06
     packages: []
     adapters: [adapters/s3-http.ts, adapters/register-storage.ts]
+  - id: smtp
+    name: "Máy chủ gửi email SMTP (SMTP_URL) — nhà cung cấp chưa chọn"
+    service: "gửi email bản gộp thông báo cho nhân viên (adapters/smtp.ts, bắt buộc TLS; D-005)"
+    data: "địa chỉ email đăng nhập của người nhận và số thông báo chưa đọc; không có nội dung, tên hay mã đối tượng"
+    location: "chờ chủ dự án chọn ở G7 (D-005; ngoài Việt Nam → hồ sơ chuyển dữ liệu, CMP-VN-004)"
+    country: chua_chon
+    dpa: "chờ chủ dự án (không cần khi tự host)"
+    certs: "chờ chủ dự án"
+    risk: trung_binh
+    status: du_kien
+    reviewed: 2026-12-24
+    packages: []
+    adapters: [adapters/smtp.ts, adapters/notify-channels.ts]
+  - id: web-push
+    name: "Dịch vụ Web Push của hãng trình duyệt (Google FCM, Mozilla, Apple, Microsoft)"
+    service: "chuyển thông báo đẩy tới trình duyệt nhân viên đã tự bật (adapters/web-push.ts, VAPID; D-005)"
+    data: "endpoint do chính dịch vụ cấp và nội dung chung chung đã mã hoá đầu cuối (RFC 8291); lộ ra: thời điểm gửi"
+    location: "Hoa Kỳ (theo trình duyệt nhân viên dùng) — chưa xác minh vùng xử lý"
+    country: US
+    mien_tru: "không gửi tên, email hay nội dung; endpoint là mã ngẫu nhiên do dịch vụ cấp cho trình duyệt — chờ pháp chế xác nhận trước khi đặt khoá VAPID ở production"
+    dpa: "không có hợp đồng riêng (dịch vụ gắn với trình duyệt của nhân viên) — chờ pháp chế xác nhận"
+    certs: "—"
+    risk: thap
+    status: du_kien
+    reviewed: 2026-12-24
+    packages: []
+    adapters: [adapters/web-push.ts]
   - id: offsite-backup
     name: "Đích sao lưu off-site restic (S3/SFTP) — nhà cung cấp chưa chọn"
     service: "lưu bản sao lưu CSDL đã mã hoá (scripts/backup-offsite.sh)"

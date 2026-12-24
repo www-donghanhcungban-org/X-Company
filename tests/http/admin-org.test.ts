@@ -381,6 +381,11 @@ describe("quản lý tổ chức", () => {
     const own = (await actor(hr)).employeeId!;
     assert.equal((await edit(hr, own, { phone: "0900000000" })).status, 200);
     assert.equal(await codeOf(await edit(hr, own, { hired_on: "2020-01-01" })), "SELF_APPROVAL");
+    assert.equal(
+      await codeOf(await edit(hr, own.toUpperCase(), { hired_on: "2020-01-01" })),
+      "SELF_APPROVAL",
+      "mã viết HOA trên đường dẫn vẫn là chính mình",
+    );
     const id = await idOf(await newEmployee(hr)); // vào làm 2026-03-01
     assert.equal((await edit(hr, id, { hired_on: null })).status, 422);
     await db.admin.query("UPDATE employee SET terminated_on = '2026-09-01' WHERE id = $1", [id]);

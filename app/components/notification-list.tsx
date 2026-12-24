@@ -33,6 +33,28 @@ const REQUEST_TEXT: Record<string, { approved: string; rejected: string; cancell
     approved: t("notifications.request.timesheetApproved"),
     rejected: t("notifications.request.timesheetRejected"),
   },
+  attendance_trip: {
+    approved: t("notifications.request.tripApproved"),
+    rejected: t("notifications.request.tripRejected"),
+  },
+};
+
+const APPROVAL_TEXT: Record<string, string> = {
+  leave_request: t("notifications.approval.leave"),
+  ot_request: t("notifications.approval.ot"),
+  attendance_adjustment: t("notifications.approval.adjustment"),
+  timesheet_entry: t("notifications.approval.timesheet"),
+  attendance_trip: t("notifications.approval.trip"),
+  project: t("notifications.approval.baseline"),
+};
+
+const OVERDUE_TEXT: Record<string, string> = {
+  leave_request: t("notifications.overdue.leave"),
+  ot_request: t("notifications.overdue.ot"),
+  attendance_adjustment: t("notifications.overdue.adjustment"),
+  timesheet_entry: t("notifications.overdue.timesheet"),
+  attendance_trip: t("notifications.overdue.trip"),
+  project: t("notifications.overdue.baseline"),
 };
 
 /** Câu mô tả theo chủ đề (không PII: chỉ mã tra cứu). */
@@ -41,6 +63,15 @@ export function notificationText(topic: string, code: string | null, refType = "
   if (request && topic === "request.approved") return request.approved;
   if (request && topic === "request.rejected") return request.rejected;
   if (request?.cancelled && topic === "request.cancelled") return request.cancelled;
+  if (topic === "approval.requested") return APPROVAL_TEXT[refType] ?? t("notifications.text.other");
+  if (topic === "approval.overdue") return OVERDUE_TEXT[refType] ?? t("notifications.text.other");
+  if (topic === "employee.leaving" && code) return t("notifications.staff.leaving", { code });
+  if (topic === "employee.leaving_team" && code) return t("notifications.staff.leavingTeam", { code });
+  if (topic === "employee.handover_open" && code) return t("notifications.staff.handoverOpen", { code });
+  if (topic === "employee.handover_open_team" && code)
+    return t("notifications.staff.handoverOpenTeam", { code });
+  if (topic === "grant.outdated") return t("notifications.staff.grantOutdated");
+  if (topic === "approval.consent_needed") return t("notifications.approval.consent");
   if (topic === "inquiry.assigned")
     return code
       ? t("notifications.text.inquiryAssigned", { code })
@@ -50,15 +81,30 @@ export function notificationText(topic: string, code: string | null, refType = "
     return code ? t("notifications.text.applicationReceived", { code }) : t("notifications.text.other");
   if (topic === "task.assigned") return t("notifications.text.taskAssigned");
   if (topic === "task.feedback") return t("notifications.text.taskFeedback");
+  if (topic === "task.due_soon") return t("notifications.text.taskDueSoon");
+  if (topic === "task.overdue") return t("notifications.text.taskOverdue");
   if (topic.startsWith("task.")) return t("notifications.text.taskUpdated");
   return t("notifications.text.other");
 }
 
 /** Trang đích của đối tượng và chữ trên nút; loại lạ → không liên kết. Trang đích tự kiểm quyền. */
-export function notificationTarget(refType: string, refId: string): { href: string; label: string } | null {
+export function notificationTarget(
+  refType: string,
+  refId: string,
+  topic = "",
+): { href: string; label: string } | null {
+  if (refType === "project")
+    return { href: `/app/du-an/${refId}/ke-hoach`, label: t("notifications.approval.openBaseline") };
+  if ((topic === "approval.requested" || topic === "approval.overdue") && refType in APPROVAL_TEXT)
+    return { href: "/app/approvals", label: t("notifications.approval.open") };
   if (refType === "timesheet_entry")
     return { href: "/app/gio-du-an", label: t("notifications.request.openTimesheets") };
   if (refType in REQUEST_TEXT) return { href: "/app/don-cua-toi", label: t("notifications.request.open") };
+  // Quản lý trực tiếp thường không có quyền xem hồ sơ: không đưa liên kết dẫn tới trang 404.
+  if (refType === "employee" && !topic.endsWith("_team"))
+    return { href: `/app/quan-ly/nhan-vien/${refId}`, label: t("notifications.staff.open") };
+  if (refType === "app_user")
+    return { href: `/app/quan-ly/tai-khoan/${refId}`, label: t("notifications.staff.openAccount") };
   if (refType === "task") return { href: `/app/tasks/${refId}`, label: t("notifications.openTask") };
   if (refType === "inquiry")
     return { href: `/app/quan-ly/lien-he/${refId}`, label: t("notifications.openInquiry") };
@@ -99,7 +145,7 @@ export function NotificationsView({
         <ul className="list" aria-label={t("notifications.listLabel")}>
           {items.map((n) => {
             const text = notificationText(n.topic, n.code, n.ref_type);
-            const target = notificationTarget(n.ref_type, n.ref_id);
+            const target = notificationTarget(n.ref_type, n.ref_id, n.topic);
             const isUnread = n.read_at === null;
             return (
               <li key={n.id} className={isUnread ? "notif notif-unread" : "notif"}>

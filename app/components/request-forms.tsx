@@ -1,6 +1,14 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { t } from "@/lib/i18n/client-app";
 import type * as RequestSchemas from "@/lib/attendance/request-schema.pure";
 import { api } from "./api";
@@ -15,13 +23,12 @@ import {
   type FieldMap,
 } from "./form-parts";
 import { KIND_LABEL } from "./labels";
+import { draftKey, readDrafts, saveDraft, settleDraft } from "./offline/idb-store";
 import { useSession } from "./session-context";
 
-type FormKey = "leave" | "ot" | "adj";
-type Msg = { text: string; cls: string };
-/** Nhãn ô bắt buộc: ghi rõ trong nhãn (WCAG 3.3.2), cùng cách với form liên hệ. */
-const req = (label: string) => t("requests.required", { label });
-const vnIso = (d: string, t: string) => `${d}T${t}:00+07:00`;
+type Value = FormDataEntryValue | null;
+/** Ô trống cho ra mốc sai định dạng: schema báo lỗi ở đúng ô. */
+const vnIso = (d: Value, t: Value) => `${d as string}T${t as string}:00+07:00`;
 
 type SchemaName = "LeaveFormInput" | "OtFormInput" | "AdjustmentInput";
 /** Schema dùng chung với server, nạp động lúc gửi để zod không vào JS tải đầu (FE-PERF-004); nạp lỗi (mất mạng)
@@ -56,52 +63,132 @@ export function adjMap(f: FormData): FieldMap {
   };
 }
 
-/** Đơn nghỉ, OT (đồng ý làm thêm ghi riêng), đề nghị sửa công — luôn có lý do. */
-export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: string }[] }) {
-  const { csrf } = useSession();
+/** Ô được lưu nháp — danh sách cho phép: ô thêm sau này không tự rơi xuống đĩa. */
+const DRAFT_FIELDS = ["type", "date", "until", "from", "to", "minutes", "kind", "time"];
+
+/** Giá trị cần lưu của một đơn. Lý do nghỉ là dữ liệu nhạy cảm (máy chủ lưu mã hoá) nên không nằm trên máy. */
+export function draftValues(form: string, data: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of form === "leave" ? DRAFT_FIELDS : [...DRAFT_FIELDS, "reason"]) {
+    const v = data.get(name);
+    if (typeof v === "string") out[name] = v;
+  }
+  return out;
+}
+
+/** Ô còn nguyên giá trị ban đầu. `<select>` không có `defaultValue`: ban đầu là lựa chọn đầu tiên. */
+export const untouched = (el: {
+  value: string;
+  defaultValue?: string;
+  options?: ArrayLike<{ value: string }>;
+}) => el.value === (el.defaultValue ?? el.options?.[0]?.value);
+
+/** Chưa biết máy chủ đã ghi đơn chưa (mất mạng, lỗi máy chủ, phiên hết hạn, đang xử lý): giữ khoá để gửi lại không thành hai đơn. */
+export const unsettled = (r: { status: number; code?: string }) =>
+  /^(0|40[138]|429|5..)$/.test(`${r.status}`) || r.code === "IDEMPOTENCY_IN_PROGRESS";
+
+/** Chữ do trang (server) dịch sẵn, xem app/server/request-text.ts: không nằm trong JS tải về của mọi trang nội bộ. */
+export interface RequestText {
+  /** Mẫu còn chỗ `{label}`. */
+  required: string;
+  sent: string;
+  /** Câu nhắc khi đơn có thể đã tới máy chủ ở lần gửi trước. */
+  maybeSent: string;
+  date: string;
+  reason: string;
+  leave: Record<"heading" | "submit" | "type" | "endDate" | "from" | "to" | "minutes", string>;
+  ot: Record<"heading" | "submit" | "minutes" | "consent", string>;
+  adj: Record<"heading" | "submit" | "kind" | "time", string>;
+}
+
+/** Một ô nhập kèm nhãn và chỗ báo lỗi; ô bắt buộc tự thêm "(bắt buộc)" vào nhãn. */
+type Field = (
+  label: string,
+  name: string,
+  props: ComponentProps<"input">,
+  tag?: "select" | "textarea",
+) => ReactNode;
+
+/** Một đơn: trạng thái gửi và vùng thông báo riêng (AUD-A11Y-004) — gửi đơn này không khoá đơn kia, thông báo nằm cạnh form. */
+function RequestForm({
+  id,
+  path,
+  schema,
+  build,
+  mapFor,
+  fields,
+  text,
+}: {
+  /** Tên nháp của đơn trên thiết bị, cũng là nhóm chữ của đơn trong `text`. */
+  id: "leave" | "ot" | "adj";
+  path: string;
+  schema: SchemaName;
+  build: (f: FormData) => unknown;
+  mapFor: (f: FormData) => FieldMap;
+  fields: (field: Field) => ReactNode;
+  text: RequestText;
+}) {
+  const { csrf, userId, shared } = useSession();
   const base = useId();
   const focusFirstInvalid = useFocusFirstInvalid();
-  // Mỗi form có trạng thái gửi và vùng thông báo riêng (AUD-A11Y-004): gửi form này không khoá form kia, thông báo nằm cạnh form.
-  const [busy, setBusy] = useState<Record<FormKey, boolean>>({ leave: false, ot: false, adj: false });
-  const sending = useRef<Record<FormKey, boolean>>({ leave: false, ot: false, adj: false }); // chặn bấm đúp trước khi React kịp vô hiệu nút (UX-STATE-006)
-  const [msgs, setMsgs] = useState<Record<FormKey, Msg | null>>({ leave: null, ot: null, adj: null });
-  const setMsg = (k: FormKey, m: Msg) => setMsgs((all) => ({ ...all, [k]: m }));
-  const setBusyOf = (k: FormKey, v: boolean) => setBusy((all) => ({ ...all, [k]: v }));
-  const [errors, setErrors] = useState<Record<FormKey, FieldErrors>>({ leave: {}, ot: {}, adj: {} });
-  const setFormErrors = (k: FormKey, e: FieldErrors) => setErrors((all) => ({ ...all, [k]: e }));
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false); // chặn bấm đúp trước khi React kịp vô hiệu nút (UX-STATE-006)
+  const [msg, setMsg] = useState<{ text: string; cls: string } | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const control = (name: string) => formRef.current!.elements.namedItem(name) as HTMLInputElement | null;
+  const values = () => draftValues(id, new FormData(formRef.current!));
+  const channel = `xc-sent-${userId}-${id}`;
+  useEffect(() => {
+    // Đơn vừa gửi xong ở nơi khác (tab khác, hoặc form này trước khi rời trang rồi quay lại) mà ở đây vẫn y nội dung ấy.
+    const ch = new BroadcastChannel(channel);
+    ch.onmessage = (e) => {
+      if (JSON.stringify(values()) !== e.data) return;
+      formRef.current!.reset();
+      setMsg({ text: text.sent, cls: "ok" });
+    };
+    // Điền lại nháp sau khi gắn (máy chủ không biết nháp). Ô người dùng đã kịp sửa lúc trang chưa tải xong mã thì giữ nguyên.
+    // Thiết bị dùng chung: nháp của lần đăng nhập thường trước, startDevice sắp xoá.
+    const d = shared ? undefined : readDrafts(userId)[id];
+    for (const name in d?.v) {
+      const el = control(name);
+      if (el && untouched(el)) el.value = d.v[name]!;
+    }
+    if (d?.sent?.v === JSON.stringify(d?.v ?? 0))
+      queueMicrotask(() => setMsg({ text: text.maybeSent, cls: "warn" }));
+    return () => ch.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ một lần khi gắn; phần còn lại đọc thẳng từ DOM
+  }, []);
 
   /** Kiểm bằng cùng schema với server → gửi → lỗi server (`fields`) map về đúng ô. */
-  async function send(
-    e: FormEvent<HTMLFormElement>,
-    key: FormKey,
-    path: string,
-    schema: SchemaName,
-    build: (f: FormData) => unknown,
-    mapFor: (f: FormData) => FieldMap,
-  ) {
+  async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (sending.current[key]) return;
-    sending.current[key] = true;
+    if (sending.current) return;
+    sending.current = true;
     const form = e.currentTarget;
     const data = new FormData(form);
     const body = build(data);
     const map = mapFor(data);
     const parsed = (await loadSchema(schema))?.safeParse(body);
     if (parsed && !parsed.success) {
-      sending.current[key] = false;
+      sending.current = false;
       const { fields, general } = toFieldErrors(parsed.error.issues, map);
-      setFormErrors(key, fields);
-      setMsg(key, { text: general[0] ?? t("common.checkMarkedFields"), cls: "err" });
+      setErrors(fields);
+      setMsg({ text: general[0] ?? t("common.checkMarkedFields"), cls: "err" });
       focusFirstInvalid(form);
       return;
     }
-    setFormErrors(key, {});
-    setBusyOf(key, true);
-    const r = await api("POST", path, { csrf, body });
-    sending.current[key] = false;
-    setBusyOf(key, false);
+    setErrors({});
+    setBusy(true);
+    const v = draftValues(id, data);
+    const sig = JSON.stringify(v);
+    const r = await api("POST", path, { csrf, body, idempotencyKey: draftKey(userId, id, v) });
+    if (!unsettled(r)) settleDraft(userId, id, sig, r.ok);
+    sending.current = false;
+    setBusy(false);
     if (!r.ok && r.fields !== undefined && r.fields.length > 0) {
-      setFormErrors(key, toFieldErrors(r.fields, map).fields);
+      setErrors(toFieldErrors(r.fields, map).fields);
       focusFirstInvalid(form);
     } else {
       // Nút gửi vừa bị vô hiệu → focus đang ở <body> (AUD-A11Y-009): đưa về khối thông báo của form (trừ khi người dùng đã sang chỗ khác).
@@ -110,226 +197,188 @@ export function RequestForms({ leaveTypes }: { leaveTypes: { id: string; name: s
         form.querySelector<HTMLElement>("[role=status]")?.focus();
     }
     setMsg(
-      key,
       r.ok
-        ? { text: t("requests.sent"), cls: "ok" }
-        : { text: r.error ?? t("common.sendFailed"), cls: "err" },
+        ? { text: text.sent, cls: "ok" }
+        : r.code === "IDEMPOTENCY_KEY_REUSED" // cùng nháp nhưng lý do nghỉ gõ lại khác: lần trước đã được ghi
+          ? { text: text.maybeSent, cls: "warn" }
+          : { text: r.error ?? t("common.sendFailed"), cls: "err" },
     );
-    if (r.ok) form.reset();
+    if (!r.ok) return;
+    // Mọi form đang mở của đơn này, kể cả chính nó, tự trống nếu nội dung vẫn là bản vừa gửi.
+    const ch = new BroadcastChannel(channel);
+    ch.postMessage(sig);
+    ch.close();
   }
 
-  const L = errors.leave;
-  const O = errors.ot;
-  const A = errors.adj;
-  const M = msgs;
-  const lb = `${base}-l`;
-  const ob = `${base}-o`;
-  const ab = `${base}-a`;
+  const field: Field = (label, name, props, tag) => {
+    const Tag = (tag ?? "input") as "input";
+    const caption = props.required ? text.required.replace("{label}", label) : label;
+    const input = <Tag name={name} {...props} {...fieldA11y(base, name, errors)} />;
+    return (
+      <>
+        {props.type === "checkbox" ? (
+          <label>
+            {input} {caption}
+          </label>
+        ) : (
+          <label className="field">
+            {caption}
+            {input}
+          </label>
+        )}
+        <FieldError base={base} name={name} errors={errors} />
+      </>
+    );
+  };
+
+  return (
+    <form
+      method="post"
+      className="card"
+      noValidate
+      aria-labelledby={`${base}-h`}
+      onSubmit={send}
+      ref={formRef}
+      onChange={() => {
+        const v = values();
+        saveDraft(userId, id, Object.keys(v).every((n) => untouched(control(n)!)) ? undefined : v);
+      }}
+    >
+      <h2 id={`${base}-h`}>{text[id].heading}</h2>
+      {fields(field)}
+      <p>
+        <SubmitButton className="btn btn-primary" busy={busy}>
+          {text[id].submit}
+        </SubmitButton>
+      </p>
+      <p role="status" tabIndex={-1} className={msg?.cls}>
+        {msg?.text}
+      </p>
+    </form>
+  );
+}
+
+const DATE = { type: "date", required: true };
+const TIME = { type: "time", required: true };
+const REASON = { maxLength: 1000, required: true };
+
+/** Đơn nghỉ, OT (đồng ý làm thêm ghi riêng), đề nghị sửa công — luôn có lý do. */
+export function RequestForms({
+  leaveTypes,
+  text,
+}: {
+  leaveTypes: { id: string; name: string }[];
+  text: RequestText;
+}) {
   return (
     <>
-      <form
-        method="post"
-        className="card"
-        noValidate
-        aria-labelledby={`${lb}-h`}
-        onSubmit={(e) =>
-          send(
-            e,
-            "leave",
-            "/api/app/leave-requests",
-            "LeaveFormInput",
-            (f) => ({
-              leave_type_id: f.get("type"),
-              start_at: vnIso(String(f.get("date")), String(f.get("from"))),
-              end_at: vnIso(textOrNull(f.get("until")) ?? String(f.get("date")), String(f.get("to"))),
-              minutes: Number(f.get("minutes")),
-              reason: textOrNull(f.get("reason")),
-            }),
-            leaveMap,
-          )
-        }
-      >
-        <h2 id={`${lb}-h`}>{t("requests.leave.heading")}</h2>
-        <label className="field">
-          {req(t("requests.leave.type"))}
-          <select name="type" required {...fieldA11y(lb, "type", L)}>
-            {leaveTypes.map((lt) => (
-              <option key={lt.id} value={lt.id}>
-                {lt.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <FieldError base={lb} name="type" errors={L} />
-        <label className="field">
-          {req(t("requests.date"))}
-          <input name="date" type="date" required {...fieldA11y(lb, "date", L)} />
-        </label>
-        <FieldError base={lb} name="date" errors={L} />
-        <label className="field">
-          {t("requests.leave.endDate")}
-          <input name="until" type="date" {...fieldA11y(lb, "until", L)} />
-        </label>
-        <FieldError base={lb} name="until" errors={L} />
-        <div className="row">
-          <div>
-            <label className="field">
-              {req(t("requests.leave.from"))}
-              <input name="from" type="time" defaultValue="08:00" required {...fieldA11y(lb, "from", L)} />
-            </label>
-            <FieldError base={lb} name="from" errors={L} />
-          </div>
-          <div>
-            <label className="field">
-              {req(t("requests.leave.to"))}
-              <input name="to" type="time" defaultValue="17:00" required {...fieldA11y(lb, "to", L)} />
-            </label>
-            <FieldError base={lb} name="to" errors={L} />
-          </div>
-          <div>
-            <label className="field">
-              {req(t("requests.leave.minutes"))}
-              <input
-                name="minutes"
-                type="number"
-                min={1}
-                defaultValue={480}
-                required
-                {...fieldA11y(lb, "minutes", L)}
-              />
-            </label>
-            <FieldError base={lb} name="minutes" errors={L} />
-          </div>
-        </div>
-        <label className="field">
-          {t("requests.reason")}
-          <textarea name="reason" maxLength={1000} {...fieldA11y(lb, "reason", L)} />
-        </label>
-        <FieldError base={lb} name="reason" errors={L} />
-        <SubmitButton className="btn btn-primary" busy={busy.leave}>
-          {t("requests.leave.submit")}
-        </SubmitButton>
-        <p role="status" tabIndex={-1} className={M.leave?.cls}>
-          {M.leave?.text}
-        </p>
-      </form>
-      <form
-        method="post"
-        className="card"
-        noValidate
-        aria-labelledby={`${ob}-h`}
-        onSubmit={(e) =>
-          send(
-            e,
-            "ot",
-            "/api/app/ot-requests",
-            "OtFormInput",
-            (f) => ({
-              business_date: f.get("date"),
-              minutes: Number(f.get("minutes")),
-              reason: f.get("reason"),
-              consent: f.get("consent") === "on",
-            }),
-            () => otMap,
-          )
-        }
-      >
-        <h2 id={`${ob}-h`}>{t("requests.ot.heading")}</h2>
-        <label className="field">
-          {req(t("requests.date"))}
-          <input name="date" type="date" required {...fieldA11y(ob, "date", O)} />
-        </label>
-        <FieldError base={ob} name="date" errors={O} />
-        <label className="field">
-          {req(t("requests.ot.minutes"))}
-          <input
-            name="minutes"
-            type="number"
-            min={1}
-            max={720}
-            defaultValue={120}
-            required
-            {...fieldA11y(ob, "minutes", O)}
-          />
-        </label>
-        <FieldError base={ob} name="minutes" errors={O} />
-        <label className="field">
-          {req(t("requests.reason"))}
-          <textarea name="reason" maxLength={1000} required {...fieldA11y(ob, "reason", O)} />
-        </label>
-        <FieldError base={ob} name="reason" errors={O} />
-        <label>
-          <input name="consent" type="checkbox" required {...fieldA11y(ob, "consent", O)} />{" "}
-          {req(t("requests.ot.consent"))}
-        </label>
-        <FieldError base={ob} name="consent" errors={O} />
-        <p>
-          <SubmitButton className="btn btn-primary" busy={busy.ot}>
-            {t("requests.ot.submit")}
-          </SubmitButton>
-        </p>
-        <p role="status" tabIndex={-1} className={M.ot?.cls}>
-          {M.ot?.text}
-        </p>
-      </form>
-      <form
-        method="post"
-        className="card"
-        noValidate
-        aria-labelledby={`${ab}-h`}
-        onSubmit={(e) =>
-          send(
-            e,
-            "adj",
-            "/api/app/adjustments",
-            "AdjustmentInput",
-            (f) => ({
-              action: "add_event",
-              new_kind: f.get("kind"),
-              new_at: vnIso(String(f.get("date")), String(f.get("time"))),
-              reason: f.get("reason"),
-            }),
-            adjMap,
-          )
-        }
-      >
-        <h2 id={`${ab}-h`}>{t("requests.adjustment.heading")}</h2>
-        <label className="field">
-          {t("requests.adjustment.kind")}
-          <select name="kind" {...fieldA11y(ab, "kind", A)}>
-            <option value="in">{KIND_LABEL.in}</option>
-            <option value="out">{KIND_LABEL.out}</option>
-          </select>
-        </label>
-        <FieldError base={ab} name="kind" errors={A} />
-        <div className="row">
-          <div>
-            <label className="field">
-              {req(t("requests.date"))}
-              <input name="date" type="date" required {...fieldA11y(ab, "date", A)} />
-            </label>
-            <FieldError base={ab} name="date" errors={A} />
-          </div>
-          <div>
-            <label className="field">
-              {req(t("requests.adjustment.time"))}
-              <input name="time" type="time" required {...fieldA11y(ab, "time", A)} />
-            </label>
-            <FieldError base={ab} name="time" errors={A} />
-          </div>
-        </div>
-        <label className="field">
-          {t("requests.adjustment.reason")}
-          <textarea name="reason" maxLength={1000} required {...fieldA11y(ab, "reason", A)} />
-        </label>
-        <FieldError base={ab} name="reason" errors={A} />
-        <SubmitButton className="btn btn-primary" busy={busy.adj}>
-          {t("requests.adjustment.submit")}
-        </SubmitButton>
-        <p role="status" tabIndex={-1} className={M.adj?.cls}>
-          {M.adj?.text}
-        </p>
-      </form>
+      <RequestForm
+        id="leave"
+        text={text}
+        path="/api/app/leave-requests"
+        schema="LeaveFormInput"
+        build={(f) => ({
+          leave_type_id: f.get("type"),
+          start_at: vnIso(f.get("date"), f.get("from")),
+          end_at: vnIso(textOrNull(f.get("until")) ?? f.get("date"), f.get("to")),
+          minutes: Number(f.get("minutes")),
+          reason: textOrNull(f.get("reason")),
+        })}
+        mapFor={leaveMap}
+        fields={(field) => (
+          <>
+            {field(
+              text.leave.type,
+              "type",
+              {
+                required: true,
+                children: leaveTypes.map((lt) => (
+                  <option key={lt.id} value={lt.id}>
+                    {lt.name}
+                  </option>
+                )),
+              },
+              "select",
+            )}
+            {field(text.date, "date", DATE)}
+            {field(text.leave.endDate, "until", { type: "date" })}
+            <div className="row">
+              <div>{field(text.leave.from, "from", { ...TIME, defaultValue: "08:00" })}</div>
+              <div>{field(text.leave.to, "to", { ...TIME, defaultValue: "17:00" })}</div>
+              <div>
+                {field(text.leave.minutes, "minutes", {
+                  type: "number",
+                  min: 1,
+                  defaultValue: 480,
+                  required: true,
+                })}
+              </div>
+            </div>
+            {field(text.reason, "reason", { maxLength: 1000 }, "textarea")}
+          </>
+        )}
+      />
+      <RequestForm
+        id="ot"
+        text={text}
+        path="/api/app/ot-requests"
+        schema="OtFormInput"
+        build={(f) => ({
+          business_date: f.get("date"),
+          minutes: Number(f.get("minutes")),
+          reason: f.get("reason"),
+          consent: f.get("consent") === "on",
+        })}
+        mapFor={() => otMap}
+        fields={(field) => (
+          <>
+            {field(text.date, "date", DATE)}
+            {field(text.ot.minutes, "minutes", {
+              type: "number",
+              min: 1,
+              max: 720,
+              defaultValue: 120,
+              required: true,
+            })}
+            {field(text.reason, "reason", REASON, "textarea")}
+            {field(text.ot.consent, "consent", { type: "checkbox", required: true })}
+          </>
+        )}
+      />
+      <RequestForm
+        id="adj"
+        text={text}
+        path="/api/app/adjustments"
+        schema="AdjustmentInput"
+        build={(f) => ({
+          action: "add_event",
+          new_kind: f.get("kind"),
+          new_at: vnIso(f.get("date"), f.get("time")),
+          reason: f.get("reason"),
+        })}
+        mapFor={adjMap}
+        fields={(field) => (
+          <>
+            {field(
+              text.adj.kind,
+              "kind",
+              {
+                children: Object.entries(KIND_LABEL).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                )),
+              },
+              "select",
+            )}
+            <div className="row">
+              <div>{field(text.date, "date", DATE)}</div>
+              <div>{field(text.adj.time, "time", TIME)}</div>
+            </div>
+            {field(text.reason, "reason", REASON, "textarea")}
+          </>
+        )}
+      />
     </>
   );
 }

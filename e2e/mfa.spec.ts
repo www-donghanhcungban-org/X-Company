@@ -6,6 +6,7 @@ import {
   expectNoHorizontalScroll,
   failOnCspViolation,
   logout,
+  openPage,
   seed,
   wrongTotpCode,
 } from "./helpers";
@@ -19,7 +20,7 @@ const CODE = "Mã xác thực (6 số)";
 /** Bước mật khẩu của người dùng seed; vai trò bắt buộc → bước mã hiện ra và ô mã nhận focus. */
 async function passwordStep(page: Page, key: string) {
   const s = seed();
-  await page.goto("/app/login");
+  await openPage(page, "/app/login");
   await page.getByLabel("Email").fill(s.users[key]!.email);
   await page.getByLabel("Mật khẩu").fill(s.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();

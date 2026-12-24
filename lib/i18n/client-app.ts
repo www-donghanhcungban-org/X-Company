@@ -1,6 +1,7 @@
-// Bộ dịch cho client của khu nội bộ: lõi + `messages/vi.app.json` (xem client.ts).
+// Bộ dịch cho client của khu nội bộ: lõi + `messages/vi.app.json` (xem client.ts). Hai tệp không chung nhóm khoá cấp một nên trải phẳng là đủ;
+// trùng nhóm thì khoá lõi biến mất khỏi kiểu và tsc đỏ ở nơi dùng.
 import core from "../../messages/vi.json";
 import app from "../../messages/vi.app.json";
-import { createTranslator, mergeMessages } from "./core.ts";
+import { createTranslator } from "./core.ts";
 
-export const t = createTranslator(mergeMessages(core, app) as typeof core & typeof app);
+export const t = createTranslator({ ...core, ...app });

@@ -101,7 +101,8 @@ export interface AdminRevision extends Revision {
 
 const REVISION_SQL = `
   SELECT r.id, r.page_id AS "pageId", r.version, r.title, r.summary, r.body_markdown AS "bodyMarkdown", r.seo_title AS "seoTitle",
-         r.seo_description AS "seoDescription", r.canonical_url AS "canonicalUrl", r.status, r.author_user_id AS "authorUserId",
+         r.seo_description AS "seoDescription", r.canonical_url AS "canonicalUrl",
+         r.cover_media_id AS "coverMediaId", r.status, r.author_user_id AS "authorUserId",
          r.reviewer_user_id AS "reviewerUserId", r.publish_at AS "publishAt", r.created_at AS "createdAt",
          r.restored_from_version AS "restoredFrom", p.type, p.slug, a.display_name AS "authorName",
          v.display_name AS "reviewerName", encode(sha256(convert_to(r::text, 'UTF8')), 'hex') AS tag

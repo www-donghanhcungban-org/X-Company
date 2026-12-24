@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/app/components/admin-parts";
 import { ApiForm } from "@/app/components/api-form";
-import { ContentFields, REVISION_LABEL, REVISION_TONE } from "@/app/components/cms-parts";
+import { ContentFields, COVER_CHOICES, REVISION_LABEL, REVISION_TONE } from "@/app/components/cms-parts";
+import { CoverImage } from "@/app/components/cover-image";
 import { EmptyState, Field, StatusBadge } from "@/app/components/ui";
 import { canCompany } from "@/app/server/modules";
 import { requirePageAccess } from "@/app/server/session";
 import { getAdminPage, getAdminRevision, lastReturnReason, revisionState } from "@/lib/cms/admin";
-import { lintMarkdown, renderMarkdown } from "@/lib/cms/markdown";
+import { lintMarkdown, PREVIEW_MEDIA_PATH, renderPreview } from "@/lib/cms/markdown";
+import { listMedia } from "@/lib/cms/media";
 import { getPool } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/i18n/format";
@@ -30,6 +32,7 @@ export default async function RevisionPage({ params }: { params: Promise<{ id: s
   const state = revisionState(rev, page, now);
   const scheduled = state === "scheduled";
   const returned = rev.status === "draft" ? await lastReturnReason(db, actor.companyId, id) : null;
+  const media = await listMedia(db, actor.companyId, { limit: COVER_CHOICES, offset: 0 });
   const warnings = lintMarkdown(rev.bodyMarkdown);
   const heading = t("content.rev.heading", { title: rev.title, n: rev.version });
   const api = `/api/app/cms/revisions/${id}`;
@@ -72,7 +75,7 @@ export default async function RevisionPage({ params }: { params: Promise<{ id: s
             labelledBy="soan"
             values={values}
           >
-            <ContentFields value={rev} />
+            <ContentFields value={rev} media={media.items} />
           </ApiForm>
           <ApiForm
             action={`${api}/submit`}
@@ -156,12 +159,15 @@ export default async function RevisionPage({ params }: { params: Promise<{ id: s
 
       <section aria-labelledby="xem-truoc">
         <h2 id="xem-truoc">{t("content.rev.preview")}</h2>
+        {rev.coverMediaId !== null && (
+          <CoverImage src={`${PREVIEW_MEDIA_PATH}${rev.coverMediaId}`} alt={t("content.field.cover")} />
+        )}
         {rev.bodyMarkdown.trim() === "" ? (
           <EmptyState>{t("content.rev.previewEmpty")}</EmptyState>
         ) : (
           <div className="card preview">
             {/* eslint-disable-next-line react/no-danger -- html chỉ do lib/web/safe-html.ts sinh (markdown-it html:false + safeUrl), cùng renderer với trang công khai */}
-            <div dangerouslySetInnerHTML={{ __html: renderMarkdown(rev.bodyMarkdown) }} />
+            <div dangerouslySetInnerHTML={{ __html: renderPreview(rev.bodyMarkdown) }} />
           </div>
         )}
       </section>

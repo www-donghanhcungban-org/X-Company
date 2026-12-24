@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActiveBadge } from "@/app/components/admin-parts";
 import { ApiForm } from "@/app/components/api-form";
 import { DataTable, Field, Pager } from "@/app/components/ui";
 import { offsetOf, type SearchParams } from "@/app/server/page-params";
@@ -25,7 +26,7 @@ export default async function DepartmentsPage({ searchParams }: { searchParams: 
       <h1>{t("org.departments")}</h1>
       <DataTable
         caption={t("org.departments")}
-        head={[t("org.code"), t("org.name"), t("org.branch"), t("org.parent")]}
+        head={[t("org.code"), t("org.name"), t("org.branch"), t("org.parent"), t("org.status")]}
         empty={t("org.noDepartments")}
       >
         {page.items.map((d) => (
@@ -36,6 +37,9 @@ export default async function DepartmentsPage({ searchParams }: { searchParams: 
             </td>
             <td>{d.branch_name}</td>
             <td>{d.parent_name ?? EMPTY}</td>
+            <td>
+              <ActiveBadge active={d.active} />
+            </td>
           </tr>
         ))}
       </DataTable>

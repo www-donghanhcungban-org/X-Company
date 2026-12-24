@@ -4,7 +4,8 @@ import { reviewReasonText } from "@/lib/attendance/labels";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { todayView } from "@/lib/today";
-import { EVENT_STATUS, KIND_LABEL, TASK_STATUS } from "@/app/components/labels";
+import { EVENT_STATUS, KIND_LABEL } from "@/app/components/labels";
+import { taskStatus } from "@/app/components/work-ui";
 import { ClockButtons } from "@/app/components/clock-buttons";
 import { SyncStatus } from "@/app/components/sync-status";
 import { formatDate, formatNumber, formatTime } from "@/lib/i18n/format";
@@ -59,7 +60,7 @@ export default async function TodayPage() {
           <ul className="list">
             {v.tasks.map((task) => (
               <li key={task.id}>
-                <strong>{task.title}</strong> · {TASK_STATUS[task.status] ?? task.status}
+                <strong>{task.title}</strong> · {taskStatus(task.status)}
                 {task.due_date && <> · {t("tasks.due", { date: formatDate(task.due_date) })}</>}
                 <br />
                 <span className="muted">{task.project_name}</span>

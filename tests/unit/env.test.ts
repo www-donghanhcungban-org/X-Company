@@ -181,6 +181,10 @@ describe("che bí mật khi dump (BASE-CFG-005)", () => {
     S3_ACCESS_KEY_ID: "s3-akid-leak-0123",
     // Giá trị giả entropy thấp (gitleaks generic-api-key bắt chuỗi ngẫu nhiên sau tên *_SECRET_*); vẫn đủ riêng để test che.
     S3_SECRET_ACCESS_KEY: "s3-gia-s3-gia-s3-gia-s3-gia",
+    SMTP_URL: "smtps://gui:smtp-pw-leak@mail.example.test",
+    SMTP_FROM: "no-reply@example.test",
+    VAPID_PUBLIC_KEY: `B${"a".repeat(86)}`,
+    VAPID_PRIVATE_KEY: "vapid-gia-".repeat(5).slice(0, 43),
   };
 
   test("JSON.stringify(maskedEnv) cho *** ở MỌI trường bí mật và không lộ giá trị", () => {
@@ -203,6 +207,8 @@ describe("che bí mật khi dump (BASE-CFG-005)", () => {
       "kms-token-leak",
       "s3-akid-leak",
       "s3-secret-leak",
+      "smtp-pw-leak",
+      "vapid-gia",
       DATA_KEY,
     ])
       assert.equal(dump.includes(leaked), false, `lộ ${leaked}`);
@@ -574,5 +580,36 @@ describe("khoá env ⊆ .env.example (AUD-CFG-001)", () => {
     assert.deepEqual(findExampleExtra([...spec, "LOG_LEVEL"], ex, new Set(), new Set(["DSAR_DAYS"])), [
       ".env.example đã bỏ DSAR_DAYS — xoá khỏi PENDING_REMOVAL_KEYS",
     ]);
+  });
+});
+
+describe("kênh gửi ra ngoài (D-005): SMTP và VAPID", () => {
+  const pub = `B${"a".repeat(86)}`;
+  const priv = "b".repeat(43);
+  test("không đặt → tắt, không lỗi; đặt một nửa → lỗi nêu tên biến còn thiếu", () => {
+    const off = loadEnv(GOOD);
+    assert.deepEqual([off.SMTP_URL, off.VAPID_PRIVATE_KEY], [undefined, undefined]);
+    for (const [half, missing] of [
+      [{ SMTP_URL: "smtps://mail.x.test" }, "SMTP_FROM"],
+      [{ SMTP_FROM: "a@x.test" }, "SMTP_URL"],
+      [{ VAPID_PUBLIC_KEY: pub }, "VAPID_PRIVATE_KEY"],
+      [{ VAPID_PRIVATE_KEY: priv }, "VAPID_PUBLIC_KEY"],
+    ] as const)
+      assert.deepEqual(
+        issueNames(() => loadEnv({ ...GOOD, ...half })),
+        [missing],
+      );
+  });
+  test("sai định dạng → lỗi không in giá trị", () => {
+    for (const bad of [
+      { SMTP_URL: "https://mail.x.test/bi-mat", SMTP_FROM: "a@x.test" },
+      { SMTP_URL: "smtp://mail.x.test", SMTP_FROM: "X Company <bi-mat@x.test>" },
+      { VAPID_PUBLIC_KEY: "bi-mat", VAPID_PRIVATE_KEY: priv },
+      { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: "bi-mat" },
+    ])
+      assert.throws(
+        () => loadEnv({ ...GOOD, ...bad }),
+        (e: Error) => !e.message.includes("bi-mat"),
+      );
   });
 });

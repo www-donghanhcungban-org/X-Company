@@ -479,6 +479,11 @@ describe("khoá ngoại: ON DELETE tường minh + index (catalog)", () => {
       "notification_user_fkey",
       "thông báo trong ứng dụng thuần phụ thuộc vòng đời tài khoản người nhận (T-080)",
     ],
+    ["push_subscription_user_fkey", "đăng ký Web Push thuần phụ thuộc vòng đời tài khoản"],
+    [
+      "push_subscription_session_fkey",
+      "đăng ký Web Push gắn phiên đã bật: đăng xuất/vô hiệu/dọn phiên thì thôi gửi tới trình duyệt đó",
+    ],
     ["mfa_challenge_user_id_fkey", "thử thách TOTP (≤ 5 phút) thuần phụ thuộc vòng đời tài khoản"],
     ["mfa_failure_user_id_fkey", "đếm lần sai TOTP (cửa sổ 15 phút) thuần phụ thuộc vòng đời tài khoản"],
   ]);
@@ -576,7 +581,23 @@ describe("EXPLAIN các truy vấn lõi: không Seq Scan trên bảng lớn", () 
       name: "approvals-pending",
       from: "lib/attendance/approvals.ts PENDING_APPROVALS_SQL — hàng chờ duyệt",
       sql: PENDING_APPROVALS_SQL,
-      params: () => [companyId, null, null, true, [], empId],
+      // Người duyệt cả công ty, mọi loại đơn; người xem là một tài khoản không tạo đơn nào.
+      params: () => [
+        companyId,
+        true,
+        [],
+        empId,
+        true,
+        [],
+        [],
+        "2026-11-01",
+        null,
+        BUSINESS_TZ,
+        empId,
+        [48, 24, 72, 168, 48],
+        201,
+        0,
+      ],
     },
     {
       name: "attendance-needs-review",

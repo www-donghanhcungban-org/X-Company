@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import pg from "pg";
 import { setPool, withTx, type Queryable } from "../lib/db/index.ts";
 import { loadActor } from "../lib/authz/load.ts";
-import { BUSINESS_TZ } from "../lib/nen/time.ts";
+import { BUSINESS_TZ, localDate } from "../lib/nen/time.ts";
 import { advancePeriod, createPeriod, lockPeriod } from "../lib/attendance/period.ts";
 // @ts-expect-error -- script .mjs thuần JS, không có khai báo kiểu (dùng chung với perf-load.mjs)
 import { PERIOD_EMPLOYEES, PERIOD_MONTHS } from "./lib/perf-users.mjs";
@@ -68,7 +68,9 @@ for (const m of months) {
     createPeriod(tx, hr, { code: m.code, startDate: m.start, endDate: m.end }),
   );
   for (const s of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-    await withTx((tx) => advancePeriod(tx, hr, periodId, s));
+    await withTx((tx) =>
+      advancePeriod(tx, hr, periodId, s, s === "employee_review" ? localDate(new Date()) : null),
+    );
   let queries = 0;
   const started = performance.now();
   try {

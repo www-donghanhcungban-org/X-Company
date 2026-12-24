@@ -383,6 +383,16 @@ pii:
     copies: "audit_event.reason (chỉ thêm, giữ theo thời hạn nhật ký kiểm toán); sao lưu DB"
     recipients: "HR"
     status: implemented
+  - table: period_confirmation
+    column: note
+    class: thuong
+    subject: nhan_vien
+    purpose: "ghi chú của nhân viên khi báo sai bảng công và trả lời của quản lý (văn bản tự do, có thể chứa dữ liệu cá nhân)"
+    legal_basis: "thực hiện hợp đồng lao động / nghĩa vụ pháp lý (pháp chế xác nhận)"
+    retention: "hồ sơ lao động/chấm công: 10 năm kể từ chấm dứt hợp đồng (D-030; nguồn luật mức B, chờ xác nhận pháp chế); ứng dụng không sửa, xoá được dòng, nội dung thay bằng nhãn cùng lúc ẩn danh họ tên qua hàm hẹp period_confirmation_erase_notes (0053); có trong bản xuất"
+    copies: "sao lưu DB; không chép vào audit_event"
+    recipients: "chính nhân viên, người duyệt công trong phạm vi, HR"
+    status: implemented
   - table: file_object
     column: original_name
     class: thuong
@@ -457,12 +467,12 @@ pii:
     column: endpoint
     class: thuong
     subject: nguoi_dung
-    purpose: "Web Push (VAPID, D-005)"
+    purpose: "Web Push (VAPID, D-005): địa chỉ trình duyệt đã tự bật nhận thông báo đẩy"
     legal_basis: "thực hiện hợp đồng lao động; an ninh hệ thống (pháp chế xác nhận)"
-    retention: "theo vòng đời tài khoản; chưa chốt — HR/pháp chế"
-    copies: "chưa có"
+    retention: "theo phiên đã bật: xoá khi đăng xuất, tắt, vô hiệu/xoá tài khoản, dịch vụ báo 404/410, hoặc dọn phiên hết hạn (30 ngày); bản xuất chỉ có tên dịch vụ và lúc bật"
+    copies: "sao lưu DB"
     recipients: "dịch vụ Web Push"
-    status: planned
+    status: implemented
   - table: data_subject_request
     column: note
     class: thuong
@@ -556,7 +566,14 @@ reviewed_non_pii:
   - table: job_application
     column: phone_bidx
     reason: "chỉ mục mù HMAC-SHA256 (không đảo ngược được nếu không có khoá DATA_INDEX_KEY) của job_application.phone (T-048) — dữ liệu cá nhân gốc đã khai ở cột bản rõ tương ứng; cột này không chứa bản rõ"
+  - table: cms_revision
+    column: cover_media_id
+    reason: "id ảnh đại diện của trang website, không phải dữ liệu cá nhân"
 linked_tables:
+  - table: cms_media
+    note: "ảnh của website theo người tải lên; metadata (vị trí chụp, thiết bị) bị bỏ trước khi lưu; ảnh có người thật chỉ đăng khi đã có đồng ý của họ"
+  - table: import_batch
+    note: "lô nhập dữ liệu ban đầu theo người chạy; dòng nhập (import_row) chỉ lưu băm của khoá tự nhiên"
   - table: mfa_challenge
     note: "thử thách xác thực hai bước theo người dùng (băm token, bí mật tạm mã hoá; ≤ 5 phút)"
   - table: mfa_failure
@@ -569,8 +586,12 @@ linked_tables:
     note: "sổ phép theo nhân viên; sổ chỉ thêm nên lý do điều chỉnh không xoá được (DPIA §4)"
   - table: ot_request
     note: "đề nghị làm thêm giờ theo nhân viên; lý do, căn cứ vượt hạn mức, ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên"
+  - table: attendance_trip
+    note: "đơn công tác, làm từ xa theo nhân viên, có người phụ trách; lý do và ghi chú duyệt là văn bản tự do, có trong bản xuất, xoá cùng lúc ẩn danh họ tên; lý do không chép vào audit; bản sao ghi chú duyệt ở audit_event.reason không xoá được (sổ chỉ thêm)"
   - table: period_line
     note: "dòng bảng công theo nhân viên"
+  - table: period_receipt
+    note: "xác nhận nhận bản xuất bảng công theo tài khoản: phiên bản, mã kiểm, thời điểm; chỉ thêm, không nội dung tự do"
   - table: timesheet_entry
     note: "giờ dự án theo nhân viên; ghi chú và ghi chú duyệt là văn bản tự do, xoá cùng lúc ẩn danh họ tên"
   - table: attendance_adjustment
@@ -584,4 +605,4 @@ linked_tables:
   - table: task_checklist_item
     note: "mục checklist của việc theo người thêm; nội dung là văn bản tự do, có trong bản xuất, giữ như tài liệu nghiệp vụ của dự án"
   - table: comment
-    note: "bình luận (văn bản tự do) theo tác giả, giữ như tài liệu nghiệp vụ của dự án"
+    note: "bình luận (văn bản tự do) theo tác giả; trên việc, dự án: giữ như tài liệu nghiệp vụ của dự án; trên đơn nghỉ, làm thêm, sửa công: có trong bản xuất của chủ đơn (không kèm người viết), nội dung xoá cùng lúc ẩn danh họ tên chủ đơn"

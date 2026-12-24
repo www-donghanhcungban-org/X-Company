@@ -1,5 +1,6 @@
 // Dữ liệu trên thiết bị theo người dùng (SPEC-pwa, AT12) — logic thuần; phần IndexedDB nằm ở app/components/offline.
 // Mỗi người dùng một database `xc-<userId>`; khởi động với phiên của người khác → xoá DB không thuộc phiên hiện tại.
+import { dropExpired, type Drafts } from "./drafts.pure.ts";
 import type { QueueItem, QueueSummary } from "./queue.ts";
 
 export const DB_PREFIX = "xc-";
@@ -16,8 +17,7 @@ export function foreignDatabases(names: string[], currentUserId: string | null):
   return names.filter((n) => n.startsWith(DB_PREFIX) && n !== mine);
 }
 
-/** Khoá localStorage của `DeviceMarker` — public/offline.js đọc cùng khoá (tests/unit/offline-page.test.ts khoá hai bên). */
-export const DEVICE_KEY = "xc-device";
+export { DEVICE_KEY } from "./drafts.pure.ts";
 
 /** Thông tin phiên trang chủ động ghi xuống thiết bị; thiết bị dùng chung không có. */
 export interface DeviceInfo {
@@ -39,20 +39,48 @@ export interface DeviceMarker extends DeviceInfo {
   pending: number;
   /** Số bản chờ đã mất vì trình duyệt thu hồi IndexedDB, chưa được người dùng xác nhận đã đọc. */
   lost: number;
+  /** Nháp biểu mẫu đơn: sống và mất cùng dấu này (vắng ở dấu do bản cũ ghi). */
+  drafts?: Drafts;
 }
 
-function parseMarker(raw: string | null, userId: string): DeviceMarker | null {
+/** Dấu của đúng người này, đã bỏ nháp quá hạn. */
+export function parseMarker(raw: string | null, userId: string, now = Date.now()): DeviceMarker | null {
   try {
     const m = JSON.parse(raw ?? "null") as DeviceMarker | null;
-    return m?.userId === userId ? m : null;
+    return m?.userId === userId ? dropExpired(m, now) : null;
   } catch {
     return null; // dấu hỏng: coi như chưa có, lần mở trang kế ghi lại
   }
 }
 
-/** Dấu mới khi mở trang nội bộ; cùng người thì giữ số đếm cũ để còn so với hàng chờ. */
-export function markDevice(raw: string | null, userId: string, info: DeviceInfo): DeviceMarker {
-  return { pending: 0, lost: 0, ...parseMarker(raw, userId), ...info, userId, v: SCHEMA_VERSION };
+/**
+ * Dấu với nháp của `form` thay bằng `v` (undefined = xoá). Không có dấu của người này → null, không tạo lại. `sent` = lần gửi chưa
+ * rõ kết quả (null = bỏ); vắng thì giữ nguyên, để sửa rồi trả lại nội dung cũ vẫn nhận ra đơn đã gửi.
+ */
+export function putDraft(
+  raw: string | null,
+  userId: string,
+  form: string,
+  v?: Record<string, string>,
+  now = Date.now(),
+  sent?: Drafts[string]["sent"],
+): DeviceMarker | null {
+  const m = parseMarker(raw, userId, now);
+  if (!m) return null;
+  const drafts = { ...m.drafts };
+  if (v) drafts[form] = { at: now, v, sent: sent === undefined ? drafts[form]?.sent : sent };
+  else delete drafts[form];
+  return { ...m, drafts };
+}
+
+/** Dấu mới khi mở trang nội bộ; cùng người thì giữ số đếm cũ (để còn so với hàng chờ) và nháp còn hạn. */
+export function markDevice(
+  raw: string | null,
+  userId: string,
+  info: DeviceInfo,
+  now = Date.now(),
+): DeviceMarker {
+  return { pending: 0, lost: 0, ...parseMarker(raw, userId, now), ...info, userId, v: SCHEMA_VERSION };
 }
 
 /**

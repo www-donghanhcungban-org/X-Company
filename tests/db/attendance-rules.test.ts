@@ -10,7 +10,6 @@ import { assignEmployment } from "../../lib/org/index.ts";
 import { requestLeave } from "../../lib/attendance/leave.ts";
 import { findAssignment, recordEvent, type EventInput } from "../../lib/attendance/events.ts";
 import {
-  advancePeriod,
   computeLines,
   createPeriod,
   decideAdjustment,
@@ -25,6 +24,7 @@ import { todayView } from "../../lib/today/index.ts";
 import { AppError } from "../../lib/nen/app-error.ts";
 import { freshDb, type TestDb } from "../helpers/db.ts";
 import { seedCompany, seedUser, setTestEnv } from "../helpers/fixtures.ts";
+import { walkToHrClosed } from "../helpers/period.ts";
 
 setTestEnv();
 const isCode = (code: string) => (e: unknown) => e instanceof AppError && e.code === code;
@@ -42,7 +42,7 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     await withTx((tx) =>
       assignEmployment(tx, { userId: null }, org.companyId, u.employeeId!, {
         departmentId: org.deptId,
-        validFrom: "2026-01-01",
+        validFrom: "2024-01-01", // trước mọi ngày công trong tệp: quyền duyệt xét theo phòng ban ở ngày đó
       }),
     );
     return (await loadActor(db.app, u.userId))!;
@@ -87,8 +87,7 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     ]);
   async function hrClosed(startDate: string, endDate: string): Promise<string> {
     const id = await withTx((tx) => createPeriod(tx, hr, { code: startDate, startDate, endDate }));
-    for (const s of ["employee_review", "manager_confirmed", "hr_closed"] as const)
-      await withTx((tx) => advancePeriod(tx, hr, id, s));
+    await walkToHrClosed(hr, id);
     return id;
   }
   const ask = (a: ActorContext, x: Omit<AdjustmentInput, "employeeId" | "reason">) =>
@@ -325,8 +324,8 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     const x = await getExport(db.app, hr, p);
     assert.equal(x.version, 2);
     assert.equal(x.rowCount, 2);
-    assert.match(x.content, /,2025-03-03,ok,540,0,0\r\n/);
-    assert.match(x.content, /,2025-03-04,ok,480,0,0\r\n/);
+    assert.match(x.content, /,2025-03-03,ok,540,0,0,\r\n/);
+    assert.match(x.content, /,2025-03-04,ok,480,0,0,\r\n/);
   });
 
   test("S-AT-27: về sớm ở ca hai khác địa điểm — giờ ra gán theo ca của lần vào còn mở, đúng thiết bị", async () => {
@@ -401,7 +400,7 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     const id = await ask(a, { action: "add_event", newKind: "out", newAt: vn(d, "17:00") });
     const r = await withTx((tx) => decideAdjustment(tx, hr, id, "approve"));
     assert.equal(r.newExportVersion, 2);
-    assert.match((await getExport(db.app, hr, p)).content, /,2024-03-04,ok,540,0,0\r\n/);
+    assert.match((await getExport(db.app, hr, p)).content, /,2024-03-04,ok,540,0,0,\r\n/);
   });
 
   test("S-AT-30: giờ ra vắt hai ca qua ranh kỳ → phát hành lại cả hai kỳ đã khoá; cần HR", async () => {
@@ -427,8 +426,8 @@ describe("quy tắc công quanh ranh ca và ranh kỳ", () => {
     const s = await getExport(db.app, hr, sep);
     const o = await getExport(db.app, hr, oct);
     assert.deepEqual([s.version, o.version], [2, 2]);
-    assert.match(s.content, /,2024-09-30,ok,480,0,0\r\n/);
-    assert.match(o.content, /,2024-10-01,ok,480,0,0\r\n/);
+    assert.match(s.content, /,2024-09-30,ok,480,0,0,\r\n/);
+    assert.match(o.content, /,2024-10-01,ok,480,0,0,\r\n/);
   });
 
   test("AUD-SEC-016: vân tay lưu DB không phải SHA-256 trần của toạ độ; dòng cũ vẫn nhận ra bản gửi lại", async () => {

@@ -13,6 +13,12 @@ const EXCEPTION_NOTE_OF = `(split_part(n.ref, ':', 1) = 'line' AND split_part(n.
     UNION ALL SELECT 'ot:' || id FROM ot_request WHERE employee_id = ANY($1::uuid[])
     UNION ALL SELECT 'adjustment:' || id FROM attendance_adjustment WHERE employee_id = ANY($1::uuid[])))`;
 
+/** Bình luận trên đơn nghỉ, làm thêm, sửa công của các nhân viên $1 (uuid[]). */
+const COMMENT_ON_REQUEST_OF = `(c.object_type, c.object_id) IN (
+    SELECT 'leave_request', id FROM leave_request WHERE employee_id = ANY($1::uuid[])
+    UNION ALL SELECT 'ot_request', id FROM ot_request WHERE employee_id = ANY($1::uuid[])
+    UNION ALL SELECT 'attendance_adjustment', id FROM attendance_adjustment WHERE employee_id = ANY($1::uuid[]))`;
+
 /**
  * Các nhóm dữ liệu của MỘT nhân viên cho bản xuất DSAR. Không kèm id/tên người khác (người duyệt, người ghi). Ghi chú duyệt và giải
  * trình là lời người khác viết VỀ chủ thể nên có trong bản xuất; người gửi bản xuất đọc lại trước khi gửi (nhắc ở màn hình HR).
@@ -30,7 +36,7 @@ export async function exportEmployeeRecords(
     "reason",
     await many(
       `SELECT r.id, t.name AS leave_type, r.start_at, r.end_at, r.minutes, r.reason, r.reason_enc, r.status, r.decided_at,
-              r.decision_note, r.created_at
+              r.cancelled_at, r.decision_note, r.created_at
          FROM leave_request r JOIN leave_type t ON t.id = r.leave_type_id
         WHERE r.company_id = $1 AND r.employee_id = $2 ORDER BY r.start_at, r.id`,
     ),
@@ -45,9 +51,11 @@ export async function exportEmployeeRecords(
          FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id LEFT JOIN worksite w ON w.id = a.worksite_id
         WHERE a.company_id = $1 AND a.employee_id = $2 ORDER BY a.business_date, s.start_time`,
     ),
-    // Bảng công đã chốt: chỉ phiên bản hiện hành của mỗi kỳ (bản cũ đã bị điều chỉnh thay thế).
+    // Bảng công đã chốt: chỉ phiên bản hiện hành của mỗi kỳ (bản cũ đã bị điều chỉnh thay thế). `day_type` = "holiday" là ngày lễ:
+    // thiếu nó thì ca rơi vào ngày lễ đọc thành vắng mặt.
     period_lines: await many(
-      `SELECT p.code AS period, l.business_date, l.status, l.present_minutes, l.ot_approved_minutes, l.leave_minutes, l.note
+      `SELECT p.code AS period, l.business_date, l.status, l.present_minutes, l.ot_approved_minutes, l.leave_minutes, l.day_type,
+              l.note
          FROM period_line l JOIN attendance_period p ON p.id = l.period_id AND p.current_version = l.version
         WHERE p.company_id = $1 AND l.employee_id = $2 ORDER BY l.business_date, l.id`,
     ),
@@ -66,6 +74,10 @@ export async function exportEmployeeRecords(
               j.decided_at, j.decision_note, j.created_at
          FROM attendance_adjustment j LEFT JOIN attendance_event e ON e.id = j.target_event_id
         WHERE j.company_id = $1 AND j.employee_id = $2 ORDER BY j.created_at, j.id`,
+    ),
+    attendance_trips: await many(
+      `SELECT kind, start_date, end_date, reason, status, decided_at, decision_note, created_at
+         FROM attendance_trip WHERE company_id = $1 AND employee_id = $2 ORDER BY start_date, id`,
     ),
     timesheet_entries: await many(
       `SELECT p.name AS project, k.title AS task, s.business_date, s.minutes, s.note, s.status, s.decided_at, s.decision_note,
@@ -86,11 +98,33 @@ export async function exportEmployeeRecords(
         [[employeeId], companyId],
       )
     ).rows,
+    // Xác nhận, báo sai bảng công của chủ thể và trả lời của quản lý: không kèm người trả lời.
+    period_confirmations: await many(
+      `SELECT p.code AS period, c.stage, c.decision, c.note, c.created_at
+         FROM period_confirmation c JOIN attendance_period p ON p.id = c.period_id
+        WHERE c.company_id = $1 AND c.employee_id = $2 ORDER BY c.id`,
+    ),
+    // Chỉ tên dịch vụ và lúc bật: địa chỉ đầy đủ và khoá là bí mật để gửi tới máy đó, ai cầm tệp xuất cũng dùng được.
+    push_subscriptions: await many(
+      `SELECT split_part(s.endpoint, '/', 3) AS service, s.created_at
+         FROM push_subscription s JOIN app_user u ON u.id = s.user_id
+        WHERE s.company_id = $1 AND u.employee_id = $2 ORDER BY s.created_at, s.id`,
+    ),
     // Phần do tài khoản của nhân viên viết/tải lên.
     comments: await many(
       `SELECT c.object_type, c.body, c.created_at FROM comment c JOIN app_user u ON u.id = c.author_user_id
         WHERE c.company_id = $1 AND u.employee_id = $2 ORDER BY c.created_at, c.id`,
     ),
+    // Lời người khác viết trên đơn của chủ thể: chỉ nội dung và giờ, không kèm người viết.
+    request_comments: (
+      await tx.query(
+        // sql-interp-allow: COMMENT_ON_REQUEST_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
+        `SELECT c.object_type, c.body, c.created_at FROM comment c JOIN app_user u ON u.id = c.author_user_id
+          WHERE c.company_id = $2 AND COALESCE(u.employee_id <> ALL($1::uuid[]), true) AND ${COMMENT_ON_REQUEST_OF}
+          ORDER BY c.created_at, c.id`,
+        [[employeeId], companyId],
+      )
+    ).rows,
     task_evidence: await many(
       `SELECT k.title AS task, v.kind, v.ref, v.added_at
          FROM task_evidence v JOIN app_user u ON u.id = v.added_by_user_id JOIN task k ON k.id = v.task_id
@@ -137,6 +171,9 @@ export async function eraseEmployeeFreeText(
   for (const sql of [
     "UPDATE ot_request SET reason = $2, exception_basis = NULL, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
     "UPDATE attendance_adjustment SET reason = $2, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    "UPDATE attendance_trip SET reason = $2, decision_note = NULL WHERE employee_id = ANY($1::uuid[])",
+    // sql-interp-allow: COMMENT_ON_REQUEST_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
+    `UPDATE comment c SET body = $2 WHERE ${COMMENT_ON_REQUEST_OF}`,
     "UPDATE reconciliation_note SET note = $2 WHERE employee_id = ANY($1::uuid[])",
     // sql-interp-allow: EXCEPTION_NOTE_OF là hằng SQL đầu tệp; giá trị qua $1, $2.
     `UPDATE period_exception_note n SET note = $2 WHERE ${EXCEPTION_NOTE_OF}`,
@@ -146,4 +183,6 @@ export async function eraseEmployeeFreeText(
       WHERE v.document_id = d.id AND v.version = 1 AND u.employee_id = ANY($1::uuid[])`,
   ])
     await tx.query(sql, [employeeIds, mark]);
+  // Bảng chỉ thêm: ứng dụng không có quyền UPDATE, đi qua hàm hẹp của migration 0053.
+  await tx.query("SELECT period_confirmation_erase_notes($1, $2)", [employeeIds, mark]);
 }

@@ -399,43 +399,48 @@ describe("BOLA / BFLA tầng HTTP", () => {
     assert.equal(st.rows[0].status, "pending");
   });
 
-  test("api1-bola POST /api/app/leave-requests POST /api/app/ot-requests POST /api/app/adjustments — danh tính lấy từ phiên, không từ body", async () => {
-    const lr = await post(H.leave!, "/api/app/leave-requests", emp, {
-      employee_id: emp2Id,
-      leave_type_id: leaveTypeId,
-      start_at: "2026-11-04T08:00:00+07:00",
-      end_at: "2026-11-04T12:00:00+07:00",
-      minutes: 240,
-    });
-    assert.equal(lr.status, 201);
-    const leave = await db.admin.query("SELECT employee_id FROM leave_request WHERE id = $1", [
-      (await lr.json()).id,
-    ]);
-    assert.equal(leave.rows[0].employee_id, empId);
-    const ot = await post(H.ot!, "/api/app/ot-requests", emp, {
-      employee_id: emp2Id,
-      business_date: "2026-11-05",
-      minutes: 60,
-      reason: "gấp",
-      consent: true,
-    });
-    assert.equal(ot.status, 201);
-    const otRow = await db.admin.query("SELECT employee_id FROM ot_request WHERE id = $1", [
-      (await ot.json()).id,
-    ]);
-    assert.equal(otRow.rows[0].employee_id, empId);
-    const adj = await post(H.adjust!, "/api/app/adjustments", emp, {
-      employee_id: emp2Id,
-      action: "add_event",
-      new_kind: "out",
-      new_at: new Date(Date.now() - 86_400_000).toISOString(), // quá khứ gần: đề nghị sửa công không được ở tương lai
-      reason: "quên bấm",
-    });
-    assert.equal(adj.status, 201);
-    const adjRow = await db.admin.query("SELECT employee_id FROM attendance_adjustment WHERE id = $1", [
-      (await adj.json()).id,
-    ]);
-    assert.equal(adjRow.rows[0].employee_id, empId);
+  test("api1-bola POST /api/app/leave-requests POST /api/app/ot-requests POST /api/app/adjustments — nhân viên gửi mã người khác → 403, không đơn nào được tạo; không gửi mã thì danh tính lấy từ phiên", async () => {
+    const forms: [Handler, string, string, object][] = [
+      [
+        H.leave!,
+        "/api/app/leave-requests",
+        "leave_request",
+        {
+          leave_type_id: leaveTypeId,
+          start_at: "2026-11-04T08:00:00+07:00",
+          end_at: "2026-11-04T12:00:00+07:00",
+          minutes: 240,
+        },
+      ],
+      [
+        H.ot!,
+        "/api/app/ot-requests",
+        "ot_request",
+        { business_date: "2026-11-05", minutes: 60, reason: "gấp", consent: true },
+      ],
+      [
+        H.adjust!,
+        "/api/app/adjustments",
+        "attendance_adjustment",
+        {
+          action: "add_event",
+          new_kind: "out",
+          new_at: new Date(Date.now() - 86_400_000).toISOString(), // quá khứ gần: đề nghị sửa công không được ở tương lai
+          reason: "quên bấm",
+        },
+      ],
+    ];
+    for (const [handler, url, table, body] of forms) {
+      assert.equal((await post(handler, url, emp, { ...body, employee_id: emp2Id })).status, 403, url);
+      const stolen = await db.admin.query(`SELECT 1 FROM ${table} WHERE employee_id = $1`, [emp2Id]);
+      assert.equal(stolen.rowCount, 0, table);
+      const own = await post(handler, url, emp, body);
+      assert.equal(own.status, 201, url);
+      const row = await db.admin.query(`SELECT employee_id FROM ${table} WHERE id = $1`, [
+        (await own.json()).id,
+      ]);
+      assert.equal(row.rows[0].employee_id, empId);
+    }
     // Huỷ sự kiện chấm công của người khác bằng id → không được chấp nhận.
     const ev = await post(H.events!, "/api/app/attendance/events", emp2, {
       kind: "in",

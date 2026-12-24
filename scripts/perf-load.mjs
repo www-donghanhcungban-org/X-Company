@@ -33,6 +33,7 @@ import {
 } from "./lib/perf-stats.mjs";
 import {
   PERF_ATTENDANCE_USERS,
+  PERF_REPLAYS_PER_USER,
   PERIOD_EMPLOYEES,
   PERIOD_MONTHS,
   perfAttendanceEmail,
@@ -255,7 +256,6 @@ async function main() {
         Array.from({ length: n }, () => login(base, origin, U(k).email, pw, { "x-forwarded-for": ip() })),
       );
     const nvS = await sess("nv", 4);
-    const nv2S = await sess("nv2", 2);
     const tlS = await sess("tl", 2);
     const salesS = await sess("sales", 2);
     const pick = (arr, id) => arr[id % arr.length];
@@ -379,72 +379,70 @@ async function main() {
         }),
       "Trình tự sự kiện xen kẽ có thể bị 409 nghiệp vụ — chấp nhận, không tính là lỗi hệ thống (xem mục mã trạng thái để biết có xuất hiện không); 5xx và lỗi mạng luôn là lỗi.",
     );
-    // Tạo đơn OT: trần nghiệp vụ theo ngày/tháng → đúng N request, mỗi cái một ngày riêng của quá khứ.
-    const otN = 120;
-    const otSessions = [...nv2S, ...nvS.slice(2)];
+    // Tạo đơn OT: mỗi nhân viên một đơn, không chạm hạn mức làm thêm, trần đơn chờ hay giới hạn tần suất của một người.
+    const otRequest = (s, key, body) => ({
+      method: "POST",
+      path: "/api/app/ot-requests",
+      headers: writeHeaders(s, origin, { "idempotency-key": key }),
+      body,
+    });
+    const otN = attS.length;
     await run(
       "Tạo đơn OT có Idempotency-Key (POST /api/app/ot-requests)",
-      `${otN} đơn, mỗi đơn một ngày nghiệp vụ riêng (trần OT theo ngày/tháng) và khoá riêng, 8 kết nối.`,
+      `${otN} đơn của ${otN} nhân viên, khoá riêng, 8 kết nối.`,
       8,
       "otCreate",
-      [201, 422],
+      [201],
       async () => {
         const r = await driveCount({
           base,
           agent,
           conns: 8,
           count: otN,
-          expected: [201, 422],
-          next: (i) => ({
-            method: "POST",
-            path: "/api/app/ot-requests",
-            headers: writeHeaders(otSessions[i % otSessions.length], origin, {
-              "idempotency-key": `perf-ot-${randomUUID()}`,
-            }),
-            body: JSON.stringify({
-              business_date: otDate(30 + i),
-              minutes: 20,
-              reason: "đo tải",
-              consent: true,
-            }),
-          }),
+          expected: [201],
+          next: (i) =>
+            otRequest(
+              attS[i],
+              `perf-ot-${randomUUID()}`,
+              JSON.stringify({ business_date: otDate(30), minutes: 20, reason: "đo tải", consent: true }),
+            ),
         });
         r.fixedCount = true;
         return r;
       },
-      "Chấp nhận 201 và 422 (vượt hạn mức nghiệp vụ theo tháng — luật hợp lệ); 5xx/lỗi mạng là lỗi.",
+      "Chỉ 201 là đạt: 4xx nghĩa là kịch bản chạm luật nghiệp vụ, không đo đường ghi.",
     );
-    const replayKey = `perf-replay-${randomUUID()}`;
-    const replayBody = JSON.stringify({
-      business_date: otDate(400),
-      minutes: 20,
-      reason: "phát lại",
-      consent: true,
-    });
-    const first = await request(base, {
-      method: "POST",
-      path: "/api/app/ot-requests",
-      headers: writeHeaders(nv2S[0], origin, { "idempotency-key": replayKey }),
-      body: replayBody,
-      agent,
-    });
+    // Lần đầu phải thật sự tạo đơn; không thì các lần sau chỉ phát lại một lỗi và kịch bản xanh giả.
+    const replays = attS.map((s) =>
+      otRequest(
+        s,
+        `perf-replay-${randomUUID()}`,
+        JSON.stringify({ business_date: otDate(31), minutes: 20, reason: "phát lại", consent: true }),
+      ),
+    );
+    for (const o of replays) {
+      const first = await request(base, { ...o, agent });
+      if (first.status !== 201)
+        throw new Error(`phát lại Idempotency-Key: lần đầu phải tạo được đơn (201), nhận ${first.status}`);
+    }
     await run(
       "Phát lại Idempotency-Key (POST /api/app/ot-requests)",
-      `Cùng khoá + cùng thân (lần đầu → ${first.status}); các lần sau phải phát lại nguyên văn.`,
+      `Cùng khoá + cùng thân (lần đầu → 201); ${PERF_REPLAYS_PER_USER} lần phát lại cho mỗi khoá của ${replays.length} nhân viên, chia vòng tròn.`,
       8,
       "otReplay",
-      [first.status],
-      () =>
-        drv({
+      [201],
+      async () => {
+        const r = await driveCount({
+          base,
+          agent,
           conns: 8,
-          expected: [first.status],
-          next: () => ({
-            method: "POST",
-            path: "/api/app/ot-requests",
-            headers: writeHeaders(nv2S[0], origin, { "idempotency-key": replayKey }),
-            body: replayBody,
-          }),
-        }),
+          count: replays.length * PERF_REPLAYS_PER_USER,
+          expected: [201],
+          next: (i) => replays[i % replays.length],
+        });
+        r.fixedCount = true;
+        return r;
+      },
     );
     await run(
       "Danh sách phân trang (tasks, inquiries ≥ 1 500 hàng)",

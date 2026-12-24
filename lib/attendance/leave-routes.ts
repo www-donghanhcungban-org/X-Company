@@ -2,7 +2,14 @@
 // POST /api/app/me/requests/:type/:id/cancel, POST /api/app/leave-requests/:id/cancel (huỷ đơn đã duyệt).
 import { z } from "zod";
 import { getPool, withTx } from "../db/index.ts";
-import { json, readJson, withActor, type GuardOptions } from "../http/index.ts";
+import {
+  EMPLOYEE_WRITE,
+  json,
+  readJson,
+  withActor,
+  type GuardOptions,
+  type RateLimit,
+} from "../http/index.ts";
 import { t } from "../i18n/index.ts";
 import { AppError } from "../nen/app-error.ts";
 import { parsePage } from "../nen/pagination.ts";
@@ -10,8 +17,11 @@ import { createLeaveType, LEDGER_MAX_EMPLOYEES, postLedgerBatch, updateLeaveType
 import { cancelApprovedLeave } from "./leave.ts";
 import { cancelMyRequest, listMyRequests, myBalances, REQUEST_TYPES } from "./my-requests.ts";
 import { CodeField, NameField, pathId, VersionField } from "./shift-routes.ts";
+import { uuidField } from "../nen/uuid.ts";
 
 const IDEMPOTENT: GuardOptions = { idempotent: true };
+/** Mỗi lần ghi sổ phép tới hàng trăm người. */
+const LEDGER: RateLimit = { bucket: "leave.ledger", max: 30, windowSec: 60 };
 const flag = z.boolean({ error: t("err.shared.thieuLuaChon") });
 
 export const LeaveTypeBody = z.object({
@@ -33,10 +43,10 @@ const LEDGER_MAX_MINUTES = 366 * 24 * 60;
 const soPhut = t("err.attendance.soPhutButToan", { max: LEDGER_MAX_MINUTES });
 export const LeaveLedgerBody = z.object({
   employee_ids: z
-    .array(z.uuid(t("err.shared.chonNhanVien")), { error: t("err.shared.chonNhanVien") })
+    .array(uuidField(t("err.shared.chonNhanVien")), { error: t("err.shared.chonNhanVien") })
     .min(1, t("err.shared.chonNhanVien"))
     .max(LEDGER_MAX_EMPLOYEES, t("err.shared.quaNhieuNhanVien", { max: LEDGER_MAX_EMPLOYEES })),
-  leave_type_id: z.uuid(t("err.attendance.loaiPhepKhongTonTai")),
+  leave_type_id: uuidField(t("err.attendance.loaiPhepKhongTonTai")),
   entry_type: z.enum(["accrual", "adjustment"], t("err.attendance.chonLoaiButToan")),
   /** Dương = cộng, âm = trừ (chỉ với điều chỉnh). */
   minutes: z
@@ -87,19 +97,22 @@ export const postLeaveTypeUpdate = withActor(async (ctx) => {
   return json({ id, version });
 }, IDEMPOTENT);
 
-export const postLeaveLedger = withActor(async (ctx) => {
-  const b = LeaveLedgerBody.parse(await readJson(ctx.req));
-  const posted = await withTx((tx) =>
-    postLedgerBatch(tx, ctx.actor, {
-      employeeIds: b.employee_ids,
-      leaveTypeId: b.leave_type_id,
-      entryType: b.entry_type,
-      minutes: b.minutes,
-      reason: b.reason,
-    }),
-  );
-  return json({ posted }, 201);
-}, IDEMPOTENT);
+export const postLeaveLedger = withActor(
+  async (ctx) => {
+    const b = LeaveLedgerBody.parse(await readJson(ctx.req));
+    const posted = await withTx((tx) =>
+      postLedgerBatch(tx, ctx.actor, {
+        employeeIds: b.employee_ids,
+        leaveTypeId: b.leave_type_id,
+        entryType: b.entry_type,
+        minutes: b.minutes,
+        reason: b.reason,
+      }),
+    );
+    return json({ posted }, 201);
+  },
+  { ...IDEMPOTENT, rateLimit: LEDGER },
+);
 
 export const postCancelApprovedLeave = withActor(async (ctx) => {
   const id = pathId(ctx.req, 2);
@@ -117,11 +130,14 @@ export const getMyRequests = withActor(async (ctx) => {
   return json({ ...p, balances });
 });
 
-export const postCancelMyRequest = withActor(async (ctx) => {
-  const id = pathId(ctx.req, 2);
-  const raw = new URL(ctx.req.url).pathname.split("/").at(-3);
-  const type = REQUEST_TYPES.find((x) => x === raw);
-  if (type === undefined) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
-  await withTx((tx) => cancelMyRequest(tx, ctx.actor, type, id));
-  return json({ ok: true });
-}, IDEMPOTENT);
+export const postCancelMyRequest = withActor(
+  async (ctx) => {
+    const id = pathId(ctx.req, 2);
+    const raw = new URL(ctx.req.url).pathname.split("/").at(-3);
+    const type = REQUEST_TYPES.find((x) => x === raw);
+    if (type === undefined) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+    await withTx((tx) => cancelMyRequest(tx, ctx.actor, type, id));
+    return json({ ok: true });
+  },
+  { ...IDEMPOTENT, rateLimit: EMPLOYEE_WRITE },
+);

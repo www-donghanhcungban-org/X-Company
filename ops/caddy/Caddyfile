@@ -1,10 +1,28 @@
 # Caddyfile MẪU cho tên miền thật (T-055, D-041): Caddy chấm dứt TLS bằng chứng chỉ ACME tự động (Let's Encrypt/ZeroSSL),
 # chuyển http → https, app chạy sau proxy với TRUST_PROXY_HOPS=1 và APP_ORIGIN=https://{$SITE_DOMAIN}.
 # Biến môi trường: SITE_DOMAIN (vd app.congty.vn), ACME_EMAIL (hộp thư nhận cảnh báo hết hạn), APP_UPSTREAM (vd 127.0.0.1:3000).
-# Kiểm cú pháp trong `npm run -s staging:drill` (`caddy validate`); staging cục bộ dùng `tls internal` (scripts/staging-drill.mjs).
+# Kiểm cú pháp trong `npm run -s staging:drill` (`caddy validate`); staging cục bộ dùng `tls internal` (scripts/staging-drill.mjs)
+# và CHÍNH khối log_format dưới đây, rồi tìm thử một từ khoá lạ và đòi log không có nó.
+
+# Từ khoá tìm kiếm (`q`, thường là tên người) không được vào log. Nó còn nằm ở Referer của yêu cầu kế tiếp, trạng thái định tuyến của Next
+# và Location của chuyển hướng, nên bỏ hẳn các header khỏi log. Áp cho cả log truy cập lẫn log lỗi (log mặc định, ghi khi app không trả lời).
+(log_format) {
+	format filter {
+		wrap json
+		request>uri query {
+			replace q REDACTED
+		}
+		request>headers delete
+		resp_headers delete
+	}
+}
+
 {
 	email {$ACME_EMAIL}
 	admin off
+	log {
+		import log_format
+	}
 }
 
 {$SITE_DOMAIN} {
@@ -15,6 +33,6 @@
 	reverse_proxy {$APP_UPSTREAM}
 	log {
 		output stdout
-		format json
+		import log_format
 	}
 }

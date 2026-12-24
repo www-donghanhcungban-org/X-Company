@@ -2,6 +2,7 @@
 // /api/app/me/password (tự đổi). Quyền kiểm trong ./users.ts. Mật khẩu tạm chỉ có trong phản hồi lần đầu: `oneTimeFields` làm bản
 // lưu của lớp idempotency mang null; json() đặt no-store; log/audit chỉ có id.
 import { z } from "zod";
+import { endGrant } from "../authz/grants.ts";
 import { ROLES } from "../authz/index.ts";
 import { getPool, withTx } from "../db/index.ts";
 import {
@@ -30,6 +31,7 @@ import {
   resetPassword,
   type UserActor,
 } from "./users.ts";
+import { parseUuid, uuidField } from "../nen/uuid.ts";
 
 const text = (max: number, missing: string) =>
   z.string({ error: missing }).trim().min(1, missing).max(max, t("validation.admin.tooLong", { max }));
@@ -66,10 +68,15 @@ export const ResetPasswordBody = z.object(reauth);
 /** `company`, `self` (chỉ dữ liệu của chính người đó) hoặc `<branch|department|project>:<id>`. */
 const SCOPE_RE = /^(?:company|self|(?:branch|department|project):[0-9a-f-]{36})$/;
 export const GrantBody = z.object({
-  user_id: z.uuid({ error: t("validation.admin.user") }),
+  user_id: uuidField(t("validation.admin.user")),
   role: z.enum(ROLES, { error: t("validation.admin.role") }),
   scope: z.string({ error: t("validation.admin.scope") }).regex(SCOPE_RE, t("validation.admin.scope")),
   valid_to: z.iso.datetime({ offset: true, error: t("validation.admin.datetime") }).nullish(),
+});
+export const GrantEndBody = z.strictObject({
+  /** Thời điểm hết hạn, ở tương lai và sớm hơn hạn đang có. */
+  valid_to: z.iso.datetime({ offset: true, error: t("validation.admin.datetime") }),
+  reason,
 });
 export const ChangePasswordBody = z
   .object({
@@ -95,9 +102,9 @@ const reauthOf = (ctx: ActorRequestContext) => ({
 });
 
 function idFromPath(req: Request): string {
-  const v = new URL(req.url).pathname.split("/").at(-2);
-  if (!z.uuid().safeParse(v).success) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
-  return v!;
+  const v = parseUuid(new URL(req.url).pathname.split("/").at(-2));
+  if (v === null) throw new AppError("NOT_FOUND", 404, t("err.shared.khongTimThay"));
+  return v;
 }
 
 /** Dòng log bảo mật cho thay đổi tài khoản/vai trò (audit có chi tiết; ở đây chỉ id và tên hành động). */
@@ -191,6 +198,18 @@ export const postGrantRevoke = withActor(
     const b = ReasonBody.parse(await readJson(ctx.req, kb(4)));
     await withTx((tx) => removeGrant(tx, actorOf(ctx), id, b.reason));
     logAccount(id, "revoke", "role_grant");
+    return json({ ok: true });
+  },
+  { idempotent: true },
+);
+
+/** Hẹn vai trò hết hạn (chỉ rút ngắn); quyền `access.manage` kiểm trong endGrant. */
+export const postGrantEnd = withActor(
+  async (ctx) => {
+    const id = idFromPath(ctx.req);
+    const b = GrantEndBody.parse(await readJson(ctx.req, kb(4)));
+    await withTx((tx) => endGrant(tx, actorOf(ctx), ctx.actor.companyId, id, new Date(b.valid_to), b.reason));
+    logAccount(id, "grant_end", "role_grant");
     return json({ ok: true });
   },
   { idempotent: true },

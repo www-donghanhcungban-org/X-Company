@@ -9,8 +9,8 @@ import { fetchLimit, toPage, type Page, type PageRequest } from "../nen/paginati
 import { localDate } from "../nen/time.ts";
 import { MS_PER_DAY } from "../nen/units.ts";
 import { addDays } from "./compute.ts";
-import { computeLines } from "./period.ts";
 import { actionScope, auditDecision } from "./scope.ts";
+import { usedShift } from "./shift-usage.ts";
 
 /** Khoảng ngày tối đa mỗi lần giao/xem (hai tháng). */
 export const SHIFT_RANGE_MAX_DAYS = 62;
@@ -213,14 +213,15 @@ export interface ShiftEmployee {
   department: string | null;
 }
 
-/** Nhân viên actor giao ca được ở ngày `date` (đang làm việc), theo mã. */
+/** Nhân viên đang làm việc mà actor có quyền `action` ở ngày `date` (mặc định: giao ca được), theo mã. */
 export async function shiftEmployees(
   db: Queryable,
   actor: ActorContext,
   date: string,
   page: PageRequest,
+  action: "shift.manage" | "attendance.approve" = "shift.manage",
 ): Promise<Page<ShiftEmployee>> {
-  const s = actionScope(actor, "shift.manage");
+  const s = actionScope(actor, action);
   const { rows } = await db.query<{
     id: string;
     code: string;
@@ -251,6 +252,27 @@ export async function shiftWorksites(
     [companyId],
   );
   return rows;
+}
+
+/**
+ * Địa điểm còn ca phải chấm công: ca từ hôm nay, hoặc ca hôm trước còn trong giờ nhận chấm ra (cùng cửa sổ với `findAssignment`).
+ * Lùi hai ngày: ca dài gần 24 giờ cộng phần trễ tối đa 12 giờ kết thúc ở ngày thứ ba.
+ */
+export async function worksiteHasOpenShifts(
+  tx: Queryable,
+  companyId: string,
+  worksiteId: string,
+  now: Date,
+): Promise<boolean> {
+  const today = localDate(now);
+  const { rows } = await tx.query(
+    `SELECT 1 FROM shift_assignment a JOIN shift_template s ON s.id = a.shift_template_id
+      WHERE a.company_id = $1 AND a.worksite_id = $2 AND a.business_date >= $3::date AND (a.business_date >= $4::date
+        OR (a.business_date + s.end_time + CASE WHEN s.end_time <= s.start_time THEN interval '1 day' ELSE interval '0' END)
+             AT TIME ZONE s.tz + make_interval(mins => s.late_grace_minutes) >= $5::timestamptz) LIMIT 1`,
+    [companyId, worksiteId, addDays(today, -2), today, now],
+  );
+  return rows.length > 0;
 }
 
 /** Quyền trên TỪNG cặp (nhân viên, ngày): chuyển phòng giữa khoảng thì ngày ở phòng khác bị từ chối. Nhân viên lạ → 404. */
@@ -382,10 +404,11 @@ export async function assignShifts(
   );
   if (!tpl.rows[0]?.active) throw invalid(t("err.attendance.mauCaKhongDungDuoc"));
   if (i.worksiteId) {
-    const w = await tx.query("SELECT 1 FROM worksite WHERE company_id = $1 AND id = $2 AND active", [
-      actor.companyId,
-      i.worksiteId,
-    ]);
+    // Giữ dòng tới hết giao dịch: ngừng dùng địa điểm cùng lúc phải chờ rồi thấy ca vừa giao (`updateWorksite`).
+    const w = await tx.query(
+      "SELECT 1 FROM worksite WHERE company_id = $1 AND id = $2 AND active FOR KEY SHARE",
+      [actor.companyId, i.worksiteId],
+    );
     if (w.rows.length === 0) throw invalid(t("err.attendance.diaDiemKhongDungDuoc"));
   }
   // Khoá TRƯỚC khi đọc ngày nghỉ việc: cho nghỉ việc giữ cùng khoá lúc bỏ ca, nên không ca nào lọt lại sau ngày nghỉ.
@@ -450,7 +473,8 @@ interface AssignmentKey {
 /**
  * Xoá các ca, trừ khi có ca đã có sự kiện công: sự kiện gắn với ca (kể cả đã huỷ hiệu lực — là bằng chứng gốc), sự kiện chưa
  * gắn ca nào nằm trong cửa sổ của ca (chấm trước khi ca được giao, bảng công đang tính cho ca này), hoặc bảng công đang tính ca
- * khác vắng — cặp vào–ra vắt qua nhiều ca liền kề cho ca giữa có công dù không sự kiện nào gắn riêng với nó.
+ * khác vắng — cặp vào–ra vắt qua nhiều ca liền kề cho ca giữa có công dù không sự kiện nào gắn riêng với nó. Sự kiện cần xác
+ * minh, đơn xin thêm và đơn huỷ lần chấm đang chờ cũng được tính: duyệt sau khi bỏ ca thì công của ca giữa mất.
  */
 async function removeRows(tx: Queryable, actor: ActorContext, rows: readonly AssignmentKey[]) {
   for (const r of rows) requireNotOwnPast(actor, [r.employee_id], [r.business_date]);
@@ -477,11 +501,7 @@ async function removeRows(tx: Queryable, actor: ActorContext, rows: readonly Ass
     new AppError("SHIFT_HAS_EVENTS", 409, t("err.attendance.caDaCoSuKien", { code, date }));
   const b = busy.rows[0];
   if (b) throw hasEvents(b.code, b.business_date);
-  const removing = new Set(ids);
-  const lines = await computeLines(tx, actor.companyId, dates[0]!, dates[dates.length - 1]!, employeeIds);
-  const worked = lines.find(
-    (l) => l.shiftAssignmentId !== null && removing.has(l.shiftAssignmentId) && l.status !== "absent",
-  );
+  const worked = await usedShift(tx, actor.companyId, ids, employeeIds, dates[0]!, dates[dates.length - 1]!);
   if (worked) {
     const e = await tx.query<{ code: string }>(
       "SELECT code FROM employee WHERE company_id = $1 AND id = $2",

@@ -13,7 +13,13 @@ import {
   resolveConfirm,
 } from "../../app/components/confirm-dialog.tsx";
 import { ApplicationFormView, applicationResult } from "../../app/components/application-form.tsx";
-import { ContactFormView, contactResult, inquirySource } from "../../app/components/contact-form.tsx";
+import {
+  ContactFormView,
+  contactPayload,
+  contactResult,
+  inquirySource,
+} from "../../app/components/contact-form.tsx";
+import { ServiceField } from "../../app/components/service-field.tsx";
 import {
   notificationTarget,
   notificationText,
@@ -226,6 +232,33 @@ describe("FE-FORM-001/002: biểu mẫu lỗi theo từng ô", () => {
     const marked = invalidInput([{ path: ["name"], message: "Vui lòng nhập họ tên" }], inputs);
     assert.ok(marked.kind === "error" && /đánh dấu/.test(marked.message));
     assert.deepEqual(marked.fields, { name: "Vui lòng nhập họ tên" });
+  });
+
+  test("S-WEB-40 liên hệ: ô dịch vụ là danh sách đang công khai, điền sẵn theo mã đã biết, gửi kèm khi được chọn", () => {
+    const services = [
+      { slug: "dien", title: "Thi công điện" },
+      { slug: "nuoc", title: "Thi công nước" },
+    ];
+    const view = (selected?: string | string[]) =>
+      html(
+        <ContactFormView base="c" state={{ kind: "idle" }}>
+          <ServiceField services={services} selected={selected} />
+        </ContactFormView>,
+      );
+    assert.match(view(), /<option value="" selected="">Chưa chọn<\/option>/);
+    assert.match(view("nuoc"), /<option value="nuoc" selected="">Thi công nước<\/option>/);
+    for (const odd of ["la-lam", ["dien", "nuoc"]])
+      assert.match(view(odd), /<option value="" selected="">/, "mã lạ thì để trống");
+    assert.equal(html(<ServiceField services={[]} />), "", "chưa có dịch vụ thì không có ô");
+
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ name: "Khách", email: "k@x.test", message: "Cần", consent: "on" }))
+      f.set(k, v);
+    const send = () =>
+      InquiryInput.parse(contactPayload(f, { submission_id: "3f2b1c9e-8d4a-4f6e-9b1a-2c3d4e5f6a7b" }));
+    assert.equal(send().service, null);
+    f.set("service", "dien");
+    assert.equal(send().service, "dien");
   });
 
   test("liên hệ: ô điện thoại giữ gợi ý trong aria-describedby cùng lỗi", () => {
@@ -634,6 +667,37 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
     assert.equal(notificationText("task.feedback", null), "Người làm phản hồi về kế hoạch của một việc");
     assert.equal(notificationText("khac.la", null), "Có thông báo mới");
     assert.equal(
+      notificationText("approval.requested", null, "leave_request"),
+      "Có đơn nghỉ mới chờ bạn duyệt",
+    );
+    assert.equal(
+      notificationText("approval.requested", null, "attendance_trip"),
+      "Có đơn công tác hoặc làm từ xa mới chờ bạn duyệt",
+    );
+    assert.equal(
+      notificationText("request.approved", null, "attendance_trip"),
+      "Đơn công tác hoặc làm từ xa của bạn đã được duyệt",
+    );
+    assert.equal(
+      notificationText("request.rejected", null, "attendance_trip"),
+      "Đơn công tác hoặc làm từ xa của bạn bị từ chối",
+    );
+    assert.equal(notificationText("approval.requested", null, "la"), "Có thông báo mới");
+    assert.equal(
+      notificationText("approval.overdue", null, "leave_request"),
+      "Có đơn nghỉ quá hạn, đang chờ bạn duyệt",
+    );
+    assert.equal(notificationText("approval.overdue", null, "la"), "Có thông báo mới");
+    // Mọi chủ đề về nhân viên nghỉ việc nêu mã, và mỗi chủ đề một câu.
+    const staff = ["leaving", "leaving_team", "handover_open", "handover_open_team"].map((x) =>
+      notificationText(`employee.${x}`, "NV-7", "employee"),
+    );
+    assert.equal(new Set(staff).size, 4);
+    assert.ok(staff.every((x) => x.startsWith("Nhân viên NV-7 ")));
+    assert.match(notificationText("grant.outdated", null, "app_user"), /xem lại vai trò/);
+    assert.equal(notificationText("task.due_soon", null, "task"), "Việc của bạn sắp đến hạn");
+    assert.equal(notificationText("task.overdue", null, "task"), "Việc của bạn đã quá hạn");
+    assert.equal(
       notificationText("request.approved", null, "leave_request"),
       "Đơn nghỉ của bạn đã được duyệt",
     );
@@ -667,8 +731,25 @@ describe("AUD-DOC-002: danh sách thông báo (View thuần)", () => {
       href: "/app/quan-ly/ung-vien/a1",
       label: "Xem hồ sơ",
     });
-    for (const ref of ["leave_request", "ot_request", "attendance_adjustment"])
+    for (const ref of ["leave_request", "ot_request", "attendance_adjustment", "attendance_trip"])
       assert.equal(notificationTarget(ref, "r1")?.href, "/app/don-cua-toi");
+    // Cùng đối tượng, người duyệt mở hộp duyệt chứ không phải "Đơn của tôi"; đơn cần đồng ý thì vẫn là đơn của mình.
+    for (const ref of [
+      "leave_request",
+      "ot_request",
+      "attendance_adjustment",
+      "timesheet_entry",
+      "attendance_trip",
+    ])
+      assert.equal(notificationTarget(ref, "r1", "approval.requested")?.href, "/app/approvals");
+    assert.equal(notificationTarget("ot_request", "r1", "approval.consent_needed")?.href, "/app/don-cua-toi");
+    assert.equal(notificationTarget("project", "p1", "approval.requested")?.href, "/app/du-an/p1/ke-hoach");
+    assert.equal(notificationTarget("leave_request", "r1", "approval.overdue")?.href, "/app/approvals");
+    assert.equal(notificationTarget("project", "p1", "approval.overdue")?.href, "/app/du-an/p1/ke-hoach");
+    assert.equal(notificationTarget("employee", "e1", "employee.leaving")?.href, "/app/quan-ly/nhan-vien/e1");
+    // Quản lý trực tiếp không mở được hồ sơ nên không có liên kết dẫn tới 404.
+    assert.equal(notificationTarget("employee", "e1", "employee.leaving_team"), null);
+    assert.equal(notificationTarget("app_user", "u1", "grant.outdated")?.href, "/app/quan-ly/tai-khoan/u1");
     assert.equal(notificationTarget("khac", "x"), null);
   });
 
@@ -823,14 +904,15 @@ describe("AUD-SEC-002 (T-087): bước mã TOTP ở màn đăng nhập", () => {
 
 describe("T-121: form xoá tài khoản — kiểm phía client trước khi hỏi xác nhận", () => {
   test("thiếu mật khẩu, chuỗi xác nhận rỗng/sai chữ hoa-thường → lỗi theo ô; đúng chuỗi (cho phép khoảng trắng thừa) → không lỗi", () => {
-    assert.deepEqual(Object.keys(deleteAccountErrors({ password: null, confirm: null })).sort(), [
-      "confirm",
-      "password",
-    ]);
-    assert.deepEqual(Object.keys(deleteAccountErrors({ password: "x", confirm: "xoa tai khoan" })), [
-      "confirm",
-    ]);
-    assert.deepEqual(deleteAccountErrors({ password: "x", confirm: ` ${SELF_DELETE_CONFIRM} ` }), {});
+    const text = { passwordRequired: "thiếu", confirmMismatch: "sai" };
+    assert.deepEqual(deleteAccountErrors({ password: null, confirm: null }, text), {
+      password: "thiếu",
+      confirm: "sai",
+    });
+    assert.deepEqual(deleteAccountErrors({ password: "x", confirm: "xoa tai khoan" }, text), {
+      confirm: "sai",
+    });
+    assert.deepEqual(deleteAccountErrors({ password: "x", confirm: ` ${SELF_DELETE_CONFIRM} ` }, text), {});
   });
 });
 

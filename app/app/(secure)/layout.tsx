@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { visibleModules } from "@/app/server/modules";
@@ -41,6 +42,7 @@ export default async function SecureLayout({ children }: { children: ReactNode }
       <div className="app-shell">
         <header className="app-top">
           <strong>{t("brand.name")}</strong>
+          {!s.mustChangePassword && <Link href="/app/tim-kiem">{t("search.title")}</Link>}
           <span className="muted">{s.displayName}</span>
         </header>
         <main className="app-main" id="noi-dung">
@@ -53,7 +55,7 @@ export default async function SecureLayout({ children }: { children: ReactNode }
             unread={unread}
           />
         )}
-        <ServiceWorkerRegister />
+        <ServiceWorkerRegister csrf={s.csrf} />
         <RumIfEnabled />
         <ErrorReporting />
       </div>

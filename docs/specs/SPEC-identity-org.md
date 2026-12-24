@@ -4,7 +4,7 @@ features: [F-001, F-002]
 status: approved
 approved_by: "autopilot D-006"
 approved_at: 2026-10-18
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # SPEC — Danh tính, tổ chức, phân quyền, nhật ký kiểm toán (F-001, F-002)
@@ -120,6 +120,19 @@ Trạng thái: Approved for implementation (D-006)
 - S-ID-37: Given ngày nghỉ ở tương lai — When huỷ — Then dùng bình thường như trước; Given đã tới ngày — When huỷ — Then 409 `INVALID_STATE`; ngày trước ngày vào làm, trước lần vào ca đã có hoặc quá 90 ngày trước hôm nay — Then 422.
 - S-ID-38: Given nhân viên có việc mở, dự án, nhân viên trực tiếp, đơn chờ, ca tương lai, liên hệ — When mở hồ sơ — Then thấy đủ từng loại và số lượng; bàn giao xong loại nào (kể cả sau ngày nghỉ) thì loại đó biến mất; mục người xem không đọc được chỉ hiện số lượng.
 - S-ID-39: Given người đã nghỉ có công trong kỳ — When HR chốt và khoá kỳ — Then dòng công của người đó có trong kỳ, OT và phép từ ngày nghỉ thì không; hạn lưu tính từ ngày nghỉ, đủ 10 năm mới ẩn danh.
+- S-ID-60: HR sửa tên chi nhánh, phòng ban, địa điểm (kèm toạ độ, bán kính) → audit có giá trị trước và sau của đúng trường đổi; mã không đổi được.
+- S-ID-61: ngừng dùng phòng ban còn người hoặc còn phòng ban con, chi nhánh còn phòng ban/địa điểm, địa điểm còn ca từ hôm nay hoặc ca đêm hôm trước còn trong giờ nhận chấm ra → 409; người đã nghỉ việc không tính.
+- S-ID-62: đơn vị ngừng dùng ẩn khỏi mọi ô chọn, không nhận phân công, phòng ban con, ca hay địa điểm mới, giữ trong lịch sử; dùng lại được khi đơn vị cấp trên còn dùng; địa điểm ngừng dùng không phát QR.
+- S-ID-63: hai người cùng sửa một đơn vị → người sau 409; ngừng dùng cùng lúc với phân công/giao ca → đúng một bên thành công, không có người hay ca nằm ở đơn vị đã ngừng.
+- S-ID-64: người có quyền nhập CSV nhân viên, phân công, số dư phép, dự án, việc: mặc định chạy thử không ghi gì; thêm cờ ghi thì ghi cả lô kèm audit, không tạo tài khoản.
+- S-ID-65: một dòng sai (mã không có, sai định dạng, trùng, thiếu quyền) → cả lô không ghi gì, báo mọi dòng lỗi theo số dòng và tên cột, không có giá trị trong ô.
+- S-ID-66: chạy lại cùng lô không nhân đôi; lô khác có dòng đã nhập thì bỏ qua dòng đó; cùng mã lô khác tệp bị từ chối; hai lần chạy cùng lúc chỉ ghi một.
+- S-ID-67: nhập lô cùng lúc với thao tác trên màn hình chạm cùng dữ liệu (đặt lại mật khẩu, sửa loại nghỉ, gỡ thành viên) → thao tác đó chờ lô xong rồi chạy tiếp, không bên nào bị huỷ vì khoá chéo.
+- S-ID-68: Given trưởng nhóm phòng A chuyển sang phòng B — Then vai trò ở phòng A không tự mất; quản trị hệ thống được báo, trang tài khoản đánh dấu vai trò đó và hẹn được hết hạn đúng ngày chuyển (chỉ rút ngắn, có lý do và audit); hẹn hết hạn quản trị hệ thống mà không còn người khác giữ vai trò này vô thời hạn → 409 `LAST_SYSADMIN`; chuyển trong cùng cây phòng ban thì không báo.
+- S-ID-69: Given phân công chưa tới ngày hiệu lực — When huỷ — Then bản trước mở lại (quản lý ở đó đã nghỉ tính tới hôm nay thì từ ngày họ nghỉ để trống quản lý; ngày nghỉ còn ở tương lai thì giữ nguyên), có lý do và audit, nhập lại ngày đúng được; Given đã có hiệu lực (kể cả từ hôm nay) hoặc là phân công duy nhất — Then 409 `INVALID_STATE`; vai trò đã hẹn hết hạn theo lịch vừa huỷ → báo lại quản trị hệ thống.
+- S-ID-70: Given quản lý trực tiếp đã nghỉ việc tại ngày hiệu lực — When tạo nhân viên, phân công, nhập CSV — Then 422 `INVALID_REFERENCE`; nghỉ sau ngày đó thì được.
+- S-ID-71: Given đặt ngày nghỉ việc — Then báo người có `employee.manage` trên nhân viên (trừ người thao tác) và quản lý trực tiếp; When tới ngày mà còn việc chưa bàn giao — Then báo lần nữa; không còn việc thì không báo.
+- S-ID-72: Given nhân viên đang phối hợp việc mở — When xem Việc cần bàn giao — Then có nhóm việc phối hợp, đúng những việc chặn gỡ khỏi dự án; người không đọc được dự án chỉ thấy số lượng.
 - Ca biên: grant hết hạn (`valid_to` quá khứ) = không có; cây phòng ban có chu trình bị chặn bằng ràng buộc khi ghi; email so sánh không phân biệt hoa thường.
 
 ## Tiêu chí chấp nhận
@@ -156,6 +169,19 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-ID-37 | lỗi | Given ngày nghỉ tương lai, When huỷ Then như cũ; đã tới ngày Then 409; ngày sai Then 422 | S-ID-37 |
 | AC-ID-38 | chuẩn | Given việc còn gắn với nhân viên, When mở hồ sơ Then thấy đủ loại, số lượng và cách xử lý | S-ID-38 |
 | AC-ID-39 | chuẩn | Given người đã nghỉ có công trong kỳ, When khoá kỳ Then có dòng công; đủ 10 năm từ ngày nghỉ mới ẩn danh | S-ID-39 |
+| AC-ID-60 | chuẩn | Given đơn vị trong phạm vi, When sửa Then audit có giá trị trước/sau; gửi kèm mã Then 400; ngoài phạm vi Then 403; công ty khác Then 404 | S-ID-60 |
+| AC-ID-61 | lỗi | Given đơn vị còn được dùng, When ngừng dùng Then 409 `IN_USE` và không đổi gì; hết người dùng Then ngừng được | S-ID-61 |
+| AC-ID-62 | biên | Given đơn vị đã ngừng dùng, When gắn thêm vào nó Then 422; mở lịch sử Then vẫn thấy tên; phát QR Then 404 | S-ID-62 |
+| AC-ID-63 | lỗi | Given bản đang xem đã cũ, When lưu Then 409 `VERSION_CONFLICT`; ngừng dùng đua với phân công hoặc giao ca Then chỉ một bên thành công | S-ID-63 |
+| AC-ID-64 | chuẩn | Given tệp hợp lệ, When chạy thử Then báo số dòng sẽ thêm và không ghi gì; When ghi Then dữ liệu và audit có đủ, không có tài khoản mới | S-ID-64 |
+| AC-ID-65 | lỗi | Given tệp có dòng lỗi, When ghi Then không ghi gì và báo số dòng, tên cột, không lộ dữ liệu cá nhân | S-ID-65 |
+| AC-ID-66 | biên | Given lô đã ghi, When chạy lại Then không thêm gì; mã lô cũ với tệp khác Then từ chối | S-ID-66 |
+| AC-ID-67 | lỗi | Given lô đang chạy, When người khác sửa dữ liệu mà dòng sau của lô cần Then cả hai xong lần lượt | S-ID-67 |
+| AC-ID-68 | chuẩn | Given vai trò gắn phòng cũ, When điều chuyển Then quản trị hệ thống được báo và hẹn hết hạn được; HR Then 403 | S-ID-68 |
+| AC-ID-69 | lỗi | Given phân công tương lai nhập nhầm, When huỷ Then bản trước mở lại; đã có hiệu lực Then 409; hai lần huỷ cùng lúc Then một lần thắng | S-ID-69 |
+| AC-ID-70 | lỗi | Given quản lý trực tiếp đã nghỉ tại ngày hiệu lực, When lưu Then 422 | S-ID-70 |
+| AC-ID-71 | chuẩn | Given đặt ngày nghỉ hoặc tới ngày còn việc treo Then nhân sự và quản lý trực tiếp được báo, không trùng | S-ID-71 |
+| AC-ID-72 | chuẩn | Given việc đang phối hợp, When xem bàn giao Then thấy đủ; bỏ hết phần phối hợp Then gỡ được khỏi dự án | S-ID-72 |
 
 ## Ca biên
 

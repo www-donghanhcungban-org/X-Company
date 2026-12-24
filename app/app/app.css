@@ -1,6 +1,7 @@
-/* Thanh .app-nav cố định ở đáy che ô đang focus khi trình duyệt cuộn tới (WCAG 2.4.11): chừa chỗ ≥ chiều cao nav + lề. */
+/* Thanh .app-nav cố định ở đáy che ô đang focus khi trình duyệt cuộn tới (WCAG 2.4.11): chừa chỗ ≥ chiều cao nav + lề.
+   Với textarea, trình duyệt chỉ cuộn tới con trỏ ở dòng đầu: chừa thêm phần còn lại của ô 2–3 dòng. */
 html {
-  scroll-padding-bottom: 5rem;
+  scroll-padding-bottom: 8rem;
   scroll-padding-top: 3rem; /* chừa chỗ cho dải ngoại tuyến cố định ở đỉnh (WCAG 2.4.11) */
 }
 .app-shell {
@@ -42,6 +43,8 @@ body:has(.net-banner:not(:empty)) {
 }
 .app-top {
   display: flex;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
@@ -244,6 +247,18 @@ fieldset.field {
 .preview img {
   max-width: 100%;
   height: auto;
+}
+.cover {
+  display: block;
+  width: 100%;
+  max-width: 46rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.thumb {
+  width: 8rem;
+  height: 5rem;
+  object-fit: contain;
 }
 .confirm-dialog {
   max-width: min(32rem, calc(100vw - 2rem));

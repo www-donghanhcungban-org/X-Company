@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiForm } from "@/app/components/api-form";
 import { reviewReasonText } from "@/lib/attendance/labels";
+import { requestText } from "@/app/server/request-text";
 import { requireSession } from "@/app/server/session";
 import { getPool } from "@/lib/db";
 import { EVENT_STATUS, KIND_LABEL } from "@/app/components/labels";
 import { formatDateTime } from "@/lib/i18n/format";
 import { t } from "@/lib/i18n";
 import { RequestForms } from "@/app/components/request-forms";
+import { TripForm } from "@/app/components/trip-form";
 
 export const metadata: Metadata = { title: t("attendance.title") };
 
 export default async function AttendancePage() {
-  const { actor } = await requireSession();
+  const { actor, shared } = await requireSession();
   const pool = getPool();
   const events = actor.employeeId
     ? (
@@ -96,7 +98,10 @@ export default async function AttendancePage() {
           </ul>
         )}
       </section>
-      <RequestForms leaveTypes={types} />
+      {/* Đơn công tác không giữ nháp nên đứng trước câu nói về nháp. */}
+      <TripForm actor={actor} />
+      {!shared && <p className="muted">{t("attendance.draftNotice")}</p>}
+      <RequestForms leaveTypes={types} text={requestText()} />
     </>
   );
 }

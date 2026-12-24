@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, failOnCspViolation, login, logout, ownClientIp, seed } from "./helpers";
+import {
+  expectAccessible,
+  failOnCspViolation,
+  login,
+  logout,
+  openPage,
+  ownClientIp,
+  seed,
+  settled,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -7,7 +16,7 @@ test.describe("website công khai (AT01)", () => {
   test("trang chủ, dịch vụ hiển thị nội dung đã duyệt; bản nháp 404; tiếp cận được @smoke", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openPage(page, "/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Giải pháp cơ điện cho công trình của bạn",
     );
@@ -15,13 +24,13 @@ test.describe("website công khai (AT01)", () => {
     await expectAccessible(page);
     // giao-dien-11: canonical và Open Graph tuyệt đối theo tên miền, có ở trang chủ lẫn trang Liên hệ.
     for (const path of ["/", "/lien-he"]) {
-      await page.goto(path);
+      await openPage(page, path);
       const url = new URL(path, page.url()).href.replace(/\/$/, "");
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", url);
       await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", url);
       await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /\S/);
     }
-    await page.goto("/dich-vu");
+    await openPage(page, "/dich-vu");
     await expect(page.getByRole("link", { name: "Tư vấn thiết kế" })).toBeVisible();
     await expectAccessible(page);
     await expect(page.getByText("Bản nháp chưa duyệt")).toHaveCount(0);
@@ -59,7 +68,7 @@ test.describe("biểu mẫu: lỗi theo từng ô (FE-FORM-001/002)", () => {
     page.on("request", (r) => {
       if (r.method() === "POST" && r.url().endsWith("/api/public/inquiries")) posted += 1;
     });
-    await page.goto("/lien-he");
+    await openPage(page, "/lien-he");
     await page.getByRole("button", { name: "Gửi yêu cầu" }).click();
     for (const label of ["Họ tên (bắt buộc)", "Nhu cầu (bắt buộc)"]) {
       const field = page.getByLabel(label);
@@ -75,7 +84,7 @@ test.describe("biểu mẫu: lỗi theo từng ô (FE-FORM-001/002)", () => {
 
 test.describe("ứng dụng nội bộ", () => {
   test("chưa đăng nhập → /app/login; trang đăng nhập tiếp cận được @smoke", async ({ page }) => {
-    await page.goto("/app/today");
+    await openPage(page, "/app/today");
     await expect(page).toHaveURL(/\/app\/login$/);
     await expectAccessible(page);
     const manifest = await (await page.request.get("/manifest.webmanifest")).json();
@@ -93,15 +102,16 @@ test.describe("ứng dụng nội bộ", () => {
     // AUD-A11Y-002: nút Vào ca vô hiệu trong lúc gửi → xong, focus ở nút Ra ca (không rơi về <body>).
     await expect(page.getByRole("button", { name: "Ra ca" })).toBeFocused();
     await page.reload();
+    await settled(page);
     await context.setOffline(true);
     await page.getByRole("button", { name: "Ra ca" }).click();
     await expect(page.getByRole("status").first()).toContainText("Đã lưu trên thiết bị");
     await context.setOffline(false);
-    await page.goto("/app/me");
+    await openPage(page, "/app/me");
     await page.getByRole("button", { name: "Đồng bộ" }).click();
     await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
     await expectAccessible(page);
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     await expect(page.getByText("Ra ca").first()).toBeVisible();
     await expectAccessible(page);
     await logout(page);
@@ -147,7 +157,7 @@ test.describe("ứng dụng nội bộ", () => {
     const next = await context.newPage();
     await page.close();
     await context.setOffline(false);
-    await next.goto("/app/today");
+    await openPage(next, "/app/today");
     await expect(next.getByText(/Chờ gửi:\s*0/)).toBeVisible();
     // Ra ca để trả nv4 về trạng thái ban đầu: e2e/pages.spec.ts dùng cùng người này và cần nút Vào ca.
     await next.getByRole("button", { name: "Ra ca" }).click();
@@ -181,7 +191,7 @@ test.describe("ứng dụng nội bộ", () => {
         await route.continue();
       });
       const sending = next.waitForRequest("**/api/app/sync");
-      await next.goto("/app/today");
+      await openPage(next, "/app/today");
       await sending;
       const out = next.getByRole("button", { name: "Ra ca" });
       await expect(out).toBeEnabled();
@@ -230,7 +240,7 @@ test.describe("ứng dụng nội bộ", () => {
     context,
   }) => {
     await login(page, "nv2");
-    await page.goto("/app/me");
+    await openPage(page, "/app/me");
     await expect(page.getByText(/Chờ gửi:\s*0/)).toBeVisible();
     const button = page.getByRole("button", { name: "Đăng xuất" });
     await context.setOffline(true);
@@ -243,7 +253,7 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(page).toHaveURL(/\/app\/login$/);
     // Clear-Site-Data của máy chủ xoá mọi Cache Storage trên thiết bị (kể cả precache tĩnh, nạp lại ở lần mở app kế tiếp).
     expect(await page.evaluate(() => caches.keys())).toEqual([]);
-    await page.goto("/app/today");
+    await openPage(page, "/app/today");
     await expect(page).toHaveURL(/\/app\/login$/);
   });
 
@@ -263,7 +273,7 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(page.getByRole("status").first()).toContainText("chặn lưu dữ liệu");
     await expect(page.getByRole("button", { name: "Vào ca" })).toBeEnabled();
     await context.setOffline(false);
-    await page.goto("/app/me");
+    await openPage(page, "/app/me");
     await page.getByRole("button", { name: "Đăng xuất" }).click();
     const dialog = page.getByRole("dialog", { name: "Xoá thao tác chưa gửi và đăng xuất?" });
     await expect(dialog).toContainText("chặn lưu dữ liệu");
@@ -292,6 +302,7 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(page.getByRole("status").filter({ hasText: "Đang ngoại tuyến" })).toHaveCount(0);
     await context.setOffline(true);
     await page.reload();
+    await settled(page);
     // Trang /app/** là no-store nên SW trả /offline.html (có dải trạng thái riêng), không phải bản lưu của trang.
     await expect(page.getByRole("heading", { name: "Bạn đang ngoại tuyến" })).toBeVisible();
     await expect(page.locator("main")).toHaveCSS("max-width", "640px"); // offline.css đã precache và áp dụng
@@ -311,7 +322,7 @@ test.describe("ứng dụng nội bộ", () => {
 
     test("AT09: nhân viên làm và gửi nghiệm thu; trưởng nhóm nghiệm thu @smoke", async ({ page }) => {
       await login(page, "nv");
-      await page.goto("/app/tasks");
+      await openPage(page, "/app/tasks");
       const item = page.getByRole("listitem").filter({ hasText: "Lắp đặt tủ điện tầng 3" });
       // AUD-CODE-010: thao tác "thành công" nhưng làm mới không đổi trạng thái (mock 200, server không đổi gì) → cờ focus
       // được hạ, focus về nút vừa bấm thay vì rơi về <body> và chờ giật ở lần đổi sau.
@@ -381,7 +392,7 @@ test.describe("ứng dụng nội bộ", () => {
       await expectAccessible(page);
       await logout(page);
       await login(page, "tl");
-      await page.goto("/app/tasks");
+      await openPage(page, "/app/tasks");
       const r = page.getByRole("listitem").filter({ hasText: "Lắp đặt tủ điện tầng 3" });
       await expect(r).toContainText("bạn nghiệm thu");
       await r.getByRole("button", { name: "Nghiệm thu" }).click();
@@ -408,7 +419,7 @@ test.describe("ứng dụng nội bộ", () => {
       page,
     }) => {
       await login(page, "nv2");
-      await page.goto("/app/attendance");
+      await openPage(page, "/app/attendance");
       await page.route("**/api/app/adjustments", (route) =>
         route.fulfill({
           status: 500,
@@ -432,7 +443,7 @@ test.describe("ứng dụng nội bộ", () => {
     page,
   }) => {
     await login(page, "nv2");
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     const adj = page
       .locator("form")
       .filter({ has: page.getByRole("heading", { name: "Đề nghị sửa công (quên chấm)" }) });
@@ -450,7 +461,7 @@ test.describe("ứng dụng nội bộ", () => {
     await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
     await logout(page);
     await login(page, "tl");
-    await page.goto("/app/approvals");
+    await openPage(page, "/app/approvals");
     await expectAccessible(page);
     const adjItem = page.getByRole("listitem").filter({ hasText: "Sửa công" });
     await adjItem.getByRole("button", { name: "Duyệt" }).click();
@@ -487,16 +498,16 @@ test.describe("ứng dụng nội bộ", () => {
     context,
   }) => {
     await login(page, "nv2");
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
     await leave.getByLabel("Ngày (bắt buộc)").fill("2026-12-03");
     await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
     await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
     await logout(page);
     await login(page, "tl");
-    await page.goto("/app/approvals");
+    await openPage(page, "/app/approvals");
     const other = await context.newPage();
-    await other.goto("/app/approvals");
+    await openPage(other, "/app/approvals");
     const itemOf = (p: typeof page) => p.getByRole("listitem").filter({ hasText: "Nghỉ phép" });
     await itemOf(other).getByRole("button", { name: "Từ chối" }).click();
     const dialog = other.getByRole("dialog", { name: "Từ chối đơn?" });
@@ -515,7 +526,7 @@ test.describe("ứng dụng nội bộ", () => {
 
   test("UX-STATE-006: bấm đúp nút gửi đơn → chỉ 1 request, request có Idempotency-Key", async ({ page }) => {
     await login(page, "nv2");
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     const sent: { key: string | undefined }[] = [];
     page.on("request", (r) => {
       if (r.method() === "POST" && r.url().endsWith("/api/app/ot-requests"))
@@ -559,7 +570,7 @@ test.describe("lỗi máy chủ (UX-STATE-005)", () => {
     page,
   }) => {
     await login(page, "nv2");
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     const keys: (string | undefined)[] = [];
     let calls = 0;
     await page.route("**/api/app/ot-requests", async (route) => {
@@ -591,7 +602,7 @@ test.describe("lỗi máy chủ (UX-STATE-005)", () => {
 test.describe("focus và thông báo sau thao tác bất đồng bộ (AUD-A11Y-003..005)", () => {
   test("A11Y-003: gửi form nghỉ rỗng nhiều lần → ô ngày đầu tiên luôn nhận focus", async ({ page }) => {
     await login(page, "nv2");
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
     for (let i = 0; i < 4; i++) {
       await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
@@ -609,7 +620,7 @@ test.describe("focus và thông báo sau thao tác bất đồng bộ (AUD-A11Y-
       page,
     }) => {
       await login(page, "nv2");
-      await page.goto("/app/attendance");
+      await openPage(page, "/app/attendance");
       const adj = page
         .locator("form")
         .filter({ has: page.getByRole("heading", { name: "Đề nghị sửa công (quên chấm)" }) });
@@ -634,7 +645,7 @@ test.describe("focus và thông báo sau thao tác bất đồng bộ (AUD-A11Y-
 
   test("A11Y-005: mọi ô bắt buộc của form đơn có '(bắt buộc)' trong nhãn", async ({ page }) => {
     await login(page, "nv2");
-    await page.goto("/app/attendance");
+    await openPage(page, "/app/attendance");
     await expect(page.getByRole("heading", { name: "Xin nghỉ" })).toBeVisible();
     const bad = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLInputElement>("main [required]")]

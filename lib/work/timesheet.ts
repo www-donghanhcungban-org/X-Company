@@ -7,7 +7,7 @@ import { AppError } from "../nen/app-error.ts";
 import { localDate } from "../nen/time.ts";
 import { fetchLimit, MAX_PAGE, toPage, type Page, type PageRequest } from "../nen/pagination.ts";
 import { computeLines } from "../attendance/period.ts";
-import { employeeResource, notifyDecision, requireOn } from "../attendance/scope.ts";
+import { employeeResource, notifyDecision, requireOn, scopeByDay } from "../attendance/scope.ts";
 import { projectAccess } from "./tasks.ts";
 import { t as tr } from "../i18n/index.ts";
 
@@ -125,29 +125,36 @@ const scopeIds = (actor: ActorContext, type: Grant["scopeType"], read: (id: stri
     .flatMap((g) => (type === "department" ? [...(g.departmentIds ?? [])] : g.scopeId ? [g.scopeId] : []))
     .filter(read);
 
-/** Nhân viên mà actor xem được công (`attendance.read`), theo tên — để chọn người đối chiếu; `reconcile` kiểm quyền lại. */
+/**
+ * Nhân viên mà actor xem được công (`attendance.read`) ở ít nhất một ngày trong khoảng (mặc định: hôm nay), theo tên — để chọn người đối
+ * chiếu; `reconcile` kiểm quyền lại theo từng ngày.
+ */
 export async function listReconcilable(
   db: Queryable,
   actor: ActorContext,
   page: PageRequest = MAX_PAGE,
+  range: { from: string; to: string } | null = null,
 ): Promise<Page<{ id: string; code: string; name: string }>> {
+  const today = localDate(new Date());
   const base = { companyId: actor.companyId };
   const { rows } = await db.query<{ id: string; code: string; name: string }>(
     `SELECT e.id, e.code, e.full_name AS name FROM employee e
-     LEFT JOIN employment_history h ON h.employee_id = e.id AND h.valid_from <= $2::date AND (h.valid_to IS NULL OR h.valid_to > $2::date)
-     LEFT JOIN department d ON d.id = h.department_id
      WHERE e.company_id = $1
-       AND ($3 OR h.department_id = ANY($4::uuid[]) OR d.branch_id = ANY($5::uuid[]) OR e.id = $6)
+       AND ($3 OR e.id = $6 OR EXISTS (
+             SELECT 1 FROM employment_history h JOIN department d ON d.id = h.department_id
+              WHERE h.employee_id = e.id AND h.valid_from <= $9::date AND (h.valid_to IS NULL OR h.valid_to > $2::date)
+                AND (d.id = ANY($4::uuid[]) OR d.branch_id = ANY($5::uuid[]))))
      ORDER BY e.full_name, e.id LIMIT $7 OFFSET $8`,
     [
       actor.companyId,
-      localDate(new Date()),
+      range?.from ?? today,
       can(actor, "attendance.read", base),
       scopeIds(actor, "department", (id) => can(actor, "attendance.read", { ...base, departmentId: id })),
       scopeIds(actor, "branch", (id) => can(actor, "attendance.read", { ...base, branchId: id })),
       actor.employeeId,
       fetchLimit(page),
       page.offset,
+      range?.to ?? today,
     ],
   );
   return toPage(rows, page);
@@ -214,7 +221,8 @@ export interface DayReconciliation {
 }
 
 /**
- * Đối chiếu từng ngày trong khoảng (AT08). Quyền: chính chủ hoặc người có attendance.read trên nhân viên.
+ * Đối chiếu từng ngày trong khoảng (AT08). Quyền: chính chủ, hoặc người có attendance.read trên nhân viên Ở NGÀY ĐÓ: chỉ trả những ngày
+ * nhân viên thuộc phạm vi người xem, không ngày nào thì 403.
  * Giờ dự án đã duyệt > có mặt + OT đã duyệt → PROJECT_GT_PRESENT (luôn cảnh báo); |có mặt − dự án| > ngưỡng mà chưa
  * giải trình → DIFF_NEEDS_REASON.
  */
@@ -225,8 +233,11 @@ export async function reconcile(
   from: string,
   to: string,
 ): Promise<DayReconciliation[]> {
-  const res = await employeeResource(db, actor.companyId, employeeId);
-  await requireOn(db, actor, "attendance.read", res, { type: "employee", id: employeeId });
+  const res = await employeeResource(db, actor.companyId, employeeId, to);
+  const own = res.ownerEmployeeId === actor.employeeId;
+  const scope = own ? null : await scopeByDay(db, actor, "attendance.read", from, to, employeeId);
+  if (scope?.employeeIds?.length === 0)
+    await requireOn(db, actor, "attendance.read", res, { type: "employee", id: employeeId });
   const lines = await computeLines(db, actor.companyId, from, to, employeeId);
   const ts = await db.query<{ d: string; approved: string; pending: string }>(
     `SELECT business_date AS d,
@@ -276,7 +287,9 @@ export async function reconcile(
     if (x.diffMinutes !== null && Math.abs(x.diffMinutes) > DIFF_THRESHOLD_MINUTES && !x.note)
       x.warnings.push("DIFF_NEEDS_REASON");
   }
-  return [...days.values()].sort((a, b) => (a.businessDate < b.businessDate ? -1 : 1));
+  return [...days.values()]
+    .filter((x) => scope === null || scope.covers(res.ownerEmployeeId, x.businessDate))
+    .sort((a, b) => (a.businessDate < b.businessDate ? -1 : 1));
 }
 
 export async function explainDay(
@@ -286,8 +299,8 @@ export async function explainDay(
   date: string,
   note: string,
 ): Promise<void> {
-  const res = await employeeResource(tx, actor.companyId, employeeId);
-  // Chính chủ hoặc người quản lý công (attendance.read đi kèm vai trò quản lý) giải trình.
+  const res = await employeeResource(tx, actor.companyId, employeeId, date);
+  // Chính chủ hoặc người quản lý công ở ngày đó (attendance.read đi kèm vai trò quản lý) giải trình.
   await requireOn(tx, actor, "attendance.read", res, { type: "employee", id: employeeId });
   if (note.trim() === "") throw new AppError("VALIDATION", 422, tr("err.shared.canNoiDungGiaiTrinh"));
   await tx.query(

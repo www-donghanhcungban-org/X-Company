@@ -10,7 +10,9 @@ import {
   failOnCspViolation,
   login,
   logout,
+  openPage,
   seed,
+  settled,
 } from "./helpers";
 
 failOnCspViolation();
@@ -37,7 +39,7 @@ test("S-PWA-05: mở ứng dụng khi mất mạng vẫn vào ca được; có m
   await synced(page);
   await workerReady(page);
   await context.setOffline(true);
-  await page.goto("/app/today");
+  await openPage(page, "/app/today");
   await expect(page.getByRole("heading", { name: "Bạn đang ngoại tuyến" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Chấm công cho Sáu" })).toBeVisible();
   await expect(page.getByText("Phan Văn")).toHaveCount(0); // chỉ tên gọi, không họ tên đầy đủ
@@ -59,6 +61,7 @@ test("S-PWA-05: mở ứng dụng khi mất mạng vẫn vào ca được; có m
   await expectAccessible(page);
   // Đóng mở lại khi vẫn mất mạng: hàng chờ còn nguyên.
   await page.reload();
+  await settled(page);
   await expect(page.getByText(/Lần chấm gần nhất trên thiết bị này: Vào ca/)).toBeVisible();
   await expect(page.getByText("1 thao tác đang chờ gửi.")).toBeVisible();
 
@@ -71,7 +74,7 @@ test("S-PWA-05: mở ứng dụng khi mất mạng vẫn vào ca được; có m
   await logout(page);
 
   // Đã đăng xuất: trang ngoại tuyến không nhận chấm công, không còn tên người trước.
-  await page.goto("/offline.html");
+  await openPage(page, "/offline.html");
   await expect(page.getByText(/Chưa chấm công được ở đây/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Vào ca" })).toBeHidden();
   await expect(page.getByText("Sáu")).toHaveCount(0);
@@ -82,7 +85,7 @@ test("S-PWA-05: tab khác vừa đăng xuất → bấm trên trang ngoại tuy�
   await login(page, "nv7");
   await synced(page);
   const second = await page.context().newPage();
-  await second.goto("/offline.html");
+  await openPage(second, "/offline.html");
   await expect(second.getByRole("button", { name: "Ra ca" })).toBeVisible();
   await logout(page);
   await second.getByRole("button", { name: "Ra ca" }).click();
@@ -98,7 +101,7 @@ test("S-PWA-08: trình duyệt thu hồi IndexedDB khi còn bản chờ → cả
   await synced(page);
   await workerReady(page);
   await context.setOffline(true);
-  await page.goto("/app/today");
+  await openPage(page, "/app/today");
   await page.getByRole("button", { name: "Ra ca" }).click();
   await expect(page.getByText("1 thao tác đang chờ gửi.")).toBeVisible();
   await page.evaluate(
@@ -111,6 +114,7 @@ test("S-PWA-08: trình duyệt thu hồi IndexedDB khi còn bản chờ → cả
     `xc-${seed().users.nv7!.userId}`,
   );
   await page.reload();
+  await settled(page);
   await expect(page.getByRole("alert")).toContainText("còn 1 thao tác chưa gửi");
   await context.setOffline(false);
   const warning = page.getByRole("alert").filter({ hasText: "còn 1 thao tác chưa gửi" });
@@ -120,6 +124,7 @@ test("S-PWA-08: trình duyệt thu hồi IndexedDB khi còn bản chờ → cả
   await warning.getByRole("button", { name: "Đã hiểu" }).click();
   await expect(warning).toHaveCount(0);
   await page.reload();
+  await settled(page);
   await synced(page);
   await expect(warning).toHaveCount(0);
   await logout(page);
@@ -179,7 +184,7 @@ test.describe("máy chủ gián đoạn mà thiết bị vẫn báo có mạng",
       await synced(page);
       await workerReady(page);
       proxy.set(false);
-      await page.goto("/app/today");
+      await openPage(page, "/app/today");
       await page.getByRole("button", { name: "Ra ca" }).click();
       await expect(page.locator("#ket-qua")).toContainText("đã lưu trên thiết bị");
       expect(await page.evaluate(() => navigator.onLine)).toBe(true);
@@ -214,7 +219,7 @@ test.describe("mở bằng mã QR lúc máy chủ gián đoạn", () => {
       await synced(page);
       await workerReady(page);
       proxy.set(false);
-      await page.goto("/app/cham-qr#qr=THU.abc");
+      await openPage(page, "/app/cham-qr#qr=THU.abc");
       await expect(page.getByRole("heading", { name: "Bạn đang ngoại tuyến" })).toBeVisible();
       proxy.set(true);
       await expect(page.locator(".qr-actions")).toBeVisible({ timeout: 30_000 });
@@ -233,7 +238,7 @@ test("S-PWA-06: báo tiến độ việc khi mất mạng → tự gửi; việc
 }) => {
   const [first, second] = ["Kéo cáp trục đứng", "Đấu nối tủ phân phối"];
   await login(page, "nv8");
-  await page.goto("/app/tasks");
+  await openPage(page, "/app/tasks");
   const row = (p: Page, title: string) => p.getByRole("listitem").filter({ hasText: title }).first();
   await synced(page);
 
@@ -255,7 +260,7 @@ test("S-PWA-06: báo tiến độ việc khi mất mạng → tự gửi; việc
   const other = await browser.newContext();
   const elsewhere = await other.newPage();
   await login(elsewhere, "nv8");
-  await elsewhere.goto("/app/tasks");
+  await openPage(elsewhere, "/app/tasks");
   await row(elsewhere, second!).getByRole("button", { name: "Báo bị chặn" }).click();
   await elsewhere.getByRole("dialog").getByLabel("Lý do").fill("Chờ vật tư");
   await elsewhere.getByRole("dialog").getByRole("button", { name: "Báo bị chặn" }).click();
@@ -280,7 +285,7 @@ test("S-PWA-07: thiết bị dùng chung → không ghi gì xuống máy, không
   context,
 }) => {
   const s = seed();
-  await page.goto("/app/login");
+  await openPage(page, "/app/login");
   await page.getByLabel("Email").fill(s.users.nv8!.email);
   await page.getByLabel("Mật khẩu").fill(s.password);
   await page.getByLabel("Đây là thiết bị dùng chung").check();
@@ -302,7 +307,7 @@ test("S-PWA-07: thiết bị dùng chung → không ghi gì xuống máy, không
   await expect(page.getByRole("list", { name: "Lần chấm gần đây" })).toContainText("Vào ca");
 
   await context.setOffline(true);
-  await page.goto("/app/today");
+  await openPage(page, "/app/today");
   await expect(page.getByText(/Chưa chấm công được ở đây/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Vào ca" })).toBeHidden();
   await context.setOffline(false);
@@ -351,11 +356,12 @@ test.describe("đăng nhập khi mã trang về chậm", () => {
 
 test("hướng dẫn cài: mở từ trang Cá nhân, phần của thiết bị đang dùng nằm đầu", async ({ page }) => {
   await login(page, "nv8");
-  await page.goto("/app/me");
+  await openPage(page, "/app/me");
   await page.getByRole("link", { name: "Cài ứng dụng lên thiết bị" }).click();
   await expect(page).toHaveURL(/\/app\/cai-dat$/);
   const mine = test.info().project.name.startsWith("mobile") ? /Android/ : /Máy tính/;
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(mine);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5); // 3 loại thiết bị, dùng khi mất mạng, thông báo đẩy
+  await expect(page.getByRole("heading", { level: 2 }).last()).toHaveText("Thông báo đẩy trên thiết bị này");
   await logout(page);
 });

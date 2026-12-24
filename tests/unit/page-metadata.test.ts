@@ -13,6 +13,8 @@ const page = (over: Partial<PublishedPage> = {}) =>
     seoTitle: null,
     seoDescription: null,
     canonicalUrl: null,
+    coverMediaId: null,
+    coverAlt: null,
     ...over,
   }) as PublishedPage;
 

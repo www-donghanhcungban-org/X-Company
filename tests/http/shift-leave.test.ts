@@ -453,6 +453,18 @@ describe("ca, loại nghỉ, sổ phép, đơn của tôi", () => {
       const own = (from: string, to: string) =>
         post(postShifts, SHIFTS, lead, range([lead, emp], day, from, to));
       expectError(await own(past, past), 409, "SELF_APPROVAL");
+      // Cùng một người dù mã viết HOA: PostgreSQL so uuid không phân biệt, chuỗi JavaScript thì có.
+      const upper = { ...lead, employeeId: lead.employeeId.toUpperCase() };
+      expectError(
+        await post(postShifts, SHIFTS, lead, range([upper], day, past, past)),
+        409,
+        "SELF_APPROVAL",
+      );
+      expectError(
+        await post(postShiftsRemove, `${SHIFTS}/remove`, lead, range([upper], day, today, today)),
+        409,
+        "SELF_APPROVAL",
+      );
       assert.equal((await own(next, next)).status, 201);
       assert.deepEqual((await remove(hr, past, today)).body, { removed: 2 });
     });
@@ -664,6 +676,8 @@ describe("ca, loại nghỉ, sổ phép, đơn của tôi", () => {
     test("S-AT-34 api1-bola api5-bfla POST /api/app/leave-ledger — nhân viên, trưởng nhóm → 403; HR tự cộng cho mình → 409; công ty khác → 404; thiếu lý do, số phút 0 → 400", async () => {
       for (const s of [emp, lead]) expectError(await ledger(s, [emp], 60), 403, "FORBIDDEN");
       expectError(await ledger(hr, [emp, hr], 60), 409, "SELF_APPROVAL");
+      const upper = { ...hr, employeeId: hr.employeeId.toUpperCase() };
+      expectError(await ledger(hr, [upper], 60), 409, "SELF_APPROVAL");
       const foreign = await ledger(hrOther, [emp], 60);
       assert.ok([403, 404].includes(foreign.status), JSON.stringify(foreign));
       assert.equal((await ledger(hr, [emp], 60, "adjustment", " ")).status, 400);

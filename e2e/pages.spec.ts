@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
-  failOnCspViolation,
   expectAccessible,
   expectNoHorizontalScroll,
+  failOnCspViolation,
   login,
   logout,
+  openPage,
   seed,
 } from "./helpers";
 
@@ -36,17 +37,20 @@ const BY_ROLE: [string, string[]][] = [
       "/app/me",
       "/app/cai-dat",
       "/app/ca-cua-toi",
+      "/app/bang-cong",
       "/app/don-cua-toi",
       "/app/don-cua-toi/vuot-han-muc",
       "/app/cham-qr",
       "/app/du-an",
       "/app/gio-du-an",
+      "/app/tim-kiem",
     ],
   ],
   [
     "tl",
     [
       "/app/approvals",
+      "/app/approvals/da-xu-ly",
       "/app/quan-ly",
       "/app/quan-ly/ca",
       "/app/quan-ly/ca/giao",
@@ -61,6 +65,7 @@ const BY_ROLE: [string, string[]][] = [
       "/app/quan-ly/loai-nghi",
       "/app/quan-ly/so-phep",
       "/app/quan-ly/ky-cong",
+      "/app/quan-ly/ngay-le",
       "/app/quan-ly/chinh-sach-cong",
       "/app/quan-ly/han-muc-lam-them",
       "/app/quan-ly/diem-qr",
@@ -117,7 +122,7 @@ test.describe("trạng thái lỗi, hộp thoại và bảng dashboard (AUD-A11Y
 
       test("form đơn ở trạng thái lỗi: axe 0 vi phạm, ô lỗi nhận focus", async ({ page }) => {
         await login(page, "nv2");
-        await page.goto("/app/attendance");
+        await openPage(page, "/app/attendance");
         const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
         await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
         await expect(leave.locator('[aria-invalid="true"]').first()).toBeFocused();
@@ -165,8 +170,10 @@ test.describe("trạng thái lỗi, hộp thoại và bảng dashboard (AUD-A11Y
 
       test("bảng dashboard có dữ liệu mốc: có <caption>, axe 0 vi phạm", async ({ page }) => {
         await login(page, "exec");
-        await page.goto("/app/dashboard");
-        const table = page.getByRole("table");
+        await openPage(page, "/app/dashboard");
+        // getByRole lấy tên bảng từ <caption>: thiếu caption thì không tìm thấy.
+        await expect(page.getByRole("table", { name: "Tiến độ dự án" })).toBeVisible();
+        const table = page.getByRole("table", { name: "Mốc bàn giao" });
         await expect(table).toBeVisible();
         await expect(table.locator("caption")).toHaveCount(1);
         await expect(table.getByRole("row")).toHaveCount(3); // tiêu đề + 2 mốc seed
@@ -194,7 +201,7 @@ test.describe("khung trang (AUD-A11Y-001, AUD-A11Y-006)", () => {
   // (2) "fallback hiển thị đủ dấu": vẽ từng chữ bằng `font-family` đã tính của body, so với glyph `.notdef` ("tofu") của
   //     noncharacter — trùng = không font nào có glyph. Không so ảnh baseline (khác theo máy).
   test("UX-DS-006: chữ tiếng Việt có dấu có glyph thật, không tofu", async ({ page }) => {
-    await page.goto("/");
+    await openPage(page, "/");
     const result = await page.evaluate(async () => {
       // 134 chữ Việt dựng sẵn: 32 ở Latin-1, Ă ă Đ đ Ĩ ĩ Ũ ũ Ơ ơ Ư ư, và U+1EA0–1EF9.
       const cps = [
@@ -286,7 +293,7 @@ test.describe("khung trang (AUD-A11Y-001, AUD-A11Y-006)", () => {
     // WCAG 2.4.11 (AA, 2.2): ô đang focus không bị thanh điều hướng cố định ở đáy che hoàn toàn.
     test("Tab qua mọi ô của /app/attendance: ô nhận focus không nằm dưới `.app-nav`", async ({ page }) => {
       await login(page, "nv2");
-      await page.goto("/app/attendance");
+      await openPage(page, "/app/attendance");
       const covered: string[] = [];
       for (let i = 0; i < 60; i++) {
         await page.keyboard.press("Tab");
@@ -315,7 +322,7 @@ test.describe("ứng tuyển trên website (F-003)", () => {
       test.use({ viewport: vp });
 
       test("tin tuyển dụng: form ứng tuyển, lỗi theo ô + focus + axe", async ({ page }) => {
-        await page.goto("/tuyen-dung/ky-su-co-dien");
+        await openPage(page, "/tuyen-dung/ky-su-co-dien");
         await expect(page.getByRole("heading", { level: 1, name: "Kỹ sư cơ điện" })).toBeVisible();
         const form = page.locator("form.contact-form");
         await expect(form.getByRole("heading", { name: "Ứng tuyển" })).toBeVisible();
@@ -329,7 +336,7 @@ test.describe("ứng tuyển trên website (F-003)", () => {
       });
 
       test("/tuyen-dung: có form ứng tuyển chung", async ({ page }) => {
-        await page.goto("/tuyen-dung");
+        await openPage(page, "/tuyen-dung");
         await expect(page.getByRole("heading", { name: "Ứng tuyển chung" })).toBeVisible();
         await expectAccessible(page);
         await expectNoHorizontalScroll(page);
@@ -343,7 +350,7 @@ test.describe("ứng tuyển trên website (F-003)", () => {
     test.use({ viewport: WIDE });
 
     test("điền form → thấy mã UV-", async ({ page }) => {
-      await page.goto("/tuyen-dung/ky-su-co-dien");
+      await openPage(page, "/tuyen-dung/ky-su-co-dien");
       const form = page.locator("form.contact-form");
       await form.getByLabel("Họ tên (bắt buộc)").fill("Ứng Viên E2E");
       await form.getByLabel("Email (bắt buộc)").fill(`uv-${Date.now()}@example.test`);
@@ -368,7 +375,7 @@ async function tabTo(page: Page, target: Locator, max = 40) {
 test.describe("chỉ bàn phím (UX-A11Y-003)", () => {
   test("đăng nhập → vào ca → đăng xuất chỉ bằng Tab/Enter/Escape @smoke", async ({ page }) => {
     const s = seed();
-    await page.goto("/app/login");
+    await openPage(page, "/app/login");
     await tabTo(page, page.getByLabel("Email"));
     await page.keyboard.type(s.users.nv2!.email);
     await tabTo(page, page.getByLabel("Mật khẩu"));
@@ -402,7 +409,7 @@ test.describe("chỉ bàn phím (UX-A11Y-003)", () => {
   });
 
   test("website: tới trang liên hệ từ trang chủ bằng bàn phím", async ({ page }) => {
-    await page.goto("/");
+    await openPage(page, "/");
     await tabTo(page, page.getByRole("link", { name: "Liên hệ" }).first());
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/lien-he$/);

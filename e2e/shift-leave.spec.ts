@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  openPage,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -13,7 +20,7 @@ test("trưởng nhóm giao ca cả tuần → nhân viên thấy ở Ca của t�
   page,
 }) => {
   await login(page, "tl");
-  await page.goto("/app/quan-ly/ca/giao");
+  await openPage(page, "/app/quan-ly/ca/giao");
   await expectNoHorizontalScroll(page);
   await expectAccessible(page);
   // Mặc định: tuần sau, Thứ Hai đến Thứ Sáu.
@@ -25,7 +32,7 @@ test("trưởng nhóm giao ca cả tuần → nhân viên thấy ở Ca của t�
   await logout(page);
 
   await login(page, "nv4");
-  await page.goto("/app/ca-cua-toi");
+  await openPage(page, "/app/ca-cua-toi");
   await page.getByRole("link", { name: "Tuần sau" }).click();
   await expect(page.getByRole("cell", { name: "Ca ngày" })).toHaveCount(5);
   await expectNoHorizontalScroll(page);
@@ -33,7 +40,7 @@ test("trưởng nhóm giao ca cả tuần → nhân viên thấy ở Ca của t�
   await logout(page);
 
   await login(page, "tl");
-  await page.goto("/app/quan-ly/ca");
+  await openPage(page, "/app/quan-ly/ca");
   await page.getByRole("link", { name: "Tuần sau" }).click();
   // Bảng ca, không tính bảng cảnh báo nghỉ bên dưới (Ca ngày của dữ liệu mẫu không có nghỉ giữa ca).
   const shifts = page.getByRole("region", { name: "Ca làm việc" });
@@ -47,7 +54,7 @@ test("trưởng nhóm giao ca cả tuần → nhân viên thấy ở Ca của t�
   await dialog.getByRole("button", { name: "Bỏ ca này" }).click();
   await expect(rows).toHaveCount(4);
 
-  await page.goto("/app/quan-ly/ca/bo");
+  await openPage(page, "/app/quan-ly/ca/bo");
   await page.getByLabel("Mẫu ca").selectOption({ label: "Ca ngày" });
   await page.getByRole("checkbox", { name: NAME }).check();
   const remove = page.getByRole("form", { name: "Bỏ giao ca hàng loạt" });
@@ -64,7 +71,7 @@ test("nhân sự cộng phép → nhân viên thấy số dư, gửi đơn ngh�
   page,
 }) => {
   await login(page, "hr");
-  await page.goto("/app/quan-ly/so-phep");
+  await openPage(page, "/app/quan-ly/so-phep");
   const form = page.getByRole("form", { name: "Cộng hoặc điều chỉnh phép" });
   await form.getByLabel("Loại bút toán").selectOption({ label: "Cộng phép" });
   await form.getByLabel("Số phút").fill("960");
@@ -83,7 +90,7 @@ test("nhân sự cộng phép → nhân viên thấy số dư, gửi đơn ngh�
   await logout(page);
 
   await login(page, "nv4");
-  await page.goto("/app/attendance");
+  await openPage(page, "/app/attendance");
   const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
   await leave.getByLabel("Loại nghỉ").selectOption({ label: "Phép năm" });
   await leave.getByLabel("Ngày (bắt buộc)").fill("2026-12-10");
@@ -98,7 +105,7 @@ test("nhân sự cộng phép → nhân viên thấy số dư, gửi đơn ngh�
   await until.fill("2026-12-11");
   await leave.getByRole("button", { name: "Gửi đơn nghỉ" }).click();
   await expect(leave.getByRole("status")).toContainText("Đã gửi đơn");
-  await page.goto("/app/don-cua-toi");
+  await openPage(page, "/app/don-cua-toi");
   // Theo vai trò: lúc trang đang truyền dần, bản HTML ẩn của cùng nội dung còn trong DOM và getByText trần khớp cả hai.
   const balances = page.getByRole("region", { name: "Phép còn lại" });
   await expect(balances.getByText(/^Phép năm: còn .+ giờ, đang chờ duyệt 16 giờ$/)).toBeVisible();

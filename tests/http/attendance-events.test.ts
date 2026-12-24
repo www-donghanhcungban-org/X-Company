@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { getQr, postEvent } from "../../lib/attendance/routes.ts";
 import { issueQr, verifyQrSignature } from "../../lib/attendance/qr.ts";
-import { qrScanSvg } from "../../lib/attendance/qr-display.ts";
+import { issueWorksiteQr, qrScanSvg } from "../../lib/attendance/qr-display.ts";
 import { recordEvent } from "../../lib/attendance/events.ts";
+import { loadActor } from "../../lib/authz/load.ts";
 import { disableUser } from "../../lib/identity/auth.ts";
 import { withTx } from "../../lib/db/index.ts";
 import { createWorksite } from "../../lib/org/index.ts";
@@ -382,6 +383,13 @@ describe("sự kiện chấm công (T-012)", () => {
     assert.equal(verifyQrSignature(body.token).ws, worksiteId);
     assert.equal(body.ttl_sec, 60);
     assert.deepEqual(body.svg, qrScanSvg(body.token), "hình đi cùng đúng token");
+    // Trang hiển thị nhận id từ đường dẫn: gõ chữ HOA vẫn phải ra mã chấm được, không phải WORKSITE_MISMATCH.
+    const upper = await issueWorksiteQr(
+      db.app,
+      (await loadActor(db.app, lead.userId))!,
+      worksiteId.toUpperCase(),
+    );
+    assert.equal(verifyQrSignature(upper.token).ws, worksiteId);
     assert.equal(
       (await getQr(req("GET", `/api/app/attendance/qr/${worksiteId}`, { cookie: s.cookie }))).status,
       403,

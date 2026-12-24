@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { ErrorSource } from "@/lib/errors";
 import { t } from "@/lib/i18n";
+import { StatusBadge } from "./ui";
 import type { ApplicationStatus } from "@/lib/inquiry/inbox";
 
 export interface FilterLink {
@@ -28,6 +29,18 @@ export function Filters({ items }: { items: readonly FilterLink[] }) {
     </nav>
   );
 }
+
+/** Đơn vị tổ chức đang dùng hay đã ngừng. */
+export const ActiveBadge = ({ active }: { active: boolean }) => (
+  <StatusBadge tone={active ? "ok" : "warn"}>{active ? t("org.active") : t("org.inactive")}</StatusBadge>
+);
+
+/** Liên kết mở biểu mẫu sửa của một dòng (`?sua=<id>`), giữ trang đang xem. */
+export const EditLink = ({ href, name }: { href: string; name: string }) => (
+  <Link className="btn" href={`${href}#sua`} aria-label={t("org.editLinkFor", { name })}>
+    {t("org.editLink")}
+  </Link>
+);
 
 /** Cặp nhãn–giá trị; giá trị rỗng hiện "Không có". */
 export function Facts({ items }: { items: readonly (readonly [string, ReactNode])[] }) {

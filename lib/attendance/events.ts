@@ -12,15 +12,18 @@ import { hasActiveConsent, PURPOSE_GEO_ATTENDANCE } from "../privacy/consent.ts"
 import {
   addDays,
   byStart,
+  computeShifts,
   counterpart,
   counterpartDevice,
   shiftAt,
   shiftWindows,
+  type ShiftDefinition,
   type ShiftWindow,
 } from "./compute.ts";
 import { BUSINESS_TZ, localDate } from "../nen/time.ts";
 import { policyAt, type AttendancePolicy } from "./policy.ts";
 import { qrExpired, verifyQrSignature } from "./qr.ts";
+import { onApprovedTrip } from "./trips.ts";
 import { msToSeconds, secondsToMs } from "../nen/units.ts";
 import { t as msg } from "../i18n/index.ts";
 
@@ -43,7 +46,8 @@ export interface EventInput {
 
 export interface EventResult {
   eventId: string;
-  status: "accepted" | "needs_review";
+  /** `rejected` chỉ có ở lần gửi lặp: người quản lý đã bác lần chấm. */
+  status: "accepted" | "needs_review" | "rejected";
   reviewReason: string | null;
   serverReceivedAt: Date;
   shiftAssignmentId: string | null;
@@ -108,9 +112,25 @@ interface Assignment {
   tz: string;
 }
 
+const definition = (a: Assignment): ShiftDefinition => ({
+  businessDate: a.business_date,
+  start: a.start_time,
+  end: a.end_time,
+  breakMinutes: a.break_minutes,
+  tz: a.tz,
+  earlyGraceMinutes: a.early_grace_minutes,
+  lateGraceMinutes: a.late_grace_minutes,
+});
+
 /** Ca được giao kèm cửa sổ, và khoảng thời gian của cả nhóm ca liền kề (một cặp vào–ra có thể vắt nhiều ca). */
 export type AssignedShift = Assignment &
-  ShiftWindow & { groupFrom: Date; groupTo: Date; groupDates: string[] };
+  ShiftWindow & {
+    groupFrom: Date;
+    groupTo: Date;
+    groupDates: string[];
+    /** Định nghĩa các ca của nhóm, theo giờ bắt đầu. */
+    groupShifts: ShiftDefinition[];
+  };
 
 /** Sự kiện đang xét: thiết bị (bỏ trống = chưa biết, vd sự kiện sắp thêm tay) và id nếu đã lưu. */
 export interface EventMark {
@@ -150,17 +170,7 @@ export async function findAssignment(
      ORDER BY a.business_date, s.start_time`,
     [companyId, employeeId, addDays(d, -1), addDays(d, 1)],
   );
-  const windows = shiftWindows(
-    rows.map((a) => ({
-      businessDate: a.business_date,
-      start: a.start_time,
-      end: a.end_time,
-      breakMinutes: a.break_minutes,
-      tz: a.tz,
-      earlyGraceMinutes: a.early_grace_minutes,
-      lateGraceMinutes: a.late_grace_minutes,
-    })),
-  );
+  const windows = shiftWindows(rows.map(definition));
   const all = rows.map((a, i) => ({ ...a, ...windows[i]! })).sort(byStart);
   let hit = shiftAt(all, t, kind);
   if (!hit) return null;
@@ -174,7 +184,40 @@ export async function findAssignment(
     );
     hit = shiftAt(all, t, kind, counterpart(events, kind, t)?.at) ?? hit;
   }
-  return { ...hit, groupFrom, groupTo, groupDates: [...new Set(group.map((w) => w.business_date))] };
+  return {
+    ...hit,
+    groupFrom,
+    groupTo,
+    groupDates: [...new Set(group.map((w) => w.business_date))],
+    groupShifts: group.map(definition),
+  };
+}
+
+/** Thêm một sự kiện, hoặc huỷ sự kiện có sẵn. */
+export type ClockChange = { kind: Kind; at: Date; device: string | null } | { voidedId: string };
+
+/**
+ * Thêm hoặc huỷ một sự kiện có làm đổi số công của ca nào thuộc các ngày `dates` không: tính các ca của nhóm liền kề trước và sau.
+ * Một cặp vào–ra vắt qua ranh kỳ đổi được số của kỳ bên cạnh dù sự kiện thuộc kỳ khác.
+ */
+export async function changesDates(
+  db: Queryable,
+  employeeId: string,
+  a: AssignedShift,
+  dates: ReadonlySet<string>,
+  change: ClockChange,
+): Promise<boolean> {
+  const events = await groupEvents(db, employeeId, a.groupFrom, a.groupTo);
+  const numbers = (list: typeof events) =>
+    computeShifts(a.groupShifts, list)
+      .filter((_, i) => dates.has(a.groupShifts[i]!.businessDate))
+      .map((r) => `${r.status}:${r.presentMinutes}`)
+      .join();
+  const after =
+    "voidedId" in change
+      ? events.filter((e) => e.id !== change.voidedId)
+      : [...events, { ...change, id: "" }];
+  return numbers(events) !== numbers(after);
 }
 
 /** Thiết bị để gắn cho sự kiện thêm tay: thiết bị của lần vào/ra còn hở (trong nhóm ca liền kề) mà nó khép lại (C1). */
@@ -208,7 +251,7 @@ async function replayOrConflict(
   const prev = await db.query<{
     id: string;
     request_hash: string;
-    status: "accepted" | "needs_review";
+    status: EventResult["status"];
     review_reason: string | null;
     server_received_at: Date;
     shift_assignment_id: string | null;
@@ -292,12 +335,30 @@ export async function recordEvent(
     const businessDate = assignment?.business_date ?? localDate(input.deviceTime);
     // FOR SHARE, không lọc status trong WHERE: nếu kỳ ĐANG được khoá thì chờ xong rồi mới đọc trạng thái — nếu không sự kiện
     // được nhận "accepted" mà không có trong bảng công vừa chốt. Thứ tự khoá: nhân viên → kỳ → audit (khớp lockPeriod).
-    const period = await tx.query<{ status: string }>(
-      `SELECT status FROM attendance_period WHERE company_id = $1 AND $2::date BETWEEN start_date AND end_date FOR SHARE`,
-      [actor.companyId, businessDate],
+    // Xét cả kỳ của các ca liền kề (theo thứ tự ngày, để không khoá chéo với người duyệt).
+    const days = [...new Set([businessDate, ...(assignment?.groupDates ?? [])])].sort();
+    const periods = await tx.query<{ status: string; days: string[] }>(
+      `SELECT status, ARRAY(SELECT d::text FROM unnest($2::date[]) AS d WHERE d BETWEEN p.start_date AND p.end_date) AS days
+       FROM attendance_period p WHERE company_id = $1
+         AND EXISTS (SELECT 1 FROM unnest($2::date[]) AS d WHERE d BETWEEN p.start_date AND p.end_date)
+       ORDER BY start_date FOR SHARE OF p`,
+      [actor.companyId, days],
     );
-    if (period.rows[0]?.status === "locked") reasons.push("LATE_FOR_LOCKED_PERIOD");
-    if (assignment?.worksite_id && worksiteId && assignment.worksite_id !== worksiteId)
+    const lockedDays = new Set(periods.rows.flatMap((p) => (p.status === "locked" ? p.days : [])));
+    if (
+      lockedDays.has(businessDate) ||
+      (assignment !== null &&
+        lockedDays.size > 0 &&
+        (await changesDates(tx, actor.employeeId, assignment, lockedDays, {
+          kind: input.kind,
+          at: input.deviceTime,
+          device: input.device ?? null,
+        })))
+    )
+      reasons.push("LATE_FOR_LOCKED_PERIOD");
+    // Đang công tác hoặc làm từ xa theo đơn đã duyệt: khác địa điểm và thiếu bằng chứng vị trí là bình thường (S-AT-66).
+    const onTrip = await onApprovedTrip(tx, actor.employeeId, businessDate, now);
+    if (!onTrip && assignment?.worksite_id && worksiteId && assignment.worksite_id !== worksiteId)
       reasons.push("WORKSITE_MISMATCH");
 
     if (input.kind === "in") {
@@ -332,7 +393,8 @@ export async function recordEvent(
           })
         : null;
     // Bằng chứng vị trí = mã QR đã kiểm chữ ký, hoặc toạ độ được LƯU (cổng GPS bỏ thì không tính). Nguồn do client tự khai không tính.
-    if (policy.requireLocationProof && qrNonce === null && geoEnc === null) reasons.push("NO_LOCATION_PROOF");
+    if (!onTrip && policy.requireLocationProof && qrNonce === null && geoEnc === null)
+      reasons.push("NO_LOCATION_PROOF");
     const status = reasons.length > 0 ? "needs_review" : "accepted";
     const reviewReason = reasons.length > 0 ? reasons.join(",") : null;
     const { rows } = await tx.query<{ id: string; server_received_at: Date }>(

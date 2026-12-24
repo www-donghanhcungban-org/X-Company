@@ -3,6 +3,7 @@
 // - Trang /app/**: network-first, mất mạng → bản đã lưu của chính URL đó, không có → /offline.html.
 // - KHÔNG cache /api/** (dữ liệu cá nhân) — dữ liệu xem ngoại tuyến nằm ở IndexedDB theo người dùng.
 // - Nâng cấp: chỉ xoá Cache Storage phiên bản cũ; KHÔNG đụng IndexedDB (hàng chờ chưa gửi phải còn).
+// - Thông báo đẩy: chỉ hiện câu chung máy chủ gửi, bấm vào luôn mở trang Thông báo (không nhận địa chỉ từ nội dung đẩy).
 // Đổi offline.html/offline.css/offline.js/icon precache thì PHẢI tăng VERSION: chúng phục vụ cache-first từ bộ đệm của phiên bản này.
 const VERSION = "xc-v8"; // v8: trang ngoại tuyến mở lại được cả khi URL có #qr=
 const STATIC = `${VERSION}-static`;
@@ -79,6 +80,7 @@ self.addEventListener("fetch", (event) => {
 // cache và gỡ cả service worker: /offline.html vắng cho tới lần mở app kế tiếp. Lệnh này lo các ca không có header đó (phiên
 // đã hết hạn → 401; trình duyệt không hỗ trợ); ở đó giữ STATIC vì không có dữ liệu cá nhân.
 self.addEventListener("message", (event) => {
+  if (event.origin && event.origin !== self.location.origin) return;
   if (event.data && event.data.type === "logout") {
     event.waitUntil(
       caches
@@ -86,4 +88,34 @@ self.addEventListener("message", (event) => {
         .then((keys) => Promise.all(keys.filter((k) => k !== STATIC).map((k) => caches.delete(k)))),
     );
   }
+});
+
+const NOTIFICATIONS_URL = "/app/thong-bao";
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data.json() || {};
+  } catch {
+    // Không nội dung hoặc nội dung lạ: vẫn phải hiện một thông báo (userVisibleOnly).
+  }
+  const text = (v, fallback) => (typeof v === "string" && v !== "" ? v.slice(0, 120) : fallback);
+  event.waitUntil(
+    self.registration.showNotification(text(data.title, "Bạn có thông báo mới"), {
+      body: text(data.body, "Mở ứng dụng để xem."),
+      icon: "/icons/icon-192.png",
+      lang: "vi",
+      tag: "xc-digest", // bản mới thay bản cũ chưa đọc, không xếp chồng
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((tabs) => {
+      const open = tabs.find((c) => new URL(c.url).pathname === NOTIFICATIONS_URL);
+      return open ? open.focus() : self.clients.openWindow(NOTIFICATIONS_URL);
+    }),
+  );
 });

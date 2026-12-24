@@ -2,7 +2,9 @@
 import { Field } from "@/app/components/ui";
 import type { Content, PageType, RevisionStatus } from "@/lib/cms";
 import type { PageFilter, RevisionState } from "@/lib/cms/admin";
+import type { MediaRow } from "@/lib/cms/media";
 import { t } from "@/lib/i18n";
+import { formatDateTime } from "@/lib/i18n/format";
 
 export const TYPE_LABEL: Record<PageType, string> = {
   home: t("content.type.home"),
@@ -50,8 +52,12 @@ export const REVISION_TONE: Partial<Record<RevisionState, "ok" | "warn">> = {
   scheduled: "warn",
 };
 
-/** Ô nội dung của một phiên bản; `value` = nội dung đang có (soạn tiếp), không có = trang mới. */
-export function ContentFields({ value }: { value?: Content }) {
+/** Số ảnh mới nhất có trong ô chọn ảnh đại diện. */
+export const COVER_CHOICES = 100;
+
+/** Ô nội dung của một phiên bản; `value` = nội dung đang có (soạn tiếp), không có = trang mới. `media` = ảnh chọn được. */
+export function ContentFields({ value, media }: { value?: Content; media: readonly MediaRow[] }) {
+  const cover = value?.coverMediaId ?? "";
   return (
     <>
       <Field
@@ -75,6 +81,20 @@ export function ContentFields({ value }: { value?: Content }) {
         rows={16}
         maxLength={200_000}
         defaultValue={value?.bodyMarkdown}
+      />
+      <Field
+        name="cover_media_id"
+        label={t("content.field.cover")}
+        hint={t("content.field.coverHint")}
+        defaultValue={cover}
+        options={[
+          { value: "", label: t("content.field.noCover") },
+          // Ảnh đang dùng cũ hơn danh sách: giữ lại để lưu bản nháp không làm mất ảnh.
+          ...(cover !== "" && !media.some((m) => m.id === cover)
+            ? [{ value: cover, label: t("content.field.currentCover") }]
+            : []),
+          ...media.map((m) => ({ value: m.id, label: `${m.alt} · ${formatDateTime(m.created_at)}` })),
+        ]}
       />
       <Field
         name="seo_title"

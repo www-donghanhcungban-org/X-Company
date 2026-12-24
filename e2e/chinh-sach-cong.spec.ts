@@ -1,7 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { localDate } from "../lib/nen/time.ts";
-import { expectAccessible, expectNoHorizontalScroll, failOnCspViolation, login, logout } from "./helpers";
+import {
+  expectAccessible,
+  expectNoHorizontalScroll,
+  failOnCspViolation,
+  login,
+  logout,
+  openPage,
+} from "./helpers";
 
 failOnCspViolation();
 
@@ -21,7 +28,7 @@ test("nhân sự đặt ngưỡng chấm công và hạn mức làm thêm có ng
   page,
 }) => {
   await login(page, "hr");
-  await page.goto("/app/quan-ly/chinh-sach-cong");
+  await openPage(page, "/app/quan-ly/chinh-sach-cong");
   const policy = page.getByRole("form", { name: "Đặt mức mới" });
   await policy.getByLabel("Có hiệu lực từ ngày").fill(inDays(400));
   await policy.getByRole("button", { name: "Lưu chính sách" }).click();
@@ -32,7 +39,7 @@ test("nhân sự đặt ngưỡng chấm công và hạn mức làm thêm có ng
   await expect(page.getByRole("row").filter({ hasText: vn(inDays(400)) })).toContainText("Đã hẹn");
   await check(page);
 
-  await page.goto("/app/quan-ly/han-muc-lam-them");
+  await openPage(page, "/app/quan-ly/han-muc-lam-them");
   const day = policy.getByLabel("Làm thêm mỗi ngày");
   await day.fill("241");
   await policy.getByLabel("Có hiệu lực từ ngày").fill(inDays(400));
@@ -56,7 +63,7 @@ test("nhân viên gửi làm thêm vượt hạn mức kèm căn cứ → trư�
   const otDate = inDays(300);
   const leaveDate = inDays(310);
   await login(page, "nv3");
-  await page.goto("/app/don-cua-toi");
+  await openPage(page, "/app/don-cua-toi");
   await page.getByRole("link", { name: "Làm thêm vượt hạn mức" }).click();
   const ot = page.getByRole("form", { name: "Làm thêm vượt hạn mức" });
   await ot.getByLabel("Ngày làm thêm").fill(otDate);
@@ -71,7 +78,7 @@ test("nhân viên gửi làm thêm vượt hạn mức kèm căn cứ → trư�
   await ot.getByRole("button", { name: "Gửi đơn vượt hạn mức" }).click();
   await expect(ot.getByRole("status")).toContainText("Đã gửi đơn");
 
-  await page.goto("/app/attendance");
+  await openPage(page, "/app/attendance");
   const leave = page.locator("form").filter({ has: page.getByRole("heading", { name: "Xin nghỉ" }) });
   await leave.getByLabel("Loại nghỉ").selectOption({ label: "Nghỉ không lương" });
   await leave.getByLabel("Ngày (bắt buộc)").fill(leaveDate);
@@ -80,18 +87,19 @@ test("nhân viên gửi làm thêm vượt hạn mức kèm căn cứ → trư�
   await logout(page);
 
   await login(page, "tl");
-  await page.goto("/app/approvals");
+  await openPage(page, "/app/approvals");
   const item = page.getByRole("listitem").filter({ hasText: NAME });
   const otItem = item.filter({ hasText: "Quyết định huy động số 7" }).first();
-  await otItem.getByRole("button", { name: "Duyệt" }).click();
-  await expect(otItem.getByRole("alert")).toContainText("cần quyền duyệt ngoại lệ");
+  await expect(otItem).toContainText("chỉ Nhân sự duyệt được");
+  await expect(otItem.getByRole("button", { name: "Duyệt" })).toHaveCount(0);
+  await expect(otItem.getByRole("button", { name: "Từ chối" })).toBeVisible();
   await item
     .filter({ hasText: vn(leaveDate) })
     .getByRole("button", { name: "Duyệt" })
     .click();
   await expect(item.filter({ hasText: vn(leaveDate) })).toHaveCount(0);
 
-  await page.goto("/app/quan-ly/don-nghi");
+  await openPage(page, "/app/quan-ly/don-nghi");
   const row = page
     .getByRole("listitem")
     .filter({ hasText: NAME })
@@ -104,10 +112,36 @@ test("nhân viên gửi làm thêm vượt hạn mức kèm căn cứ → trư�
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Huỷ đơn nghỉ" }).click();
   await expect(row).toHaveCount(0);
+
+  // Lịch sử nói rõ ai huỷ, ai duyệt; chữ "Ghi chú" không gắn lý do huỷ cho người duyệt.
+  await openPage(page, "/app/approvals/da-xu-ly?loai=leave");
+  const past = page
+    .getByRole("listitem")
+    .filter({ hasText: NAME })
+    .filter({ hasText: vn(leaveDate) });
+  await expect(past).toContainText("Đã huỷ sau khi duyệt");
+  await expect(past).toContainText(/Người huỷ: Trần Trưởng Nhóm · /);
+  await expect(past).toContainText(/Người duyệt: Trần Trưởng Nhóm · /);
+  await expect(past).toContainText("Lý do huỷ: Dự án dời lịch");
+  await check(page);
+
+  // Trang vượt trang cuối: không nói "không có đơn" khi trang đầu còn đơn.
+  for (const [url, home] of [
+    ["/app/approvals?don=5000&loai=ot", "/app/approvals?loai=ot"],
+    ["/app/approvals/da-xu-ly?offset=5000", "/app/approvals/da-xu-ly"],
+  ] as const) {
+    await openPage(page, url);
+    await expect(page.getByText("Trang này không còn đơn nào.")).toBeVisible();
+    await expect(page.getByText(/^Không có đơn/)).toHaveCount(0);
+    await check(page);
+    await page.getByRole("link", { name: "Về trang đầu" }).click();
+    await expect(page).toHaveURL(new RegExp(`${home.replace("?", "\\?")}$`));
+    await expect(page.getByRole("listitem").filter({ hasText: NAME }).first()).toBeVisible();
+  }
   await logout(page);
 
   await login(page, "nv3");
-  await page.goto("/app/don-cua-toi");
+  await openPage(page, "/app/don-cua-toi");
   const mine = page
     .getByRole("listitem")
     .filter({ hasText: vn(leaveDate) })
@@ -133,7 +167,7 @@ test("giao ca không đủ thời gian nghỉ: ca vẫn được giao, câu xác
 }) => {
   const from = inDays(330);
   await login(page, "tl");
-  await page.goto("/app/quan-ly/ca/giao");
+  await openPage(page, "/app/quan-ly/ca/giao");
   await page.getByLabel("Mẫu ca").selectOption({ label: "Ca ngày" });
   await page.getByLabel("Từ ngày").fill(from);
   await page.getByLabel("Đến ngày").fill(from);
@@ -143,7 +177,7 @@ test("giao ca không đủ thời gian nghỉ: ca vẫn được giao, câu xác
   await assign.getByRole("button", { name: "Giao ca" }).click();
   await expect(assign.getByRole("status")).toContainText("Có 1 cảnh báo nghỉ");
   await check(page);
-  await page.goto(`/app/quan-ly/ca?tuan=${from}`);
+  await openPage(page, `/app/quan-ly/ca?tuan=${from}`);
   const warnings = page.getByRole("region", { name: "Cảnh báo thời gian nghỉ" }).first();
   await expect(warnings.getByRole("row").filter({ hasText: NAME })).toContainText("nghỉ giữa ca 0 phút");
   await check(page);
@@ -170,7 +204,7 @@ test("đơn làm thêm chờ đồng ý: chính chủ đồng ý ở Đơn của
     data: { business_date: date, minutes: 60, reason: "Bàn giao gấp", consent: false },
   });
   expect(made.status()).toBe(201);
-  await page.goto("/app/don-cua-toi");
+  await openPage(page, "/app/don-cua-toi");
   const item = page
     .getByRole("listitem")
     .filter({ hasText: vn(date) })

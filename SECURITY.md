@@ -16,8 +16,8 @@ kế tiếp, chưa có cam kết vá ngược cho bản 0.x đã phát hành.
 
 1. Mở <https://github.com/www-donghanhcungban-org/X-Company/security/advisories/new> (GitHub Private Vulnerability Reporting).
 2. Mô tả: thành phần/đường dẫn, các bước tái hiện, tác động, phiên bản/commit. Không đính kèm dữ liệu cá nhân thật.
-3. Nếu nút báo cáo không hiện (tính năng chưa được bật): `<chủ dự án bật Settings → Code security → Private vulnerability reporting>`;
-   trong lúc đó mở issue công khai **chỉ** với nội dung "cần kênh báo bảo mật", không nêu chi tiết, để chủ dự án liên hệ lại qua GitHub.
+3. Kênh này đang bật (kiểm 2026-12-24). Nếu trang không mở được, mở issue công khai **chỉ** với nội dung "cần kênh báo bảo mật",
+   không nêu chi tiết; chủ dự án sẽ liên hệ lại qua GitHub.
 
 Tệp `/.well-known/security.txt` (RFC 9116) của website trỏ về cùng kênh này.
 

@@ -1,12 +1,26 @@
 // Handler theo topic outbox có trong mã (lib/inquiry, lib/work/tasks) + schema zod cho payload (BE-JOB-007):
-// payload chỉ chứa ID/tham số tối thiểu; sai schema → dead ngay. Handler mặc định: (1) thông báo TRONG ỨNG DỤNG (D-058,
-// luôn bật, ghi trong giao dịch worker — lib/notify) cho người bị ảnh hưởng, (2) kênh phụ `Channel` (mặc định ghi log).
+// payload chỉ chứa ID/tham số tối thiểu; sai schema → dead ngay. Mỗi topic có HAI consumer (AUD-ARCH-005): (1) thông báo TRONG ỨNG DỤNG
+// (D-058, luôn bật, ghi trong giao dịch worker — lib/notify) cho người bị ảnh hưởng, (2) kênh phụ `Channel` (mặc định ghi log); kênh
+// phụ tắt hoặc lỗi không hoãn (1).
 // Ngoài ra `files.blob_delete` (T-125): xoá blob ở kho tệp SAU khi giao dịch xoá dữ liệu chủ thể đã commit (DB-TX-003).
 import { z } from "zod";
 import type { Tx } from "../db/index.ts";
 import { getStorage, STORAGE_KEY_RE, type Storage } from "../files/storage.ts";
 import { addNotifications, usersOfEmployees, usersWhoCan, type RefType } from "../notify/index.ts";
 import { isProcessingBlocked } from "../privacy/consent.ts";
+import {
+  ApprovalRequested,
+  approvalRecipients,
+  ConsentNeeded,
+  consentRecipients,
+  REQUEST_REF,
+} from "./approval-notice.ts";
+import {
+  EMPLOYEE_TOPIC,
+  EmployeeNotice,
+  employeeNoticeRecipients,
+  GrantOutdated,
+} from "./employee-notice.ts";
 import { ChannelDisabledError, logChannel, type Channel } from "./channels.ts";
 
 export interface JobEvent {
@@ -22,6 +36,8 @@ export interface Handler<S extends z.ZodType = z.ZodType> {
   /** Topic khớp: chuỗi (đúng bằng) hoặc RegExp. */
   match: string | RegExp;
   schema: S;
+  /** Số lần thử riêng của topic này; vắng = theo cấu hình worker. */
+  maxAttempts?: number;
   /**
    * Tác động NGOÀI giao dịch (gọi mạng: kho tệp S3, API…) — DB-TX-003: worker chạy nó TRƯỚC giao dịch đánh dấu xong, không mở
    * giao dịch và không giữ kết nối pool trong lúc chờ. Ít nhất một lần (worker chết sau effect, trước commit → lượt sau chạy lại)
@@ -40,8 +56,11 @@ export class Registry {
     return this;
   }
 
-  find(topic: string): Handler | undefined {
-    return this.handlers.find((h) => (typeof h.match === "string" ? h.match === topic : h.match.test(topic)));
+  /** Mọi consumer của topic, theo thứ tự đăng ký. */
+  findAll(topic: string): Handler[] {
+    return this.handlers.filter((h) =>
+      typeof h.match === "string" ? h.match === topic : h.match.test(topic),
+    );
   }
 }
 
@@ -63,23 +82,17 @@ export const BlobDelete = z.object({ storageKey: z.string().regex(STORAGE_KEY_RE
 export const TaskNotice = z.object({
   taskId: z.uuid(),
   employeeIds: z.array(z.uuid()).min(1).max(200),
-  byUserId: z.uuid(),
+  /** Người thao tác; vắng = nhắc hạn tự động (lib/worker/reminders.ts). */
+  byUserId: z.uuid().optional(),
 });
 
-/** Đơn nghỉ/OT/sửa công/giờ dự án đã được quyết định, hoặc đơn đã duyệt bị huỷ → báo người lao động (lib/attendance/scope.ts notifyDecision). */
+/** Đơn nghỉ/OT/sửa công/giờ dự án/công tác đã được quyết định, hoặc đơn đã duyệt bị huỷ → báo người lao động (lib/attendance/scope.ts notifyDecision). */
 export const RequestDecided = z.object({
-  requestType: z.enum(["leave", "ot", "adjustment", "timesheet"]),
+  requestType: z.enum(["leave", "ot", "adjustment", "timesheet", "trip"]),
   requestId: z.uuid(),
   employeeId: z.uuid(),
   byUserId: z.uuid(),
 });
-const REQUEST_REF: Record<z.output<typeof RequestDecided>["requestType"], RefType> = {
-  leave: "leave_request",
-  ot: "ot_request",
-  adjustment: "attendance_adjustment",
-  timesheet: "timesheet_entry",
-};
-
 /** Chủ thể của payload (liên hệ/ứng viên) đã rút đồng ý hoặc bị hạn chế xử lý? Payload khác → không chặn. */
 async function subjectBlocked(tx: Tx, payload: unknown): Promise<boolean> {
   const p = payload as { inquiryId?: unknown; applicationId?: unknown };
@@ -131,6 +144,26 @@ function inApp(topic: string, payload: unknown): InApp | null {
       recipients: (tx, companyId) => usersWhoCan(tx, "application.read", { companyId }),
     };
   }
+  if (topic === "approval.requested" || topic === "approval.overdue") {
+    const p = payload as ApprovalRequested;
+    return {
+      // Baseline không có trang riêng: dẫn tới dự án chứa nó.
+      ...(p.requestType === "baseline"
+        ? { refType: "project" as const, refId: p.projectId }
+        : { refType: REQUEST_REF[p.requestType], refId: p.requestId }),
+      code: null,
+      recipients: (tx, companyId) => approvalRecipients(tx, companyId, p),
+    };
+  }
+  if (topic === "approval.consent_needed") {
+    const p = payload as z.output<typeof ConsentNeeded>;
+    return {
+      refType: "ot_request",
+      refId: p.requestId,
+      code: null,
+      recipients: (tx, companyId) => consentRecipients(tx, companyId, p.requestId),
+    };
+  }
   if (topic.startsWith("request.")) {
     const p = payload as z.output<typeof RequestDecided>;
     return {
@@ -139,6 +172,24 @@ function inApp(topic: string, payload: unknown): InApp | null {
       code: null,
       recipients: async (tx, companyId) =>
         (await usersOfEmployees(tx, companyId, [p.employeeId])).filter((u) => u !== p.byUserId),
+    };
+  }
+  if (topic === "grant.outdated") {
+    const p = payload as z.output<typeof GrantOutdated>;
+    return {
+      refType: "app_user",
+      refId: p.userId,
+      code: null,
+      recipients: (tx, companyId) => usersWhoCan(tx, "access.manage", { companyId }),
+    };
+  }
+  if (EMPLOYEE_TOPIC.test(topic)) {
+    const p = payload as z.output<typeof EmployeeNotice>;
+    return {
+      refType: "employee",
+      refId: p.employeeId,
+      code: p.code,
+      recipients: (tx, companyId) => employeeNoticeRecipients(tx, companyId, p, topic.endsWith("_team")),
     };
   }
   if (topic.startsWith("task.")) {
@@ -156,26 +207,27 @@ function inApp(topic: string, payload: unknown): InApp | null {
 }
 
 /**
- * Registry mặc định: mọi topic hiện có ghi thông báo trong ứng dụng (cùng giao dịch worker) rồi giao qua `channel`
- * (kênh phụ, mặc định ghi log). Kênh phụ tắt → cả giao dịch hoãn (giữ pending), thông báo trong ứng dụng ghi khi thử lại.
+ * Registry mặc định: mọi topic hiện có ghi thông báo trong ứng dụng (cùng giao dịch worker), rồi consumer riêng giao qua `channel`
+ * (kênh phụ, mặc định ghi log). Kênh phụ tắt → sự kiện giữ pending CHỈ cho kênh; thông báo trong ứng dụng đã commit và không lặp.
  * `files.blob_delete` xoá blob qua `storage()` (mặc định kho của tiến trình — scripts/worker.ts đăng ký S3 khi FILE_STORAGE=s3).
  */
 export function defaultRegistry(
   channel: Channel = logChannel,
   storage: () => Storage = getStorage,
 ): Registry {
-  const deliverTo = (consumer: string, match: string | RegExp) =>
-    ({
-      consumer,
-      match,
-      handle: async (tx: Tx, payload: unknown, e: JobEvent) => {
-        // Chủ thể đã rút đồng ý / bị hạn chế xử lý → bỏ qua sự kiện (CMP-RIGHTS-004): không gửi, đóng việc.
-        if (await subjectBlocked(tx, payload)) return;
-        if (!channel.enabled()) throw new ChannelDisabledError(channel.name);
-        const n = inApp(e.topic, payload);
-        // Sự kiện không gắn công ty → không xác định được người nhận trong ứng dụng; vẫn giao kênh phụ như trước.
-        if (n && e.companyId) {
-          const users = await n.recipients(tx, e.companyId);
+  const registry = new Registry();
+  const notify = (consumer: string, match: string | RegExp, schema: z.ZodType) =>
+    registry
+      .register({
+        consumer,
+        match,
+        schema,
+        handle: async (tx, payload, e) => {
+          // Chủ thể đã rút đồng ý / bị hạn chế xử lý → bỏ qua sự kiện (CMP-RIGHTS-004): không gửi, đóng việc.
+          if (await subjectBlocked(tx, payload)) return;
+          const n = inApp(e.topic, payload);
+          // Sự kiện không gắn công ty → không xác định được người nhận trong ứng dụng; vẫn giao kênh phụ như trước.
+          if (!n || !e.companyId) return;
           await addNotifications(
             tx,
             {
@@ -186,28 +238,37 @@ export function defaultRegistry(
               code: n.code,
               sourceEventId: e.id,
             },
-            users,
+            await n.recipients(tx, e.companyId),
           );
-        }
-        await channel.deliver({ eventId: e.id, topic: e.topic, companyId: e.companyId, payload });
-      },
-    }) satisfies Omit<Handler, "schema">;
-  return new Registry()
-    .register({ ...deliverTo("notify.inquiry", "inquiry.assigned"), schema: InquiryAssigned })
-    .register({ ...deliverTo("notify.inquiry_received", "inquiry.received"), schema: InquiryReceived })
-    .register({ ...deliverTo("notify.application", "application.received"), schema: ApplicationReceived })
-    .register({
-      ...deliverTo("notify.request", /^request\.(approved|rejected|cancelled)$/),
-      schema: RequestDecided,
-    })
-    .register({ ...deliverTo("notify.task", /^task\.[a-z_]+$/), schema: TaskNotice })
-    .register({
-      consumer: "files.blob_delete",
-      match: BLOB_DELETE_TOPIC,
-      schema: BlobDelete,
-      // Gọi kho NGOÀI giao dịch; `remove` lũy đẳng ở mọi backend (blob đã mất = xong). Lỗi tạm → thử lại có trần → DLQ; hàng
-      // outbox (payload giữ khoá) là dấu vết blob chưa xoá cho vận hành (`outbox_dead_total`).
-      effect: (p) => storage().remove(p.storageKey),
-      handle: () => Promise.resolve(),
-    });
+        },
+      })
+      .register({
+        consumer: `channel.${channel.name}`,
+        match,
+        schema,
+        handle: async (tx, payload, e) => {
+          if (await subjectBlocked(tx, payload)) return;
+          if (!channel.enabled()) throw new ChannelDisabledError(channel.name);
+          await channel.deliver({ eventId: e.id, topic: e.topic, companyId: e.companyId, payload });
+        },
+      });
+  notify("notify.inquiry", "inquiry.assigned", InquiryAssigned);
+  notify("notify.inquiry_received", "inquiry.received", InquiryReceived);
+  notify("notify.application", "application.received", ApplicationReceived);
+  notify("notify.request", /^request\.(approved|rejected|cancelled)$/, RequestDecided);
+  notify("notify.approval", "approval.requested", ApprovalRequested);
+  notify("notify.approval_overdue", "approval.overdue", ApprovalRequested);
+  notify("notify.employee", EMPLOYEE_TOPIC, EmployeeNotice);
+  notify("notify.grant", "grant.outdated", GrantOutdated);
+  notify("notify.consent", "approval.consent_needed", ConsentNeeded);
+  notify("notify.task", /^task\.[a-z_]+$/, TaskNotice);
+  return registry.register({
+    consumer: "files.blob_delete",
+    match: BLOB_DELETE_TOPIC,
+    schema: BlobDelete,
+    // Gọi kho NGOÀI giao dịch; `remove` lũy đẳng ở mọi backend (blob đã mất = xong). Lỗi tạm → thử lại có trần → DLQ; hàng
+    // outbox (payload giữ khoá) là dấu vết blob chưa xoá cho vận hành (`outbox_dead_total`).
+    effect: (p) => storage().remove(p.storageKey),
+    handle: () => Promise.resolve(),
+  });
 }

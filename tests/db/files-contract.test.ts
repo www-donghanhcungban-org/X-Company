@@ -356,7 +356,7 @@ describe("kho S3: riêng phần mạng/cấu hình", () => {
     assert.match(src, /import \{ registerStorage \} from "\.\.\/adapters\/register-storage\.ts";/);
     const call = src.indexOf("registerStorage();");
     assert.ok(call > 0, "scripts/worker.ts phải gọi registerStorage()");
-    assert.ok(call < src.indexOf("runLoop(ctl.signal"), "đăng ký kho TRƯỚC khi chạy vòng lặp outbox");
+    assert.ok(call < src.indexOf("runLoops(ctl.signal"), "đăng ký kho TRƯỚC khi chạy vòng lặp outbox");
   });
 
   test("đăng ký ở một bản sao module (như instrumentation) → bản sao module khác (như route) dùng đúng kho đó", async () => {

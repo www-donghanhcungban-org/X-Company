@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 // @ts-expect-error -- script .mjs thuần JS, không có khai báo kiểu
 import * as S from "../../scripts/lib/perf-stats.mjs";
+import { MAX_PENDING_REQUESTS } from "../../lib/attendance/scope.ts";
+import { EMPLOYEE_WRITE } from "../../lib/http/index.ts";
 
 const run = (o: Record<string, unknown> = {}) => ({
   latencies: [],
@@ -46,6 +48,12 @@ describe("summarize", () => {
   });
   test("5xx luôn là lỗi dù có trong tập mong đợi", () => {
     assert.equal(S.summarize(run({ statuses: [503], latencies: [1], expected: [200, 503] })).errors, 1);
+  });
+  test("429 luôn là lỗi: kịch bản chạm giới hạn tần suất không đo được đường thật", () => {
+    assert.equal(
+      S.summarize(run({ statuses: [429, 201], latencies: [1, 1], expected: [201, 429] })).errors,
+      1,
+    );
   });
   test("không có mẫu: các số liệu null (không bịa 0)", () => {
     const s = S.summarize(run());
@@ -144,6 +152,11 @@ describe("nhân viên của kịch bản ghi chấm công (AUD-XFEAT-004)", () =
     assert.equal(PU.usersNeeded(61, 60), 2);
     assert.equal(PU.usersNeeded(-5, 60), 0);
     assert.throws(() => PU.usersNeeded(10, 0), RangeError);
+  });
+  test("đơn làm thêm: một đơn mới, một đơn phát lại và các lần phát lại của mỗi người dưới giới hạn tần suất và trần đơn chờ", () => {
+    assert.ok(2 + PU.PERF_REPLAYS_PER_USER < EMPLOYEE_WRITE.max);
+    assert.ok(2 < MAX_PENDING_REQUESTS);
+    assert.ok(PU.PERF_ATTENDANCE_USERS * PU.PERF_REPLAYS_PER_USER >= 1000, "đủ mẫu cho p99");
   });
   test("đủ người cho 400 rps × (12 s đo + 3 s khởi động) mà không ai vượt 60 lượt/phút", () => {
     assert.ok(PU.PERF_ATTENDANCE_USERS >= PU.usersNeeded(400 * 15, 60), String(PU.PERF_ATTENDANCE_USERS));

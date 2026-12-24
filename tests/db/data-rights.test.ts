@@ -551,6 +551,27 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
            VALUES ($1, $2, 'add_event', 'in', '2026-09-09T01:00Z', $3, $4) RETURNING id`,
           [companyId, emp, `${tag} sửa công`, who.userId],
         );
+        await q(
+          `INSERT INTO attendance_trip (company_id, employee_id, kind, start_date, end_date, reason, responsible_employee_id,
+             created_by_user_id) VALUES ($1, $2, 'remote', '2026-09-14', '2026-09-15', $3, $4, $5)`,
+          [companyId, emp, `${tag} công tác`, (who === me ? other : me).employeeId, who.userId],
+        );
+        await q(
+          `INSERT INTO period_confirmation (company_id, period_id, employee_id, stage, decision, note, line_hash, exception_refs, actor_user_id)
+           VALUES ($1, $2, $3, 'employee', 'disputed', $4, repeat('b', 64), NULL, $5),
+                  ($1, $2, $3, 'manager', 'confirmed', $6, repeat('b', 64), '{}', $7)`,
+          [companyId, period.id, emp, `${tag} báo sai`, who.userId, `${tag} trả lời`, hr.userId],
+        );
+        const [session] = await q(
+          `INSERT INTO session (user_id, token_hash, idle_expires_at, absolute_expires_at)
+           VALUES ($1, $2, now() + interval '1 hour', now() + interval '1 day') RETURNING id`,
+          [who.userId, randomUUID()],
+        );
+        await q(
+          `INSERT INTO push_subscription (company_id, user_id, session_id, endpoint, p256dh, auth)
+           VALUES ($1, $2, $3, $4, repeat('P', 87), repeat('S', 22))`,
+          [companyId, who.userId, session.id, `https://push-${tag.toLowerCase()}.example.com/ma-bi-mat`],
+        );
         const [project] = await q(
           "INSERT INTO project (company_id, code, name, manager_employee_id) VALUES ($1, $2, $3, $4) RETURNING id",
           [companyId, `DA-${tag}`, `Dự án ${tag}`, emp],
@@ -614,6 +635,12 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
              VALUES ($1, $2, $3, '2026-09-01', 'ok', $4)`,
             [period.id, version, emp, minutes],
           );
+        // Ca rơi vào ngày lễ, không chấm: status vẫn là "absent", chỉ day_type cho biết đó là ngày lễ.
+        await q(
+          `INSERT INTO period_line (period_id, version, employee_id, business_date, status, present_minutes, day_type)
+           VALUES ($1, 2, $2, '2026-09-02', 'absent', 0, 'holiday')`,
+          [period.id, emp],
+        );
         await q("UPDATE app_user SET display_name = $2 WHERE id = $1", [who.userId, `${tag} hiển thị`]);
       };
       await q("UPDATE attendance_period SET current_version = 2 WHERE id = $1", [period.id]);
@@ -632,6 +659,9 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       ]);
       assert.deepEqual(pick("ot_requests", "business_date", "reason"), [["2026-09-08", "MINH làm thêm"]]);
       assert.deepEqual(pick("attendance_adjustments", "action", "reason"), [["add_event", "MINH sửa công"]]);
+      assert.deepEqual(pick("attendance_trips", "kind", "start_date", "reason"), [
+        ["remote", "2026-09-14", "MINH công tác"],
+      ]);
       assert.deepEqual(pick("timesheet_entries", "project", "task", "minutes", "note"), [
         ["Dự án MINH", "Việc MINH", 90, "MINH giờ dự án"],
       ]);
@@ -650,11 +680,22 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       const [login] = await q("SELECT email FROM app_user WHERE id = $1", [me.userId]);
       assert.deepEqual(pick("accounts", "email", "display_name"), [[login.email, "MINH hiển thị"]]);
       assert.deepEqual(pick("shift_assignments", "business_date", "shift"), [["2026-09-01", "Ca MINH"]]);
-      assert.deepEqual(pick("period_lines", "period", "business_date", "status", "present_minutes"), [
-        ["XUAT", "2026-09-01", "ok", 480],
+      assert.deepEqual(
+        pick("period_lines", "period", "business_date", "status", "present_minutes", "day_type"),
+        [
+          ["XUAT", "2026-09-01", "ok", 480, null],
+          ["XUAT", "2026-09-02", "absent", 0, "holiday"],
+        ],
+      );
+      assert.deepEqual(pick("period_confirmations", "period", "stage", "decision", "note"), [
+        ["XUAT", "employee", "disputed", "MINH báo sai"],
+        ["XUAT", "manager", "confirmed", "MINH trả lời"],
       ]);
+      // Chỉ tên dịch vụ và lúc bật: địa chỉ đầy đủ và khoá đủ để gửi thông báo tới máy của họ.
+      assert.deepEqual(pick("push_subscriptions", "service"), [["push-minh.example.com"]]);
       const text = JSON.stringify(data);
-      assert.doesNotMatch(text, /KHAC/, "không lẫn dữ liệu người khác");
+      assert.doesNotMatch(text, /ma-bi-mat|P{87}|S{22}/, "không lộ địa chỉ gửi và khoá thông báo đẩy");
+      assert.doesNotMatch(text, /KHAC|push-khac/, "không lẫn dữ liệu người khác");
       assert.doesNotMatch(text, /reason_enc|"v1:/, "không lộ bản mã");
       for (const id of [hr.userId, other.userId, other.employeeId!])
         assert.ok(!text.includes(id), "không lộ id người khác");
@@ -670,10 +711,14 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         "leave_ledger",
         "ot_requests",
         "attendance_adjustments",
+        "attendance_trips",
         "timesheet_entries",
         "reconciliation_notes",
         "period_exception_notes",
+        "period_confirmations",
+        "push_subscriptions",
         "comments",
+        "request_comments",
         "task_evidence",
         "task_checklist_items",
         "task_feedback",
@@ -691,9 +736,11 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
         "leave_ledger",
         "ot_request",
         "attendance_adjustment",
+        "attendance_trip",
         "timesheet_entry",
         "reconciliation_note",
         "period_exception_note",
+        "period_confirmation",
         "comment",
         "task_evidence",
         "task_checklist_item",
@@ -909,6 +956,11 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       );
       await db.admin.query("INSERT INTO mfa_failure (user_id, failed_at) VALUES ($1, now())", [emp.userId]);
       await db.admin.query(
+        `INSERT INTO push_subscription (company_id, user_id, session_id, endpoint, p256dh, auth)
+         SELECT $1, user_id, id, 'https://push.example.com/xoa', repeat('P', 87), repeat('S', 22) FROM session WHERE user_id = $2`,
+        [companyId, emp.userId],
+      );
+      await db.admin.query(
         `INSERT INTO notification (company_id, user_id, topic, ref_type, ref_id, code, source_event_id)
          VALUES ($1, $2, 'task.assigned', 'task', $3, NULL, 777001)`,
         [companyId, emp.userId, randomUUID()],
@@ -969,6 +1021,7 @@ describe("quyền chủ thể dữ liệu (DSAR)", () => {
       assert.ok(acc.disabled_at instanceof Date);
       for (const [sql, params] of [
         ["SELECT 1 FROM session WHERE user_id = $1", [emp.userId]],
+        ["SELECT 1 FROM push_subscription WHERE user_id = $1", [emp.userId]],
         ["SELECT 1 FROM notification WHERE user_id = $1", [emp.userId]],
         ["SELECT 1 FROM mfa_failure WHERE user_id = $1", [emp.userId]],
         ["SELECT 1 FROM idempotency_record WHERE user_id = $1", [emp.userId]],

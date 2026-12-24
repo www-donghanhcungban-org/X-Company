@@ -30,8 +30,8 @@ import { observeRequest } from "./metrics.ts";
 import { t } from "../i18n/index.ts";
 
 export { readCapped, readFormCapped } from "./body.ts";
-export type { GuardOptions } from "./idempotency.ts";
-export { guarded, isValidIdempotencyKey } from "./idempotency.ts";
+export type { GuardOptions, RateLimit } from "./idempotency.ts";
+export { EMPLOYEE_WRITE, guarded, isValidIdempotencyKey } from "./idempotency.ts";
 
 export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {

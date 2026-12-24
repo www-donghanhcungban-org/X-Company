@@ -3,12 +3,13 @@
 import { z } from "zod";
 import { t } from "../i18n/index.ts";
 import { dateField } from "../nen/date-field.ts";
+import { uuidField } from "../nen/uuid.ts";
 
 const need = { error: t("err.work.field.required") };
 const tooLong = (max: number) => ({ error: t("err.work.field.tooLong", { max }) });
 const text = (max: number) => z.string(need).trim().min(1, need).max(max, tooLong(max));
 const longText = (max: number) => z.string(need).max(max, tooLong(max)).nullish();
-const pick = z.uuid({ error: t("err.work.field.pick") });
+const pick = uuidField(t("err.work.field.pick"));
 const date = dateField(t("err.work.field.date"));
 const int = (min: number, max: number) => {
   const range = { error: t("err.work.field.int", { min, max }) };
@@ -43,6 +44,8 @@ export const ProjectUpdateBody = z.object({
   reason,
 });
 
+export const ProjectManagerBody = z.strictObject({ manager_employee_id: pick, version, reason });
+
 export const MemberBody = z.object({ employee_id: pick });
 
 export const WorkPackageBody = z.object({ code: text(30), name: text(200), parent_id: pick.nullish() });
@@ -58,7 +61,7 @@ export const MilestoneUpdateBody = z.object({
 });
 
 export const BaselineBody = z.object({
-  weights: z.record(z.uuid(), int(0, 1_000_000), { error: t("err.work.field.weights") }),
+  weights: z.record(uuidField(), int(0, 1_000_000), { error: t("err.work.field.weights") }),
   reason,
 });
 

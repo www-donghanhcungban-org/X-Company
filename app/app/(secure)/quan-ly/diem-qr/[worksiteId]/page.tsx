@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { QrScreen } from "@/app/components/qr-client";
+import { idParam } from "@/app/server/load";
 import { orNotFound, requirePageAccess } from "@/app/server/session";
 import { canShowQr, issueWorksiteQr, qrScanSvg } from "@/lib/attendance/qr-display";
 import { getPool } from "@/lib/db";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: t("qr.title") };
 
 export default async function QrDisplayPage({ params }: { params: Promise<{ worksiteId: string }> }) {
   const { actor } = await requirePageAccess(canShowQr);
-  const { worksiteId } = await params;
+  const worksiteId = idParam((await params).worksiteId);
   const qr = await orNotFound(worksiteId, () => issueWorksiteQr(getPool(), actor, worksiteId));
   return (
     <>

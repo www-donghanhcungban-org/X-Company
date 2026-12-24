@@ -72,6 +72,7 @@
     "title": "Tiêu đề màn hình và tab Chấm công (lịch sử + biểu mẫu đơn từ).",
     "historyHeading": "Tiêu đề danh sách lần chấm công của nhân viên trong 14 ngày gần nhất.",
     "historyEmpty": "Thông báo khi nhân viên chưa có lần chấm công nào trong 14 ngày.",
+    "draftNotice": "Câu giải thích đặt trên ba biểu mẫu đơn: nháp lưu ở đâu, bao lâu, ô nào không lưu, khi nào xoá. Không hiện trên thiết bị dùng chung.",
     "voidEvent": "Nút trên từng lần chấm ở lịch sử chấm công: gửi đề nghị huỷ hiệu lực lần chấm đó để người quản lý duyệt.",
     "voidTitle": "Tiêu đề hộp thoại xác nhận gửi đề nghị huỷ một lần chấm công.",
     "voidObject": "Đối tượng trong hộp thoại huỷ lần chấm: {kind} là Vào ca/Ra ca, {time} là ngày giờ chấm.",
@@ -209,7 +210,9 @@
       "predecessor": "Nhãn ô chọn việc đi trước.",
       "hint": "Gợi ý dưới ô chọn việc đi trước.",
       "submit": "Nút thêm phụ thuộc.",
-      "done": "Thông báo sau khi thêm phụ thuộc."
+      "done": "Thông báo sau khi thêm phụ thuộc.",
+      "remove": "Nút gỡ một việc đi trước khỏi việc đang xem.",
+      "removed": "Thông báo sau khi gỡ việc đi trước."
     },
     "comments": {
       "heading": "Tiêu đề phần bình luận.",
@@ -241,7 +244,8 @@
       "no": "Giá trị sai của trường có/không trong lịch sử.",
       "feedback": "Dòng lịch sử: người làm phản hồi kế hoạch.",
       "checklist": "Dòng lịch sử: thay đổi checklist của việc.",
-      "evidenceReplace": "Dòng lịch sử: tệp bằng chứng có phiên bản mới khi việc chờ nghiệm thu."
+      "evidenceReplace": "Dòng lịch sử: tệp bằng chứng có phiên bản mới khi việc chờ nghiệm thu.",
+      "dependencyRemove": "Tên thao tác gỡ việc đi trước trong lịch sử việc."
     },
     "queued": "Thay cho các nút của một việc khi thao tác đã vào hàng chờ vì mất mạng; {action} là nhãn nút vừa bấm.",
     "view": {
@@ -328,7 +332,8 @@
       "leave": "Loại đơn: nghỉ phép.",
       "ot": "Loại đơn: làm thêm giờ.",
       "adjustment": "Loại đơn: đề nghị sửa công.",
-      "timesheet": "Loại đơn trong hộp duyệt: giờ làm theo dự án."
+      "timesheet": "Loại đơn trong hộp duyệt: giờ làm theo dự án.",
+      "trip": "Loại đơn trong hộp Phê duyệt: công tác hoặc làm từ xa."
     },
     "approve": "Nút duyệt đơn.",
     "reject": "Nút từ chối đơn (mở hộp thoại hỏi lý do).",
@@ -338,7 +343,45 @@
     "rejectConfirm": "Nút xác nhận từ chối trong hộp thoại; ghi đúng động từ.",
     "rejectCancel": "Nút bỏ qua việc từ chối trong hộp thoại; không từ chối.",
     "approved": "Thông báo sau khi duyệt đơn thành công.",
-    "rejected": "Thông báo sau khi từ chối đơn thành công."
+    "rejected": "Thông báo sau khi từ chối đơn thành công.",
+    "blocked": {
+      "awaiting_consent": "Hộp Phê duyệt, dưới đơn làm thêm mà người lao động chưa đồng ý; {name} là tên nhân viên. Nút Duyệt bị ẩn.",
+      "needs_ot_exception": "Hộp Phê duyệt, dưới đơn làm thêm có căn cứ vượt hạn mức khi người xem không có quyền duyệt vượt hạn mức. Nút Duyệt bị ẩn.",
+      "ot_limit_no_basis": "Hộp Phê duyệt, dưới đơn làm thêm vượt hạn mức mà không ghi căn cứ (không ai duyệt được, kể cả Nhân sự). Nút Duyệt bị ẩn.",
+      "leave_balance": "Hộp Phê duyệt, dưới đơn nghỉ có số phút lớn hơn số dư phép còn lại. Nút Duyệt bị ẩn.",
+      "leave_overlap": "Hộp Phê duyệt, dưới đơn nghỉ chồng giờ với một đơn nghỉ khác đã duyệt của cùng nhân viên. Nút Duyệt bị ẩn.",
+      "locked_period": "Hộp Phê duyệt, dưới đơn làm đổi số của kỳ công đã khoá khi người xem không có quyền quản lý kỳ công. Nút Duyệt bị ẩn."
+    },
+    "dueAt": "Hộp Phê duyệt, cạnh lúc gửi: hạn xử lý đơn; {time} là ngày giờ đã định dạng.",
+    "overdue": "Nhãn ở đơn đã quá hạn xử lý trong hộp Phê duyệt. Đơn vẫn chờ, hệ thống không tự quyết.",
+    "dueSoon": "Nhãn ở đơn còn dưới 12 giờ tới hạn xử lý trong hộp Phê duyệt.",
+    "all": "Bộ lọc loại đơn ở hộp Phê duyệt và trang Đã xử lý: không lọc.",
+    "pager": "Tên vùng phân trang của danh sách đơn chờ duyệt, cho trình đọc màn hình.",
+    "emptyType": "Hộp Phê duyệt khi đang lọc theo một loại đơn mà không có đơn nào.",
+    "emptyPage": "Danh sách đơn khi trang đang mở nằm sau trang cuối, ví dụ vừa duyệt hết đơn của trang.",
+    "firstPage": "Liên kết về trang đầu của danh sách đơn, đứng sau câu emptyPage.",
+    "openHistory": "Liên kết từ trang Phê duyệt tới lịch sử quyết định.",
+    "history": {
+      "title": "Tiêu đề trang lịch sử quyết định của người duyệt.",
+      "intro": "Câu giới thiệu trang lịch sử quyết định.",
+      "back": "Liên kết từ trang lịch sử quyết định về hộp Phê duyệt.",
+      "range": "Khoảng ngày đang xem ở trang lịch sử quyết định; {from}, {to} là ngày đã định dạng.",
+      "rangeNav": "Tên vùng liên kết đổi khoảng ngày ở trang lịch sử quyết định, cho trình đọc màn hình.",
+      "earlier": "Liên kết lùi khoảng ngày 30 ngày ở trang lịch sử quyết định.",
+      "later": "Liên kết tiến khoảng ngày 30 ngày ở trang lịch sử quyết định.",
+      "empty": "Trạng thái rỗng của trang lịch sử quyết định.",
+      "pager": "Tên vùng phân trang của lịch sử quyết định, cho trình đọc màn hình.",
+      "status": {
+        "approved": "Kết quả quyết định của một đơn: được duyệt.",
+        "rejected": "Kết quả quyết định của một đơn: bị từ chối.",
+        "cancelled": "Kết quả của đơn nghỉ đã duyệt rồi bị người quản lý huỷ."
+      },
+      "decided": "Người quyết định và lúc quyết định ở lịch sử; {name} là tên hiển thị, {time} là ngày giờ đã định dạng.",
+      "cancelledBy": "Người huỷ đơn đã duyệt và lúc huỷ ở lịch sử.",
+      "approvedBy": "Người đã duyệt đơn trước khi đơn bị huỷ và lúc duyệt; đứng dưới dòng người huỷ.",
+      "note": "Ghi chú hoặc lý do kèm quyết định ở lịch sử.",
+      "cancelNote": "Lý do huỷ đơn đã duyệt ở lịch sử."
+    }
   },
   "dashboard": {
     "title": "Tiêu đề màn hình bảng điều hành cho quản lý (mốc bàn giao và ngoại lệ).",
@@ -364,8 +407,15 @@
         "MILESTONE_AT_RISK": "Nhãn cảnh báo: mốc có nguy cơ trễ.",
         "ATTENDANCE_NEEDS_REVIEW": "Nhãn cảnh báo: công cần xác minh.",
         "MISSING_CHECKOUT": "Nhãn cảnh báo: thiếu giờ ra ca.",
-        "MISSING_CHECKIN": "Nhãn cảnh báo: thiếu giờ vào ca (chỉ có giờ ra)."
+        "MISSING_CHECKIN": "Nhãn cảnh báo: thiếu giờ vào ca (chỉ có giờ ra).",
+        "APPROVAL_OVERDUE": "Nhãn loại cảnh báo ở Tổng quan: đơn chờ người xem duyệt đã quá hạn."
       }
+    },
+    "progress": {
+      "heading": "Tiêu đề bảng tiến độ các dự án ở bảng điều hành.",
+      "hint": "Giải thích cách tính bảng tiến độ dự án.",
+      "outside": "Cột số việc không nằm trong hạng mục nào của baseline.",
+      "empty": "Trạng thái rỗng của bảng tiến độ dự án."
     }
   },
   "me": {
@@ -426,6 +476,7 @@
   "logout": {
     "button": "Nút đăng xuất khỏi ứng dụng.",
     "pendingObject": "Đối tượng nêu trong hộp thoại đăng xuất; {count} là số thao tác chưa gửi.",
+    "draftObject": "Đối tượng nêu trong hộp thoại đăng xuất khi trên máy còn nháp biểu mẫu đơn (nghỉ, làm thêm, sửa công).",
     "syncTitle": "Tiêu đề hộp thoại hỏi có đồng bộ thao tác chưa gửi trước khi đăng xuất (dạng câu hỏi).",
     "syncConsequence": "Hậu quả nêu trong hộp thoại đồng bộ trước khi đăng xuất.",
     "syncConfirm": "Nút xác nhận đồng bộ trước khi đăng xuất.",
@@ -440,6 +491,7 @@
   "requests": {
     "required": "Nhãn ô bắt buộc của biểu mẫu đơn: {label} là tên ô, thêm '(bắt buộc)' để người dùng đọc màn hình biết trước khi nhập.",
     "sent": "Thông báo thành công sau khi gửi một đơn (nghỉ, làm thêm, sửa công).",
+    "maybeSent": "Câu nhắc trên biểu mẫu đơn khi lần gửi trước chưa rõ kết quả, hoặc máy chủ đã nhận đơn cùng nháp với lý do khác. Trỏ tới nút Xem đơn của tôi ở đầu trang.",
     "date": "Nhãn ô chọn ngày dùng chung cho các biểu mẫu đơn.",
     "reason": "Nhãn ô nhập lý do dùng chung cho các biểu mẫu đơn.",
     "leave": {
@@ -461,7 +513,6 @@
       "heading": "Tiêu đề biểu mẫu đề nghị sửa công khi quên chấm.",
       "kind": "Nhãn ô chọn loại lần chấm cần bổ sung (vào ca/ra ca).",
       "time": "Nhãn ô nhập giờ của lần chấm cần bổ sung.",
-      "reason": "Nhãn ô nhập lý do sửa công; bắt buộc.",
       "submit": "Nút gửi đề nghị sửa công."
     }
   },
@@ -482,7 +533,8 @@
     "thanksSuffix": "Phần cuối lời cảm ơn: cam kết thời hạn phản hồi (1 ngày làm việc).",
     "offline": "Thông báo khi mất kết nối lúc gửi; nội dung form được giữ nguyên.",
     "hiddenInvalid": "Biểu mẫu liên hệ/ứng tuyển: dữ liệu trang tự gắn (không có ô nhập) không hợp lệ nên chưa gửi; không được nhắc tới ô đánh dấu vì không có ô nào lỗi.",
-    "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên."
+    "serverError": "Form liên hệ công khai: máy chủ/proxy trả lỗi không đọc được (vd 502 HTML); {status} là mã HTTP. Khác mất mạng (contact.offline); nội dung form được giữ nguyên.",
+    "checkMarkedFields": "Như common.checkMarkedFields, cho biểu mẫu công khai (website không tải chuỗi của khu nội bộ)."
   },
   "site": {
     "skip": "Liên kết ẩn cho bàn phím và trình đọc màn hình: nhảy tới nội dung chính.",
@@ -512,6 +564,11 @@
       "news": "Tiêu đề trang danh mục tin tức.",
       "jobs": "Tiêu đề trang danh mục tuyển dụng.",
       "empty": "Thông báo khi một danh mục chưa có bài nào."
+    },
+    "contactService": {
+      "label": "Nhãn ô chọn dịch vụ ở biểu mẫu liên hệ công khai.",
+      "none": "Lựa chọn trống của ô dịch vụ quan tâm.",
+      "ask": "Liên kết ở trang dịch vụ, mở biểu mẫu liên hệ đã chọn sẵn dịch vụ."
     }
   },
   "validation": {
@@ -566,7 +623,8 @@
       "newPassword": "Lỗi khi thiếu mật khẩu mới.",
       "confirmPassword": "Lỗi khi hai lần nhập mật khẩu mới khác nhau.",
       "version": "Thân yêu cầu không có số phiên bản để chống ghi đè.",
-      "terminatedOn": "Thiếu hoặc sai ngày nghỉ việc."
+      "terminatedOn": "Thiếu hoặc sai ngày nghỉ việc.",
+      "active": "Lỗi khi trạng thái đang dùng của đơn vị thiếu hoặc sai kiểu."
     }
   },
   "err": {
@@ -669,7 +727,35 @@
       "soTrongKhoang": "Lỗi dưới ô số của biểu mẫu chính sách. {min}, {max}: khoảng cho phép.",
       "canNguonCanCu": "Lỗi khi bỏ trống nguồn căn cứ của chính sách.",
       "nguonQuaDai": "Lỗi khi nguồn căn cứ quá dài. {max}: số ký tự tối đa.",
-      "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ."
+      "chinhSachVaoKyKhoa": "Lỗi khi ngày hiệu lực của chính sách chạm kỳ công đã khoá. {code}: mã kỳ; {date}: ngày cuối kỳ.",
+      "khongTimThayLanCham": "Lỗi 404 khi xác minh lần chấm không tồn tại.",
+      "xacMinhCanLyDo": "Lỗi khi chấp nhận hoặc bác lần chấm mà bỏ trống ô căn cứ.",
+      "lanChamDaDuocXuLy": "Lỗi 409 khi lần chấm không còn chờ xác minh (người khác vừa xử lý, hoặc đã bị huỷ).",
+      "khongNhanGioTuongLai": "Lỗi 422 khi chấp nhận lần chấm có giờ thiết bị ở tương lai quá dung sai.",
+      "khongDongYThay": "Lỗi 422 khi tạo hộ đơn làm thêm mà đánh dấu đã đồng ý.",
+      "donCongTacChongNgay": "Lỗi 409 khi ngày của đơn công tác chồng một đơn khác của cùng nhân viên.",
+      "congTacCanLyDo": "Lỗi khi bỏ trống lý do của đơn công tác, làm từ xa.",
+      "phuTrachLaChinhMinh": "Lỗi khi chọn chính nhân viên của đơn làm người phụ trách.",
+      "phuTrachKhongHopLe": "Lỗi khi người phụ trách của đơn công tác không hợp lệ.",
+      "congTacKyDaKhoa": "Lỗi 422 khi ngày của đơn công tác thuộc kỳ công đã khoá; {code} là mã kỳ.",
+      "hanDoiChieuKhiMo": "Lỗi 400 khi mở đối chiếu kỳ công mà thiếu hạn, hoặc gửi hạn ở bước khác.",
+      "hanDoiChieuDaQua": "Lỗi 422 khi HR đặt hạn đối chiếu kỳ công ở ngày đã qua.",
+      "kyDaKhoaKhongDoiLe": "Lỗi 409 khi thêm hoặc bỏ ngày lễ thuộc kỳ đã khoá; {code} là mã kỳ.",
+      "ngayLeDaCo": "Lỗi 409 khi thêm ngày lễ trùng ngày.",
+      "khongTimThayNgayLe": "Lỗi 404 khi bỏ ngày lễ không có (hoặc vừa bị bỏ).",
+      "maKiemKhongKhop": "Lỗi 409 khi kế toán xác nhận nhận bản xuất mà mã SHA-256 khác bản đã phát hành.",
+      "maKiemSaiDang": "Lỗi 400 khi mã SHA-256 gửi lên sai dạng.",
+      "chonDungHoacSai": "Lỗi 400 khi thiếu lựa chọn đối chiếu.",
+      "baoSaiCanGhiChu": "Lỗi khi báo sai bảng công mà không có ghi chú.",
+      "khongTuXacNhanCong": "Lỗi 409 khi quản lý xác nhận công của chính mình.",
+      "khongConDoiChieu": "Lỗi 409 khi nhân viên xác nhận lúc kỳ chưa mở hoặc đã qua bước đối chiếu.",
+      "kyKhongNhanXacNhan": "Lỗi 409 khi quản lý xác nhận công ở kỳ đang mở hoặc đã khoá.",
+      "bangCongDaDoi": "Lỗi 409 khi xác nhận theo số liệu cũ.",
+      "nhanVienVuaBaoLai": "Lỗi 409 khi quản lý xác nhận mà chưa thấy lần báo sai mới nhất của nhân viên.",
+      "traLoiBaoSai": "Lỗi 422 khi quản lý xác nhận công của người đang báo sai mà không có ghi chú trả lời.",
+      "canQuanLyXacNhan": "Lỗi 409 khi chuyển bước hoặc khoá kỳ mà còn người có ngoại lệ hoặc báo sai chưa được quản lý xác nhận; {codes} là các mã nhân viên.",
+      "canQuanLyXacNhanNhieu": "Như canQuanLyXacNhan khi danh sách dài; {codes} là các mã đầu tiên, {count} là số người còn lại.",
+      "quaNhieuDonCho": "Lỗi khi một nhân viên có quá nhiều đơn chờ duyệt cùng lúc; {max} là trần."
     },
     "shared": {
       "taiKhoanKhongGanHoSo": "Thông báo lỗi nghiệp vụ trả client (AppError NO_EMPLOYEE 403); dùng ở nhiều miền: attendance, work. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -703,7 +789,8 @@
       "khongTheThuHoiSysadminCuoi": "Thông báo lỗi nghiệp vụ trả client (AppError LAST_SYSADMIN 409); miền authz. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "taiKhoanConMatKhauTam": "Lỗi khi cấp vai trò cao hoặc phạm vi rộng hơn chính người đó cho tài khoản còn mật khẩu tạm.",
       "daCoVaiTroNay": "Lỗi khi cấp trùng vai trò và phạm vi.",
-      "hetHanPhaiOTuongLai": "Lỗi khi cấp vai trò với hạn đã qua."
+      "hetHanPhaiOTuongLai": "Lỗi khi cấp vai trò với hạn đã qua.",
+      "chiRutNgan": "Lỗi khi hẹn vai trò hết hạn muộn hơn hạn đang có."
     },
     "cms": {
       "tieuDeKhongDuocTrong": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền cms. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -728,7 +815,12 @@
       "chiTacGiaDuocGuiDuyet": "Lỗi khi người khác gửi duyệt bản nháp không phải của mình.",
       "chiHuyLichBanChuaToiHan": "Lỗi khi huỷ lịch bản đã công khai hoặc chưa hẹn giờ.",
       "gioHenKhongHopLe": "Lỗi dưới ô hẹn giờ xuất bản khi giá trị không đọc được.",
-      "gioHenPhaiOTuongLai": "Lỗi khi hẹn giờ xuất bản ở quá khứ."
+      "gioHenPhaiOTuongLai": "Lỗi khi hẹn giờ xuất bản ở quá khứ.",
+      "canMoTaAnh": "Lỗi khi tải ảnh lên mà thiếu văn bản thay thế.",
+      "anhVuot5Mb": "Lỗi khi ảnh tải lên quá lớn.",
+      "chiNhanAnh": "Lỗi khi tệp tải lên không phải loại ảnh được phép (vd SVG).",
+      "anhHong": "Lỗi khi cấu trúc tệp ảnh sai nên không bỏ được metadata.",
+      "khongTimThayAnh": "Lỗi khi ảnh không tồn tại, thuộc công ty khác hoặc chưa công khai."
     },
     "errors": {
       "guiQuaNhieu": "Thông báo lỗi nghiệp vụ trả client (AppError RATE_LIMITED 429); miền errors (kho lỗi tự host), beacon lỗi gửi quá nhiều. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -750,7 +842,8 @@
       "duoiTepKhongDuocChapNhan": "Thông báo lỗi nghiệp vụ trả client (AppError UNSUPPORTED_TYPE 415); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "tenTepCoDuoiKepKhong": "Thông báo lỗi nghiệp vụ trả client (AppError UNSUPPORTED_TYPE 415); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
       "duoiTepKhongKhopNoiDung": "Thông báo lỗi nghiệp vụ trả client (AppError UNSUPPORTED_TYPE 415); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
-      "thieuTep": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có."
+      "thieuTep": "Thông báo lỗi nghiệp vụ trả client (AppError VALIDATION 422); miền files. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
+      "donChiNhanBinhLuan": "Lỗi 422 khi tải tệp lên đơn nghỉ, làm thêm hoặc sửa công."
     },
     "http": {
       "duLieuQuaLon": "Thông báo lỗi nghiệp vụ trả client (AppError PAYLOAD_TOO_LARGE 413); miền http. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -829,7 +922,9 @@
       "khongTimThayHoSo": "Lỗi 404 của hồ sơ ứng viên.",
       "maDichVuKhongHopLe": "Lỗi dưới ô mã dịch vụ của quy tắc phân công.",
       "trangThaiUngVienKhongHopLe": "Lỗi khi chuyển trạng thái tuyển dụng sai luồng.",
-      "khongCoThayDoi": "Lỗi khi bấm lưu mà không đổi gì."
+      "khongCoThayDoi": "Lỗi khi bấm lưu mà không đổi gì.",
+      "daCoDuAn": "Lỗi khi chuyển một yêu cầu liên hệ thành dự án lần thứ hai.",
+      "chiChuyenYeuCauDuDieuKien": "Lỗi khi chuyển yêu cầu liên hệ chưa đủ điều kiện hoặc đã đóng thành dự án."
     },
     "org": {
       "maDaTonTai": "Thông báo lỗi nghiệp vụ trả client (AppError DUPLICATE 409); miền org. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -847,7 +942,17 @@
       "ngayVaoLamSauNgayNghi": "Ngày vào làm mới nằm sau ngày nghỉ việc đã ghi.",
       "ngayVaoLamSauCa": "Ngày vào làm mới muộn hơn ca hoặc lần chấm công đã có.",
       "hoSoDaAnDanh": "Sửa hồ sơ nhân viên đã hết hạn lưu và bị ẩn danh.",
-      "lienHeDaXoaTheoYeuCau": "Nhập lại liên hệ cho nhân viên đã được xoá dữ liệu theo yêu cầu quyền dữ liệu."
+      "lienHeDaXoaTheoYeuCau": "Nhập lại liên hệ cho nhân viên đã được xoá dữ liệu theo yêu cầu quyền dữ liệu.",
+      "chiNhanhNgungDung": "Lỗi khi gắn phòng ban hoặc địa điểm vào chi nhánh đã ngừng dùng.",
+      "phongBanNgungDung": "Lỗi khi phân công hoặc gắn vào phòng ban đã ngừng dùng.",
+      "khongTimThayChiNhanh": "Lỗi 404 khi sửa chi nhánh.",
+      "khongTimThayDiaDiem": "Lỗi 404 khi sửa địa điểm làm việc.",
+      "chiNhanhConDung": "Lỗi khi ngừng dùng chi nhánh còn đơn vị bên trong.",
+      "phongBanConCapDuoi": "Lỗi khi ngừng dùng phòng ban còn phòng ban con.",
+      "phongBanConNguoi": "Lỗi khi ngừng dùng phòng ban còn phân công đang mở.",
+      "diaDiemConCa": "Lỗi khi ngừng dùng địa điểm còn ca đã giao.",
+      "quanLyDaNghi": "Lỗi khi phân công chọn quản lý trực tiếp đã nghỉ việc.",
+      "khongHuyDuocPhanCong": "Lỗi khi huỷ phân công đã có hiệu lực hoặc phân công duy nhất."
     },
     "privacy": {
       "khongTimThayChuTheTheo": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền privacy. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -950,7 +1055,8 @@
         "weights": "Lỗi khi đề xuất baseline không có trọng số."
       },
       "khongTimThayMucChecklist": "Lỗi 404 khi mục checklist không còn hoặc không thuộc việc này.",
-      "checklistDay": "Lỗi 422 khi thêm quá số mục checklist."
+      "checklistDay": "Lỗi 422 khi thêm quá số mục checklist.",
+      "khongCoPhuThuoc": "Lỗi khi gỡ phụ thuộc giữa hai việc mà phụ thuộc không tồn tại (có thể người khác vừa gỡ)."
     },
     "audit": {
       "chainBroken": "Mô tả sự cố khi kiểm tra chuỗi băm nhật ký: liên kết với bản ghi trước bị đứt (báo cho quản trị).",
@@ -962,6 +1068,30 @@
     "sync": {
       "invalidRecord": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (400 VALIDATION): bản ghi không qua kiểm tra schema.",
       "internalRetry": "Kết quả lỗi cho MỘT bản ghi trong lô đồng bộ ngoại tuyến (500 INTERNAL): ứng dụng sẽ tự gửi lại sau."
+    },
+    "search": {
+      "tuKhoa": "Lỗi ô từ khoá tìm kiếm quá ngắn, quá dài hoặc có ký tự không hợp lệ."
+    },
+    "import": {
+      "khongCoMa": "Lỗi một dòng nhập CSV: mã tra cứu không tồn tại; {column} = tên cột, không nêu giá trị.",
+      "thieuCot": "Lỗi một dòng nhập CSV: ô bắt buộc bị trống; {column} = tên cột.",
+      "soDuAm": "Lỗi một dòng nhập số dư phép.",
+      "trungDong": "Lỗi khi tệp CSV có hai dòng cùng khoá tự nhiên.",
+      "tepQuaLon": "Lỗi khi tệp nhập quá lớn.",
+      "khongPhaiUtf8": "Lỗi khi tệp nhập sai bảng mã.",
+      "csvHong": "Lỗi khi tệp CSV sai cú pháp.",
+      "saiTieuDe": "Lỗi khi dòng tiêu đề CSV thiếu hoặc thừa cột; {columns} = danh sách tên cột.",
+      "khongCoDong": "Lỗi khi tệp CSV chỉ có tiêu đề.",
+      "quaNhieuDong": "Lỗi khi tệp CSV có quá nhiều dòng.",
+      "saiSoO": "Lỗi khi một dòng CSV thiếu hoặc thừa ô; {line} = số dòng.",
+      "maLo": "Lỗi khi mã lô nhập sai dạng.",
+      "maLoDaDung": "Lỗi khi dùng lại mã lô với nội dung khác.",
+      "khongCoNguoiChay": "Lỗi khi email người chạy nhập dữ liệu không hợp lệ."
+    },
+    "notify": {
+      "dangKyKhongHopLe": "Lỗi khi endpoint hoặc khoá Web Push trình duyệt gửi lên không dùng được.",
+      "kenhChuaBat": "Lỗi khi bật thông báo đẩy mà quản trị chưa cấu hình khoá VAPID.",
+      "mayDungChung": "Lỗi khi bật thông báo đẩy trong phiên đăng nhập máy dùng chung."
     }
   },
   "msg": {
@@ -969,18 +1099,21 @@
       "leavePeriodRef": "Lý do ghi vào nhật ký khi duyệt đơn nghỉ đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveCancelPeriodRef": "Lý do ghi vào nhật ký khi huỷ đơn nghỉ đã duyệt đụng kỳ công; {id} = mã đơn nghỉ.",
       "leaveTakenLedger": "Lý do dòng sổ phép (trừ phép) tạo khi duyệt đơn nghỉ.",
-      "adjustmentPeriodRef": "Lý do phát hành lại bảng công đã khoá khi duyệt đề nghị sửa công; {id} = mã đề nghị. Không kèm lý do của nhân viên vì bản xuất không sửa được."
+      "adjustmentPeriodRef": "Lý do phát hành lại bảng công đã khoá khi duyệt đề nghị sửa công; {id} = mã đề nghị. Không kèm lý do của nhân viên vì bản xuất không sửa được.",
+      "reviewPeriodRef": "Lý do ghi ở bản xuất bảng công mới khi chấp nhận lần chấm thuộc kỳ đã khoá; {id} là mã lần chấm.",
+      "clockRejected": "Lý do đặt sau trạng thái Bị từ chối ở hàng chờ đồng bộ, khi thiết bị gửi lại một lần chấm mà người quản lý đã bác."
     },
     "approvals": {
       "summaryLeave": "Tóm tắt một đơn nghỉ trong hộp phê duyệt; {name} = loại nghỉ, {from}/{to} = ngày bắt đầu/kết thúc dd/mm/yyyy, {minutes} = số phút.",
-      "summaryOt": "Tóm tắt một đơn làm thêm giờ đã được người lao động đồng ý; {date} = ngày YYYY-MM-DD.",
-      "summaryOtAwaitingConsent": "Tóm tắt đơn làm thêm giờ còn chờ người lao động đồng ý; {date} = ngày YYYY-MM-DD.",
+      "summaryOt": "Tóm tắt đơn làm thêm ở hộp duyệt; {date} = ngày làm thêm đã định dạng, {minutes} = số phút, {reason} = lý do người gửi ghi.",
+      "summaryOtAwaitingConsent": "Như summaryOt nhưng người lao động chưa đồng ý; {reason} = lý do người gửi ghi.",
       "summaryAdjustment": "Tóm tắt đề nghị sửa công trong hộp phê duyệt; {reason} = lý do do nhân viên nhập.",
       "summaryAdjustmentAdd": "Tóm tắt đề nghị sửa công THÊM lần chấm; {kind} = loại lần chấm (Vào ca/Ra ca…), {at} = ngày giờ, {reason} = lý do do nhân viên nhập.",
       "summaryAdjustmentVoid": "Tóm tắt đề nghị HUỶ hiệu lực một lần chấm; {kind} = loại lần chấm (Vào ca/Ra ca…), {at} = ngày giờ, {reason} = lý do do nhân viên nhập.",
       "summaryTimesheet": "Tóm tắt dòng giờ dự án chờ duyệt: dự án và việc, ngày, số phút.",
       "summaryTimesheetNote": "Tóm tắt dòng giờ dự án chờ duyệt kèm ghi chú của người khai.",
-      "summaryOtException": "Dòng tóm tắt đơn làm thêm có nêu căn cứ vượt hạn mức, kể cả khi đơn không vượt. {text}: tóm tắt đơn; {basis}: căn cứ người gửi nêu."
+      "summaryOtException": "Dòng tóm tắt đơn làm thêm có nêu căn cứ vượt hạn mức, kể cả khi đơn không vượt. {text}: tóm tắt đơn; {basis}: căn cứ người gửi nêu.",
+      "summaryTrip": "Tóm tắt đơn công tác, làm từ xa trong hộp Phê duyệt; {kind} là Công tác hoặc Làm từ xa."
     },
     "cms": {
       "imageMissingAlt": "Cảnh báo khi duyệt nội dung (WCAG 1.1.1): ảnh Markdown không có văn bản thay thế; {src} = địa chỉ ảnh."
@@ -993,11 +1126,13 @@
       "milestoneLate": "Tiêu đề cảnh báo mốc bàn giao đã quá hạn; {name} = tên mốc, {project} = tên dự án.",
       "milestoneAtRisk": "Tiêu đề cảnh báo mốc có nguy cơ trễ; {planned}/{accepted} = phần trăm tiến độ kế hoạch/đã nghiệm thu.",
       "milestoneNext": "Việc tiếp theo cho cảnh báo mốc trễ/nguy cơ trễ.",
-      "attendanceReview": "Tiêu đề cảnh báo bản ghi chấm công cần xác minh; {name} = tên nhân viên, {reason} = lý do cần xác minh.",
+      "attendanceReview": "Tiêu đề cảnh báo bản ghi chấm công cần xác minh; {name} = tên nhân viên, {code} = mã nhân viên, {reason} = lý do cần xác minh.",
       "attendanceNext": "Việc tiếp theo cho cảnh báo chấm công cần xác minh.",
-      "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {date} = ngày YYYY-MM-DD.",
-      "missingCheckin": "Tiêu đề cảnh báo chỉ có giờ ra, thiếu giờ vào; {date} = ngày YYYY-MM-DD.",
-      "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra hoặc thiếu giờ vào."
+      "missingCheckout": "Tiêu đề cảnh báo thiếu giờ ra; {name} = họ tên nhân viên, {code} = mã nhân viên, {date} = ngày công đã định dạng.",
+      "missingCheckin": "Tiêu đề cảnh báo thiếu giờ vào; {name} = họ tên nhân viên, {code} = mã nhân viên, {date} = ngày công đã định dạng.",
+      "missingCheckoutNext": "Việc tiếp theo cho cảnh báo thiếu giờ ra hoặc thiếu giờ vào; đề nghị gửi hộ thì người gửi không tự duyệt được.",
+      "approvalOverdue": "Tiêu đề cảnh báo gộp ở Tổng quan khi có đơn chờ duyệt quá hạn; {count} = số đơn.",
+      "approvalOverdueNext": "Việc tiếp theo cho cảnh báo đơn chờ duyệt quá hạn."
     },
     "identity": {
       "bootstrapReason": "Lý do ghi vào nhật ký kiểm toán khi tạo quản trị viên đầu tiên bằng lệnh vận hành.",
@@ -1045,6 +1180,9 @@
       },
       "stopObjectRequest": "Lý do mặc định của lệnh hạn chế xử lý khi chủ thể phản đối xử lý mà yêu cầu không có ghi chú.",
       "rectified": "Dòng lịch sử của yêu cầu liên hệ sau khi sửa dữ liệu theo yêu cầu chỉnh sửa; không nêu giá trị."
+    },
+    "import": {
+      "leaveReason": "Lý do bút toán sổ phép do nhập dữ liệu ban đầu tạo; {batch} = mã lô."
     }
   },
   "notFound": {
@@ -1088,7 +1226,9 @@
       "taskUpdated": "Câu thông báo việc liên quan có cập nhật (đổi trạng thái, sửa).",
       "other": "Câu thông báo dự phòng cho chủ đề chưa biết.",
       "inquiryReceived": "Thông báo khi yêu cầu mới không khớp quy tắc phân công; {code} là mã yêu cầu.",
-      "taskFeedback": "Câu thông báo cho quản lý dự án khi người làm báo quá tải hoặc thiếu điều kiện."
+      "taskFeedback": "Câu thông báo cho quản lý dự án khi người làm báo quá tải hoặc thiếu điều kiện.",
+      "taskDueSoon": "Câu nhắc: việc được giao có hạn hôm nay hoặc ngày mai mà chưa xong.",
+      "taskOverdue": "Câu nhắc: việc được giao đã quá hạn mà chưa xong."
     },
     "request": {
       "leaveApproved": "Câu thông báo: đơn nghỉ được duyệt.",
@@ -1099,12 +1239,48 @@
       "adjustmentRejected": "Câu thông báo: đề nghị sửa công bị từ chối.",
       "timesheetApproved": "Câu thông báo: giờ dự án đã khai được duyệt.",
       "timesheetRejected": "Câu thông báo: giờ dự án đã khai bị từ chối.",
+      "tripApproved": "Câu thông báo cho người gửi: đơn công tác hoặc làm từ xa đã được duyệt.",
+      "tripRejected": "Câu thông báo cho người gửi: đơn công tác hoặc làm từ xa bị từ chối.",
       "openTimesheets": "Liên kết tới trang Giờ dự án từ thông báo kết quả duyệt giờ.",
       "open": "Nút mở trang Đơn của tôi từ thông báo.",
       "leaveCancelled": "Thông báo cho nhân viên khi người duyệt huỷ đơn nghỉ đã duyệt."
     },
     "openInquiry": "Nút mở yêu cầu liên hệ từ thông báo.",
-    "openApplication": "Nút mở hồ sơ ứng viên từ thông báo."
+    "openApplication": "Nút mở hồ sơ ứng viên từ thông báo.",
+    "approval": {
+      "leave": "Câu thông báo cho người duyệt: có đơn nghỉ mới.",
+      "ot": "Câu thông báo cho người duyệt: có đơn làm thêm mới (người lao động đã đồng ý).",
+      "adjustment": "Câu thông báo cho người duyệt: có đề nghị sửa công mới.",
+      "timesheet": "Câu thông báo cho quản lý dự án: có giờ dự án mới khai.",
+      "trip": "Câu thông báo cho người duyệt: có đơn công tác hoặc làm từ xa mới.",
+      "baseline": "Câu thông báo cho lãnh đạo: có baseline (kế hoạch gốc) mới được đề xuất.",
+      "consent": "Câu thông báo cho người lao động khi người khác tạo đơn làm thêm hộ và còn thiếu đồng ý.",
+      "open": "Liên kết tới hộp phê duyệt từ thông báo có đơn mới.",
+      "openBaseline": "Liên kết tới trang kế hoạch dự án từ thông báo có baseline mới."
+    },
+    "digest": {
+      "mailSubject": "Tiêu đề email bản gộp thông báo; không nêu nội dung cụ thể.",
+      "mailBody": "Thân email bản gộp (văn bản thuần); {count} là số chưa đọc, {url} là địa chỉ trang Thông báo.",
+      "pushTitle": "Tiêu đề thông báo đẩy trên thiết bị; chung chung vì có thể hiện ở màn hình khoá.",
+      "pushBody": "Dòng phụ của thông báo đẩy trên thiết bị."
+    },
+    "overdue": {
+      "leave": "Câu nhắc người duyệt: đơn nghỉ đã quá hạn xử lý.",
+      "ot": "Câu nhắc người duyệt: đơn làm thêm đã quá hạn xử lý.",
+      "adjustment": "Câu nhắc người duyệt: đề nghị sửa công đã quá hạn xử lý.",
+      "timesheet": "Câu nhắc quản lý dự án: giờ dự án đã quá hạn xử lý.",
+      "trip": "Câu nhắc người duyệt: đơn công tác hoặc làm từ xa đã quá hạn xử lý.",
+      "baseline": "Câu nhắc lãnh đạo: baseline (kế hoạch gốc) đã quá hạn xử lý."
+    },
+    "staff": {
+      "leaving": "Câu báo nhân sự khi một nhân viên được đặt ngày nghỉ việc; {code} = mã nhân viên.",
+      "leavingTeam": "Câu báo quản lý trực tiếp khi nhân viên của họ được đặt ngày nghỉ việc; {code} = mã nhân viên. Không có liên kết.",
+      "handoverOpen": "Câu báo nhân sự khi hệ thống đóng tài khoản người nghỉ việc mà việc của họ chưa giao hết; {code} = mã nhân viên.",
+      "handoverOpenTeam": "Như handoverOpen nhưng gửi quản lý trực tiếp, người không mở được hồ sơ nhân viên; {code} = mã nhân viên.",
+      "open": "Liên kết từ thông báo nghỉ việc tới hồ sơ nhân viên.",
+      "grantOutdated": "Câu báo quản trị hệ thống khi vai trò của một người có thể không còn khớp phòng ban; không nêu tên.",
+      "openAccount": "Liên kết từ thông báo xem lại vai trò tới trang tài khoản."
+    }
   },
   "accountDelete": {
     "heading": "Tiêu đề khối xoá tài khoản trong trang Cá nhân.",
@@ -1167,7 +1343,8 @@
       "attendancePolicy": "Mô tả phân hệ Chính sách chấm công ở trang Quản lý.",
       "otPolicy": "Mô tả phân hệ Hạn mức làm thêm ở trang Quản lý.",
       "approvedLeave": "Mô tả phân hệ Đơn nghỉ đã duyệt ở trang Quản lý.",
-      "weekPlan": "Mô tả phân hệ kế hoạch tuần của nhóm."
+      "weekPlan": "Mô tả phân hệ kế hoạch tuần của nhóm.",
+      "holidays": "Mô tả phân hệ Ngày nghỉ lễ ở trang Quản lý."
     },
     "field": {
       "required": "Nhãn ô bắt buộc; {label} là tên ô.",
@@ -1227,7 +1404,17 @@
     "radius": "Nhãn cột/ô bán kính cho phép chấm công quanh địa điểm.",
     "noLocation": "Ô bán kính khi địa điểm chưa khai toạ độ.",
     "createWorksite": "Tiêu đề và nút của biểu mẫu tạo địa điểm.",
-    "worksiteCreated": "Thông báo sau khi tạo địa điểm."
+    "worksiteCreated": "Thông báo sau khi tạo địa điểm.",
+    "edit": "Tiêu đề biểu mẫu sửa một chi nhánh, phòng ban hoặc địa điểm; {name} = tên đơn vị.",
+    "editLink": "Liên kết mở biểu mẫu sửa trên một dòng danh sách đơn vị.",
+    "editLinkFor": "Tên đọc cho trình đọc màn hình của liên kết Sửa; {name} = tên đơn vị.",
+    "action": "Tiêu đề cột thao tác của danh sách đơn vị.",
+    "save": "Nút lưu biểu mẫu sửa đơn vị.",
+    "saved": "Thông báo sau khi sửa đơn vị.",
+    "activeField": "Ô tích: đơn vị còn đang dùng.",
+    "activeBranchHint": "Gợi ý ô đang dùng của chi nhánh.",
+    "activeDepartmentHint": "Gợi ý ô đang dùng của phòng ban.",
+    "activeWorksiteHint": "Gợi ý ô đang dùng của địa điểm."
   },
   "employee": {
     "title": "Tiêu đề trang danh sách nhân viên.",
@@ -1296,22 +1483,30 @@
       "shifts": "Nhóm bàn giao: ca tương lai sẽ bị bỏ.",
       "inquiries": "Nhóm bàn giao: khách liên hệ do người này xử lý.",
       "routes": "Nhóm bàn giao: quy tắc giao liên hệ mới cho người này; dấu * là quy tắc mặc định.",
-      "overtime": "Nhóm bàn giao: đơn làm thêm giờ đã duyệt có ngày từ ngày nghỉ việc trở đi."
+      "overtime": "Nhóm bàn giao: đơn làm thêm giờ đã duyệt có ngày từ ngày nghỉ việc trở đi.",
+      "collaborations": "Tên nhóm bàn giao: việc còn mở mà nhân viên là người phối hợp."
     },
     "handoverRule": {
       "tasks": "Cách xử lý nhóm công việc đang mở.",
       "reviews": "Cách xử lý nhóm công việc chờ nghiệm thu.",
-      "projects": "Cách xử lý nhóm dự án.",
+      "projects": "Cách xử lý nhóm dự án đang quản lý khi bàn giao.",
       "reports": "Cách xử lý nhóm nhân viên trực tiếp.",
       "requests": "Cách xử lý nhóm đơn chờ duyệt.",
       "leaves": "Cách xử lý nhóm đơn nghỉ đã duyệt kéo qua ngày nghỉ việc.",
       "shifts": "Cách xử lý nhóm ca tương lai.",
       "inquiries": "Cách xử lý nhóm yêu cầu liên hệ.",
       "routes": "Cách xử lý nhóm quy tắc phân công liên hệ.",
-      "overtime": "Cách xử lý nhóm OT đã duyệt từ ngày nghỉ việc."
+      "overtime": "Cách xử lý nhóm OT đã duyệt từ ngày nghỉ việc.",
+      "collaborations": "Cách xử lý nhóm việc đang phối hợp khi bàn giao."
     },
     "terminateObject": "Đối tượng trong hộp xác nhận cho nghỉ việc; ngày đã chọn được nối vào cuối câu nên giữ khoảng trắng cuối.",
-    "handoverHidden": "Số mục bàn giao người xem không có quyền đọc, chỉ đếm."
+    "handoverHidden": "Số mục bàn giao người xem không có quyền đọc, chỉ đếm.",
+    "cancelAssignment": "Nút và tiêu đề hộp thoại huỷ phân công có ngày hiệu lực ở tương lai.",
+    "cancelAssignmentIntro": "Câu giới thiệu nút huỷ phân công; {date} là ngày hiệu lực đã định dạng.",
+    "cancelAssignmentObject": "Đối tượng nêu trong hộp thoại huỷ phân công: phòng ban và ngày hiệu lực.",
+    "cancelAssignmentConsequence": "Hậu quả nêu trong hộp thoại huỷ phân công.",
+    "cancelAssignmentKeep": "Nút bỏ qua trong hộp thoại huỷ phân công.",
+    "cancelAssignmentDone": "Thông báo sau khi huỷ phân công thành công."
   },
   "account": {
     "title": "Tiêu đề trang danh sách tài khoản đăng nhập.",
@@ -1377,14 +1572,17 @@
     "newPasswordHint": "Gợi ý luật mật khẩu; khớp MIN_PASSWORD_LENGTH.",
     "confirmPassword": "Nhãn ô nhập lại mật khẩu mới.",
     "passwordChanged": "Thông báo sau khi tự đổi mật khẩu.",
-    "logout": "Nút đăng xuất trên trang buộc đổi mật khẩu tạm.",
-    "loggedOut": "Thông báo sau khi đăng xuất ở trang buộc đổi mật khẩu tạm.",
     "logoutTitle": "Tiêu đề hộp thoại đăng xuất trên trang buộc đổi mật khẩu tạm (dạng câu hỏi).",
-    "logoutConsequence": "Hậu quả: đăng xuất xoá dữ liệu trên thiết bị, kể cả lượt chấm công ngoại tuyến chưa gửi.",
+    "logoutConsequence": "Hậu quả: đăng xuất xoá dữ liệu trên thiết bị, kể cả lượt chấm công ngoại tuyến và nháp đơn chưa gửi.",
     "logoutConfirm": "Nút xác nhận xoá dữ liệu chưa gửi và đăng xuất.",
     "logoutCancel": "Nút đóng hộp thoại, không đăng xuất.",
     "mustChangeTitle": "Tiêu đề trang buộc đổi mật khẩu ở lần đăng nhập đầu.",
-    "mustChangeIntro": "Giải thích trên trang buộc đổi mật khẩu."
+    "mustChangeIntro": "Giải thích trên trang buộc đổi mật khẩu.",
+    "outdated": "Nhãn ở vai trò còn phạm vi phòng ban hoặc chi nhánh cũ sau điều chuyển; {date} là ngày hiệu lực đã định dạng.",
+    "endGrant": "Nút hẹn vai trò hết hạn đúng ngày điều chuyển; {date} là ngày đã định dạng.",
+    "endGrantTitle": "Tiêu đề hộp thoại hẹn vai trò hết hạn.",
+    "endGrantConsequence": "Hậu quả nêu trong hộp thoại hẹn vai trò hết hạn; {date} là ngày đã định dạng.",
+    "endGrantDone": "Thông báo sau khi hẹn vai trò hết hạn."
   },
   "shifts": {
     "weekday": {
@@ -1557,7 +1755,8 @@
     "consented": "Thông báo sau khi nhân viên đồng ý làm thêm.",
     "consentTitle": "Tiêu đề hộp xác nhận đồng ý làm thêm.",
     "consentConsequence": "Hậu quả nêu trong hộp xác nhận đồng ý làm thêm.",
-    "consentCancel": "Nút đóng hộp xác nhận mà chưa đồng ý."
+    "consentCancel": "Nút đóng hộp xác nhận mà chưa đồng ý.",
+    "trip": "Một dòng ở Đơn của tôi cho đơn công tác, làm từ xa; {kind} là Công tác hoặc Làm từ xa."
   },
   "period": {
     "title": "Tiêu đề trang danh sách kỳ công (kỳ chốt bảng chấm công).",
@@ -1618,7 +1817,48 @@
       "MISSING_CHECKIN": "Loại ngoại lệ của bảng công.",
       "NEEDS_REVIEW": "Loại ngoại lệ của bảng công.",
       "PENDING_REQUEST": "Loại ngoại lệ: đơn nghỉ, làm thêm hoặc sửa công chưa duyệt."
-    }
+    },
+    "deadline": "Nhãn ô ngày HR đặt khi mở bước nhân viên rà soát kỳ công.",
+    "deadlineHint": "Gợi ý dưới ô hạn đối chiếu ở trang chi tiết kỳ công.",
+    "deadlineValue": "Dòng hạn đối chiếu của kỳ công; {date} là ngày.",
+    "overdue": "Nhãn trạng thái khi kỳ còn ở bước nhân viên rà soát mà đã qua hạn đối chiếu.",
+    "shortBreakHeading": "Tiêu đề và tên bảng cảnh báo ca có nghỉ chấm được ngắn hơn quy định của mẫu ca, ở chi tiết kỳ công.",
+    "shortBreakIntro": "Giải thích dưới tiêu đề cảnh báo nghỉ ngắn hơn mẫu ca.",
+    "shortBreakEmpty": "Trạng thái rỗng của bảng nghỉ ngắn hơn mẫu ca.",
+    "shortBreak": "Nội dung cảnh báo: {actual} là thời gian nghỉ đã ghi, {required} là thời gian nghỉ của mẫu ca, ví dụ 45 phút.",
+    "shortBreakPager": "Tên vùng phân trang của bảng nghỉ ngắn hơn mẫu ca, cho trình đọc màn hình.",
+    "receipt": "Tên cột cho biết ai đã xác nhận nhận bản xuất bảng công.",
+    "notReceived": "Nhãn trạng thái khi chưa ai xác nhận nhận phiên bản xuất này.",
+    "receivedBy": "Một dòng xác nhận nhận bản xuất: {name} là người nhận, {time} là thời điểm.",
+    "receive": "Nút kế toán xác nhận đã nhận bản xuất; {version} là số phiên bản.",
+    "received": "Thông báo sau khi kế toán xác nhận nhận bản xuất.",
+    "receiveTitle": "Tiêu đề hộp thoại xác nhận nhận bản xuất.",
+    "receiveObject": "Đối tượng trong hộp thoại nhận bản xuất: {code} mã kỳ, {version} số phiên bản.",
+    "receiveConsequence": "Hậu quả nêu trong hộp thoại nhận bản xuất; {checksum} là mã SHA-256 của phiên bản.",
+    "receiveConfirm": "Nút xác nhận trong hộp thoại nhận bản xuất.",
+    "emptyReview": "Trạng thái rỗng của danh sách kỳ công với quản lý, người chỉ thấy kỳ đang đối chiếu.",
+    "reviewHeading": "Tiêu đề và tên bảng tình trạng đối chiếu từng người trong kỳ công.",
+    "reviewSummary": "Tóm tắt số nhân viên theo tình trạng đối chiếu của kỳ công. Người chưa đối chiếu không chặn chốt công.",
+    "reviewEmpty": "Trạng thái rỗng của bảng tình trạng đối chiếu.",
+    "reviewPager": "Tên vùng phân trang của bảng đối chiếu, cho trình đọc màn hình.",
+    "reviewBlocked": "Nhắc ở bước nhân viên rà soát và bước HR chốt; {count} là số người còn chặn.",
+    "employeeReview": "Tên cột tình trạng đối chiếu của nhân viên.",
+    "managerReview": "Tên cột tình trạng xác nhận của quản lý.",
+    "managerWaiting": "Nhãn khi người này còn cần quản lý xác nhận mới chốt công được.",
+    "managerNotNeeded": "Hiện khi nhân viên không có ngoại lệ, không báo sai và quản lý chưa xác nhận.",
+    "managerDisputed": "Nhãn khi lần gần nhất quản lý cho rằng bảng công còn sai.",
+    "personHeading": "Tiêu đề phần xem công một nhân viên; {name} họ tên, {code} mã.",
+    "personSelf": "Hiện thay cho biểu mẫu khi quản lý mở bảng công của chính mình.",
+    "personConfirm": "Nút quản lý xác nhận công của nhân viên.",
+    "personConfirmed": "Thông báo sau khi quản lý xác nhận công của nhân viên.",
+    "personNote": "Nhãn ô ghi chú không bắt buộc khi quản lý xác nhận công.",
+    "personReply": "Nút quản lý trả lời báo sai của nhân viên và xác nhận bảng công.",
+    "personReplyNote": "Nhãn ô trả lời báo sai của nhân viên.",
+    "personReplyHint": "Gợi ý dưới ô trả lời báo sai.",
+    "personDispute": "Dòng mở biểu mẫu quản lý báo bảng công còn sai.",
+    "personDisputeSubmit": "Nút quản lý ghi rằng bảng công còn sai.",
+    "personDisputed": "Thông báo sau khi quản lý báo bảng công còn sai.",
+    "personBack": "Liên kết từ bảng công một nhân viên về danh sách đối chiếu của kỳ."
   },
   "qr": {
     "title": "Tiêu đề trang danh sách địa điểm để mở màn hình QR.",
@@ -1798,6 +2038,15 @@
       "range": "Khi công ty có hơn 200 người: khoảng tên đang có trong ô chọn nhân viên.",
       "pager": "Tên vùng phân trang danh sách nhân viên để chọn (trình đọc màn hình).",
       "empty": "Trạng thái rỗng khi mọi nhân viên đã là thành viên."
+    },
+    "sourceInquiry": "Đứng trước mã yêu cầu liên hệ mà dự án bắt nguồn.",
+    "replace": {
+      "heading": "Tiêu đề mục đổi quản lý ở trang dự án, chỉ hiện khi quản lý hiện tại đã nghỉ việc.",
+      "intro": "Câu giới thiệu mục đổi quản lý dự án; {name} là tên quản lý cũ.",
+      "manager": "Nhãn ô chọn quản lý mới của dự án.",
+      "submit": "Nút lưu quản lý mới của dự án.",
+      "done": "Thông báo sau khi đổi quản lý dự án.",
+      "pager": "Tên vùng phân trang của ô chọn quản lý mới, cho trình đọc màn hình."
     }
   },
   "timesheets": {
@@ -1897,7 +2146,11 @@
       "bodyHint": "Hướng dẫn cú pháp Markdown ngắn dưới ô nội dung.",
       "seoTitle": "Ô tiêu đề SEO, tuỳ chọn.",
       "seoDescription": "Ô mô tả SEO, tuỳ chọn.",
-      "canonical": "Ô canonical URL, tuỳ chọn."
+      "canonical": "Ô canonical URL, tuỳ chọn.",
+      "cover": "Ô chọn ảnh đầu trang; cũng là mô tả của ảnh đó ở bản xem trước.",
+      "coverHint": "Gợi ý dưới ô ảnh đại diện.",
+      "noCover": "Lựa chọn không dùng ảnh đại diện.",
+      "currentCover": "Lựa chọn giữ ảnh đại diện cũ không còn trong danh sách ảnh mới."
     },
     "back": "Liên kết về danh sách CMS.",
     "address": "Đường dẫn công khai của trang.",
@@ -1967,6 +2220,18 @@
       "preview": "Tiêu đề khối xem trước.",
       "previewEmpty": "Khối xem trước khi nội dung rỗng.",
       "warnings": "Tiêu đề danh sách cảnh báo nội dung."
+    },
+    "media": {
+      "title": "Tiêu đề khu ảnh của website.",
+      "intro": "Hướng dẫn dùng ảnh trong nội dung.",
+      "empty": "Trạng thái rỗng của danh sách ảnh.",
+      "pager": "Tên vùng phân trang danh sách ảnh cho trình đọc màn hình.",
+      "upload": "Tiêu đề và nút của biểu mẫu tải ảnh.",
+      "uploaded": "Thông báo sau khi tải ảnh lên.",
+      "file": "Nhãn ô chọn tệp ảnh.",
+      "fileHint": "Gợi ý ô chọn tệp ảnh.",
+      "alt": "Nhãn ô văn bản thay thế của ảnh.",
+      "altHint": "Gợi ý ô mô tả ảnh."
     }
   },
   "inbox": {
@@ -2031,6 +2296,14 @@
       "scopeHint": "Gợi ý phạm vi quy tắc.",
       "allSet": "Khi không còn phạm vi nào để thêm quy tắc.",
       "noHandlers": "Khi không có ứng viên người nhận."
+    },
+    "convert": {
+      "title": "Tiêu đề khu chuyển yêu cầu liên hệ thành dự án.",
+      "intro": "Giải thích phần dữ liệu không được chép sang dự án.",
+      "nameHint": "Gợi ý ô tên dự án khi tạo từ yêu cầu liên hệ.",
+      "submit": "Nút tạo dự án từ yêu cầu liên hệ.",
+      "done": "Thông báo sau khi tạo dự án từ yêu cầu liên hệ.",
+      "linked": "Đứng trước mã dự án đã tạo từ yêu cầu liên hệ này."
     }
   },
   "candidates": {
@@ -2242,7 +2515,13 @@
     "offlineClock": "Chấm công khi mất mạng qua trang ngoại tuyến.",
     "offlineTask": "Cập nhật công việc khi mất mạng từ trang đang mở, và cách báo xung đột.",
     "offlineOther": "Việc không làm được khi mất mạng.",
-    "back": "Liên kết quay lại trang Cá nhân."
+    "back": "Liên kết quay lại trang Cá nhân.",
+    "push": {
+      "heading": "Tiêu đề phần bật thông báo đẩy ở trang cài ứng dụng.",
+      "intro": "Giải thích khi nào có thông báo đẩy, nội dung chung chung và giờ yên lặng.",
+      "shared": "Thay cho nút bật khi đang đăng nhập kiểu máy dùng chung.",
+      "notConfigured": "Thay cho nút bật khi quản trị chưa cấu hình khoá thông báo đẩy."
+    }
   },
   "rest": {
     "heading": "Tiêu đề khối cảnh báo nghỉ theo luật trên màn ca và kỳ công.",
@@ -2390,5 +2669,185 @@
     "loadHint": "Giải thích cách tính ước lượng và giờ ca ở kế hoạch của tôi.",
     "unlisted": "Tiêu đề khối việc của người không hiện trong phần từng người.",
     "unlistedHint": "Giải thích vì sao có việc ngoài danh sách từng người."
+  },
+  "reviews": {
+    "title": "Tiêu đề mục trên trang Phê duyệt liệt kê các lần chấm công mà hệ thống nghi vấn, chờ người quản lý chấp nhận hoặc bác.",
+    "empty": "Mục Chấm công cần xác minh khi không có dòng nào.",
+    "item": "Một lần chấm: {kind} là Vào ca/Ra ca…, {time} là ngày giờ của thiết bị.",
+    "reason": "Vì sao lần chấm cần xác minh; {reason} là câu tiếng Việt, nhiều lý do nối bằng dấu phẩy.",
+    "receivedAt": "Giờ máy chủ nhận lần chấm, để so với giờ của thiết bị.",
+    "locked": "Hiện thay cho hai nút Chấp nhận, Bác khi người xem không có quyền quản lý kỳ công.",
+    "lockedAccept": "Hiện thay cho nút Chấp nhận khi chỉ kỳ công liền kề đã khoá bị đổi số và người xem không có quyền quản lý kỳ công; nút Bác vẫn còn.",
+    "accept": "Nút chấp nhận một lần chấm cần xác minh.",
+    "acceptTitle": "Tiêu đề hộp thoại xác nhận chấp nhận lần chấm.",
+    "acceptConsequence": "Hậu quả trong hộp thoại chấp nhận lần chấm.",
+    "accepted": "Thông báo sau khi chấp nhận lần chấm.",
+    "reject": "Nút bác một lần chấm cần xác minh.",
+    "rejectTitle": "Tiêu đề hộp thoại xác nhận bác lần chấm.",
+    "rejectConsequence": "Hậu quả trong hộp thoại bác lần chấm.",
+    "rejected": "Thông báo sau khi bác lần chấm.",
+    "object": "Đối tượng trong hộp thoại: tên nhân viên, loại và giờ của lần chấm.",
+    "note": "Nhãn ô bắt buộc trong hộp thoại: người quản lý ghi đã kiểm bằng cách nào.",
+    "keep": "Nút đóng hộp thoại mà không chấp nhận hay bác.",
+    "pager": "Tên vùng phân trang của danh sách lần chấm cần xác minh, cho trình đọc màn hình."
+  },
+  "onBehalf": {
+    "title": "Tiêu đề mục ở trang Phê duyệt, nơi quản lý gửi đơn thay nhân viên trong phạm vi của mình.",
+    "intro": "Câu giới thiệu mục Tạo hộ nhân viên.",
+    "empty": "Mục Tạo hộ khi người xem không quản lý ai.",
+    "choose": "Dòng đầu, chưa chọn gì, của ô chọn nhân viên.",
+    "employee": "Nhãn ô chọn nhân viên được tạo hộ đơn.",
+    "sent": "Thông báo sau khi tạo hộ đơn nghỉ hoặc đề nghị sửa công.",
+    "pager": "Tên vùng phân trang của ô chọn nhân viên khi phạm vi có hơn 200 người, cho trình đọc màn hình.",
+    "adjustment": {
+      "title": "Dòng mở biểu mẫu đề nghị sửa công thay nhân viên.",
+      "kind": "Nhãn ô chọn Vào ca/Ra ca/Bắt đầu nghỉ/Hết nghỉ.",
+      "at": "Nhãn ô ngày giờ của lần chấm bị quên.",
+      "reason": "Nhãn ô lý do đề nghị sửa công.",
+      "submit": "Nút gửi đề nghị sửa công thay nhân viên.",
+      "employeeHint": "Gợi ý dưới ô chọn nhân viên của biểu mẫu sửa công hộ.",
+      "ended": "Lựa chọn trong ô chọn nhân viên của biểu mẫu sửa công hộ khi người đó đã nghỉ việc; {person} là mã và họ tên.",
+      "pager": "Tên vùng phân trang của ô chọn nhân viên ở biểu mẫu sửa công hộ, cho trình đọc màn hình."
+    },
+    "leave": {
+      "title": "Dòng mở biểu mẫu xin nghỉ thay nhân viên.",
+      "noType": "Hiện thay biểu mẫu xin nghỉ khi chưa có loại nghỉ.",
+      "type": "Nhãn ô chọn loại nghỉ.",
+      "from": "Nhãn ô ngày giờ bắt đầu nghỉ.",
+      "to": "Nhãn ô ngày giờ kết thúc nghỉ.",
+      "minutes": "Nhãn ô số phút trừ vào phép.",
+      "reason": "Nhãn ô lý do nghỉ, không bắt buộc.",
+      "submit": "Nút gửi đơn nghỉ thay nhân viên."
+    },
+    "ot": {
+      "title": "Dòng mở biểu mẫu làm thêm giờ thay nhân viên.",
+      "date": "Nhãn ô ngày làm thêm.",
+      "minutes": "Nhãn ô số phút làm thêm.",
+      "reason": "Nhãn ô lý do làm thêm.",
+      "basis": "Nhãn ô văn bản căn cứ khi đơn vượt hạn mức làm thêm.",
+      "basisHint": "Gợi ý dưới ô căn cứ vượt hạn mức.",
+      "submit": "Nút gửi đơn làm thêm thay nhân viên.",
+      "sent": "Thông báo sau khi tạo hộ đơn làm thêm."
+    },
+    "trip": {
+      "title": "Dòng mở biểu mẫu công tác, làm từ xa thay nhân viên.",
+      "submit": "Nút gửi đơn công tác, làm từ xa thay nhân viên."
+    }
+  },
+  "trips": {
+    "title": "Tiêu đề biểu mẫu xin đi công tác hoặc làm từ xa ở trang Chấm công.",
+    "intro": "Câu giới thiệu biểu mẫu công tác, làm từ xa.",
+    "noResponsible": "Hiện thay biểu mẫu khi không có ai để chọn làm người phụ trách.",
+    "kindLabel": "Nhãn ô chọn công tác hay làm từ xa.",
+    "kind": {
+      "business_trip": "Hình thức: đi công tác, làm ở nơi khác theo phân công.",
+      "remote": "Hình thức: làm việc ngoài văn phòng, ví dụ ở nhà."
+    },
+    "from": "Nhãn ô ngày đầu.",
+    "to": "Nhãn ô ngày cuối, tính cả ngày đó.",
+    "toHint": "Gợi ý dưới ô ngày cuối.",
+    "responsible": "Nhãn ô chọn người theo dõi công việc trong chuyến công tác hoặc đợt làm từ xa.",
+    "responsibleHint": "Gợi ý dưới ô người phụ trách; dùng cả ở đơn của mình và đơn tạo hộ nên không nói \"của bạn\".",
+    "reason": "Nhãn ô lý do đi công tác hoặc làm từ xa.",
+    "submit": "Nút gửi đơn công tác hoặc làm từ xa.",
+    "sent": "Thông báo sau khi gửi đơn công tác hoặc làm từ xa."
+  },
+  "requestComments": {
+    "open": "Liên kết mở bình luận của một đơn; {count} là số bình luận đang có.",
+    "title": "Tiêu đề khối bình luận của một đơn đang mở.",
+    "empty": "Hiện khi đơn chưa có bình luận nào.",
+    "pager": "Tên vùng phân trang bình luận (cho trình đọc màn hình).",
+    "body": "Nhãn ô viết bình luận về đơn.",
+    "hint": "Gợi ý dưới ô viết bình luận về đơn.",
+    "submit": "Nút gửi bình luận về đơn.",
+    "done": "Thông báo sau khi gửi bình luận về đơn.",
+    "close": "Liên kết đóng khối bình luận của đơn."
+  },
+  "holidays": {
+    "title": "Tiêu đề trang và phân hệ lịch nghỉ lễ của công ty.",
+    "intro": "Giải thích đầu trang lịch nghỉ lễ.",
+    "empty": "Trạng thái rỗng của lịch nghỉ lễ.",
+    "date": "Tên cột và ô nhập ngày nghỉ lễ.",
+    "name": "Tên cột và ô nhập tên ngày nghỉ lễ.",
+    "nameHint": "Gợi ý dưới ô tên ngày lễ.",
+    "action": "Tên cột chứa nút bỏ ngày lễ.",
+    "add": "Tiêu đề biểu mẫu và nút thêm ngày lễ.",
+    "added": "Thông báo sau khi thêm ngày lễ.",
+    "remove": "Nút bỏ một ngày khỏi lịch nghỉ lễ, cũng là nút xác nhận.",
+    "removed": "Thông báo sau khi bỏ ngày lễ.",
+    "removeTitle": "Tiêu đề hộp thoại xác nhận bỏ ngày lễ.",
+    "object": "Đối tượng trong hộp thoại bỏ ngày lễ: {date} là ngày, {name} là tên.",
+    "removeConsequence": "Hậu quả nêu trong hộp thoại bỏ ngày lễ.",
+    "cancel": "Nút đóng hộp thoại bỏ ngày lễ."
+  },
+  "sheet": {
+    "title": "Tiêu đề trang nhân viên đối chiếu bảng công của mình, cũng là liên kết ở trang Cá nhân.",
+    "intro": "Giải thích đầu trang Bảng công của tôi.",
+    "noEmployee": "Thông báo ở Bảng công của tôi khi tài khoản không gắn nhân viên.",
+    "noPeriod": "Trạng thái rỗng của Bảng công của tôi.",
+    "periods": "Tiêu đề danh sách kỳ công nhân viên xem được.",
+    "linesCaption": "Tên bảng các dòng công của một nhân viên trong kỳ.",
+    "empty": "Trạng thái rỗng của bảng giờ công theo ngày.",
+    "status": "Tên cột tình trạng của ngày công.",
+    "present": "Tên cột thời gian có mặt đã trừ giờ nghỉ.",
+    "break": "Tên cột thời gian nghỉ giữa ca đã trừ.",
+    "late": "Tên cột thời gian vào sau giờ bắt đầu ca.",
+    "early": "Tên cột thời gian ra trước giờ hết ca.",
+    "ot": "Tên cột thời gian làm thêm đã duyệt.",
+    "leave": "Tên cột thời gian nghỉ phép đã duyệt.",
+    "line": {
+      "ok": "Tình trạng ngày công: có đủ giờ vào và giờ ra.",
+      "okHoliday": "Tình trạng ngày công: đi làm vào ngày nghỉ lễ.",
+      "incomplete": "Tình trạng ngày công ở kỳ đã khoá, khi số đã chốt không ghi rõ thiếu giờ nào.",
+      "absent": "Tình trạng ngày công: có ca mà không chấm công.",
+      "holiday": "Tình trạng ngày công: ca trùng ngày nghỉ lễ, không chấm công.",
+      "leave": "Tình trạng ngày công: có đơn nghỉ đã duyệt.",
+      "ot": "Tình trạng ngày công: không có ca, có đơn làm thêm đã duyệt."
+    },
+    "exceptions": "Tiêu đề danh sách ngoại lệ trong bảng công của một nhân viên.",
+    "exception": "Một ngoại lệ: {date} là ngày, {problem} là loại, ví dụ Thiếu giờ ra.",
+    "reviewHeading": "Tiêu đề phần xác nhận hoặc báo sai bảng công.",
+    "stateLabel": "Đứng trước nhãn tình trạng đối chiếu của nhân viên.",
+    "state": {
+      "none": "Nhân viên chưa xác nhận hay báo sai bảng công.",
+      "confirmed": "Nhân viên đã xác nhận đúng số liệu hiện tại.",
+      "disputed": "Nhân viên báo bảng công sai.",
+      "stale": "Bảng công đã đổi sau lần nhân viên xác nhận nên xác nhận đó hết giá trị."
+    },
+    "employeeConfirmed": "Lần xác nhận gần nhất của nhân viên.",
+    "employeeDisputed": "Đứng trước nội dung nhân viên báo sai.",
+    "managerConfirmed": "Lần xác nhận gần nhất của quản lý, có thể kèm ghi chú bên dưới.",
+    "managerDisputed": "Đứng trước nội dung quản lý cho rằng bảng công còn sai.",
+    "managerStale": "Nối sau câu quản lý xác nhận khi số liệu đã đổi.",
+    "readOnly": "Hiện thay cho nút xác nhận khi kỳ đã qua bước nhân viên rà soát.",
+    "confirm": "Nút nhân viên xác nhận bảng công của mình.",
+    "confirmed": "Thông báo sau khi xác nhận bảng công.",
+    "dispute": "Dòng mở biểu mẫu báo sai bảng công.",
+    "disputeNote": "Nhãn ô mô tả chỗ sai trong bảng công.",
+    "disputeHint": "Gợi ý dưới ô mô tả chỗ sai.",
+    "disputeSubmit": "Nút gửi báo sai bảng công.",
+    "disputed": "Thông báo sau khi báo sai bảng công."
+  },
+  "search": {
+    "title": "Tiêu đề trang tìm kiếm và liên kết ở đầu trang nội bộ.",
+    "query": "Nhãn ô nhập từ khoá tìm kiếm.",
+    "hint": "Gợi ý dưới ô từ khoá tìm kiếm.",
+    "submit": "Nút gửi biểu mẫu tìm kiếm.",
+    "tasks": "Tiêu đề nhóm kết quả là công việc.",
+    "projects": "Tiêu đề nhóm kết quả là dự án.",
+    "documents": "Tiêu đề nhóm kết quả là tài liệu.",
+    "empty": "Trạng thái rỗng của một nhóm kết quả tìm kiếm.",
+    "more": "Câu báo kết quả bị cắt; {count} = số mục tối đa mỗi nhóm.",
+    "in": "Nơi chứa kết quả; {name} = tên dự án hoặc tên việc."
+  },
+  "push": {
+    "loading": "Trạng thái lúc đang đọc cài đặt thông báo đẩy của trình duyệt.",
+    "unsupported": "Trạng thái khi trình duyệt không hỗ trợ thông báo đẩy.",
+    "denied": "Trạng thái khi người dùng đã chặn quyền thông báo của trang.",
+    "off": "Trạng thái khi thiết bị này chưa bật.",
+    "on": "Trạng thái khi thiết bị này đang bật.",
+    "enable": "Nút bật thông báo đẩy; bấm mới xin quyền trình duyệt.",
+    "disable": "Nút tắt thông báo đẩy trên thiết bị này.",
+    "failed": "Lỗi khi trình duyệt không đăng ký hoặc huỷ được thông báo đẩy."
   }
 }

@@ -57,6 +57,9 @@ describe("migration 0056 trên dữ liệu cũ", () => {
     await assign("2026-07-10", day);
     await assign("2026-07-10", night);
     await assign("2026-07-11", day);
+    // Ca sáng nối ngay sau ca đêm.
+    await assign("2026-07-15", night);
+    await assign("2026-07-16", await shift("SANG", "06:00", "14:00", 240));
     const event = async (kind: Kind, at: string, assignmentId: string | null) =>
       (
         await q(
@@ -84,6 +87,17 @@ describe("migration 0056 trên dữ liệu cũ", () => {
     await add("out", "2026-07-11T06:10:00+07:00"); // ca đêm 10/7, dù ngày 11 có ca ngày
     await add("in", "2026-07-11T07:40:00+07:00"); // vào ca ngày 11, còn trong khoảng ra muộn của ca đêm
     await add("in", "2026-07-20T08:00:00+07:00"); // ngày không giao ca
+    for (const [kind, time] of [
+      ["out", "06:20"], // ra muộn của ca đêm
+      ["out", "06:30"], // đúng 30 phút: vẫn là ca đêm
+      ["out", "06:31"], // quá 30 phút: đã sang ca sáng
+      ["out", "07:30"],
+      ["out", "09:30"],
+      ["break_start", "06:30"],
+      ["break_end", "05:50"],
+      ["in", "05:50"],
+    ] as const)
+      await add(kind, `2026-07-16T${time}:00+07:00`);
     await drop(await event("out", "2026-07-02T06:01:00+07:00", nightId));
     await drop(await event("out", "2026-07-02T06:02:00+07:00", null)); // lần chấm chưa gắn ca
 
@@ -130,7 +144,32 @@ describe("migration 0056 trên dữ liệu cũ", () => {
       await log("leave.cancel", "duyệt rồi huỷ", boss);
       await log("leave.cancel_own", "tự huỷ", me.userId);
     });
-    assert.ok((await runMigrations(db.pool)).includes("0056_approval_followup.sql"));
+    // Một giao dịch của ứng dụng đang chạy đọc leave_request rồi attendance_adjustment (như lúc gửi đơn). Migration phải xin khoá theo đúng
+    // thứ tự đó: giữ attendance_adjustment mà chờ leave_request thì hai bên khoá chéo và một bên bị huỷ.
+    const app = await db.pool.connect();
+    try {
+      await app.query("BEGIN");
+      await app.query("SELECT count(*) FROM leave_request");
+      const applied = runMigrations(db.pool).then(
+        (names) => names,
+        (e: unknown) => e,
+      );
+      let waiting = 0;
+      for (let i = 0; i < 200 && waiting === 0; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        waiting = (
+          await app.query(
+            "SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND relation = 'leave_request'::regclass",
+          )
+        ).rows[0].n;
+      }
+      assert.equal(waiting, 1, "migration đang chờ khoá leave_request");
+      await app.query("SELECT count(*) FROM attendance_adjustment");
+      await app.query("COMMIT");
+      assert.deepEqual(await applied, ["0056_approval_followup.sql"]);
+    } finally {
+      app.release();
+    }
   });
   after(async () => {
     setPool(undefined);
@@ -143,7 +182,7 @@ describe("migration 0056 trên dữ liệu cũ", () => {
       `SELECT a.scope_date, COALESCE(a.new_at, v.device_time) AS at, COALESCE(a.new_kind, v.kind) AS kind, a.target_event_id, v.device
          FROM attendance_adjustment a LEFT JOIN attendance_event v ON v.id = a.target_event_id ORDER BY a.created_at, a.id`,
     );
-    assert.equal(rows.length, 9);
+    assert.equal(rows.length, 17);
     const got: string[] = [];
     const want: string[] = [];
     for (const r of rows) {

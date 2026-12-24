@@ -297,7 +297,7 @@ describe("hạn xử lý và lịch sử phê duyệt", () => {
       seen.map((x) => x.decidedBy),
       [await name(w.hr), await name(w.lead)],
     );
-    assert.ok(seen.every((x) => Math.abs(Date.now() - x.decidedAt.getTime()) < HOUR));
+    assert.ok(seen.every((x) => Math.abs(Date.now() - x.decidedAt!.getTime()) < HOUR));
     assert.equal((await list(w.hr)).items.length, 3);
     for (const s of [w.emp, w.colleague, w.hrOther]) assert.deepEqual((await list(s)).items, []);
     assert.deepEqual(
@@ -325,9 +325,19 @@ describe("hạn xử lý và lịch sử phê duyệt", () => {
       [x!.id, x!.status, x!.note, x!.decidedBy, x!.approvedBy, x!.approvedAt],
       [approved, "cancelled", "đổi kế hoạch", await name(w.lead), await name(w.hr), longAgo],
     );
-    assert.ok(Date.now() - x!.decidedAt.getTime() < HOUR);
+    assert.ok(Date.now() - x!.decidedAt!.getTime() < HOUR);
     const then = localDate(longAgo);
     assert.deepEqual((await list(w.lead, { type: "leave", from: then, to: then })).items, []);
+    // Bản ứng dụng trước huỷ đơn mà không ghi người và lúc huỷ: để trống, không lấy lúc duyệt thế vào; đơn vẫn nằm trong lịch sử.
+    await w.db.admin.query(
+      "UPDATE leave_request SET cancelled_at = NULL, cancelled_by_user_id = NULL WHERE id = $1",
+      [approved],
+    );
+    const [old] = (await list(w.lead, { type: "leave", from: then, to: then })).items;
+    assert.deepEqual(
+      [old!.id, old!.status, old!.decidedBy, old!.decidedAt, old!.approvedBy, old!.approvedAt],
+      [approved, "cancelled", null, null, await name(w.hr), longAgo],
+    );
     const plain = (await list(w.hr, { type: "leave" })).items.find((i) => i.id === outside)!;
     assert.deepEqual(
       [plain.approvedBy, plain.approvedAt],

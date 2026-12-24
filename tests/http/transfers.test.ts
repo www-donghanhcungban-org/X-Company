@@ -216,7 +216,7 @@ describe("điều chuyển nhân viên", () => {
     );
   });
 
-  test("S-ID-69 huỷ điều chuyển khi quản lý ở bản trước đã nghỉ: giữ quản lý tới ngày nghỉ, sau đó để trống", async () => {
+  describe("S-ID-69 huỷ điều chuyển khi quản lý ở bản trước nghỉ việc", () => {
     const setup = async (left: string | null) => {
       const [boss, e] = [await person(), await person()];
       await w.db.admin.query(
@@ -224,34 +224,79 @@ describe("điều chuyển nhân viên", () => {
         [e.employeeId, boss.employeeId],
       );
       await move(e.employeeId, w.org.deptId, day(20));
-      await w.db.admin.query("UPDATE employee SET terminated_on = $2 WHERE id = $1", [boss.employeeId, left]);
+      await leave(boss, left);
       assert.equal((await cancel(w.hr, e.employeeId)).status, 200);
-      const { rows } = await w.db.admin.query(
-        "SELECT department_id, title, manager_employee_id, valid_from, valid_to FROM employment_history WHERE employee_id = $1 ORDER BY valid_from",
-        [e.employeeId],
-      );
       const at = { department_id: w.org.otherDeptId, title: "Kỹ sư" };
       return {
-        rows,
+        e,
+        rows: await rowsOf(e),
         boss: { ...at, manager_employee_id: boss.employeeId },
         none: { ...at, manager_employee_id: null },
       };
     };
-    for (const left of [day(-3), day(7), day(20)]) {
-      const { rows, boss, none } = await setup(left);
-      assert.deepEqual(rows, [
-        { ...boss, valid_from: "2026-01-01", valid_to: left },
-        { ...none, valid_from: left, valid_to: null },
-      ]);
-    }
-    // Nghỉ sau ngày của phân công vừa huỷ, hoặc còn làm: như khi phân công, quản lý giữ nguyên.
-    for (const left of [day(21), null]) {
-      const { rows, boss } = await setup(left);
-      assert.deepEqual(rows, [{ ...boss, valid_from: "2026-01-01", valid_to: null }]);
-    }
-    // Quản lý đã nghỉ trước cả ngày bắt đầu của bản trước (dữ liệu cũ): chỉ bỏ quản lý.
-    const { rows, none } = await setup("2025-12-01");
-    assert.deepEqual(rows, [{ ...none, valid_from: "2026-01-01", valid_to: null }]);
+    const leave = (s: Session, on: string | null) =>
+      w.db.admin.query("UPDATE employee SET terminated_on = $2 WHERE id = $1", [s.employeeId, on]);
+    const rowsOf = async (s: Session) =>
+      (
+        await w.db.admin.query(
+          "SELECT department_id, title, manager_employee_id, valid_from, valid_to FROM employment_history WHERE employee_id = $1 ORDER BY valid_from",
+          [s.employeeId],
+        )
+      ).rows;
+    /** Mục đích của việc huỷ: nhập lại được ngày đúng, gần hơn ngày đã gõ nhầm. */
+    const reenter = async (s: Session, on: string) =>
+      assert.equal(
+        (await assign(w.hr, s.employeeId, { department_id: w.org.deptId, valid_from: on })).status,
+        201,
+        `nhập lại từ ${on}`,
+      );
+
+    test("đã nghỉ tính tới hôm nay: giữ quản lý tới ngày nghỉ, sau đó để trống; nhập lại từ ngày mai được", async () => {
+      for (const left of [day(-3), day(0)]) {
+        const { e, rows, boss, none } = await setup(left);
+        assert.deepEqual(rows, [
+          { ...boss, valid_from: "2026-01-01", valid_to: left },
+          { ...none, valid_from: left, valid_to: null },
+        ]);
+        await reenter(e, day(1));
+      }
+      // Nghỉ trước cả ngày bắt đầu của bản trước (dữ liệu cũ): chỉ bỏ quản lý.
+      const { rows, none } = await setup("2025-12-01");
+      assert.deepEqual(rows, [{ ...none, valid_from: "2026-01-01", valid_to: null }]);
+    });
+
+    test("chưa tới ngày nghỉ, hoặc còn làm: mở lại nguyên như cũ; nhập lại trước, đúng và sau ngày nghỉ đều được", async () => {
+      for (const left of [day(1), day(7), day(20), day(21), null])
+        for (const again of [day(1), day(7), day(9)]) {
+          const { e, rows, boss } = await setup(left);
+          assert.deepEqual(rows, [{ ...boss, valid_from: "2026-01-01", valid_to: null }]);
+          await reenter(e, again);
+        }
+    });
+
+    test("hai lịch tương lai: huỷ lần lượt từng lịch, về đúng phân công đang có hiệu lực, rồi nhập lại được", async () => {
+      for (const left of [day(15), day(5), day(0), day(-2)]) {
+        const [boss, e] = [await person(), await person()];
+        await withTx((tx) =>
+          assignEmployment(tx, { userId: null }, w.org.companyId, e.employeeId, {
+            departmentId: w.org.deptId,
+            validFrom: day(10),
+            managerEmployeeId: boss.employeeId,
+          }),
+        );
+        await move(e.employeeId, w.org.subDeptId, day(20));
+        await leave(boss, left);
+        const froms = async () => (await rowsOf(e)).map((r) => r.valid_from);
+        assert.equal((await cancel(w.hr, e.employeeId)).status, 200);
+        assert.deepEqual(await froms(), ["2026-01-01", day(10)]);
+        const gone = left <= day(0);
+        assert.equal((await rowsOf(e))[1].manager_employee_id, gone ? null : boss.employeeId);
+        assert.equal((await cancel(w.hr, e.employeeId)).status, 200);
+        assert.deepEqual(await froms(), ["2026-01-01"]);
+        expectError(await cancel(w.hr, e.employeeId), 409, "INVALID_STATE");
+        await reenter(e, day(5));
+      }
+    });
   });
 
   test("S-ID-69 không huỷ được phân công đã có hiệu lực (kể cả từ hôm nay) hoặc phân công duy nhất", async () => {

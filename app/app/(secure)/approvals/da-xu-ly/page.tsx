@@ -27,7 +27,7 @@ const STATUS: Record<DecidedItem["status"], { label: string; tone: "ok" | "warn"
 };
 
 const decidedLine = (i: DecidedItem): string => {
-  const p = { name: i.decidedBy ?? EMPTY, time: formatDateTime(i.decidedAt) };
+  const p = { name: i.decidedBy ?? EMPTY, time: i.decidedAt === null ? EMPTY : formatDateTime(i.decidedAt) };
   return i.status === "cancelled" ? t("approvals.history.cancelledBy", p) : t("approvals.history.decided", p);
 };
 const noteLine = (status: DecidedItem["status"], note: string): string =>

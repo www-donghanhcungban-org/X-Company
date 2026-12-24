@@ -72,7 +72,8 @@ const DUE_SOON_HOURS = 12;
  *  ty, phòng ban (đã gồm cây con), chi nhánh · $8 hôm nay · $9 chỉ một loại đơn (NULL = mọi loại) · $10 múi giờ.
  *  pending: $11 người xem (không duyệt đơn mình tạo, R5) · $12 số giờ hạn theo loại.
  *  decided: $11/$12 khoảng ngày quyết (NULL = không giới hạn). Đơn nghỉ duyệt rồi bị huỷ: `decided_at`, `decided_by_user_id` là lúc và
- *  người HUỶ; `approved_at`, `approved_by_user_id` là lần duyệt trước đó.
+ *  người HUỶ; `approved_at`, `approved_by_user_id` là lần duyệt trước đó. Đơn do ứng dụng bản trước huỷ không có `cancelled_at`: xếp và lọc
+ *  theo lúc duyệt nhưng `settled_known` = false để không hiện lúc duyệt thành lúc huỷ.
  * Cột `at_from`/`at_to`/`kind` để người duyệt thấy NGÀY của đơn nghỉ và LOẠI/GIỜ của lần chấm muốn thêm hoặc huỷ (`action`;
  * `target_event_id` và `device` là lần chấm bị huỷ).
  */
@@ -115,7 +116,8 @@ function requestsSql(state: "pending" | "decided"): string {
     return `${due} AS due_at,
          ${x}.status, ${settledAt(x, type)} AS decided_at, ${who} AS decided_by_user_id, ${x}.decision_note, ${x}.created_at,
          ${x}.created_by_user_id, ${approved("decided_at", "timestamptz")} AS approved_at,
-         ${approved("decided_by_user_id", "uuid")} AS approved_by_user_id`;
+         ${approved("decided_by_user_id", "uuid")} AS approved_by_user_id,
+         ${undone ? `(${x}.status <> 'cancelled' OR ${x}.cancelled_at IS NOT NULL)` : "true"} AS settled_known`;
   };
   // sql-interp-allow: mọi mảnh ghép là hằng dựng ở trên; giá trị đi qua $n.
   return `SELECT 'leave' AS type, r.id, r.employee_id, e.full_name, t.name AS label, r.minutes AS minutes, false AS awaiting_consent,
@@ -368,8 +370,8 @@ export interface DecidedItem {
   summary: string;
   /** `cancelled` = đơn nghỉ đã duyệt rồi bị huỷ; ghi chú khi đó là lý do huỷ. */
   status: "approved" | "rejected" | "cancelled";
-  /** Lúc và người của quyết định sau cùng (đơn bị huỷ: lúc và người huỷ). */
-  decidedAt: Date;
+  /** Lúc và người của quyết định sau cùng (đơn bị huỷ: lúc và người huỷ; null = ứng dụng bản trước huỷ, không ghi lại). */
+  decidedAt: Date | null;
   decidedBy: string | null;
   /** Lần duyệt trước khi bị huỷ; null với đơn không bị huỷ. */
   approvedAt: Date | null;
@@ -392,6 +394,7 @@ export async function decidedApprovals(
       status: DecidedItem["status"];
       decided_at: Date;
       decided_by: string | null;
+      settled_known: boolean;
       approved_at: Date | null;
       approved_by: string | null;
       decision_note: string | null;
@@ -410,7 +413,7 @@ export async function decidedApprovals(
       employeeName: r.full_name,
       summary: summarize(r),
       status: r.status,
-      decidedAt: r.decided_at,
+      decidedAt: r.settled_known ? r.decided_at : null,
       decidedBy: r.decided_by,
       approvedAt: r.approved_at,
       approvedBy: r.approved_by,

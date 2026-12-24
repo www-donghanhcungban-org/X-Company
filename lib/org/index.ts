@@ -562,8 +562,9 @@ export async function assignEmployment(
 }
 
 /**
- * Huỷ phân công chưa tới ngày hiệu lực (nhập nhầm): xoá bản đó và mở lại bản trước. Quản lý ở bản trước đã nghỉ thì bản trước dừng ở ngày
- * họ nghỉ, từ đó là bản cùng nơi, không quản lý: từ chối như lúc phân công thì HR kẹt với lịch nhập nhầm. Phân công đã có hiệu lực thì
+ * Huỷ phân công chưa tới ngày hiệu lực (nhập nhầm): xoá bản đó và mở lại bản trước. Quản lý ở bản trước ĐÃ nghỉ tính tới hôm nay thì bản
+ * trước dừng ở ngày họ nghỉ, từ đó là bản cùng nơi, không quản lý: từ chối như lúc phân công thì HR kẹt với lịch nhập nhầm. Ngày nghỉ còn ở
+ * tương lai thì mở lại nguyên: tách ở đó lại thành một lịch tương lai, HR không nhập được ngày gần hơn; bàn giao nghỉ việc vẫn nhắc đổi quản lý. Phân công đã có hiệu lực thì
  * không huỷ được, chỉ phân công tiếp. `authorizeOn`: người gọi kiểm quyền trên hai phòng ban liên quan, SAU khi đã khoá dòng nhân viên.
  */
 export async function cancelAssignment(
@@ -595,13 +596,13 @@ export async function cancelAssignment(
   const [cur, prev] = rows;
   await authorizeOn(rows.map((r) => r.department_id));
   if (cur?.valid_to !== null || cur.id !== currentId) throw staleUnit();
-  if (cur.valid_from <= localDate(now) || prev?.valid_to !== cur.valid_from)
+  const today = localDate(now);
+  if (cur.valid_from <= today || prev?.valid_to !== cur.valid_from)
     throw new AppError("INVALID_STATE", 409, t("err.org.khongHuyDuocPhanCong"));
   await tx.query("DELETE FROM employment_history WHERE id = $1", [cur.id]);
-  // Cùng mốc với `assignEmployment`: nghỉ sau ngày của phân công vừa huỷ thì quản lý vẫn hợp lệ.
   const gone = await tx.query<{ terminated_on: string }>(
     "SELECT terminated_on FROM employee WHERE company_id = $1 AND id = $2 AND terminated_on <= $3::date",
-    [companyId, prev.manager_employee_id, cur.valid_from],
+    [companyId, prev.manager_employee_id, today],
   );
   const managerLeft = gone.rows[0]?.terminated_on ?? null;
   const split = managerLeft !== null && managerLeft > prev.valid_from;

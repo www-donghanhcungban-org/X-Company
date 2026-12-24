@@ -12,9 +12,18 @@
 -- thì xoá các thông báo đó trước.
 SET LOCAL lock_timeout = '5s';
 
+-- leave_request trước attendance_adjustment: đúng thứ tự ứng dụng đang chạy đọc hai bảng khi gửi đơn; ngược lại thì khoá chéo.
+ALTER TABLE leave_request ADD COLUMN cancelled_at timestamptz, ADD COLUMN cancelled_by_user_id uuid;
+UPDATE leave_request r
+   SET cancelled_at = l.occurred_at, cancelled_by_user_id = l.actor_user_id
+  FROM audit_event l
+ WHERE l.object_type = 'leave_request' AND l.object_id = r.id::text AND l.action = 'leave.cancel' AND l.result = 'ok'
+   AND r.status = 'cancelled' AND r.decided_at IS NOT NULL;
+
 ALTER TABLE attendance_adjustment ADD COLUMN scope_date date;
 -- Như `businessDateOf`: ngày của ca có khoảng nhận chấm chứa lần chấm (ca đêm ra sáng hôm sau vẫn là ngày hôm trước), không có ca thì ngày lịch.
--- Nhiều ca cùng chứa → vào: ca bắt đầu gần nhất; ra: ca kết thúc gần nhất; nghỉ: ca đang diễn ra.
+-- Nhiều ca cùng chứa → vào: ca bắt đầu gần nhất; nghỉ: ca đang diễn ra; ra: ca đầu, sang ca sau khi đã quá giờ bắt đầu của nó 30 phút (hoặc nửa
+-- ca, nếu ca ngắn). Khác mã ở hai chỗ hiếm: không xét lần vào đang mở, và hai ca CHỒNG giờ nhau cũng theo luật 30 phút.
 UPDATE attendance_adjustment a
    SET scope_date = COALESCE(
      (SELECT s.business_date FROM attendance_event v JOIN shift_assignment s ON s.id = v.shift_assignment_id WHERE v.id = a.target_event_id),
@@ -27,20 +36,14 @@ UPDATE attendance_adjustment a
                  AND s.business_date BETWEEN (c.at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 AND (c.at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + 1) w
        WHERE c.at BETWEEN w.starts - make_interval(mins => w.early_grace_minutes) AND w.ends + make_interval(mins => w.late_grace_minutes)
        ORDER BY CASE c.kind WHEN 'in' THEN GREATEST(c.at - w.starts, w.starts - c.at)
-                            WHEN 'out' THEN GREATEST(c.at - w.ends, w.ends - c.at)
+                            WHEN 'out' THEN CASE WHEN c.at - w.starts > LEAST(interval '30 minutes', (w.ends - w.starts) / 2)
+                                                 THEN c.at - w.starts ELSE interval '10 days' + (w.starts - c.at) END
                             ELSE GREATEST(w.starts - c.at, c.at - w.ends, interval '0') END, w.starts
        LIMIT 1),
      (c.at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
   FROM (SELECT x.id, COALESCE(x.new_at, v.device_time) AS at, COALESCE(x.new_kind, v.kind) AS kind
           FROM attendance_adjustment x LEFT JOIN attendance_event v ON v.id = x.target_event_id) c
  WHERE c.id = a.id;
-
-ALTER TABLE leave_request ADD COLUMN cancelled_at timestamptz, ADD COLUMN cancelled_by_user_id uuid;
-UPDATE leave_request r
-   SET cancelled_at = l.occurred_at, cancelled_by_user_id = l.actor_user_id
-  FROM audit_event l
- WHERE l.object_type = 'leave_request' AND l.object_id = r.id::text AND l.action = 'leave.cancel' AND l.result = 'ok'
-   AND r.status = 'cancelled' AND r.decided_at IS NOT NULL;
 
 GRANT SELECT (name, applied_at) ON schema_migrations TO xc_app_rw;
 

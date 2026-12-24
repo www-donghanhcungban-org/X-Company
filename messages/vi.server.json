@@ -1277,7 +1277,7 @@
     "cancelAssignment": "Huỷ phân công chưa tới ngày",
     "cancelAssignmentIntro": "Phân công từ {date} chưa có hiệu lực. Nếu nhập nhầm thì huỷ rồi lưu lại.",
     "cancelAssignmentObject": "{department}, từ {date}",
-    "cancelAssignmentConsequence": "Phân công trước đó tiếp tục có hiệu lực; nếu quản lý trực tiếp ở đó đã nghỉ việc thì ô quản lý để trống từ ngày họ nghỉ. Vai trò đã hẹn hết hạn theo lịch này không tự khôi phục; hệ thống báo quản trị hệ thống xem lại.",
+    "cancelAssignmentConsequence": "Phân công trước đó tiếp tục có hiệu lực; nếu tới hôm nay quản lý trực tiếp ở đó đã nghỉ việc thì ô quản lý để trống từ ngày họ nghỉ. Vai trò đã hẹn hết hạn theo lịch này không tự khôi phục; hệ thống báo quản trị hệ thống xem lại.",
     "cancelAssignmentKeep": "Giữ phân công",
     "cancelAssignmentDone": "Đã huỷ phân công."
   },

@@ -164,6 +164,8 @@ Khi **lên lại** bản mới:
 - Redrive hàng `dead` của các loại việc ở bước 4: `select id, topic from outbox_event where status = 'dead' and last_error like 'không có handler%'` rồi làm theo mục DLQ.
 - Chạy lại câu `UPDATE` trong `migrations/0039_cms_unschedule_archived.sql` (migration không tự chạy lần hai): bản cũ lưu trữ
   trang mà không huỷ bản hẹn giờ, nội dung đã gỡ sẽ tự hiện khi tới hạn.
+- Chạy lại câu `UPDATE leave_request …` trong `migrations/0056_approval_followup.sql`: bản cũ huỷ đơn nghỉ đã duyệt mà không ghi người và
+  lúc huỷ, trang Đơn đã xử lý để trống hai chỗ đó. Câu này lấy lại từ `audit_event`, chạy nhiều lần vẫn ra một kết quả.
 
 ### Chẩn đoán
 ```bash

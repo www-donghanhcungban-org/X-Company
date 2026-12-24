@@ -621,7 +621,7 @@
 
 ### D-086 · 2026-12-24T13:46:02+00:00 · Huỷ điều chuyển mở lại phân công có quản lý đã nghỉ: từ chối hay cho
 
-- Phương án: (1) Cho huỷ, giữ quản lý tới ngày họ nghỉ rồi để trống · (2) Trả 422 như khi tạo phân công
-- Chọn: Cho huỷ, giữ quản lý tới ngày họ nghỉ rồi để trống
-- Lý do (tiêu chí chất lượng cuối): Từ chối thì HR kẹt với lịch nhập nhầm
+- Phương án: (1) Cho huỷ; quản lý đã nghỉ tính tới hôm nay thì giữ tới ngày họ nghỉ rồi để trống, ngày nghỉ còn ở tương lai thì mở lại nguyên · (2) Trả 422 như khi tạo phân công
+- Chọn: Phương án (1)
+- Lý do (tiêu chí chất lượng cuối): Từ chối thì HR kẹt với lịch nhập nhầm; tách ở ngày nghỉ tương lai cũng làm kẹt như vậy vì bản tách lại là một lịch tương lai
 - Đường lùi: Đổi cancelAssignment sang trả 422

@@ -21,11 +21,22 @@ const SOS = 0xda;
 const EOI = 0xd9;
 const EXIF = Buffer.from("Exif\0\0", "latin1");
 
-/** Khối ứng dụng cần để hiện đúng màu: JFIF, hồ sơ màu ICC, biến đổi màu Adobe. */
-const neededApp = (marker: number, body: Buffer): boolean =>
-  (marker === APP0 && body.subarray(0, 5).toString("latin1") === "JFIF\0") ||
-  (marker === APP2 && body.subarray(0, 12).toString("latin1") === "ICC_PROFILE\0") ||
-  (marker === APP14 && body.subarray(0, 5).toString("latin1") === "Adobe");
+/** Phần đầu cố định của khối JFIF (hai byte cuối là cỡ ảnh thu nhỏ) và của khối Adobe. */
+const JFIF_LENGTH = 14;
+const ADOBE_LENGTH = 12;
+
+/**
+ * Phần cần giữ của một khối ứng dụng để hiện đúng màu: JFIF, hồ sơ màu ICC, biến đổi màu Adobe; null = bỏ cả khối. JFIF có thể kèm ảnh
+ * thu nhỏ của bản chưa cắt, nên chỉ chép phần đầu và ghi cỡ ảnh thu nhỏ bằng 0.
+ */
+function keptApp(marker: number, body: Buffer): Buffer | null {
+  const is = (m: number, id: string) => marker === m && body.subarray(0, id.length).toString("latin1") === id;
+  if (is(APP2, "ICC_PROFILE\0")) return body;
+  if (is(APP14, "Adobe") && body.length >= ADOBE_LENGTH) return body.subarray(0, ADOBE_LENGTH);
+  if (is(APP0, "JFIF\0") && body.length >= JFIF_LENGTH)
+    return Buffer.concat([body.subarray(0, JFIF_LENGTH - 2), Buffer.alloc(2)]);
+  return null;
+}
 
 /** Khung ảnh (SOF0…SOF15), trừ DHT, JPG, DAC cùng dải mã. */
 const isFrame = (m: number) => m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
@@ -49,8 +60,11 @@ function stripJpeg(b: Buffer): Buffer | null {
     const body = b.subarray(at + 2, end);
     const isApp = marker >= APP0 && marker <= 0xef;
     if (marker === APP1 && orientation === 1) orientation = exifOrientation(body);
-    if (isApp ? neededApp(marker, body) : marker !== COM) {
-      out.push(Buffer.from([0xff, marker]), b.subarray(at, end));
+    const kept = isApp ? keptApp(marker, body) : marker === COM ? null : body;
+    if (kept !== null) {
+      const head = Buffer.from([0xff, marker, 0, 0]);
+      head.writeUInt16BE(kept.length + 2, 2);
+      out.push(head, kept);
       hasFrame ||= isFrame(marker);
     }
     at = end;

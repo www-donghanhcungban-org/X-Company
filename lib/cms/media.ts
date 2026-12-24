@@ -94,14 +94,18 @@ export async function getMedia(db: Queryable, companyId: string, id: string): Pr
   return rows[0] ?? null;
 }
 
-/** Ảnh cho khách: chỉ khi một trang đang hiện dùng nó lúc này. */
+/**
+ * Ảnh cho khách: chỉ khi một trang đang hiện dùng nó lúc này. Tra ảnh trước: `mediaInUse` đọc nội dung mọi trang đang hiện, id bịa ra
+ * không được kéo theo lượt đọc đó.
+ */
 export async function getPublicMedia(
   db: Queryable,
   companyId: string,
   id: string,
   now: Date = new Date(),
 ): Promise<MediaRef | null> {
-  return (await mediaInUse(db, companyId, id, now)) ? getMedia(db, companyId, id) : null;
+  const media = await getMedia(db, companyId, id);
+  return media !== null && (await mediaInUse(db, companyId, id, now)) ? media : null;
 }
 
 /** Phản hồi ảnh; trình duyệt đã có đúng bản (ETag) → 304, không đọc kho. */

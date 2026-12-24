@@ -9,6 +9,7 @@ import { cmsMetadata } from "../../app/server/page-metadata.ts";
 import { archivePage, getPublished } from "../../lib/cms/index.ts";
 import { stripMetadata } from "../../lib/cms/image-metadata.pure.ts";
 import { renderPreview } from "../../lib/cms/markdown.ts";
+import { getPublicMedia } from "../../lib/cms/media.ts";
 import { getCmsMedia, postCmsMedia, postCmsPage, postCmsRevisionAction } from "../../lib/cms/routes.ts";
 import { getAdminRevision } from "../../lib/cms/admin.ts";
 import { withTx } from "../../lib/db/index.ts";
@@ -130,6 +131,26 @@ describe("bỏ metadata của ảnh", () => {
     const w = stripMetadata(webp(), "image/webp")!;
     assert.equal(w[20], 0x10, "cờ EXIF, XMP đã tắt, cờ trong suốt còn");
     assert.equal(w.readUInt32LE(4), w.length - 8);
+  });
+
+  test("S-WEB-41 khối JFIF, Adobe: chỉ giữ phần đầu cố định, bỏ ảnh thu nhỏ và byte thừa", () => {
+    const thumb = Buffer.alloc(30, 0x5a);
+    const jfif = Buffer.from("JFIF\0\x01\x02\x01\0\x48\0\x48\x0a\x01", "latin1"); // 72 dpi, ảnh thu nhỏ 10 × 1
+    const adobe = Buffer.from("Adobe\0\x64\0\0\0\0\x01", "latin1");
+    const rest = jpeg().subarray(20); // sau SOI và khối JFIF
+    const with_ = (...segments: Buffer[]) =>
+      stripMetadata(Buffer.concat([Buffer.from([0xff, 0xd8]), ...segments, rest]), "image/jpeg")!;
+    const out = with_(
+      segment(0xe0, Buffer.concat([jfif, thumb, Buffer.from(SECRET)])),
+      segment(0xee, Buffer.concat([adobe, Buffer.from(SECRET)])),
+    );
+    assert.equal(out.includes(thumb), false);
+    assert.equal(out.includes(SECRET), false);
+    const clean = Buffer.concat([jfif.subarray(0, 12), Buffer.from([0, 0])]);
+    assert.deepEqual(out.subarray(2, 36), Buffer.concat([segment(0xe0, clean), segment(0xee, adobe)]));
+    assert.deepEqual(stripMetadata(out, "image/jpeg"), out);
+    // Khối cụt không đọc được: bỏ cả khối, ảnh vẫn dùng được.
+    assert.equal(with_(segment(0xe0, Buffer.from("JFIF\0abc"))).includes("JFIF"), false);
   });
 
   test("S-WEB-41 ảnh chụp dọc giữ hướng xoay, chỉ hướng xoay", () => {
@@ -301,6 +322,19 @@ describe("API ảnh website", () => {
       }),
     );
     assert.equal(r.status, 422);
+  });
+
+  test("S-WEB-43 id không tồn tại: chỉ tra một lần theo khoá, không đọc nội dung các trang", async () => {
+    const seen: string[] = [];
+    const spy = {
+      query: (sql: string, params: unknown[]) => {
+        seen.push(sql);
+        return db.app.query(sql, params);
+      },
+    } as unknown as Parameters<typeof getPublicMedia>[0];
+    assert.equal(await getPublicMedia(spy, companyId, randomUUID()), null);
+    assert.equal(seen.length, 1);
+    assert.equal(/body_markdown|cms_page/.test(seen[0]!), false, seen[0]);
   });
 
   for (const how of ["ảnh đại diện", "trong nội dung"] as const) {

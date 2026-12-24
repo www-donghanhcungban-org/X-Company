@@ -108,7 +108,8 @@ export async function todayView(
     const p = await db.query<{ n: number }>(
       `SELECT (SELECT count(*) FROM leave_request WHERE employee_id = $1 AND status = 'pending')
             + (SELECT count(*) FROM ot_request WHERE employee_id = $1 AND status = 'pending')
-            + (SELECT count(*) FROM attendance_adjustment WHERE employee_id = $1 AND status = 'pending') AS n`,
+            + (SELECT count(*) FROM attendance_adjustment WHERE employee_id = $1 AND status = 'pending')
+            + (SELECT count(*) FROM attendance_trip WHERE employee_id = $1 AND status = 'pending') AS n`,
       [actor.employeeId],
     );
     view.myPending = Number(p.rows[0]?.n ?? 0);

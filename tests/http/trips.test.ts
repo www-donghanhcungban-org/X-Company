@@ -8,6 +8,7 @@ import { recordEvent, type EventInput } from "../../lib/attendance/events.ts";
 import { getMyRequests, postCancelMyRequest } from "../../lib/attendance/leave-routes.ts";
 import { postDecision } from "../../lib/attendance/request-routes.ts";
 import { tripResponsibles } from "../../lib/attendance/trips.ts";
+import { todayView } from "../../lib/today/index.ts";
 import { attendanceWorld, expectError, type Session, type World } from "../helpers/attendance.ts";
 import { setTestEnv } from "../helpers/fixtures.ts";
 
@@ -83,6 +84,7 @@ describe("công tác và làm từ xa", () => {
     const id = await sent(w.emp, "2027-03-01", "2027-03-03", { kind: "remote" });
     const item = (await pendingApprovals(w.db.app, await w.actor(w.lead))).find((x) => x.id === id)!;
     assert.deepEqual([item.type, item.blockedReason], ["trip", null]);
+    assert.equal((await todayView(w.db.app, await w.actor(w.emp))).myPending, 1);
     assert.match(item.summary, /Làm từ xa.*01\/03\/2027.*03\/03\/2027.*khảo sát công trường/);
     const mine = async () =>
       (await w.get(getMyRequests, "/me/requests", w.emp)).body.items.find((x: { id: string }) => x.id === id);

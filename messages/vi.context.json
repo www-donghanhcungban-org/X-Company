@@ -743,7 +743,12 @@
       "chiTacGiaDuocGuiDuyet": "Lỗi khi người khác gửi duyệt bản nháp không phải của mình.",
       "chiHuyLichBanChuaToiHan": "Lỗi khi huỷ lịch bản đã công khai hoặc chưa hẹn giờ.",
       "gioHenKhongHopLe": "Lỗi dưới ô hẹn giờ xuất bản khi giá trị không đọc được.",
-      "gioHenPhaiOTuongLai": "Lỗi khi hẹn giờ xuất bản ở quá khứ."
+      "gioHenPhaiOTuongLai": "Lỗi khi hẹn giờ xuất bản ở quá khứ.",
+      "canMoTaAnh": "Lỗi khi tải ảnh lên mà thiếu văn bản thay thế.",
+      "anhVuot5Mb": "Lỗi khi ảnh tải lên quá lớn.",
+      "chiNhanAnh": "Lỗi khi tệp tải lên không phải loại ảnh được phép (vd SVG).",
+      "anhHong": "Lỗi khi cấu trúc tệp ảnh sai nên không bỏ được metadata.",
+      "khongTimThayAnh": "Lỗi khi ảnh không tồn tại, thuộc công ty khác hoặc chưa công khai."
     },
     "errors": {
       "guiQuaNhieu": "Thông báo lỗi nghiệp vụ trả client (AppError RATE_LIMITED 429); miền errors (kho lỗi tự host), beacon lỗi gửi quá nhiều. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -1934,7 +1939,11 @@
       "bodyHint": "Hướng dẫn cú pháp Markdown ngắn dưới ô nội dung.",
       "seoTitle": "Ô tiêu đề SEO, tuỳ chọn.",
       "seoDescription": "Ô mô tả SEO, tuỳ chọn.",
-      "canonical": "Ô canonical URL, tuỳ chọn."
+      "canonical": "Ô canonical URL, tuỳ chọn.",
+      "cover": "Ô chọn ảnh đầu trang; cũng là mô tả của ảnh đó ở bản xem trước.",
+      "coverHint": "Gợi ý dưới ô ảnh đại diện.",
+      "noCover": "Lựa chọn không dùng ảnh đại diện.",
+      "currentCover": "Lựa chọn giữ ảnh đại diện cũ không còn trong danh sách ảnh mới."
     },
     "back": "Liên kết về danh sách CMS.",
     "address": "Đường dẫn công khai của trang.",
@@ -2004,6 +2013,18 @@
       "preview": "Tiêu đề khối xem trước.",
       "previewEmpty": "Khối xem trước khi nội dung rỗng.",
       "warnings": "Tiêu đề danh sách cảnh báo nội dung."
+    },
+    "media": {
+      "title": "Tiêu đề khu ảnh của website.",
+      "intro": "Hướng dẫn dùng ảnh trong nội dung.",
+      "empty": "Trạng thái rỗng của danh sách ảnh.",
+      "pager": "Tên vùng phân trang danh sách ảnh cho trình đọc màn hình.",
+      "upload": "Tiêu đề và nút của biểu mẫu tải ảnh.",
+      "uploaded": "Thông báo sau khi tải ảnh lên.",
+      "file": "Nhãn ô chọn tệp ảnh.",
+      "fileHint": "Gợi ý ô chọn tệp ảnh.",
+      "alt": "Nhãn ô văn bản thay thế của ảnh.",
+      "altHint": "Gợi ý ô mô tả ảnh."
     }
   },
   "inbox": {

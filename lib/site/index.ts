@@ -9,7 +9,7 @@ import {
   type PageType,
   type PublishedPage,
 } from "../cms/index.ts";
-import { renderMarkdown } from "../cms/markdown.ts";
+import { PUBLIC_MEDIA_PATH, renderMarkdown } from "../cms/markdown.ts";
 import { appOrigin } from "../nen/config.ts";
 import { env } from "../nen/env.ts";
 import { containsNul } from "../nen/text.ts";
@@ -124,7 +124,8 @@ export async function sitemapEntries(db: Queryable, now: Date = new Date()): Pro
 
 export function robotsRules() {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/app", "/api"] }],
+    // Ảnh của trang (og:image) nằm dưới /api: mở riêng để công cụ tìm kiếm và mạng xã hội lấy được.
+    rules: [{ userAgent: "*", allow: ["/", PUBLIC_MEDIA_PATH], disallow: ["/app", "/api"] }],
     sitemap: `${appOrigin()}/sitemap.xml`,
   };
 }

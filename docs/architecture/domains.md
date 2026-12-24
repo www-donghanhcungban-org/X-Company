@@ -16,7 +16,7 @@ Cột "Công khai" liệt kê tệp (tương đối `lib/<miền>/`) mà miền 
 | `audit`      | `index.ts`            | chuỗi băm kiểm toán                                              |
 | `attendance` | `index.ts`, `approvals.ts`, `compute.ts`, `leave-admin.ts`, `my-requests.ts`, `period.ts`, `request-routes.ts`, `shift-routes.ts`, `shifts.ts`, `leave-routes.ts`, `policy-routes.ts`, `ot-policy.ts`, `rest-warnings.ts`, `request-schema.pure.ts`, `routes.ts`, `scope.ts`, `labor-rules.ts`, `labels.ts`, `period-routes.ts`, `period-view.ts`, `policy.ts`, `qr-display.ts` | chấm công; `compute.ts` và `labor-rules.ts` (trần OT, hệ số lương, nghỉ — cấu hình có ngày hiệu lực) là lõi thuần; `request-schema.pure.ts` = schema form dùng chung client+server |
 | `work` | `index.ts`, `tasks.ts`, `progress.ts`, `routes.ts`, `project-routes.ts`, `time-routes.ts`, `schemas.ts`, `plan.ts`, `project-read.ts`, `task-read.ts`, `timesheet.ts`, `task-views.ts`, `week-plan.ts`, `checklist.ts` | dự án/công việc/giờ dự án; `progress-compute.ts` là lõi thuần; `*-read.ts` = danh sách đọc đã lọc quyền cho màn hình và API |
-| `cms` | `index.ts`, `markdown.ts`, `admin.ts`, `routes.ts` | nội dung website                                                 |
+| `cms` | `index.ts`, `markdown.ts`, `admin.ts`, `media.ts`, `routes.ts` | nội dung và ảnh website |
 | `inquiry` | `index.ts`, `routes.ts`, `schema.pure.ts`, `inbox.ts` | liên hệ, tuyển dụng                                              |
 | `rum` | `index.ts`, `routes.ts`, `page.pure.ts`, `vitals.pure.ts` | RUM web-vitals tự làm (T-056, D-042): beacon `/api/public/rum`, mẫu theo nhãn trang chuẩn hoá (`page.pure.ts` = lõi thuần, tập nhãn bị chặn; `vitals.pure.ts` = CLS cửa sổ phiên, INP xấp xỉ cho client), gộp p75 cho `/api/metrics` — không dữ liệu cá nhân |
 | `errors` | `index.ts`, `routes.ts`, `normalize.pure.ts` | kho lỗi tự host (T-122, PRF-WEB-008): beacon lỗi client `/api/public/errors` + lỗi 500 chưa bắt của server (`lib/http` gọi `recordServerError`) vào bảng `error_group`, gắn release, gom nhóm theo fingerprint, che bí mật/PII; xem qua `/api/app/errors` (`errors.read`). `normalize.pure.ts` = chuẩn hoá khung stack/fingerprint (lõi thuần) |
@@ -29,7 +29,7 @@ Cột "Công khai" liệt kê tệp (tương đối `lib/<miền>/`) mà miền 
 | `dashboard`  | `index.ts`            | tổng hợp cho trang điều hành                                     |
 | `search` | `index.ts`, `routes.ts` | tìm việc, dự án, tiêu đề tài liệu; quyền lọc trong truy vấn; từ khoá không ghi log |
 | `today`      | `index.ts`            | màn hình "hôm nay" của nhân viên                                 |
-| `site`       | `index.ts`            | cấu hình/ngữ cảnh website công khai                              |
+| `site` | `index.ts`, `routes.ts` | cấu hình/ngữ cảnh website công khai                              |
 
 ## Hạ tầng dùng chung (không phải miền nghiệp vụ)
 

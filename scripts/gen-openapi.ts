@@ -871,6 +871,14 @@ function requestSchemas(): Record<string, Json> {
     InquiryUpdateRequest: fromZod(InquiryUpdateBody),
     InquiryRouteRequest: fromZod(InquiryRouteBody),
     ApplicationStatusRequest: fromZod(ApplicationStatusBody),
+    CmsMediaRequest: {
+      type: "object",
+      required: ["file", "alt"],
+      properties: {
+        file: { type: "string", contentMediaType: "image/*", description: "Tối đa 5 MB." },
+        alt: { type: "string", maxLength: 300, description: "Mô tả ảnh cho người không nhìn thấy ảnh." },
+      },
+    },
     CmsPageCreateRequest: fromZod(CreatePageBody),
     CmsPageActionRequest: anyOfActions(PAGE_ACTIONS),
     CmsRevisionActionRequest: anyOfActions(REVISION_ACTIONS),
@@ -967,6 +975,41 @@ export const REGISTRY: Registry = {
             type: "application/octet-stream",
             schema: { type: "string", contentMediaType: "application/octet-stream" },
           },
+        },
+      },
+      errors: [403, 404],
+    },
+  },
+  "/api/app/cms/media": {
+    POST: {
+      source: "lib/cms/routes.ts#postCmsMedia",
+      operationId: "uploadCmsMedia",
+      tag: "Nội dung",
+      summary: "Tải ảnh lên cho website",
+      description:
+        "PNG, JPEG, WebP theo nội dung, tối đa 5 MB; SVG và loại khác → 422. EXIF, GPS và metadata khác bị bỏ trước khi lưu.",
+      permission: "`cms.edit` (biên tập viên).",
+      idempotency: "guard",
+      rateLimited: true,
+      body: { kind: "multipart", schema: "CmsMediaRequest" },
+      ok: created("IdResult", "Đã lưu ảnh"),
+      errors: [403, 413, 422],
+    },
+  },
+  "/api/app/cms/media/{id}": {
+    GET: {
+      source: "lib/cms/routes.ts#getCmsMedia",
+      operationId: "getCmsMedia",
+      tag: "Nội dung",
+      summary: "Xem ảnh khi soạn, duyệt",
+      permission: "`cms.edit` hoặc `cms.approve`.",
+      idempotency: "none",
+      params: [idParam("Id ảnh.")],
+      ok: {
+        200: {
+          description: "Nội dung ảnh.",
+          raw: { type: "image/*", schema: { type: "string", contentMediaType: "image/*" } },
+          headers: { ETag: { description: "sha256 của nội dung.", schema: { type: "string" } } },
         },
       },
       errors: [403, 404],
@@ -2801,6 +2844,27 @@ export const REGISTRY: Registry = {
         201: { description: "Đã tạo yêu cầu.", schema: "CodeResult" },
       },
       errors: [413, 429],
+    },
+  },
+  "/api/public/media/{id}": {
+    GET: {
+      source: "lib/site/routes.ts#getSiteMedia",
+      operationId: "getSiteMedia",
+      tag: "Công khai",
+      summary: "Ảnh của website",
+      description:
+        "404 khi không có trang đang hiện nào dùng ảnh (bản nháp, hẹn giờ, đã gỡ). Hỗ trợ `If-None-Match`.",
+      auth: "public",
+      idempotency: "none",
+      params: [idParam("Id ảnh.")],
+      ok: {
+        200: {
+          description: "Nội dung ảnh.",
+          raw: { type: "image/*", schema: { type: "string", contentMediaType: "image/*" } },
+          headers: { ETag: { description: "sha256 của nội dung.", schema: { type: "string" } } },
+        },
+      },
+      errors: [404],
     },
   },
   "/api/public/rum": {

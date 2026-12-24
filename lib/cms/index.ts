@@ -6,7 +6,7 @@
 import { appendAudit } from "../audit/index.ts";
 import type { Queryable } from "../db/index.ts";
 import { AppError } from "../nen/app-error.ts";
-import { lintMarkdown, type ContentWarning } from "./markdown.ts";
+import { lintMarkdown, PUBLIC_MEDIA_PATH, type ContentWarning } from "./markdown.ts";
 import { t } from "../i18n/index.ts";
 
 export const PAGE_TYPES = [
@@ -37,6 +37,8 @@ export interface Content {
   seoTitle?: string | null;
   seoDescription?: string | null;
   canonicalUrl?: string | null;
+  /** Ảnh đại diện (`cms_media`): đầu trang và og:image. */
+  coverMediaId?: string | null;
 }
 
 export interface Revision extends Required<Content> {
@@ -53,6 +55,8 @@ export interface PublishedPage extends Revision {
   type: PageType;
   slug: string;
   locale: Locale;
+  /** Mô tả của ảnh đại diện; không có ảnh → null. */
+  coverAlt: string | null;
 }
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -122,6 +126,16 @@ function validateContent(c: Content): void {
     throw new AppError("VALIDATION", 422, t("err.cms.canonicalPhaiLaUrlHttpS"));
 }
 
+async function assertCover(tx: Queryable, companyId: string, c: Content): Promise<void> {
+  if ((c.coverMediaId ?? null) === null) return;
+  // Bảng ảnh chỉ thêm nên thấy rồi là còn mãi; ảnh của công ty khác coi như không có.
+  const r = await tx.query("SELECT 1 FROM cms_media WHERE company_id = $1 AND id = $2", [
+    companyId,
+    c.coverMediaId,
+  ]);
+  if (r.rowCount === 0) throw new AppError("INVALID_REFERENCE", 422, t("err.cms.khongTimThayAnh"));
+}
+
 interface RevRow {
   id: string;
   page_id: string;
@@ -132,6 +146,7 @@ interface RevRow {
   seo_title: string | null;
   seo_description: string | null;
   canonical_url: string | null;
+  cover_media_id: string | null;
   status: RevisionStatus;
   author_user_id: string;
   reviewer_user_id: string | null;
@@ -149,6 +164,7 @@ function toRevision(r: RevRow): Revision {
     seoTitle: r.seo_title,
     seoDescription: r.seo_description,
     canonicalUrl: r.canonical_url,
+    coverMediaId: r.cover_media_id,
     status: r.status,
     authorUserId: r.author_user_id,
     reviewerUserId: r.reviewer_user_id,
@@ -173,11 +189,12 @@ async function insertRevision(
   status: RevisionStatus,
   extra: { reviewerUserId?: string | null; restoredFrom?: number | null } = {},
 ): Promise<Revision> {
+  await assertCover(tx, a.companyId, c);
   const { rows } = await tx.query<RevRow>(
     `INSERT INTO cms_revision (company_id, page_id, version, title, summary, body_markdown, seo_title, seo_description,
-       canonical_url, status, author_user_id, reviewer_user_id, restored_from_version)
+       canonical_url, status, author_user_id, reviewer_user_id, restored_from_version, cover_media_id)
      VALUES ($1, $2, (SELECT COALESCE(max(version), 0) + 1 FROM cms_revision WHERE page_id = $2),
-       $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      RETURNING *`,
     [
       a.companyId,
@@ -192,6 +209,7 @@ async function insertRevision(
       a.userId,
       extra.reviewerUserId ?? null,
       extra.restoredFrom ?? null,
+      c.coverMediaId ?? null,
     ],
   );
   return toRevision(rows[0]!);
@@ -246,9 +264,10 @@ export async function updateDraft(tx: Queryable, a: CmsActor, revisionId: string
   if (rev.status !== "draft") throw new AppError("INVALID_STATE", 409, t("err.cms.chiSuaDuocBanNhap"));
   // Chỉ tác giả sửa nháp: nếu người khác sửa rồi duyệt, nội dung do chính họ viết sẽ qua được R5 (review PR #8 #8).
   if (rev.authorUserId !== a.userId) throw new AppError("NOT_AUTHOR", 403, t("err.cms.chiTacGiaDuocSuaBan"));
+  await assertCover(tx, a.companyId, c);
   await tx.query(
     `UPDATE cms_revision SET title = $2, summary = $3, body_markdown = $4, seo_title = $5, seo_description = $6,
-       canonical_url = $7 WHERE id = $1`,
+       canonical_url = $7, cover_media_id = $8 WHERE id = $1`,
     [
       revisionId,
       c.title.trim(),
@@ -257,6 +276,7 @@ export async function updateDraft(tx: Queryable, a: CmsActor, revisionId: string
       c.seoTitle ?? null,
       c.seoDescription ?? null,
       c.canonicalUrl ?? null,
+      c.coverMediaId ?? null,
     ],
   );
   await audit(tx, a, "cms.update_draft", revisionId);
@@ -461,15 +481,16 @@ export async function archivePage(
 // ---- Đọc công khai: chỉ bản đã xuất bản tới hạn ---------------------------------------------------------------
 
 const VISIBLE_SQL = `
-  SELECT DISTINCT ON (p.id) r.*, p.type, p.slug, p.locale
+  SELECT DISTINCT ON (p.id) r.*, p.type, p.slug, p.locale, m.alt AS cover_alt
   FROM cms_page p JOIN cms_revision r ON r.page_id = p.id
+  LEFT JOIN cms_media m ON m.id = r.cover_media_id AND m.company_id = r.company_id
   WHERE p.company_id = $1 AND p.locale = $2 AND (p.archived_at IS NULL OR r.publish_at > p.archived_at)
     AND r.status = 'published' AND r.publish_at <= $3`;
 
-type VisibleRow = RevRow & { type: PageType; slug: string; locale: Locale };
+type VisibleRow = RevRow & { type: PageType; slug: string; locale: Locale; cover_alt: string | null };
 
 function toPublished(r: VisibleRow): PublishedPage {
-  return { ...toRevision(r), type: r.type, slug: r.slug, locale: r.locale };
+  return { ...toRevision(r), type: r.type, slug: r.slug, locale: r.locale, coverAlt: r.cover_alt };
 }
 
 export async function getPublished(
@@ -505,6 +526,22 @@ export async function listPublished(
     params,
   );
   return rows.map(toPublished);
+}
+
+/** Có trang đang hiện nào dùng ảnh này: làm ảnh đại diện, hoặc trong nội dung bằng địa chỉ công khai của ảnh. */
+export async function mediaInUse(
+  db: Queryable,
+  companyId: string,
+  mediaId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const { rows } = await db.query(
+    // sql-interp-allow: VISIBLE_SQL là hằng module; giá trị đi qua tham số.
+    `SELECT 1 FROM (${VISIBLE_SQL} ORDER BY p.id, r.publish_at DESC, r.version DESC) v
+      WHERE v.cover_media_id = $4::uuid OR position($5 || $4::uuid::text IN lower(v.body_markdown)) > 0 LIMIT 1`,
+    [companyId, "vi", now, mediaId, PUBLIC_MEDIA_PATH],
+  );
+  return rows.length > 0;
 }
 
 export async function findRedirect(db: Queryable, companyId: string, path: string, locale: Locale = "vi") {

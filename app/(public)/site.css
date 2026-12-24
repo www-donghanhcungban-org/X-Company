@@ -56,6 +56,13 @@ main.wrap {
   max-width: 100%;
   height: auto;
 }
+.cover {
+  display: block;
+  width: 100%;
+  max-width: 46rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
 .card-list {
   list-style: none;
   padding: 0;

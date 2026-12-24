@@ -247,6 +247,18 @@ fieldset.field {
   max-width: 100%;
   height: auto;
 }
+.cover {
+  display: block;
+  width: 100%;
+  max-width: 46rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.thumb {
+  width: 8rem;
+  height: 5rem;
+  object-fit: contain;
+}
 .confirm-dialog {
   max-width: min(32rem, calc(100vw - 2rem));
   border: 1px solid var(--muted);

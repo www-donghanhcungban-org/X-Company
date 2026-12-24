@@ -883,6 +883,75 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/cms/media": {
+      "post": {
+        "operationId": "uploadCmsMedia",
+        "tags": ["Nội dung"],
+        "summary": "Tải ảnh lên cho website",
+        "description": "PNG, JPEG, WebP theo nội dung, tối đa 5 MB; SVG và loại khác → 422. EXIF, GPS và metadata khác bị bỏ trước khi lưu.\n\nQuyền: `cms.edit` (biên tập viên).",
+        "x-permission": "`cms.edit` (biên tập viên).",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": { "schema": { "$ref": "#/components/schemas/CmsMediaRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã lưu ảnh (lần đầu).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
+    "/api/app/cms/media/{id}": {
+      "get": {
+        "operationId": "getCmsMedia",
+        "tags": ["Nội dung"],
+        "summary": "Xem ảnh khi soạn, duyệt",
+        "description": "Quyền: `cms.edit` hoặc `cms.approve`.",
+        "x-permission": "`cms.edit` hoặc `cms.approve`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id ảnh.",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nội dung ảnh.",
+            "headers": { "ETag": { "description": "sha256 của nội dung.", "schema": { "type": "string" } } },
+            "content": { "image/*": { "schema": { "type": "string", "contentMediaType": "image/*" } } }
+          },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [] }]
+      }
+    },
     "/api/app/cms/pages": {
       "get": {
         "operationId": "listCmsPages",
@@ -4435,6 +4504,33 @@
         "security": []
       }
     },
+    "/api/public/media/{id}": {
+      "get": {
+        "operationId": "getSiteMedia",
+        "tags": ["Công khai"],
+        "summary": "Ảnh của website",
+        "description": "404 khi không có trang đang hiện nào dùng ảnh (bản nháp, hẹn giờ, đã gỡ). Hỗ trợ `If-None-Match`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id ảnh.",
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nội dung ảnh.",
+            "headers": { "ETag": { "description": "sha256 của nội dung.", "schema": { "type": "string" } } },
+            "content": { "image/*": { "schema": { "type": "string", "contentMediaType": "image/*" } } }
+          },
+          "404": { "$ref": "#/components/responses/Problem404" },
+          "500": { "$ref": "#/components/responses/Problem500" }
+        },
+        "security": []
+      }
+    },
     "/api/public/rum": {
       "post": {
         "operationId": "submitRumBeacon",
@@ -6855,6 +6951,18 @@
         },
         "required": ["from", "to"]
       },
+      "CmsMediaRequest": {
+        "type": "object",
+        "required": ["file", "alt"],
+        "properties": {
+          "file": { "type": "string", "contentMediaType": "image/*", "description": "Tối đa 5 MB." },
+          "alt": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Mô tả ảnh cho người không nhìn thấy ảnh."
+          }
+        }
+      },
       "CmsPageCreateRequest": {
         "type": "object",
         "properties": {
@@ -6864,6 +6972,7 @@
           "seo_title": { "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
           "seo_description": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
           "canonical_url": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+          "cover_media_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] },
           "type": {
             "type": "string",
             "enum": ["home", "about", "service", "project", "capability", "news", "job", "contact", "page"]
@@ -6924,7 +7033,8 @@
               "body_markdown": { "anyOf": [{ "type": "string", "maxLength": 200000 }, { "type": "null" }] },
               "seo_title": { "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
               "seo_description": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
-              "canonical_url": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] }
+              "canonical_url": { "anyOf": [{ "type": "string", "maxLength": 500 }, { "type": "null" }] },
+              "cover_media_id": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
             },
             "required": ["tag", "title"]
           },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { resolvePath, sectionPages } from "@/app/components/site-data";
+import { PageCover } from "@/app/components/cover-image";
 import { cmsMetadata, pageMetadata } from "@/app/server/page-metadata";
 import { pathFor, type PageType } from "@/lib/cms";
 import { PRIVACY_PATH, sectionTypeOf } from "@/lib/site";
@@ -89,6 +90,7 @@ export default async function CmsPage({ params, searchParams }: Props) {
         <article className="prose">
           <h1>{r.page.title}</h1>
           {r.page.summary && <p className="muted">{r.page.summary}</p>}
+          <PageCover page={r.page} />
           {/* eslint-disable-next-line react/no-danger -- html chỉ do lib/web/safe-html.ts (markdown-it html:false + safeUrl) sinh từ bản đã duyệt qua lib/site */}
           <div dangerouslySetInnerHTML={{ __html: r.html }} />
         </article>

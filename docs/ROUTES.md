@@ -14,6 +14,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/[...slug]` | `app/(public)/[...slug]/page.tsx` | động   | Trang CMS theo đường dẫn, đọc DB mỗi request, không phiên       |
 | `/api/public/applications` | `app/api/public/applications/route.ts` | động | Ghi hồ sơ ứng tuyển; không cache |
 | `/api/public/inquiries` | `app/api/public/inquiries/route.ts` | động | Ghi yêu cầu liên hệ; không cache |
+| `/api/public/media/[id]` | `app/api/public/media/[id]/route.ts` | động | Ảnh của website; chỉ khi một trang đang hiện dùng ảnh đó, không thì 404; `no-cache` + ETag |
 | `/api/public/errors` | `app/api/public/errors/route.ts` | động | Beacon lỗi client (kho lỗi tự host, T-122); cùng nguồn, ≤ 16 KiB, giới hạn tần suất theo IP băm, gắn release, che bí mật/PII; `no-store` |
 | `/api/public/rum` | `app/api/public/rum/route.ts` | động | Beacon web-vitals (RUM tự làm, cờ `RUM_ENABLED`, tắt thì 404); cùng nguồn, ≤ 2 KiB, giới hạn tần suất; `no-store` |
 | `/api/healthz` | `app/api/healthz/route.ts` | động | Liveness, không chạm DB; `no-store` |
@@ -96,6 +97,8 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/applications/[id]/status` | `app/api/app/applications/[id]/status/route.ts` | động | Chuyển trạng thái hồ sơ (quyền `application.manage`), `no-store` |
 | `/api/app/cms/pages/[id]/[action]` | `app/api/app/cms/pages/[id]/[action]/route.ts` | động | Bản nháp mới, đổi đường dẫn, gỡ, khôi phục (quyền `cms.edit`/`cms.approve`), `no-store` |
 | `/api/app/cms/pages` | `app/api/app/cms/pages/route.ts` | động | Danh sách/tạo trang CMS, `no-store` |
+| `/api/app/cms/media` | `app/api/app/cms/media/route.ts` | động | Tải ảnh của website lên, quyền `cms.edit`, `no-store` |
+| `/api/app/cms/media/[id]` | `app/api/app/cms/media/[id]/route.ts` | động | Xem ảnh khi soạn và duyệt, quyền `cms.edit`/`cms.approve`, `no-store` |
 | `/api/app/cms/revisions/[id]/[action]` | `app/api/app/cms/revisions/[id]/[action]/route.ts` | động | Lưu, gửi duyệt, duyệt, trả lại, xuất bản, huỷ lịch, `no-store` |
 | `/api/app/inquiries/[id]/update` | `app/api/app/inquiries/[id]/update/route.ts` | động | Cập nhật xử lý liên hệ (quyền `inquiry.manage`), `no-store` |
 | `/api/app/inquiry-routes/[id]/delete` | `app/api/app/inquiry-routes/[id]/delete/route.ts` | động | Xoá quy tắc phân công (quyền `inquiry.manage`), `no-store` |

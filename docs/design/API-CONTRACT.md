@@ -30,6 +30,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 |---|---|---|
 | POST | /api/public/inquiries | Gửi liên hệ → 201 `{code}` (S-WEB-01), gửi lại cùng `submission_id` → 200; `source` dài quá 300 ký tự được cắt, không từ chối |
 | POST | /api/public/applications | Nộp hồ sơ tuyển dụng → 201 `{code}`; `job_slug` không phải tin đang công khai (lạ, nháp, hẹn giờ, đã gỡ) → 404 |
+| GET | /api/public/media/:id | Ảnh của website; không trang đang hiện nào dùng → 404 |
 | POST | /api/public/errors | Beacon lỗi phía trình duyệt vào kho lỗi tự host |
 | POST | /api/public/rum | Beacon web-vitals; `RUM_ENABLED` tắt → 404 |
 
@@ -84,6 +85,8 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | GET/POST | /api/app/reconcile | chính chủ hoặc `attendance.read` trên nhân viên; tối đa 31 ngày |
 | POST · GET | /api/app/files · /api/app/files/:id | quyền đối tượng chứa; `document_id` = phiên bản mới; việc đã đóng → 409, thay tệp bằng chứng: chỉ người thực hiện/phối hợp, và tăng `version` của việc khi đang chờ nghiệm thu |
 | GET/POST | /api/app/comments | quyền đọc đối tượng |
+| POST | /api/app/cms/media (multipart `file`, `alt`) | `cms.edit`; PNG/JPEG/WebP ≤ 5 MB, metadata bị bỏ, loại khác 422 |
+| GET | /api/app/cms/media/:id | `cms.edit` / `cms.approve` |
 | GET/POST | /api/app/cms/pages (`?state=`) | `cms.edit` / `cms.approve` |
 | POST | /api/app/cms/pages/:id/{draft,slug,archive,restore} (thân kèm `tag`) | `cms.edit` cho `draft`, còn lại `cms.approve` |
 | POST | /api/app/cms/revisions/:id/{save,submit,approve,return,publish,unschedule} (thân kèm `tag`) | tác giả / người duyệt khác tác giả |

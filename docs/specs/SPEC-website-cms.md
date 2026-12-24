@@ -54,6 +54,9 @@ Trang chủ, Giới thiệu, Dịch vụ (danh sách + chi tiết), Dự án ti�
 - S-WEB-32: liên hệ thiếu cả email lẫn điện thoại, ứng viên thiếu email, nội dung quá dài → 400/422; hồ sơ đang bị hạn chế xử lý vẫn sửa được.
 - S-WEB-33: yêu cầu chỉnh sửa của nhân viên → sửa ở hồ sơ nhân viên → hoàn tất ghi đúng tên trường đã sửa kể từ khi nhận yêu cầu.
 - S-WEB-40: khách chọn dịch vụ ở biểu mẫu liên hệ (hoặc mở từ trang dịch vụ, `?dich-vu=<slug>` điền sẵn) → yêu cầu mang mã dịch vụ nên khớp quy tắc phân công của dịch vụ đó; bỏ trống vẫn gửi được; danh sách chỉ có dịch vụ đang công khai.
+- S-WEB-41: biên tập viên tải ảnh PNG/JPEG/WebP kèm mô tả → bản lưu không còn EXIF, GPS, XMP, chú thích hay dữ liệu sau ảnh; hướng xoay được giữ.
+- S-WEB-42: SVG, HTML, PDF, ảnh hỏng, thiếu mô tả → 422; quá 5 MB → 413; người không có quyền soạn → 403.
+- S-WEB-43: ảnh chỉ xem công khai được khi một trang đang hiện dùng nó (ảnh đại diện hoặc trong nội dung); nháp, hẹn giờ, bản đã thay, trang đã gỡ, công ty khác → 404; người soạn, người duyệt xem trước được.
 - Ca biên: `publish_at` tương lai → chưa hiện; trang đã lưu trữ → nội dung cũ không hiện lại, chỉ bản có `publish_at` sau lúc lưu trữ mới hiện, bản hẹn giờ trước đó bị huỷ lịch; trang loại `page` không nhận slug trùng khu vực khác (`app`, `api`, `dich-vu`…); đổi slug → slug cũ 301 sang mới, trừ khi trang đích còn nháp, hẹn giờ hoặc đã gỡ (404; riêng `/chinh-sach-du-lieu` hiện bản mặc định); thiếu cả email lẫn điện thoại → 422.
 
 ## Tiêu chí chấp nhận
@@ -73,6 +76,9 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-WEB-32 | biên | Given thiếu liên hệ hoặc quá dài, When sửa Then 400/422; đang hạn chế xử lý Then vẫn sửa được | S-WEB-32 |
 | AC-WEB-33 | chuẩn | Given yêu cầu chỉnh sửa của nhân viên, When sửa hồ sơ rồi hoàn tất Then kết quả nêu đúng trường đã sửa | S-WEB-33 |
 | AC-WEB-40 | chuẩn | Given dịch vụ đang công khai, When khách chọn và gửi Then yêu cầu có mã dịch vụ và theo quy tắc của dịch vụ; bỏ trống hoặc mã lạ trên địa chỉ Then để trống, vẫn gửi được | S-WEB-40 |
+| AC-WEB-41 | chuẩn | Given ảnh có toạ độ GPS, When tải lên Then bản lưu không còn toạ độ và ảnh vẫn hiện đúng | S-WEB-41 |
+| AC-WEB-42 | lỗi | Given tệp không hợp lệ hoặc thiếu mô tả, When tải lên Then bị từ chối và không lưu gì | S-WEB-42 |
+| AC-WEB-43 | biên | Given ảnh của bản nháp, When khách mở Then 404; xuất bản Then 200; gỡ trang Then 404 | S-WEB-43 |
 
 ## Ca biên
 

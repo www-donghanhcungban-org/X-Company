@@ -553,7 +553,12 @@
       "chiTacGiaDuocGuiDuyet": "Chỉ tác giả được gửi duyệt bản nháp này",
       "chiHuyLichBanChuaToiHan": "Chỉ huỷ được lịch của bản chưa tới giờ xuất bản",
       "gioHenKhongHopLe": "Giờ hẹn không hợp lệ",
-      "gioHenPhaiOTuongLai": "Giờ hẹn phải ở tương lai; để trống nếu muốn xuất bản ngay"
+      "gioHenPhaiOTuongLai": "Giờ hẹn phải ở tương lai; để trống nếu muốn xuất bản ngay",
+      "canMoTaAnh": "Nhập mô tả ảnh",
+      "anhVuot5Mb": "Ảnh vượt 5 MB",
+      "chiNhanAnh": "Chỉ nhận ảnh PNG, JPEG hoặc WebP",
+      "anhHong": "Tệp ảnh bị hỏng, không đọc được",
+      "khongTimThayAnh": "Không tìm thấy ảnh"
     },
     "errors": {
       "guiQuaNhieu": "Gửi quá nhiều lần, vui lòng thử lại sau",
@@ -1738,7 +1743,11 @@
       "bodyHint": "## tiêu đề, **đậm**, - danh sách, [chữ](đường dẫn), ![mô tả ảnh](đường dẫn ảnh). Thẻ HTML hiện nguyên văn.",
       "seoTitle": "Tiêu đề cho công cụ tìm kiếm",
       "seoDescription": "Mô tả cho công cụ tìm kiếm",
-      "canonical": "Địa chỉ gốc (nếu nội dung đăng lại)"
+      "canonical": "Địa chỉ gốc (nếu nội dung đăng lại)",
+      "cover": "Ảnh đại diện",
+      "coverHint": "Hiện ở đầu trang và khi chia sẻ liên kết. Tải ảnh lên ở trang Nội dung website.",
+      "noCover": "Không có",
+      "currentCover": "Ảnh đang dùng"
     },
     "back": "Về danh sách trang",
     "address": "Địa chỉ: {path}",
@@ -1808,6 +1817,18 @@
       "preview": "Xem trước bản đã lưu",
       "previewEmpty": "Bản này chưa có nội dung.",
       "warnings": "Cần xem lại trước khi xuất bản"
+    },
+    "media": {
+      "title": "Ảnh",
+      "intro": "Chép dòng dưới ảnh vào ô Nội dung để chèn ảnh. Khách chỉ xem được ảnh khi trang dùng ảnh đó đang hiện.",
+      "empty": "Chưa có ảnh nào.",
+      "pager": "Phân trang ảnh",
+      "upload": "Tải ảnh lên",
+      "uploaded": "Đã tải ảnh lên.",
+      "file": "Tệp ảnh",
+      "fileHint": "PNG, JPEG hoặc WebP, tối đa 5 MB. Vị trí chụp và thông tin máy ảnh được bỏ trước khi lưu.",
+      "alt": "Mô tả ảnh",
+      "altHint": "Cho người không nhìn thấy ảnh, ví dụ: Kỹ sư kiểm tra tủ điện."
     }
   },
   "inbox": {

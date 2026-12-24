@@ -107,11 +107,14 @@ export async function uploadFile(
   }
 }
 
-/** Xoá blob chưa có bản ghi `file_object`. Không xác định được (lỗi DB) hoặc xoá lỗi → để lại, ghi log (mồ côi an toàn hơn trỏ hụt). */
-async function discardOrphanBlob(pool: pg.Pool, storageKey: string): Promise<void> {
+/** Xoá blob chưa có bản ghi nào trỏ tới (`file_object`, ảnh website `cms_media`). Không xác định được (lỗi DB) hoặc xoá lỗi → để lại, ghi log (mồ côi an toàn hơn trỏ hụt). */
+export async function discardOrphanBlob(pool: pg.Pool, storageKey: string): Promise<void> {
   try {
     // COMMIT có thể đã áp dụng dù client nhận lỗi (mất kết nối): có bản ghi thì tuyệt đối không xoá.
-    const { rowCount } = await pool.query("SELECT 1 FROM file_object WHERE storage_key = $1", [storageKey]);
+    const { rowCount } = await pool.query(
+      "SELECT 1 FROM file_object WHERE storage_key = $1 UNION ALL SELECT 1 FROM cms_media WHERE storage_key = $1",
+      [storageKey],
+    );
     if (rowCount === 0) await getStorage().remove(storageKey);
   } catch (err) {
     log.error("không xoá bù được blob mồ côi", { storage_key: storageKey, err });

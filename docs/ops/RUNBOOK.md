@@ -288,14 +288,22 @@ Nguyên tắc: **thu hồi trước, điều tra sau**; xoá commit không đủ
 Sau khi xoay: chạy `gitleaks` cục bộ nếu có, ghi incident (timeline có mốc "đã thu hồi" trước mốc "tìm nguyên nhân"), rà `.github/workflows` xem có bước in biến môi trường.
 
 ## 4. Cảnh báo → playbook
-Rule mẫu ở `ops/prometheus/alerts.yml` (kiểm cấu trúc bằng `npm run -s check:alerts`); **chưa có Prometheus/Alertmanager thật** nên chưa cảnh báo tự động. Mỗi cảnh báo trong cấu hình phải có dòng ở đây (BASE-DOC-004):
+Rule mẫu ở `ops/prometheus/alerts.yml` (kiểm cấu trúc bằng `npm run -s check:alerts`, chạy thử trên Prometheus/Alertmanager cục bộ bằng `npm run -s ops:stack:drill`); **chưa có Prometheus/Alertmanager production** nên chưa cảnh báo tự động. Mỗi cảnh báo trong cấu hình phải có dòng ở đây (BASE-DOC-004):
 
 | Rule | Mức | Nghĩa là gì | Bước xử lý |
 |---|---|---|---|
+| `XCWebDown` | page | Prometheus không scrape được `/api/metrics` quá 2 phút, hoặc không còn đích nào tên job `x-company` | mục "Web sập hoặc mất metric" ngay dưới |
 | `XCAvailabilityFastBurn` / `XCAvailabilitySlowBurn` | page / ticket | tỷ lệ 5xx đốt ngân sách khả dụng (SLO.md SLI-1) | `pm2 logs`, tìm `trace_id` lỗi 500; nếu vừa deploy thì rollback mục 1 |
 | `XCAttendanceLatencyFastBurn` | ticket | ghi chấm công chậm hơn 1 s quá ngân sách (SLI-2) | kiểm DB (`pg_stat_activity`), tải worker, bản deploy gần nhất |
 | `XCOutboxDeadLetter` | ticket | `outbox_dead_total > 0` quá 15 phút | mục "DLQ / redrive" |
 | `XCRumLcpSlow` / `XCRumInpSlow` / `XCRumClsHigh` | ticket | p75 24 giờ của LCP > 2,5 s / INP > 0,2 s / CLS > 0,1 trên một trang, quá 30 phút (người dùng thật) | mục "RUM / chỉ số web" ngay dưới |
+
+### Web sập hoặc mất metric
+1. Người dùng còn vào được không: `curl -fsS "$APP_ORIGIN/api/healthz"` và `curl -fsS "$APP_ORIGIN/api/readyz"` (từ máy khác máy chủ web).
+2. Cả hai lỗi → web sập: `pm2 status`, `pm2 logs x-company --lines 200 --nostream`. Tiến trình `stopped`/`errored` thì `pm2 restart x-company`; vừa deploy thì rollback (mục 1). `healthz` 200 mà `readyz` 503 → lỗi CSDL: `psql "$DATABASE_URL" -c 'select 1'`.
+3. Cả hai 200 → web còn sống, chỉ mất metric. Trên máy chạy Prometheus: `curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $(cat /etc/prometheus/metrics_token)" http://127.0.0.1:3000/api/metrics`. 401 → tệp token khác `METRICS_TOKEN` của web; 404 → web chưa đặt `METRICS_TOKEN`; không nối được → sai `targets` hoặc tường lửa.
+4. Cảnh báo không có nhãn `instance` → không còn đích nào: kiểm `scrape_configs` trong `ops/prometheus/prometheus.yml` (`job_name: x-company`).
+Khi rule này đang bắn, các rule tỷ lệ lỗi và độ trễ không có số liệu nên im lặng: đừng coi đó là dấu hiệu tốt.
 
 ### RUM / chỉ số web
 RUM tự làm (T-056, D-042): trình duyệt gửi LCP/INP/CLS/FCP/TTFB về `POST /api/public/rum` (cờ `RUM_ENABLED=true`, mặc định tắt → 404); lưu bảng `rum_sample` theo **nhãn trang đã chuẩn hoá** (không IP/UA/URL đầy đủ), `/api/metrics` xuất `rum_web_vitals_p75{page,metric}` (giây; CLS là điểm) và `rum_web_vitals_samples` — chỉ nhóm có ≥ 5 mẫu trong 24 giờ.
@@ -356,11 +364,10 @@ Bảng điều khiển (dashboard) hàng chết: `psql "$DATABASE_URL" -c "selec
 2. Thứ giữ horizon làm VACUUM không xoá được hàng chết: như bước 2 của mục "Tuổi XID (wraparound)" (giao dịch dài, prepared, replication slot).
 3. Gỡ nguyên nhân rồi `VACUUM (VERBOSE, ANALYZE) <bảng>` — không dùng `VACUUM FULL` trong giờ làm việc (khoá ACCESS EXCLUSIVE, chặn cả đọc). Lặp lại thường xuyên → hạ `autovacuum_vacuum_scale_factor` của bảng bằng migration mới (theo mẫu 0033), ghi lý do.
 
-Các hàng `(chưa có)` bên dưới là cảnh báo chưa có rule mẫu.
+Hai cảnh báo dưới đây chỉ có luật cục bộ, chưa có rule Prometheus.
 
 | Cảnh báo | Mức | Nghĩa là gì | Bước xử lý |
 |---|---|---|---|
-| (chưa có) `web_down` | SEV1/2 | web không trả 200 | `pm2 status`, `pm2 logs`, rollback mục 1 |
 | `outbox_backlog` (đã có luật cục bộ `XCLocalOutboxStale`) | SEV3 | `outbox_event` `pending` tồn đọng | kiểm worker còn chạy (`npm run worker`), `attempts`, `last_error`; kênh tắt thì chờ bật kênh |
 | `audit_chain_broken` (đã có luật cục bộ `XCLocalAuditChainBroken`) | SEV1 | `npm run audit:verify` exit 1 | nhánh sự cố bảo mật; bảo toàn chứng cứ trước khi sửa |
 

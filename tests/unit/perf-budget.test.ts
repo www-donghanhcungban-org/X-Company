@@ -35,6 +35,7 @@ interface Rule {
   for?: string;
 }
 const checkAlerts = (alertsMod as { check: (t: string) => string[] }).check;
+const checkScrapeJob = (alertsMod as { checkScrapeJob: (r: string, c: string) => string[] }).checkScrapeJob;
 const parseRules = (alertsMod as { parseRules: (t: string) => Rule[] }).parseRules;
 const perf = perfMod as {
   driftWarnings: (m: Measured, b: unknown, tol: number) => string[];
@@ -229,5 +230,29 @@ describe("rule cảnh báo Prometheus mẫu (OPS-SLO-001, BE-JOB-004)", () => {
     assert.match(slo, /http_server_request_duration_seconds_count\{http_response_status_code!~"5\.\."\}/);
     assert.match(slo, /http_route="\/api\/app\/attendance\/events"/);
     assert.doesNotMatch(slo, /\{status!~|\{route=/, "nhãn cũ (status/route) không còn");
+  });
+});
+
+describe("cảnh báo web sập (XCWebDown)", () => {
+  const rules = readFileSync("ops/prometheus/alerts.yml", "utf8");
+  const config = readFileSync("ops/prometheus/prometheus.yml", "utf8");
+
+  test("bắt cả scrape hỏng lẫn mất hẳn đích; bỏ rule hoặc bỏ absent → đỏ", () => {
+    const r = parseRules(rules).find((x) => x.alert === "XCWebDown");
+    assert.ok(r);
+    assert.equal(r.for, "2m");
+    assert.match(r.expr, /up\{job="x-company"\} == 0/);
+    assert.match(r.expr, /absent\(up\{job="x-company"\}\)/);
+    const without = (re: RegExp) => checkAlerts(rules.replace(re, "")).join("\n");
+    assert.match(without(/ {6}- alert: XCWebDown\n[\s\S]*?runbook_url:.*\n/), /thiếu rule web sập/);
+    assert.match(without(/\s+or\s+absent\(up\{job="x-company"\}\)/), /thiếu rule web sập/);
+  });
+
+  test("job trong rule phải có trong prometheus.yml (lệch tên → absent bắn mãi)", () => {
+    assert.deepEqual(checkScrapeJob(rules, config), []);
+    assert.match(
+      checkScrapeJob(rules, config.replace("job_name: x-company", "job_name: web")).join("\n"),
+      /job "x-company" không có trong prometheus\.yml/,
+    );
   });
 });

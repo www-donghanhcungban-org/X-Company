@@ -7,6 +7,89 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
+  # Web sập: scrape hỏng liên tục 2 phút mới bắn (`for: 2m`); khởi động lại < 2 phút thì im; sống lại thì hết.
+  - name: web down — scrape hỏng rồi hồi phục
+    interval: 15s
+    input_series:
+      - series: 'up{job="x-company",instance="127.0.0.1:3000"}'
+        values: "1x20 0x20 1x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: XCWebDown
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: XCWebDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: XCWebDown
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: www-donghanhcungban-org
+              job: x-company
+              instance: "127.0.0.1:3000"
+            exp_annotations:
+              summary: "Web sập hoặc Prometheus không đọc được /api/metrics quá 2 phút"
+              runbook_url: "https://github.com/www-donghanhcungban-org/X-Company/blob/main/docs/ops/RUNBOOK.md#web-sập-hoặc-mất-metric"
+      - eval_time: 12m
+        alertname: XCWebDown
+        exp_alerts: []
+
+  - name: web down — khởi động lại 1 phút không bắn
+    interval: 15s
+    input_series:
+      - series: 'up{job="x-company",instance="127.0.0.1:3000"}'
+        values: "1x20 0x3 1x40"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: XCWebDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: XCWebDown
+        exp_alerts: []
+
+  # Một trong hai tiến trình web chết vẫn bắn, chỉ nêu tiến trình chết.
+  - name: web down — một trong hai instance chết
+    interval: 15s
+    input_series:
+      - series: 'up{job="x-company",instance="127.0.0.1:3000"}'
+        values: "0x40"
+      - series: 'up{job="x-company",instance="127.0.0.1:3001"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: XCWebDown
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: www-donghanhcungban-org
+              job: x-company
+              instance: "127.0.0.1:3000"
+            exp_annotations:
+              summary: "Web sập hoặc Prometheus không đọc được /api/metrics quá 2 phút"
+              runbook_url: "https://github.com/www-donghanhcungban-org/X-Company/blob/main/docs/ops/RUNBOOK.md#web-sập-hoặc-mất-metric"
+
+  # Mất hẳn chuỗi `up` (đích bị gỡ khỏi cấu hình, sai tên job): `up == 0` không thấy gì, `absent` bắt.
+  - name: web down — không còn đích scrape nào
+    interval: 15s
+    input_series:
+      - series: 'up{job="khac",instance="127.0.0.1:9"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: XCWebDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: XCWebDown
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: www-donghanhcungban-org
+              job: x-company
+            exp_annotations:
+              summary: "Web sập hoặc Prometheus không đọc được /api/metrics quá 2 phút"
+              runbook_url: "https://github.com/www-donghanhcungban-org/X-Company/blob/main/docs/ops/RUNBOOK.md#web-sập-hoặc-mất-metric"
+
   # Khả dụng: 10/110 ≈ 9% 5xx > 14,4 × 0,1% → FastBurn bắn (cả SlowBurn vì 9% > 0,6%); lưu lượng sạch → im lặng.
   - name: availability burn — 9% lỗi 5xx
     interval: 1m

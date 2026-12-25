@@ -2708,6 +2708,8 @@
     "grant": "Tôi đồng ý",
     "withdraw": "Rút đồng ý",
     "saved": "Đã lưu lựa chọn.",
-    "outdated": "Nội dung đồng ý đã thay đổi từ lần bạn đồng ý."
+    "outdated": "Nội dung đồng ý đã thay đổi từ lần bạn đồng ý.",
+    "confirmTitle": "Đồng ý ghi vị trí khi chấm công?",
+    "confirmConsequence": "Vị trí lúc chấm công sẽ được ghi để đối soát. Bạn rút được bất kỳ lúc nào."
   }
 }

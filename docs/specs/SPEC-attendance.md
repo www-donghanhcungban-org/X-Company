@@ -190,7 +190,8 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-83: nhân viên cấp đồng ý → cổng GPS nhận toạ độ; rút → bỏ ngay; cấp hay rút lại cùng trạng thái không thêm dòng; mỗi lần đổi có audit.
 - S-AT-84: chủ thể của cấp/rút luôn là người gọi, kể cả khi thân yêu cầu mang id người khác.
 - S-AT-85: cấp đồng thời chỉ ghi một dòng; mỗi lần cấp/rút đổi dấu trạng thái mà màn hình gửi kèm, nên rút lại sau khi cấp lại không bị phát lại câu trả lời cũ.
-- S-AT-86: đổi văn bản đồng ý thì đổi phiên bản; người đồng ý bản cũ được mời đồng ý lại và vẫn rút được.
+- S-AT-86: đổi văn bản đồng ý thì đổi phiên bản; người đồng ý bản cũ được mời đồng ý lại và vẫn rút được. Cổng GPS hiện vẫn nhận đồng ý bản cũ: trước lần đổi chữ đầu tiên phải quyết có còn nhận không.
+- Cấp đồng ý luôn qua hộp xác nhận, để bấm hai lần vào nút rút không cấp lại.
 - S-AT-87: yêu cầu `withdraw_consent` của nhân viên đã tự rút vẫn hoàn tất, ghi là đã rút trước.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.

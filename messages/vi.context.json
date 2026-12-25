@@ -2860,6 +2860,8 @@
     "grant": "Nút cấp đồng ý; bấm là cấp, không có ô bắt buộc.",
     "withdraw": "Nút rút đồng ý.",
     "saved": "Thông báo sau khi cấp hoặc rút.",
-    "outdated": "Cảnh báo khi đồng ý đang có là cho phiên bản văn bản cũ."
+    "outdated": "Cảnh báo khi đồng ý đang có là cho phiên bản văn bản cũ.",
+    "confirmTitle": "Tiêu đề hộp hỏi trước khi cấp đồng ý.",
+    "confirmConsequence": "Hệ quả nêu trong hộp hỏi cấp đồng ý."
   }
 }

@@ -131,6 +131,30 @@ describe("đồng ý vị trí chấm công", () => {
     );
   });
 
+  test("đang xoá hồ sơ (giữ khoá hàng) thì lượt cấp phải chờ rồi bị từ chối", async () => {
+    flag(true);
+    const gone = await w.member([]);
+    const { setGeoConsent } = await import("../../lib/privacy/consent.ts");
+    let locked!: () => void;
+    let release!: () => void;
+    const isLocked = new Promise<void>((r) => (locked = r));
+    const hold = new Promise<void>((r) => (release = r));
+    const erasing = withTx(async (tx) => {
+      await tx.query("SELECT 1 FROM employee WHERE id = $1 FOR NO KEY UPDATE", [gone.employeeId]);
+      await tx.query("UPDATE app_user SET disabled_at = now() WHERE id = $1", [gone.userId]);
+      locked();
+      await hold;
+    });
+    await isLocked;
+    const granting = assert.rejects(
+      () => withTx((tx) => setGeoConsent(tx, { ...gone, companyId: w.org.companyId }, true)),
+      { code: "FORBIDDEN" },
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await Promise.all([erasing, granting]);
+  });
+
   test("đổi chữ văn bản đồng ý thì phải đổi GEO_NOTICE_VERSION", () => {
     const hash = createHash("sha256").update(consentText("geo_attendance")).digest("hex").slice(0, 16);
     assert.deepEqual([GEO_NOTICE_VERSION, hash], ["2026-10-19", "afbf77ae6acdc917"]);

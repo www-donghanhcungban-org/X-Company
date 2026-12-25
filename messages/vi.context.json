@@ -975,7 +975,8 @@
       "daGiaHanMotLan": "Thông báo lỗi nghiệp vụ trả client (AppError EXTENSION_ALREADY_USED 409); miền privacy: gia hạn lần hai bị từ chối.",
       "quaHanKhongGiaHan": "Thông báo lỗi nghiệp vụ trả client (AppError EXTENSION_TOO_LATE 409); miền privacy: gia hạn sau khi đã quá hạn.",
       "khongPhaiYeuCauSua": "Sửa dữ liệu chủ thể qua một yêu cầu không phải loại chỉnh sửa, hoặc của nhân viên.",
-      "yeuCauDaDong": "Sửa dữ liệu chủ thể khi yêu cầu chỉnh sửa đã hoàn tất hoặc bị từ chối."
+      "yeuCauDaDong": "Sửa dữ liệu chủ thể khi yêu cầu chỉnh sửa đã hoàn tất hoặc bị từ chối.",
+      "geoDisabled": "Lỗi khi cấp đồng ý lúc cờ thu vị trí đang tắt."
     },
     "rum": {
       "khongTimThay": "Thông báo lỗi nghiệp vụ trả client (AppError NOT_FOUND 404); miền rum, khi cờ RUM_ENABLED tắt. Giữ nguyên ý, ngắn, nói rõ cách sửa nếu có.",
@@ -2849,5 +2850,18 @@
     "enable": "Nút bật thông báo đẩy; bấm mới xin quyền trình duyệt.",
     "disable": "Nút tắt thông báo đẩy trên thiết bị này.",
     "failed": "Lỗi khi trình duyệt không đăng ký hoặc huỷ được thông báo đẩy."
+  },
+  "geoConsent": {
+    "heading": "Tiêu đề khối đồng ý ghi vị trí ở trang Cá nhân.",
+    "granted": "Trạng thái đã đồng ý; {time} là thời điểm cấp.",
+    "notGranted": "Trạng thái chưa đồng ý.",
+    "disabled": "Ghi chú khi cờ thu vị trí đang tắt.",
+    "restricted": "Cảnh báo khi đang hạn chế xử lý dữ liệu.",
+    "grant": "Nút cấp đồng ý; bấm là cấp, không có ô bắt buộc.",
+    "withdraw": "Nút rút đồng ý.",
+    "saved": "Thông báo sau khi cấp hoặc rút.",
+    "outdated": "Cảnh báo khi đồng ý đang có là cho phiên bản văn bản cũ.",
+    "confirmTitle": "Tiêu đề hộp hỏi trước khi cấp đồng ý.",
+    "confirmConsequence": "Hệ quả nêu trong hộp hỏi cấp đồng ý."
   }
 }

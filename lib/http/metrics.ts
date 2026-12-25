@@ -120,6 +120,7 @@ export const ROUTE_PATTERNS: readonly string[] = [
   "/api/app/grants",
   "/api/app/grants/[id]/end",
   "/api/app/grants/[id]/revoke",
+  "/api/app/me/geo-consent",
   "/api/app/me/password",
   "/api/app/timesheets",
   "/api/healthz",

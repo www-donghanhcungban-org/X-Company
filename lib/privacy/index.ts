@@ -467,6 +467,15 @@ async function stopSubject(tx: Queryable, actor: PrivacyActor, r: RequestRow, no
   }
 }
 
+/** Mục đích (trong phạm vi yêu cầu) mà sự kiện mới nhất của nhân viên là 'withdraw'. */
+async function alreadyWithdrawn(tx: Queryable, employeeId: string, only: readonly string[] | null) {
+  const latest = new Map<string, string>();
+  for (const c of await listConsents(tx, "employee", employeeId)) latest.set(c.purpose_id, c.event);
+  return [...latest]
+    .filter(([p, event]) => event === "withdraw" && (only === null || only.includes(p)))
+    .map(([p]) => p);
+}
+
 async function executeWithdraw(
   tx: Queryable,
   actor: PrivacyActor,
@@ -482,12 +491,21 @@ async function executeWithdraw(
     "dsar",
     r.purposes ?? undefined,
   );
-  if (purposes.length === 0)
+  // Nhân viên tự rút được ở trang Cá nhân: yêu cầu rút đến sau đó vẫn hoàn tất, ghi là đã rút trước.
+  const already =
+    purposes.length === 0 && r.subject_type === "employee"
+      ? await alreadyWithdrawn(tx, r.subject_id, r.purposes)
+      : [];
+  if (purposes.length === 0 && already.length === 0)
     throw new AppError("NO_ACTIVE_CONSENT", 422, t("err.privacy.khongCoDongYDangHieu"));
   // Kho nhân tài là đồng ý phụ (D-030): rút riêng nó chỉ bỏ quyền giữ hồ sơ lâu hơn, việc xét tuyển đang chạy không dừng.
-  const stop = r.purposes === null || purposes.some((p) => p !== PURPOSE_TALENT_POOL);
+  const stop = r.purposes === null || [...purposes, ...already].some((p) => p !== PURPOSE_TALENT_POOL);
   if (stop) await stopSubject(tx, actor, r, t("msg.privacy.stopWithdrawConsent"));
-  return { withdrawn_purposes: purposes, processing_stopped: stop };
+  return {
+    withdrawn_purposes: purposes,
+    ...(already.length > 0 && { already_withdrawn: already }),
+    processing_stopped: stop,
+  };
 }
 
 async function executeRestrict(

@@ -7,6 +7,7 @@ import { getPool, withTx } from "../db/index.ts";
 import {
   authorize,
   clientIp,
+  EMPLOYEE_WRITE,
   json,
   readJson,
   sessionCookie,
@@ -31,6 +32,7 @@ import {
 } from "./index.ts";
 import { t } from "../i18n/index.ts";
 import { phoneRe } from "../inquiry/schema.pure.ts";
+import { setGeoConsent } from "./consent.ts";
 import { rectifySubject } from "./rectify.ts";
 import { SELF_DELETE_CONFIRM } from "./self-delete.pure.ts";
 import { deleteOwnAccount } from "./self-service.ts";
@@ -190,6 +192,20 @@ export const postDeleteOwnAccount = withActor(
     });
   },
   { idempotent: true },
+);
+
+/** `seen`: trạng thái màn hình đang hiện; server không dùng, chỉ để mỗi lần đổi là một thân (khoá Idempotency) khác. */
+export const GeoConsentBody = z.object({ consent: z.boolean(), seen: z.string().max(40).optional() });
+
+/** POST /api/app/me/geo-consent: cấp/rút đồng ý vị trí của CHÍNH người gọi (không có tham số chủ thể). */
+export const postGeoConsent = withActor(
+  async (ctx) => {
+    const { consent } = GeoConsentBody.parse(await readJson(ctx.req, kb(1)));
+    const { actor } = ctx;
+    await withTx((tx) => setGeoConsent(tx, { ...actorOf(ctx), employeeId: actor.employeeId }, consent));
+    return json({ ok: true });
+  },
+  { idempotent: true, rateLimit: EMPLOYEE_WRITE },
 );
 
 export const getRequestExport = withActor(async (ctx) => {

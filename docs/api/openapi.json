@@ -2048,6 +2048,42 @@
         "security": [{ "cookieAuth": [], "csrfToken": [] }]
       }
     },
+    "/api/app/me/geo-consent": {
+      "post": {
+        "operationId": "setGeoConsent",
+        "tags": ["Chấm công"],
+        "summary": "Cấp hoặc rút đồng ý ghi vị trí khi chấm công",
+        "description": "Quyền: Phiên gắn hồ sơ nhân viên; chủ thể luôn là người gọi.",
+        "x-permission": "Phiên gắn hồ sơ nhân viên; chủ thể luôn là người gọi.",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GeoConsentInput" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã lưu lựa chọn (cũng là mã của bản phát lại).",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "`true` khi phản hồi là bản phát lại của cùng Idempotency-Key + cùng nội dung (không ghi lần hai).",
+                "schema": { "type": "string", "enum": ["true"] }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OkResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem400" },
+          "401": { "$ref": "#/components/responses/Problem401" },
+          "403": { "$ref": "#/components/responses/Problem403" },
+          "409": { "$ref": "#/components/responses/Problem409" },
+          "413": { "$ref": "#/components/responses/Problem413" },
+          "422": { "$ref": "#/components/responses/Problem422" },
+          "429": { "$ref": "#/components/responses/Problem429" },
+          "500": { "$ref": "#/components/responses/Problem500" },
+          "503": { "$ref": "#/components/responses/Problem503" }
+        },
+        "security": [{ "cookieAuth": [], "csrfToken": [] }]
+      }
+    },
     "/api/app/me/password": {
       "post": {
         "operationId": "changeOwnPassword",
@@ -6933,6 +6969,11 @@
           "exception_basis": { "anyOf": [{ "type": "string", "maxLength": 1000 }, { "type": "null" }] }
         },
         "required": ["business_date", "minutes", "reason", "consent"]
+      },
+      "GeoConsentInput": {
+        "type": "object",
+        "properties": { "consent": { "type": "boolean" } },
+        "required": ["consent"]
       },
       "AdjustmentRequestInput": {
         "type": "object",

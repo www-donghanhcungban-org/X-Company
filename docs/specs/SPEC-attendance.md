@@ -14,7 +14,7 @@ Trạng thái: Approved for implementation (D-006)
 > Nguồn: kế hoạch §6, §10. Nghiệm thu: AT03, AT04, AT05, AT06, AT07, AT08. Cập nhật 2026-12-24.
 > Quyết định làm rõ (tự duyệt, ghi ở đây và `docs/autopilot/DECISIONS.md`): các giá trị mặc định đánh dấu ⚙ là **cấu
 > hình có ngày hiệu lực** — HR chốt ở F02 trước pilot; mã không hard-code chúng.
-> **Chưa có đường cấp qua ứng dụng:** đồng ý `geo_attendance` (chờ DPIA và pháp chế).
+> **Đồng ý `geo_attendance`:** nhân viên tự cấp và rút ở trang Cá nhân (S-AT-82..84); thu toạ độ vẫn tắt chờ DPIA và pháp chế, và giao diện chấm công chưa gọi định vị.
 
 ## Ba lớp dữ liệu (§6)
 1. **Sự kiện gốc** `attendance_event` (chỉ thêm): `id`, `idempotency_key` (duy nhất theo `employee_id`), `employee_id`, `company_id`, `kind` (`in|out|break_start|break_end`), `device_time`, `server_received_at`, `source` (`qr|gps|kiosk|manual_request`), `queued` (gửi từ hàng chờ ngoại tuyến), `worksite_id`, `shift_assignment_id` (null = chưa gán), `policy_id`, `geo_enc` (bản mã của lat, lng, accuracy_m, captured_at — chỉ lưu khi cờ GPS bật + có đồng ý riêng, xem S-AT-14..17; cột `geo_*` bản rõ chỉ còn dữ liệu cũ), `qr_nonce`, `status` (`accepted|needs_review|rejected`), `review_reason`.
@@ -186,6 +186,9 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-79: người đã nghỉ quên chấm ra ở ngày làm cuối → nhân sự hoặc trưởng nhóm chọn được họ (tối đa 62 ngày sau ngày nghỉ) và đề nghị sửa công hộ, người khác duyệt, dòng công đủ.
 - S-AT-80: route ghi có trần mỗi phút theo người, đơn từ và phản hồi chung một bộ đếm → quá thì 429; quá 50 đơn chờ của một nhân viên → 409 `TOO_MANY_PENDING`, đúng cả khi gửi cùng lúc.
 - S-AT-81: giải trình một ngoại lệ chỉ tính lại công của nhân viên đó; mã ngoại lệ lạ hoặc của công ty khác → 404.
+- S-AT-82: cờ thu vị trí tắt → không nhận đồng ý mới (409 `GEO_DISABLED`), rút vẫn được; không ghi bản ghi đồng ý.
+- S-AT-83: nhân viên cấp đồng ý → cổng GPS nhận toạ độ; rút → bỏ ngay; cấp hay rút lại cùng trạng thái không thêm dòng; mỗi lần đổi có audit.
+- S-AT-84: chủ thể của cấp/rút luôn là người gọi, kể cả khi thân yêu cầu mang id người khác.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -268,6 +271,9 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-79 | biên | Given người đã nghỉ thiếu giờ ra ngày cuối, When nhân sự đề nghị hộ và người khác duyệt Then dòng công đủ | S-AT-79 |
 | AC-AT-80 | lỗi | Given gửi quá trần mỗi phút Then 429; Given đã có 50 đơn chờ, When gửi thêm (cả đồng thời) Then 409 | S-AT-80 |
 | AC-AT-81 | biên | Given kỳ nhiều nhân viên, When giải trình một ngoại lệ Then chỉ công của người đó được tính lại | S-AT-81 |
+| AC-AT-82 | lỗi | Given cờ thu vị trí tắt, When nhân viên gửi đồng ý Then 409 và không có bản ghi; rút vẫn 200 | S-AT-82 |
+| AC-AT-83 | chính | Given cờ bật, When cấp rồi rút Then cổng GPS đổi theo, hai bản ghi đồng ý và hai audit | S-AT-83 |
+| AC-AT-84 | quyền | Given thân mang id người khác, When cấp Then chỉ hồ sơ của người gọi đổi | S-AT-84 |
 
 ## Ca biên
 

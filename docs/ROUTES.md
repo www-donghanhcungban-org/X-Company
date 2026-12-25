@@ -167,6 +167,7 @@ Chế độ: **tĩnh** (dựng lúc build, không đọc DB) · **cache dùng ch
 | `/api/app/grants/[id]/revoke` | `app/api/app/grants/[id]/revoke/route.ts` | động | Thu hồi vai trò (quyền `access.manage`), `no-store` |
 | `/api/app/grants/[id]/end` | `app/api/app/grants/[id]/end/route.ts` | động | Hẹn vai trò hết hạn (quyền `access.manage`), `no-store` |
 | `/api/app/me/password` | `app/api/app/me/password/route.ts` | động | Tự đổi mật khẩu, xác thực lại, cấp phiên mới; `no-store` |
+| `/api/app/me/geo-consent` | `app/api/app/me/geo-consent/route.ts` | động | Cấp/rút đồng ý vị trí của chính mình, `no-store` |
 | `/app/du-an` | `app/app/(secure)/du-an/page.tsx` | động | Dự án người dùng đọc được |
 | `/app/du-an/[id]` | `app/app/(secure)/du-an/[id]/page.tsx` | động | Chi tiết dự án, tiến độ, công việc; 404 khi không đọc được |
 | `/app/du-an/[id]/ke-hoach` | `app/app/(secure)/du-an/[id]/ke-hoach/page.tsx` | động | Hạng mục, mốc, baseline trọng số |

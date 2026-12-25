@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ROLE_LABEL } from "@/app/server/admin-labels";
+import { GeoConsentCard } from "@/app/server/geo-consent-card";
 import Link from "next/link";
 import { logoutText } from "@/app/server/logout-text";
 import { requireSession } from "@/app/server/session";
@@ -33,6 +34,7 @@ export default async function MePage() {
           <Link href="/app/cai-dat">{t("me.installLink")}</Link>
         </p>
       </section>
+      {s.actor.employeeId !== null && <GeoConsentCard employeeId={s.actor.employeeId} />}
       <SyncStatus />
       <LogoutButton text={logoutText()} />
       <OwnPasswordForm />

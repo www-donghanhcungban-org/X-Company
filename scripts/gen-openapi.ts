@@ -80,6 +80,7 @@ import {
   ACTIONS as PRIVACY_ACTIONS,
   ActionBody,
   DeleteOwnAccountBody,
+  GeoConsentBody,
   RectifyBody,
   STATUSES,
 } from "../lib/privacy/routes.ts";
@@ -857,6 +858,7 @@ function requestSchemas(): Record<string, Json> {
     AttendanceEventRequest: fromZod(EventBody),
     LeaveRequestInput: fromZod(LeaveRequestBody),
     OtRequestInput: fromZod(OtRequestBody),
+    GeoConsentInput: fromZod(GeoConsentBody),
     AdjustmentRequestInput: fromZod(AdjustmentBody),
     ApprovalDecisionRequest: fromZod(DecisionBody),
     ShiftAssignRequest: fromZod(AssignShiftsBody),
@@ -1478,6 +1480,20 @@ export const REGISTRY: Registry = {
       body: { kind: "json", schema: "GrantEndRequest" },
       ok: idemOk(200, "OkResult", "Đã hẹn hết hạn"),
       errors: [403, 404, 409, 422],
+    },
+  },
+  "/api/app/me/geo-consent": {
+    POST: {
+      source: "lib/privacy/routes.ts#postGeoConsent",
+      operationId: "setGeoConsent",
+      tag: "Chấm công",
+      summary: "Cấp hoặc rút đồng ý ghi vị trí khi chấm công",
+      permission: "Phiên gắn hồ sơ nhân viên; chủ thể luôn là người gọi.",
+      idempotency: "guard",
+      rateLimited: true,
+      body: { kind: "json", schema: "GeoConsentInput" },
+      ok: idemOk(200, "OkResult", "Đã lưu lựa chọn"),
+      errors: [403, 409],
     },
   },
   "/api/app/me/password": {

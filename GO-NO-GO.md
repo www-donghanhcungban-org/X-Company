@@ -67,7 +67,7 @@ Lệnh: `PATH=$PWD/.tools/bin:$PATH PW_CHROMIUM_PATH=… python3 .xtemplates/scr
 | Pháp nhân (bên kiểm soát dữ liệu) | dự án chưa thành lập công ty; hệ thống chỉ chạy dữ liệu mẫu, không xử lý dữ liệu thật của bên thứ ba (DPIA mục 0b, D-043) | chủ dự án thành lập pháp nhân → mốc 60 ngày nộp DPIA bắt đầu từ ngày xử lý thật đầu tiên |
 | GPS/QR/ảnh trên dữ liệu thật | cần DPIA nộp + xác nhận HR/pháp chế + UI đồng ý; thời hạn lưu toạ độ 90 ngày (`RETENTION_GEO_DAYS`, D-056) là giả định | trước khi bật `GEO_CAPTURE_ENABLED` |
 | Quy tắc ca/OT thực tế của công ty | mặc định theo luật; HR chưa cung cấp ví dụ (RK-001) | HR |
-| Phần P0 chưa xong (đối chiếu mã 2026-12-24, sau #143): cấp đồng ý vị trí `geo_attendance`; email và Web Push chưa gửi thử thật | chưa có màn hình/API cấp đồng ý; chưa có SMTP và khoá VAPID (PROJECT.md mục 3) | trước khi vận hành với dữ liệu thật — chủ sản phẩm và vận hành |
+| Phần P0 chưa xong (đối chiếu mã 2026-12-24, sau #143): giao diện chấm công chưa gọi định vị; email và Web Push chưa gửi thử thật | đã có chỗ cấp đồng ý, thu toạ độ chờ DPIA; chưa có SMTP và khoá VAPID (PROJECT.md mục 3) | trước khi vận hành với dữ liệu thật — chủ sản phẩm và vận hành |
 
 ## 3. Bảng FAIL
 | # | Mức | Mục | Cách sửa đề xuất |

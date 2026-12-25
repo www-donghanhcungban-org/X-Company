@@ -47,7 +47,7 @@
 - Nhận diện khuôn mặt (§12). SaaS đa doanh nghiệp, billing (§11).
 
 ### P0 chưa xong (đối chiếu mã 2026-12-24, sau #143)
-- F-004: chưa có màn hình hay API cấp đồng ý vị trí `geo_attendance` cho nhân viên; thu toạ độ vẫn tắt chờ DPIA.
+- F-004: giao diện chấm công chưa gọi định vị (đã có chỗ cấp đồng ý); thu toạ độ vẫn tắt chờ DPIA.
 - F-010: email và Web Push đã có mã nhưng chưa gửi thử thật (thiếu máy chủ SMTP và khoá VAPID).
 
 ## 4. Luồng chính (bắt buộc E2E — §17)

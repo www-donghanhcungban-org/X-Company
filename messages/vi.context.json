@@ -2857,9 +2857,9 @@
     "notGranted": "Trạng thái chưa đồng ý.",
     "disabled": "Ghi chú khi cờ thu vị trí đang tắt.",
     "restricted": "Cảnh báo khi đang hạn chế xử lý dữ liệu.",
-    "agree": "Nhãn ô tích đồng ý, không tích sẵn.",
-    "grant": "Nút cấp đồng ý.",
+    "grant": "Nút cấp đồng ý; bấm là cấp, không có ô bắt buộc.",
     "withdraw": "Nút rút đồng ý.",
-    "saved": "Thông báo sau khi cấp hoặc rút."
+    "saved": "Thông báo sau khi cấp hoặc rút.",
+    "outdated": "Cảnh báo khi đồng ý đang có là cho phiên bản văn bản cũ."
   }
 }

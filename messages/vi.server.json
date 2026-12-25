@@ -2705,9 +2705,9 @@
     "notGranted": "Bạn chưa đồng ý.",
     "disabled": "Công ty chưa bật ghi vị trí, nên hiện không ghi vị trí của ai.",
     "restricted": "Dữ liệu của bạn đang bị hạn chế xử lý nên không ghi vị trí.",
-    "agree": "Tôi đồng ý với nội dung trên",
-    "grant": "Lưu đồng ý",
+    "grant": "Tôi đồng ý",
     "withdraw": "Rút đồng ý",
-    "saved": "Đã lưu lựa chọn."
+    "saved": "Đã lưu lựa chọn.",
+    "outdated": "Nội dung đồng ý đã thay đổi từ lần bạn đồng ý."
   }
 }

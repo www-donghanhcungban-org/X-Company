@@ -59,6 +59,7 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 | POST | /api/app/grants · /grants/:id/revoke | `access.manage` (sysadmin) |
 | POST | /api/app/grants/:id/end (`valid_to`, `reason`) | `access.manage`; chỉ rút ngắn hạn, thời điểm ở tương lai |
 | POST | /api/app/attendance/events | chính chủ (`self`) — body `{kind, source, device_time?, queued?, device?, qr?, geo?, worksite_id?}` (`source` = `qr`, `gps` hoặc `kiosk`) + `Idempotency-Key`; bỏ `device_time` = giờ máy chủ (chỉ trực tuyến) |
+| POST | /api/app/me/geo-consent | chính chủ, phiên gắn hồ sơ nhân viên — body `{consent}` + `Idempotency-Key`; cấp khi cờ tắt → 409 `GEO_DISABLED`, rút lúc nào cũng được |
 | POST | /api/app/attendance/events/:id/review (`decision`: `accept` \| `reject`, `note`) | `attendance.approve` trong phạm vi, ≠ chủ lần chấm; chỉ lần chấm đang `needs_review` (khác → 409); kỳ đã khoá → cần `period.manage`; gửi lặp `/attendance/events` sau khi bác → `status: rejected` |
 | GET | /api/app/attendance/qr/:worksiteId | `attendance.qr_display` |
 | GET | /api/app/attendance/shifts?from&to&employee | ca của mình (`self`) hoặc trong phạm vi `shift.manage` |
@@ -112,6 +113,5 @@ Cài ở `lib/http/idempotency.ts`, bật qua `withActor(handler, { idempotent: 
 Phân loại kiểm quyền của mọi route nội bộ ở `tests/http/authz-coverage.ts`; `npm run -s check:authz` đỏ khi route chưa khai hoặc thiếu test BOLA/BFLA tương ứng.
 
 ## Chưa có route (không gọi được qua HTTP)
-- Cấp đồng ý vị trí `geo_attendance` cho nhân viên (cổng GPS đòi đồng ý này).
 - Đổi email đăng nhập; mở lại tài khoản đã vô hiệu; nhận lại người đã nghỉ việc.
 - Sửa nội dung yêu cầu liên hệ, hồ sơ ứng viên ngoài một yêu cầu chỉnh sửa của chủ thể — chỉ đổi trạng thái, người phụ trách, ghi chú.

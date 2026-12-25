@@ -96,7 +96,7 @@ Hạn chế đã biết: dòng chấm công/lương không xoá được (cấm 
 | ID | Rủi ro | Khả năng | Mức nghiêm trọng | Biện pháp | Còn lại |
 |---|---|---|---|---|---|
 | DP-01 | lộ vị trí/hồ sơ nhân sự do truy cập trái phép | TB | Cao | T6, T11, T12 ([THREAT-MODEL.md](THREAT-MODEL.md)) | thấp nếu test đủ |
-| DP-02 | dùng vị trí ngoài mục đích đối soát công | TB | Cao | cổng server: cờ `GEO_CAPTURE_ENABLED` tắt mặc định + đồng ý riêng còn hiệu lực, ngược lại bỏ toạ độ (T-051); toạ độ lưu mã hoá; chỉ HR theo quyền | mở: giao diện xin/rút đồng ý, chính sách nội bộ `<HR>`, xác nhận pháp chế trước khi bật |
+| DP-02 | dùng vị trí ngoài mục đích đối soát công | TB | Cao | cổng server: cờ `GEO_CAPTURE_ENABLED` tắt mặc định + đồng ý riêng còn hiệu lực, ngược lại bỏ toạ độ (T-051); toạ độ lưu mã hoá; chỉ HR theo quyền | mở: chính sách nội bộ `<HR>`, xác nhận pháp chế trước khi bật |
 | DP-03 | giữ dữ liệu quá hạn | TB | TB | job lưu giữ theo D-030, test DB từng nhánh | mở: sao lưu, dòng công/lương sau 10 năm, `app_user` |
 | DP-04 | không đáp ứng quyền chủ thể đúng hạn | TB | TB | hạn theo loại + phản hồi 2 ngày làm việc + cảnh báo quá hạn | thấp nếu HR theo dõi; số ngày gia hạn là giả định |
 | DP-05 | thu sinh trắc/ảnh khuôn mặt ngoài ý định | Thấp | Cao | không có luồng thu (đã kiểm mã 2026-10-19) | chưa có rào kỹ thuật chủ động |
@@ -118,5 +118,5 @@ Hạn chế đã biết: dòng chấm công/lương không xoá được (cấm 
 3. Luật sư/kế toán xác nhận 5 hay 10 năm cho bảng lương/chấm công (Luật Kế toán 2015 sửa bởi 56/2024) và thời hạn hồ sơ nhân sự; Luật Lưu trữ 2024.
 4. HR chốt nội quy ca/OT/nghỉ (mặc định theo luật, RK-001) và soạn thông báo xử lý dữ liệu cho nhân viên.
 5. **Thành lập pháp nhân** (bên kiểm soát), chỉ định người phụ trách bảo vệ dữ liệu, điền thông tin pháp nhân (mục 0); chỉ sau đó mới xử lý dữ liệu thật và bắt đầu tính 60 ngày (mục 0b, D-043).
-6. **Trước khi bật GPS:** nhân viên được thông báo biện pháp giám sát + đồng ý riêng; cổng server cho `geo` ĐÃ CÓ (T-051) — cần thêm giao diện xin đồng ý riêng; xác nhận HR/pháp chế (kế hoạch §12).
+6. **Trước khi bật GPS:** nhân viên được thông báo biện pháp giám sát + đồng ý riêng; cổng server cho `geo` ĐÃ CÓ (T-051) và nhân viên tự cấp/rút ở trang Cá nhân; cần thêm thông báo cho nhân viên; xác nhận HR/pháp chế (kế hoạch §12).
 7. Hạ tầng: KMS/HSM giữ khoá dữ liệu tách khỏi máy chủ ứng dụng/CSDL, mã hoá đĩa/volume Postgres, giữ khoá sao lưu riêng, quy trình xoá khỏi sao lưu, nhà cung cấp SMTP/hạ tầng ở nước ngoài (nếu có).

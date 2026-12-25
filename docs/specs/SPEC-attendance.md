@@ -189,6 +189,9 @@ Trạng thái: Approved for implementation (D-006)
 - S-AT-82: cờ thu vị trí tắt → không nhận đồng ý mới (409 `GEO_DISABLED`), rút vẫn được; không ghi bản ghi đồng ý.
 - S-AT-83: nhân viên cấp đồng ý → cổng GPS nhận toạ độ; rút → bỏ ngay; cấp hay rút lại cùng trạng thái không thêm dòng; mỗi lần đổi có audit.
 - S-AT-84: chủ thể của cấp/rút luôn là người gọi, kể cả khi thân yêu cầu mang id người khác.
+- S-AT-85: cấp đồng thời chỉ ghi một dòng; mỗi lần cấp/rút đổi dấu trạng thái mà màn hình gửi kèm, nên rút lại sau khi cấp lại không bị phát lại câu trả lời cũ.
+- S-AT-86: đổi văn bản đồng ý thì đổi phiên bản; người đồng ý bản cũ được mời đồng ý lại và vẫn rút được.
+- S-AT-87: yêu cầu `withdraw_consent` của nhân viên đã tự rút vẫn hoàn tất, ghi là đã rút trước.
 - S-AT-09: QR hết hạn 75 s → 422 `QR_EXPIRED`; chữ ký sai → 422 `QR_INVALID`.
 - Ca biên: ca không có sự kiện → `ABSENT` (không phải 0 giờ có mặt mà là trạng thái riêng); `device_time` tương lai > 5' → `needs_review`; DST không có ở VN nhưng mã dùng instant UTC nên đúng với múi giờ có DST.
 
@@ -274,6 +277,9 @@ Mỗi tiêu chí `AC-<MIỀN>-NN` ánh xạ 1-1 tới một kịch bản `S-*` �
 | AC-AT-82 | lỗi | Given cờ thu vị trí tắt, When nhân viên gửi đồng ý Then 409 và không có bản ghi; rút vẫn 200 | S-AT-82 |
 | AC-AT-83 | chính | Given cờ bật, When cấp rồi rút Then cổng GPS đổi theo, hai bản ghi đồng ý và hai audit | S-AT-83 |
 | AC-AT-84 | quyền | Given thân mang id người khác, When cấp Then chỉ hồ sơ của người gọi đổi | S-AT-84 |
+| AC-AT-85 | đồng thời | Given 8 lượt cấp cùng lúc Then một dòng đồng ý | S-AT-85 |
+| AC-AT-86 | biên | Given đồng ý bản cũ, When đồng ý lại Then ghi phiên bản hiện hành | S-AT-86 |
+| AC-AT-87 | biên | Given đã tự rút, When HR hoàn tất yêu cầu rút Then `done` | S-AT-87 |
 
 ## Ca biên
 

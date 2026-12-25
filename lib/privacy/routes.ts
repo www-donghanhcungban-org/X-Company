@@ -194,7 +194,8 @@ export const postDeleteOwnAccount = withActor(
   { idempotent: true },
 );
 
-export const GeoConsentBody = z.object({ consent: z.boolean() });
+/** `seen`: trạng thái màn hình đang hiện; server không dùng, chỉ để mỗi lần đổi là một thân (khoá Idempotency) khác. */
+export const GeoConsentBody = z.object({ consent: z.boolean(), seen: z.string().max(40).optional() });
 
 /** POST /api/app/me/geo-consent: cấp/rút đồng ý vị trí của CHÍNH người gọi (không có tham số chủ thể). */
 export const postGeoConsent = withActor(

@@ -201,29 +201,41 @@ export interface GeoConsentState {
   /** Công ty đã bật thu vị trí. Tắt thì không ghi vị trí của ai, kể cả người đã đồng ý. */
   enabled: boolean;
   granted: boolean;
+  /** Đồng ý đang có là cho văn bản cũ: mời đồng ý lại (vẫn rút được). */
+  outdated: boolean;
   since: Date | null;
+  /** Đổi sau mỗi lần cấp/rút. Màn hình gửi kèm để hai lần bấm ở hai trạng thái không dùng chung khoá Idempotency. */
+  revision: string;
   /** Đang hạn chế xử lý → không ghi vị trí dù đã đồng ý. */
   restricted: boolean;
 }
 
+const activeGeo = async (db: Queryable, employeeId: string) =>
+  (await activePurposes(db, "employee", employeeId)).find((a) => a.purpose_id === PURPOSE_GEO_ATTENDANCE);
+
 export async function getGeoConsent(db: Queryable, employeeId: string): Promise<GeoConsentState> {
-  const active = (await activePurposes(db, "employee", employeeId)).find(
-    (a) => a.purpose_id === PURPOSE_GEO_ATTENDANCE,
-  );
-  const { rows } = await db.query<{ restricted: boolean }>(
+  const active = await activeGeo(db, employeeId);
+  const { rows } = await db.query<{ restricted: boolean; revision: string }>(
     `SELECT EXISTS (SELECT 1 FROM processing_restriction
-                     WHERE subject_type = 'employee' AND subject_id = $1 AND kind = 'restrict' AND released_at IS NULL) AS restricted`,
-    [employeeId],
+                     WHERE subject_type = 'employee' AND subject_id = $1 AND kind = 'restrict' AND released_at IS NULL) AS restricted,
+            COALESCE((SELECT max(id) FROM consent_record
+                       WHERE subject_type = 'employee' AND subject_id = $1 AND purpose_id = $2), 0)::text AS revision`,
+    [employeeId, PURPOSE_GEO_ATTENDANCE],
   );
   return {
     enabled: env("GEO_CAPTURE_ENABLED"),
     granted: active !== undefined,
+    outdated: active !== undefined && active.policy_version !== GEO_NOTICE_VERSION,
     since: active?.granted_at ?? null,
+    revision: rows[0]!.revision,
     restricted: rows[0]!.restricted,
   };
 }
 
-/** Cấp (`consent`) hoặc rút đồng ý của chính mình; đã đúng trạng thái thì không ghi thêm. Gọi trong giao dịch. */
+/**
+ * Cấp (`consent`) hoặc rút đồng ý của chính mình; đã đúng trạng thái (và đúng phiên bản văn bản) thì không ghi thêm. Gọi
+ * trong giao dịch.
+ */
 export async function setGeoConsent(
   tx: Queryable,
   actor: { userId: string; companyId: string; employeeId: string | null; requestId?: string | null },
@@ -234,12 +246,18 @@ export async function setGeoConsent(
   if (id === null) throw new AppError("NO_EMPLOYEE", 403, t("err.shared.taiKhoanKhongGanHoSo"));
   if (consent && !env("GEO_CAPTURE_ENABLED"))
     throw new AppError("GEO_DISABLED", 409, t("err.privacy.geoDisabled"));
+  // Chờ đường xoá/nghỉ việc đang giữ hồ sơ rồi mới xét tài khoản: không ghi đồng ý cho người vừa bị xoá. Khoá hàng trước,
+  // khoá audit sau — cùng thứ tự với đường xoá.
+  await tx.query("SELECT 1 FROM employee WHERE company_id = $1 AND id = $2 FOR SHARE", [actor.companyId, id]);
+  const live = await tx.query(
+    "SELECT 1 FROM app_user WHERE id = $1 AND disabled_at IS NULL AND NOT employment_ended(employee_id, $2)",
+    [actor.userId, now],
+  );
+  if (live.rowCount === 0) throw new AppError("FORBIDDEN", 403, t("err.shared.banKhongCoQuyenThucHien"));
   // Hai thiết bị bấm cùng lúc: chỉ một bên thấy trạng thái cũ.
   await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('consent:' || $1, 0))", [id]);
-  const granted = (await activePurposes(tx, "employee", id)).some(
-    (a) => a.purpose_id === PURPOSE_GEO_ATTENDANCE,
-  );
-  if (granted === consent) return;
+  const active = await activeGeo(tx, id);
+  if (consent ? active?.policy_version === GEO_NOTICE_VERSION : active === undefined) return;
   if (consent)
     await recordConsent(tx, {
       companyId: actor.companyId,
@@ -258,6 +276,10 @@ export async function setGeoConsent(
     objectType: "consent",
     objectId: id,
     requestId: actor.requestId ?? null,
-    after: { purpose: PURPOSE_GEO_ATTENDANCE, policy_version: GEO_NOTICE_VERSION },
+    // Rút: ghi phiên bản của đúng lần đồng ý bị rút.
+    after: {
+      purpose: PURPOSE_GEO_ATTENDANCE,
+      policy_version: consent ? GEO_NOTICE_VERSION : active!.policy_version,
+    },
   });
 }

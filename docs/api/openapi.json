@@ -6972,7 +6972,7 @@
       },
       "GeoConsentInput": {
         "type": "object",
-        "properties": { "consent": { "type": "boolean" } },
+        "properties": { "consent": { "type": "boolean" }, "seen": { "type": "string", "maxLength": 40 } },
         "required": ["consent"]
       },
       "AdjustmentRequestInput": {

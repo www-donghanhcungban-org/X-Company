@@ -58,6 +58,8 @@ Trước deploy: CI `quality` xanh trên SHA; `docs/ops/RPO-RTO.md` có bản sa
 
 Lần deploy có migration 0056: **sau khi web đã lên bản mới**, chạy lại câu `UPDATE leave_request …` trong `migrations/0056_approval_followup.sql` bằng `psql "$DATABASE_URL"`. Từ lúc migrate tới lúc đổi web, bản cũ vẫn huỷ đơn nghỉ đã duyệt mà không ghi người và lúc huỷ; câu này lấy lại từ `audit_event`, chạy nhiều lần vẫn ra một kết quả.
 
+Nếu `db:migrate` dừng giữa 0056 và 0057 (thường do `lock_timeout` 5 giây): bản web cũ vẫn chạy được, chạy lại `npm run db:migrate` là chỉ áp 0057. Chưa có 0057 thì **không** reload hay restart web và worker: mã mới đã build tại chỗ nên tiến trình khởi động lại sẽ chạy mã mới trên schema thiếu.
+
 ### Tag bản phát hành
 **Hiện chưa có cách tạo tag có chú thích cho bản kế tiếp, kể cả bằng tay.** release-please chạy ngay khi Release PR được merge vào `main` và tự gắn **tag nhẹ** (`git cat-file -t v0.3.0` in `commit`); trước lúc merge thì commit phát hành chưa tồn tại trên `main`. Muốn có tag có chú thích phải nối `scripts/release-tag.mjs` vào `.github/workflows/release.yml`, chạy trước bước release-please; việc này chưa làm.
 

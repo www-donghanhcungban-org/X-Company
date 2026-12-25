@@ -1,5 +1,7 @@
 # GO/NO-GO — X-Company · phát hành `v0 (lát 8–15, chạy local)` · 2026-10-24
 
+> **Cập nhật 2026-12-24:** mã đã tới #143 (`01cfa66`). Bảng máy ở mục 0 và mục 3 là của lần chạy 2026-10-24, chưa chạy lại `release-check`; chỉ mục 2b và kết luận được đối chiếu lại.
+
 > Commit: `main` `8655b06` (#82 lát 19 — SEC-006 IP quen, TEST-006 focus; 2026-10-25; release-check chạy trên head `7410ee8` cùng nội dung mã SEC-006, NO-GO như cũ: chỉ việc người/hạ tầng) · trước đó: `b2c117a` (#81) · `6f49a0b` (#78) · `927ee82` (head PR #74, lát 15) · Blueprint: MUST mở 78 (đều chờ người/hạ tầng thật, `loop defer`) · CI PR #74 trên head: gate, test, e2e, dast, drills, lighthouse, readme-smoke, gitleaks, codeql, pr-policy xanh; kết quả CodeQL báo 1 cảnh báo — báo nhầm, xử lý ở commit kế (mục 15).
 > Người kiểm: agent autopilot (report-only, pha harden — ADR-0031) · Phạm vi: website + webapp nội bộ + PWA; hạ tầng dựng **cục bộ** (nhãn `faithful-fixture`, máy dev), chưa có production.
 
@@ -65,7 +67,7 @@ Lệnh: `PATH=$PWD/.tools/bin:$PATH PW_CHROMIUM_PATH=… python3 .xtemplates/scr
 | Pháp nhân (bên kiểm soát dữ liệu) | dự án chưa thành lập công ty; hệ thống chỉ chạy dữ liệu mẫu, không xử lý dữ liệu thật của bên thứ ba (DPIA mục 0b, D-043) | chủ dự án thành lập pháp nhân → mốc 60 ngày nộp DPIA bắt đầu từ ngày xử lý thật đầu tiên |
 | GPS/QR/ảnh trên dữ liệu thật | cần DPIA nộp + xác nhận HR/pháp chế + UI đồng ý; thời hạn lưu toạ độ 90 ngày (`RETENTION_GEO_DAYS`, D-056) là giả định | trước khi bật `GEO_CAPTURE_ENABLED` |
 | Quy tắc ca/OT thực tế của công ty | mặc định theo luật; HR chưa cung cấp ví dụ (RK-001) | HR |
-| Phần P0 chưa xong (đối chiếu mã 2026-12-23): chính sách chấm công (trừ yêu cầu bằng chứng vị trí)/OT, huỷ đơn nghỉ đã duyệt, đồng ý OT sau khi tạo, gửi căn cứ vượt hạn mức OT, cấp đồng ý `geo_attendance`, cảnh báo nghỉ giữa ca/giữa hai ca/nghỉ tuần, sửa hồ sơ nhân viên/cho nghỉ việc, sửa dữ liệu khách liên hệ/ứng viên, kế hoạch tuần, màn hình tải tệp có phiên bản, thông báo email/Web Push | chưa xây (PROJECT.md mục 3) | trước khi vận hành với dữ liệu thật — chủ sản phẩm xếp ưu tiên |
+| Phần P0 chưa xong (đối chiếu mã 2026-12-24, sau #143): cấp đồng ý vị trí `geo_attendance`; email và Web Push chưa gửi thử thật | chưa có màn hình/API cấp đồng ý; chưa có SMTP và khoá VAPID (PROJECT.md mục 3) | trước khi vận hành với dữ liệu thật — chủ sản phẩm và vận hành |
 
 ## 3. Bảng FAIL
 | # | Mức | Mục | Cách sửa đề xuất |
@@ -79,7 +81,7 @@ Lệnh: `PATH=$PWD/.tools/bin:$PATH PW_CHROMIUM_PATH=… python3 .xtemplates/scr
 | 0/attack | BLOCKER | `dast` cục bộ cần Docker | chạy `release-check` trên máy có Docker, hoặc dựa CI `dast`/`drills` (xanh) |
 
 ## 4. Kết luận
-**NO-GO cho production.** Phần hạ tầng, bảo mật, vận hành làm được trên máy dev đã làm và có bằng chứng (nhãn faithful-fixture): sao lưu/khôi phục (cả off-site restic), KMS OpenBao, cảnh báo (cả Prometheus/Alertmanager thật), DAST (cả ZAP qua https), staging TLS, đo tải, mã hoá lúc lưu, cổng GPS. Phần còn lại của hạ tầng, bảo mật, vận hành là việc người/hạ tầng thật (mục 2b và 3). Phần nghiệp vụ P0 còn thiếu các thao tác ở mục 2b, dòng cuối (viết mã được trên máy dev, chưa làm). Dùng thử nội bộ/staging với dữ liệu mẫu được; chưa đủ để vận hành nghiệp vụ trọn vẹn.
+**NO-GO cho production.** Phần hạ tầng, bảo mật, vận hành làm được trên máy dev đã làm và có bằng chứng (nhãn faithful-fixture): sao lưu/khôi phục (cả off-site restic), KMS OpenBao, cảnh báo (cả Prometheus/Alertmanager thật), DAST (cả ZAP qua https), staging TLS, đo tải, mã hoá lúc lưu, cổng GPS. Phần còn lại của hạ tầng, bảo mật, vận hành là việc người/hạ tầng thật (mục 2b và 3). Phần nghiệp vụ P0 còn hai điểm ở mục 2b, dòng cuối. Dùng thử nội bộ/staging với dữ liệu mẫu được; chưa đủ để vận hành nghiệp vụ trọn vẹn.
 Rủi ro còn lại được chấp nhận: review ≥ 1 đặt ở 0 vì chỉ một maintainer (D-027); giá trị pháp lý mức B (D-029…D-035) — người chấp nhận: chủ dự án uỷ quyền tự quyết cho phiên chính, chưa có xác nhận pháp chế — 2026-10-19. Lát 12–13 (2026-10-22): audit delta pha harden 0 🔴; 🟢 mở ghi sổ có điều kiện kích hoạt (D-057).
 
 Lát 14–15 (2026-10-24): đóng 3 🟠 phiên trước để chờ người — form ứng tuyển, thông báo trong ứng dụng tự host, TOTP hai bước (D-058…D-063); review khác họ model mỗi lát; còn 1 🟠 (CFG-001, chờ người).
